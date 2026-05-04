@@ -1,0 +1,34 @@
+[
+  {
+    "id": "exp-1",
+    "company": "Company Name",
+    "role": "Data Analyst / Engineer Intern",
+    "type": "Internship",
+    "startDate": "May 2024",
+    "endDate": "Aug 2024",
+    "location": "City, Province",
+    "logo": "/images/companies/company1.png",
+    "description": [
+      "Bullet point describing what you built or improved",
+      "Quantified impact (e.g. reduced query time by 40%)",
+      "Tech used and why it mattered"
+    ],
+    "skills": ["Python", "SQL", "Pandas"]
+  },
+  {
+    "id": "exp-2",
+    "company": "Company Name 2",
+    "role": "Software Developer Intern",
+    "type": "Internship",
+    "startDate": "Sep 2023",
+    "endDate": "Dec 2023",
+    "location": "City, Province",
+    "logo": "/images/companies/company2.png",
+    "description": [
+      "Bullet point describing what you built or improved",
+      "Quantified impact",
+      "Tech used and why it mattered"
+    ],
+    "skills": ["React", "Node.js", "TypeScript"]
+  }
+]

@@ -5,14 +5,14 @@ import { motion } from 'framer-motion';
 const FloatingCircle = () => {
   return (
     <motion.div
-      className="absolute inset-0 m-auto w-[80%] h-[80%] rounded-full bg-gradient-to-r from-[#00FFFF] to-[#FF00FF] opacity-0 blur-3xl"
+      className="absolute inset-0 m-auto w-[80%] h-[80%] rounded-full bg-gradient-to-r from-[#A855F7] to-[#EC4899] opacity-0 blur-3xl"
       initial={{ opacity: 0 }}
       animate={{
-        opacity: [0, 0.3, 0, 0.3, 0, 0.2],
+        opacity: [0, 0.28, 0, 0.28, 0, 0.18],
         backgroundImage: [
-          'linear-gradient(to right, #00FFFF, #FF00FF)',
-          'linear-gradient(to right, #FF00FF, #00FFFF)',
-          'linear-gradient(to right, #00FFFF, #FF00FF)'
+          'linear-gradient(to right, #A855F7, #EC4899)',
+          'linear-gradient(to right, #EC4899, #A855F7)',
+          'linear-gradient(to right, #A855F7, #EC4899)'
         ],
         scale: [1, 1.1, 1],
         rotate: [0, 180, 360],

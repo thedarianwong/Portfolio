@@ -1,0 +1,72 @@
+[
+  {
+    "id": "proj-1",
+    "title": "Project Title",
+    "category": "Data",
+    "tags": ["Python", "SQL", "Pandas"],
+    "description": "Short one-liner description shown on the card.",
+    "longDescription": "Expanded detail shown in the modal or detail view. What problem did it solve? What was interesting or hard about it? Expanded detail shown in the modal or detail view. What problem did it solve? What was interesting or hard about it? Expanded detail shown in the modal or detail view. What problem did it solve? What was interesting or hard about it?",
+    "github": "https://github.com/thedarianwong/project",
+    "demo": null,
+    "image": "/images/projects/proj-1.jpg",
+    "featured": true,
+    "client": false,
+    "date": "2024-03"
+  },
+  {
+    "id": "proj-2",
+    "title": "Project Title",
+    "category": "Analytics",
+    "tags": ["Tableau", "SQL", "Python"],
+    "description": "Short one-liner description shown on the card.",
+    "longDescription": "Expanded detail shown in the modal or detail view.",
+    "github": "https://github.com/thedarianwong/project",
+    "demo": "https://demo-link.com",
+    "image": "/images/projects/proj-2.jpg",
+    "featured": true,
+    "client": false,
+    "date": "2024-01"
+  },
+  {
+    "id": "proj-3",
+    "title": "Project Title",
+    "category": "Web",
+    "tags": ["React", "Node.js", "PostgreSQL"],
+    "description": "Short one-liner description shown on the card.",
+    "longDescription": "Expanded detail shown in the modal or detail view.",
+    "github": "https://github.com/thedarianwong/project",
+    "demo": "https://demo-link.com",
+    "image": "/images/projects/proj-3.jpg",
+    "featured": false,
+    "client": true,
+    "date": "2023-11"
+  },
+  {
+    "id": "proj-4",
+    "title": "Project Title",
+    "category": "Mobile",
+    "tags": ["Flutter", "Dart", "Firebase"],
+    "description": "Short one-liner description shown on the card.",
+    "longDescription": "Expanded detail shown in the modal or detail view.",
+    "github": "https://github.com/thedarianwong/project",
+    "demo": null,
+    "image": "/images/projects/proj-4.jpg",
+    "featured": false,
+    "client": false,
+    "date": "2023-08"
+  },
+  {
+    "id": "proj-5",
+    "title": "Project Title",
+    "category": "Software",
+    "tags": ["Java", "Spring Boot"],
+    "description": "Short one-liner description shown on the card.",
+    "longDescription": "Expanded detail shown in the modal or detail view.",
+    "github": "https://github.com/thedarianwong/project",
+    "demo": null,
+    "image": "/images/projects/proj-5.jpg",
+    "featured": false,
+    "client": false,
+    "date": "2023-05"
+  }
+]

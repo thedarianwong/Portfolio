@@ -38,21 +38,29 @@ const AnimatedRings = () => {
       initial={{ rotate: 0, scale: 1 }}
       style={{ display: 'block' }}
     >
-      <circle 
-        cx="260" 
-        cy="260" 
-        r="170" 
-        stroke="white" 
-        strokeWidth="16" 
+      <defs>
+        <linearGradient id="ring-gradient" x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" stopColor="#A855F7" />
+          <stop offset="100%" stopColor="#EC4899" />
+        </linearGradient>
+      </defs>
+      <circle
+        cx="260"
+        cy="260"
+        r="170"
+        stroke="url(#ring-gradient)"
+        strokeWidth="14"
         fill="none"
+        strokeOpacity="0.7"
       />
-      <circle 
-        cx="260" 
-        cy="260" 
-        r="200" 
-        stroke="white" 
-        strokeWidth="8" 
+      <circle
+        cx="260"
+        cy="260"
+        r="205"
+        stroke="url(#ring-gradient)"
+        strokeWidth="6"
         fill="none"
+        strokeOpacity="0.35"
       />
     </motion.svg>
   );

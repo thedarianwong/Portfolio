@@ -9,20 +9,36 @@ const config: Config = {
   theme: {
     extend: {
       colors: {
-        cyan: {
-          500: '#00FFFF',
-        },
+        // Design accent tokens
+        mag: '#ff5cb6',
+        vio: '#c44dff',
+        pur: '#9c5dff',
+        // Background tokens
+        bg0: '#0e0a14',
+        bg1: '#15101e',
+        bg2: '#1d1729',
+        // Legacy — keep for backward compat with existing pages
         purple: {
-          500: '#FF00FF',
+          400: '#C084FC',
+          500: '#A855F7',
         },
+        pink: {
+          400: '#F472B6',
+          500: '#EC4899',
+        },
+      },
+      fontFamily: {
+        display: ['var(--font-display)', 'Anton', 'Helvetica Neue', 'sans-serif'],
+        mono:    ['var(--font-mono)', 'IBM Plex Mono', 'ui-monospace', 'monospace'],
       },
       backgroundImage: {
         'gradient-radial': 'radial-gradient(var(--tw-gradient-stops))',
-        'gradient-conic': 'conic-gradient(from 180deg at 50% 50%, var(--tw-gradient-stops))',
+        'gradient-conic':  'conic-gradient(from 180deg at 50% 50%, var(--tw-gradient-stops))',
+        'grad-name': 'linear-gradient(90deg, #ff5cb6 0%, #c44dff 60%, #9c5dff 100%)',
       },
     },
   },
   plugins: [],
 }
 
-export default config 
+export default config

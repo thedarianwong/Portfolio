@@ -1,0 +1,9 @@
+{
+  "name": "Darian Wong",
+  "tagline": "Data & Fullstack Engineer",
+  "bio": "I'm an aspiring Data Analyst and Full Stack Developer based in Vancouver, BC, with a thing for turning chaotic data into stories that actually mean something. Whether it's building a web application from the ground up or untangling a messy dataset into something a business can act on, I like to think of myself as a friendly, non-nefarious information broker.",
+  "photo": "/images/photo.jpg",
+  "openToWork": true,
+  "email": "darian@example.com",
+  "resumeUrl": "/resume.pdf"
+}

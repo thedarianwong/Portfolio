@@ -1,0 +1,13 @@
+# Design handoff reference (prototype files, not production code)
+design_handoff_darian_portfolio/
+
+# Claude Code project files
+.claude/
+CLAUDE.md
+
+# Planning & notes
+*.md
+!my-portfolio/README.md
+
+# macOS
+.DS_Store

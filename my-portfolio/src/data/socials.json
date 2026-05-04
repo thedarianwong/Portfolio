@@ -1,0 +1,20 @@
+[
+  {
+    "id": "github",
+    "label": "GitHub",
+    "url": "https://github.com/thedarianwong",
+    "icon": "github"
+  },
+  {
+    "id": "linkedin",
+    "label": "LinkedIn",
+    "url": "https://linkedin.com/in/thedarianwong",
+    "icon": "linkedin"
+  },
+  {
+    "id": "email",
+    "label": "Email",
+    "url": "mailto:darian@example.com",
+    "icon": "email"
+  }
+]

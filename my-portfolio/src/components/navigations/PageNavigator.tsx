@@ -2,70 +2,67 @@
 
 import { useRouter, usePathname } from 'next/navigation';
 import { motion } from 'framer-motion';
-import { 
-  HiHome, 
-  HiUser, 
-  HiCode, 
-  HiBriefcase, 
-  HiCollection 
+import {
+  HiHome,
+  HiUser,
+  HiCode,
+  HiBriefcase,
+  HiCollection
 } from 'react-icons/hi';
 
 const pages = [
-  { id: 'about', name: 'About Me', icon: HiUser, path: '/about' },
-  { id: 'skills', name: 'Skills', icon: HiCode, path: '/skills' },
-  { id: 'home', name: 'Home', icon: HiHome, path: '/home' },
-  { id: 'experience', name: 'Experience', icon: HiBriefcase, path: '/experience' },
-  { id: 'projects', name: 'Projects', icon: HiCollection, path: '/projects' },
+  { id: 'about',      name: 'About',      icon: HiUser,       path: '/about' },
+  { id: 'skills',     name: 'Skills',     icon: HiCode,       path: '/skills' },
+  { id: 'home',       name: 'Home',       icon: HiHome,       path: '/home' },
+  { id: 'experience', name: 'Experience', icon: HiBriefcase,  path: '/experience' },
+  { id: 'projects',   name: 'Projects',   icon: HiCollection, path: '/projects' },
 ];
 
 const PageNavigator = () => {
   const router = useRouter();
   const pathname = usePathname();
 
-  const handleNavigation = (path: string) => {
-    router.push(path);
-  };
-
   return (
     <nav className="fixed bottom-8 left-1/2 -translate-x-1/2 z-50">
-      <div className="bg-white/10 backdrop-blur-lg rounded-full px-6 py-4 border border-white/20">
-        <div className="flex items-center space-x-6">
-          {pages.map((page, index) => {
+      <div className="glass-effect rounded-full px-4 py-2.5 border border-white/10 shadow-[0_0_30px_rgba(168,85,247,0.08)]">
+        <div className="flex items-center gap-1">
+          {pages.map((page) => {
             const Icon = page.icon;
             const isActive = pathname === page.path;
-            const isCenter = index === 2; // Home is in the center
-            
+
             return (
               <motion.button
                 key={page.id}
-                onClick={() => handleNavigation(page.path)}
-                className={`relative p-3 rounded-full transition-all duration-300 ${
-                  isActive 
-                    ? 'bg-white text-black' 
-                    : 'hover:bg-white/20 text-white'
-                } ${isCenter ? 'scale-110' : ''}`}
-                whileHover={{ scale: isCenter ? 1.2 : 1.1 }}
-                whileTap={{ scale: 0.95 }}
+                onClick={() => router.push(page.path)}
+                className={`relative p-2.5 rounded-full transition-colors duration-200 ${
+                  isActive
+                    ? 'bg-purple-500/15 text-purple-300 border border-purple-500/30'
+                    : 'text-white/40 hover:text-white/80 hover:bg-purple-500/8'
+                }`}
+                whileHover={{ scale: 1.12 }}
+                whileTap={{ scale: 0.92 }}
+                transition={{ type: 'spring', stiffness: 400, damping: 25 }}
               >
-                <Icon size={isCenter ? 28 : 24} />
-                
-                {/* Active indicator */}
+                <Icon size={20} />
+
+                {/* Active indicator dot */}
                 {isActive && (
                   <motion.div
                     layoutId="activeTab"
-                    className="absolute -top-1 -right-1 w-3 h-3 bg-cyan-400 rounded-full"
+                    className="absolute -top-0.5 -right-0.5 w-2 h-2 bg-purple-400 rounded-full shadow-[0_0_8px_rgba(168,85,247,0.8)]"
                     initial={false}
-                    transition={{ type: "spring", stiffness: 500, damping: 30 }}
+                    transition={{ type: 'spring', stiffness: 500, damping: 30 }}
                   />
                 )}
-                
+
                 {/* Tooltip */}
                 <motion.div
-                  initial={{ opacity: 0, y: 10 }}
+                  initial={{ opacity: 0, y: 8 }}
                   whileHover={{ opacity: 1, y: 0 }}
-                  className="absolute -top-12 left-1/2 -translate-x-1/2 
-                           bg-black/80 text-white text-xs px-2 py-1 rounded 
-                           whitespace-nowrap pointer-events-none"
+                  transition={{ duration: 0.15 }}
+                  className="absolute -top-9 left-1/2 -translate-x-1/2 bg-[#07000f] border border-white/10
+                             text-white/70 text-[10px] tracking-wide px-2 py-1 rounded whitespace-nowrap
+                             pointer-events-none"
                 >
                   {page.name}
                 </motion.div>
