@@ -1,5 +1,6 @@
 import type { Metadata } from 'next'
 import { Bowlby_One_SC, Inter_Tight, JetBrains_Mono, Fraunces } from 'next/font/google'
+import ShaderBackground from '@/components/animations/ShaderBackground'
 import './globals.css'
 
 const bowlby = Bowlby_One_SC({
@@ -40,6 +41,7 @@ export default function RootLayout({
   return (
     <html lang="en">
       <body className={`${bowlby.variable} ${interTight.variable} ${jetbrainsMono.variable} ${fraunces.variable} ${interTight.className}`}>
+        <ShaderBackground />
         {children}
       </body>
     </html>
