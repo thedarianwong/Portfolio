@@ -3,7 +3,6 @@
 import { useEffect, useState, useRef } from 'react';
 import {
   motion,
-  useReducedMotion,
   useMotionValue,
   useSpring,
   useTransform,
@@ -11,6 +10,7 @@ import {
 } from 'framer-motion';
 import Delta from '@/components/icons/Delta';
 import { getAllMarketItems, proficiencyFill } from '@/lib/marketData';
+import { useSafeReducedMotion } from '@/lib/motionPrefs';
 
 type DossierItem = { label: string; value: string };
 
@@ -114,7 +114,7 @@ export default function HeroInstrument({ name, role, dossier }: HeroInstrumentPr
   const [hoverDossierIdx, setHoverDossierIdx] = useState<number | null>(null);
   const [crosshairActive, setCrosshairActive] = useState(false);
   const [crosshairIdx, setCrosshairIdx] = useState(CANDLE_COUNT - 1);
-  const reduceMotion = useReducedMotion();
+  const reduceMotion = useSafeReducedMotion();
   const chartRef = useRef<HTMLDivElement>(null);
 
   // Spring-follows the pointer so the crosshair has real momentum

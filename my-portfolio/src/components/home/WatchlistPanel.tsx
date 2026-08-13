@@ -1,10 +1,11 @@
 'use client';
 
 import { useRef } from 'react';
-import { motion, useReducedMotion } from 'framer-motion';
+import { motion } from 'framer-motion';
 import { useGSAP } from '@gsap/react';
 import gsap from 'gsap';
 import { getMarketItems, proficiencyFill } from '@/lib/marketData';
+import { useSafeReducedMotion } from '@/lib/motionPrefs';
 import Delta from '@/components/icons/Delta';
 
 const EASE_OUT: [number, number, number, number] = [0.23, 1, 0.32, 1];
@@ -13,7 +14,7 @@ export default function WatchlistPanel() {
   // Offset past the 12 symbols TickerTape already shows, so the two
   // surfaces never repeat the same skill.
   const items = getMarketItems(8, 12);
-  const reduceMotion = useReducedMotion();
+  const reduceMotion = useSafeReducedMotion();
   const containerRef = useRef<HTMLDivElement>(null);
 
   useGSAP(
