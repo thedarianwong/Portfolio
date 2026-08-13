@@ -15,12 +15,6 @@ export default function ProjectDetailPanel({ project, color }: ProjectDetailPane
         {project.longDescription}
       </p>
 
-      <div className="flex flex-wrap gap-x-4 gap-y-1.5 font-mono text-[10px]" style={{ color: 'var(--ll-fg-3)' }}>
-        {project.tags.map((tag) => (
-          <span key={tag}>{tag}</span>
-        ))}
-      </div>
-
       <div className="flex items-center justify-between pt-3" style={{ borderTop: '1px solid var(--ll-line-dim)' }}>
         <span className="font-mono text-[10px] tracking-widest uppercase" style={{ color: 'var(--ll-fg-4)' }}>
           {project.date}

@@ -7,7 +7,7 @@ import PageNavigator from '@/components/navigations/PageNavigator';
 import StatusBar from '@/components/navigations/StatusBar';
 import TickerTape from '@/components/layout/TickerTape';
 import ProjectList from '@/components/projects/ProjectList';
-import ProjectChart from '@/components/projects/ProjectChart';
+import ProjectMedia from '@/components/projects/ProjectMedia';
 import ProjectDetailPanel from '@/components/projects/ProjectDetailPanel';
 import { getAllProjects, getCategories, categoryColor } from '@/lib/projectsData';
 
@@ -81,7 +81,7 @@ export default function ProjectsPage() {
             </div>
 
             <div className="flex flex-col gap-4">
-              <ProjectChart project={selected} color={color} />
+              <ProjectMedia project={selected} color={color} />
               <ProjectDetailPanel project={selected} color={color} />
             </div>
           </div>
