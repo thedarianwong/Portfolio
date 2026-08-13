@@ -29,7 +29,7 @@ export default function HomePage() {
   return (
     <div
       className="h-dvh flex flex-col overflow-hidden text-white"
-      style={{ background: 'var(--ll-bg-0)', color: 'var(--ll-fg-0)' }}
+      style={{ color: 'var(--ll-fg-0)' }}
     >
       <StatusBar />
       <TickerTape />
