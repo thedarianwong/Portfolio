@@ -6,24 +6,18 @@ import AudioToggle from '@/components/animations/AudioToggle';
 import PageNavigator from '@/components/navigations/PageNavigator';
 import StatusBar from '@/components/navigations/StatusBar';
 import TickerTape from '@/components/layout/TickerTape';
-import Panel from '@/components/ui/Panel';
 import Signature from '@/components/about/Signature';
 import profileData from '@/data/profile.json';
 
 const EASE_OUT: [number, number, number, number] = [0.23, 1, 0.32, 1];
 
-const FUND_FACTS = [
-  { label: 'LOC',  value: 'Vancouver, BC' },
-  { label: 'EDU',  value: 'SFU — Math & CS' },
-  { label: 'CLASS', value: '2026' },
-  { label: 'PRG',  value: 'Python · TypeScript' },
+const COVERAGE_LINE = [
+  { label: 'Coverage', value: 'Initiated' },
+  { label: 'Rating', value: 'Overweight' },
+  { label: 'Sector', value: 'Data / Fullstack' },
 ];
 
-const TRACK_RECORD = [
-  { value: '3+',  label: 'YRS TRACK RECORD' },
-  { value: '20+', label: 'POSITIONS CLOSED' },
-  { value: '∞',   label: 'ALPHA' },
-];
+const BYLINE = 'Vancouver, BC  ·  SFU — Math & CS, Class of 2026  ·  Python / TypeScript';
 
 const fadeUp = {
   hidden: { opacity: 0, y: 14 },
@@ -32,7 +26,7 @@ const fadeUp = {
 
 const stagger = {
   hidden: {},
-  shown: { transition: { staggerChildren: 0.07 } },
+  shown: { transition: { staggerChildren: 0.09 } },
 };
 
 export default function AboutPage() {
@@ -46,180 +40,140 @@ export default function AboutPage() {
       <StatusBar />
       <TickerTape />
 
-      <main className="relative z-10 flex-1 min-h-0 overflow-y-auto px-4 md:px-10 pb-40 pt-8">
-        <div className="max-w-5xl mx-auto w-full flex flex-col gap-6">
-          {/* Stamp + masthead */}
-          <motion.div
-            initial={{ opacity: 0, y: reduceMotion ? 0 : 14 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.5, ease: EASE_OUT }}
-            className="flex flex-col gap-3"
-          >
-            <div
-              className="self-start font-mono text-[9px] tracking-[0.2em] uppercase px-2.5 py-1 -rotate-2"
-              style={{ border: '1px solid var(--ll-amber)', color: 'var(--ll-amber)' }}
+      <main className="relative z-10 flex-1 min-h-0 overflow-y-auto px-4 md:px-10 pb-40">
+        <div className="max-w-3xl mx-auto w-full flex flex-col items-center gap-10 pt-10 md:pt-16">
+          {/* Center-stage masthead */}
+          <div className="relative w-full flex flex-col items-center text-center">
+            <motion.span
+              aria-hidden="true"
+              className="absolute select-none pointer-events-none font-ledgerDisplay font-semibold whitespace-nowrap"
+              style={{
+                color: 'var(--ll-fg-0)',
+                opacity: 0.06,
+                fontSize: 'clamp(5rem, 20vw, 15rem)',
+                top: '-1.2rem',
+              }}
+              initial={{ opacity: 0, scale: reduceMotion ? 1 : 0.9 }}
+              animate={{ opacity: 0.06, scale: 1 }}
+              transition={{ duration: 0.9, ease: EASE_OUT }}
             >
-              Confidential · Prospectus · For Recruiter Eyes Only
-            </div>
-            <h1
-              className="font-ledgerDisplay font-semibold leading-none"
-              style={{ color: 'var(--ll-fg-0)', fontSize: 'clamp(2rem, 5.5vw, 3.75rem)' }}
+              $DW
+            </motion.span>
+
+            <motion.h1
+              className="relative font-ledgerDisplay font-semibold leading-none"
+              style={{ color: 'var(--ll-fg-0)', fontSize: 'clamp(2.5rem, 7vw, 5.5rem)' }}
+              initial={{ opacity: 0, y: reduceMotion ? 0 : 16 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.6, delay: reduceMotion ? 0 : 0.25, ease: EASE_OUT }}
             >
               {profileData.name}
-            </h1>
-            <p className="font-mono text-xs md:text-sm tracking-[0.1em] uppercase" style={{ color: 'var(--ll-fg-2)' }}>
-              {profileData.tagline} · Manager Profile
-            </p>
-          </motion.div>
+            </motion.h1>
 
-          <div style={{ borderTop: '1px solid var(--ll-line-dim)' }} />
-
-          {/* Two-column layout */}
-          <div className="flex flex-col md:flex-row gap-8 md:gap-10">
-            {/* LEFT — photo, status, fund facts, resume */}
             <motion.div
-              variants={stagger}
-              initial="hidden"
-              animate="shown"
-              className="flex flex-col gap-4 md:w-[240px] flex-shrink-0"
-            >
-              <motion.div variants={fadeUp} className="relative hidden md:block">
-                <div
-                  className="w-full aspect-[3/4] flex items-center justify-center relative"
-                  style={{ background: 'var(--ll-bg-1)', border: '1px solid var(--ll-line-dim)' }}
-                >
-                  <span className="absolute top-3 left-3 w-4 h-4 border-t border-l" style={{ borderColor: 'var(--ll-fg-3)' }} />
-                  <span className="absolute top-3 right-3 w-4 h-4 border-t border-r" style={{ borderColor: 'var(--ll-fg-3)' }} />
-                  <span className="absolute bottom-3 left-3 w-4 h-4 border-b border-l" style={{ borderColor: 'var(--ll-fg-3)' }} />
-                  <span className="absolute bottom-3 right-3 w-4 h-4 border-b border-r" style={{ borderColor: 'var(--ll-fg-3)' }} />
-                  <span className="font-mono text-[11px] tracking-[0.25em]" style={{ color: 'var(--ll-fg-4)' }}>
-                    [ PHOTO ]
-                  </span>
-                </div>
-              </motion.div>
+              className="relative mt-6 w-full max-w-md h-px"
+              style={{ background: 'var(--ll-line-dim)', transformOrigin: 'center' }}
+              initial={{ scaleX: 0 }}
+              animate={{ scaleX: 1 }}
+              transition={{ duration: 0.7, delay: reduceMotion ? 0 : 0.55, ease: EASE_OUT }}
+            />
 
+            <motion.div
+              className="relative mt-4 flex items-center gap-4 md:gap-6 flex-wrap justify-center font-mono text-[10px] md:text-[11px] tracking-[0.1em] uppercase"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              transition={{ duration: 0.5, delay: reduceMotion ? 0 : 0.75 }}
+            >
+              {COVERAGE_LINE.map((item, i) => (
+                <span key={item.label} className="flex items-center gap-4 md:gap-6">
+                  <span>
+                    <span style={{ color: 'var(--ll-fg-4)' }}>{item.label}: </span>
+                    <span style={{ color: item.label === 'Rating' ? 'var(--ll-bull)' : 'var(--ll-fg-2)' }}>
+                      {item.value}
+                    </span>
+                  </span>
+                  {i < COVERAGE_LINE.length - 1 && (
+                    <span style={{ color: 'var(--ll-line-dim)' }}>|</span>
+                  )}
+                </span>
+              ))}
+            </motion.div>
+          </div>
+
+          {/* Investment thesis */}
+          <motion.div
+            variants={stagger}
+            initial="hidden"
+            animate="shown"
+            className="flex flex-col items-center gap-6 w-full"
+          >
+            <motion.p
+              variants={fadeUp}
+              className="text-center leading-relaxed"
+              style={{ color: 'var(--ll-fg-1)', fontSize: 'clamp(0.95rem, 1.3vw, 1.05rem)', maxWidth: '62ch' }}
+            >
+              A Data &amp; Fullstack Engineer who lives between raw data and meaningful
+              experience — architecting pipelines, building interfaces, and connecting
+              systems that were never meant to talk to each other. A friendly,
+              non-nefarious information broker.<sup style={{ color: 'var(--ll-amber)' }}>†</sup>
+            </motion.p>
+
+            <motion.blockquote
+              variants={fadeUp}
+              className="font-ledgerDisplay italic text-center leading-snug"
+              style={{ color: 'var(--ll-fg-0)', fontSize: 'clamp(1.5rem, 3.2vw, 2.25rem)', maxWidth: '20ch' }}
+            >
+              Fast, intentional, and a little obsessive about the details.
+            </motion.blockquote>
+
+            <motion.p
+              variants={fadeUp}
+              className="font-mono text-[11px] md:text-xs text-center"
+              style={{ color: 'var(--ll-fg-3)' }}
+            >
+              {BYLINE}
+            </motion.p>
+
+            <motion.div variants={fadeUp} className="flex items-center gap-5">
               {profileData.openToWork && (
-                <motion.div
-                  variants={fadeUp}
-                  className="inline-flex items-center gap-2 px-3 py-1.5 self-start"
-                  style={{ border: '1px solid var(--ll-line-dim)' }}
-                >
+                <span className="flex items-center gap-2 font-mono text-[10px] tracking-widest uppercase" style={{ color: 'var(--ll-bull)' }}>
                   <span
                     className="w-1.5 h-1.5 rounded-full status-dot"
                     style={{ background: 'var(--ll-bull)', boxShadow: '0 0 6px var(--ll-bull)' }}
                   />
-                  <span className="text-[10px] font-mono tracking-widest uppercase" style={{ color: 'var(--ll-bull)' }}>
-                    Open to Work
-                  </span>
-                </motion.div>
-              )}
-
-              <motion.div variants={fadeUp}>
-                <Panel title="Fund Facts">
-                  {FUND_FACTS.map((row, i) => (
-                    <div
-                      key={row.label}
-                      className={`flex items-baseline justify-between gap-2 px-3 py-2 ${i % 2 === 0 ? 'bg-[var(--ll-bg-1)]' : ''}`}
-                    >
-                      <span className="font-mono text-[9px] tracking-widest uppercase" style={{ color: 'var(--ll-amber)' }}>
-                        {row.label}
-                      </span>
-                      <span className="font-mono text-[11px] text-right" style={{ color: 'var(--ll-fg-1)' }}>
-                        {row.value}
-                      </span>
-                    </div>
-                  ))}
-                </Panel>
-              </motion.div>
-
-              <motion.div variants={fadeUp}>
-                <a
-                  href={profileData.resumeUrl}
-                  download
-                  className="inline-flex items-center gap-2 px-4 py-2.5 w-full justify-center ll-glass-effect
-                             font-mono text-[10px] tracking-widest uppercase
-                             transition-[box-shadow,transform] duration-150 ease-out
-                             hover:shadow-[var(--ll-glow-bull)] active:scale-[0.97]"
-                  style={{ color: 'var(--ll-fg-1)' }}
-                >
-                  <FiDownload size={11} style={{ color: 'var(--ll-bull)' }} />
-                  Resume
-                </a>
-              </motion.div>
-            </motion.div>
-
-            {/* RIGHT — letter, philosophy, track record, signature */}
-            <motion.div
-              variants={stagger}
-              initial="hidden"
-              animate="shown"
-              className="flex flex-col gap-5 flex-1 min-w-0"
-            >
-              <motion.div variants={fadeUp} className="flex flex-col gap-4">
-                <p className="text-[15px] leading-relaxed" style={{ color: 'var(--ll-fg-1)' }}>
-                  I&apos;m a Data &amp; Fullstack Engineer who lives between raw data and
-                  meaningful experience. I architect pipelines, build interfaces, and connect
-                  systems that were never meant to talk to each other — a friendly, non-nefarious
-                  information broker.
-                </p>
-
-                <blockquote
-                  className="font-ledgerDisplay italic leading-snug pl-4"
-                  style={{
-                    color: 'var(--ll-fg-0)',
-                    fontSize: 'clamp(1.1rem, 2.2vw, 1.5rem)',
-                    borderLeft: '2px solid var(--ll-amber)',
-                  }}
-                >
-                  &ldquo;Fast, intentional, and a little obsessive about the details.&rdquo;
-                </blockquote>
-              </motion.div>
-
-              <motion.aside
-                variants={fadeUp}
-                className="text-xs italic pl-3"
-                style={{ color: 'var(--ll-fg-3)', borderLeft: '1px solid var(--ll-line-dim)' }}
-              >
-                Off the record: when I&apos;m not engineering data flows, I&apos;m deep in anime,
-                exploring the city at night, and finding patterns in places others walk past.
-                Durarara taught me that every node in the network matters.
-              </motion.aside>
-
-              {/* Track record stats */}
-              <motion.div
-                variants={fadeUp}
-                className="flex items-center gap-0 pt-4 flex-wrap"
-                style={{ borderTop: '1px solid var(--ll-line-dim)' }}
-              >
-                {TRACK_RECORD.map((stat, i) => (
-                  <div key={stat.label} className="flex items-center">
-                    <div className="flex flex-col gap-0.5 pr-8">
-                      <span
-                        className="font-ledgerDisplay font-semibold leading-none"
-                        style={{ color: 'var(--ll-fg-0)', fontSize: 'clamp(1.6rem, 3.6vw, 2.2rem)' }}
-                      >
-                        {stat.value}
-                      </span>
-                      <span className="font-mono text-[9px] tracking-widest uppercase" style={{ color: 'var(--ll-fg-3)' }}>
-                        {stat.label}
-                      </span>
-                    </div>
-                    {i < TRACK_RECORD.length - 1 && (
-                      <div className="h-8 w-px mr-8 flex-shrink-0" style={{ background: 'var(--ll-line-dim)' }} />
-                    )}
-                  </div>
-                ))}
-              </motion.div>
-
-              {/* Signature */}
-              <motion.div variants={fadeUp} className="flex flex-col gap-1 pt-2">
-                <Signature />
-                <span className="font-mono text-[9px] tracking-[0.15em] uppercase" style={{ color: 'var(--ll-fg-4)' }}>
-                  Authorized — Darian Wong, Manager
+                  Open to Work
                 </span>
-              </motion.div>
+              )}
+              <a
+                href={profileData.resumeUrl}
+                download
+                className="flex items-center gap-1.5 font-mono text-[10px] tracking-widest uppercase transition-colors duration-150"
+                style={{ color: 'var(--ll-fg-2)' }}
+              >
+                <FiDownload size={11} style={{ color: 'var(--ll-amber)' }} />
+                Resume
+              </a>
             </motion.div>
-          </div>
+
+            {/* Marginalia — the aside, marked by the † above */}
+            <motion.p
+              variants={fadeUp}
+              className="text-center italic"
+              style={{ color: 'var(--ll-fg-4)', fontSize: '11px', maxWidth: '48ch' }}
+            >
+              † Off the record: when I&apos;m not engineering data flows, I&apos;m deep in anime,
+              exploring the city at night, and finding patterns in places others walk past.
+              Durarara taught me that every node in the network matters.
+            </motion.p>
+
+            {/* Signature sign-off */}
+            <motion.div variants={fadeUp} className="flex flex-col items-center gap-1 pt-4">
+              <Signature />
+              <span className="font-mono text-[9px] tracking-[0.15em] uppercase" style={{ color: 'var(--ll-fg-4)' }}>
+                Coverage initiated by Darian Wong
+              </span>
+            </motion.div>
+          </motion.div>
         </div>
       </main>
 
