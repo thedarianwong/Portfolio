@@ -6,7 +6,7 @@ import PageNavigator from '@/components/navigations/PageNavigator';
 import StatusBar from '@/components/navigations/StatusBar';
 import TickerTape from '@/components/layout/TickerTape';
 import TradeRow from '@/components/experience/TradeRow';
-import { getExperienceEntries, earliestYear } from '@/lib/experienceData';
+import { getExperienceSections, earliestYear, formatDuration } from '@/lib/experienceData';
 
 const EASE_OUT: [number, number, number, number] = [0.23, 1, 0.32, 1];
 
@@ -22,7 +22,8 @@ const fadeUp = {
 
 export default function ExperiencePage() {
   const reduceMotion = useReducedMotion();
-  const entries = getExperienceEntries();
+  const sections = getExperienceSections();
+  const totalCount = sections.reduce((sum, s) => sum + s.entries.length, 0);
   const sinceYear = earliestYear();
 
   return (
@@ -50,30 +51,43 @@ export default function ExperiencePage() {
               className="font-ledgerDisplay font-semibold leading-none"
               style={{ color: 'var(--ll-fg-0)', fontSize: 'clamp(2rem, 5vw, 3.25rem)' }}
             >
-              Execution Log
+              Positions
             </h1>
             <p className="mt-3 font-mono text-xs md:text-sm tracking-[0.1em] uppercase" style={{ color: 'var(--ll-fg-3)' }}>
-              {entries.length} positions filled{sinceYear ? ` since ${sinceYear}` : ''}
+              {totalCount} filled{sinceYear ? ` since ${sinceYear}` : ''}
             </p>
           </motion.div>
 
-          {/* Column labels */}
-          <div
-            className="hidden md:flex items-center gap-4 px-3 font-mono text-[9px] tracking-widest uppercase"
-            style={{ color: 'var(--ll-fg-4)', borderBottom: '1px solid var(--ll-line-dim)', paddingBottom: '8px' }}
-          >
-            <span>Type / Date</span>
-            <span className="ml-auto">Duration</span>
-          </div>
-
-          {/* Blotter */}
-          <motion.div variants={stagger} initial="hidden" animate="shown" className="flex flex-col">
-            {entries.map((entry) => (
-              <motion.div key={entry.id} variants={fadeUp}>
-                <TradeRow entry={entry} />
+          {/* Sections */}
+          {sections.map((section) => (
+            <motion.section
+              key={section.label}
+              variants={stagger}
+              initial="hidden"
+              whileInView="shown"
+              viewport={{ once: true, margin: '-60px' }}
+              className="flex flex-col"
+            >
+              <motion.div
+                variants={fadeUp}
+                className="flex items-center justify-between px-3 pb-2 mb-1"
+                style={{ borderBottom: '1px solid var(--ll-line)' }}
+              >
+                <span className="font-mono text-[11px] tracking-[0.15em] uppercase" style={{ color: 'var(--ll-fg-1)' }}>
+                  {section.label}
+                </span>
+                <span className="font-mono text-[11px]" style={{ color: 'var(--ll-fg-3)' }}>
+                  {section.entries.length} {section.entries.length === 1 ? 'position' : 'positions'} · {formatDuration(section.totalMonths)} total
+                </span>
               </motion.div>
-            ))}
-          </motion.div>
+
+              {section.entries.map((entry) => (
+                <motion.div key={entry.id} variants={fadeUp}>
+                  <TradeRow entry={entry} />
+                </motion.div>
+              ))}
+            </motion.section>
+          ))}
         </div>
       </main>
 

@@ -52,3 +52,26 @@ export function earliestYear(): number | null {
     .filter((y): y is number => typeof y === 'number');
   return years.length ? Math.min(...years) : null;
 }
+
+export type ExperienceSection = {
+  label: string;
+  entries: ExperienceEntry[];
+  totalMonths: number;
+};
+
+// Work (internships) and leadership/mentorship read as genuinely
+// different kinds of positions — split into two blotter sections
+// rather than one flat mixed list.
+export function getExperienceSections(): ExperienceSection[] {
+  const all = getExperienceEntries();
+  const groups: { label: string; entries: ExperienceEntry[] }[] = [
+    { label: 'Work', entries: all.filter((e) => e.type === 'INTERNSHIP') },
+    { label: 'Leadership', entries: all.filter((e) => e.type === 'LEADERSHIP' || e.type === 'MENTORSHIP') },
+  ];
+  return groups
+    .filter((g) => g.entries.length > 0)
+    .map((g) => ({
+      ...g,
+      totalMonths: g.entries.reduce((sum, e) => sum + (durationMonths(e) ?? 0), 0),
+    }));
+}
