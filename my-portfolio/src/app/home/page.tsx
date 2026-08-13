@@ -52,6 +52,7 @@ export default function HomePage() {
                 href={social.url}
                 target={isEmail ? undefined : '_blank'}
                 rel="noopener noreferrer"
+                data-magnetic
                 className="flex items-center justify-between gap-3 rounded-xl ll-glass-effect px-5 py-4
                            transition-[box-shadow,transform] duration-150 ease-out
                            hover:border-[var(--ll-line-acc)] hover:shadow-[var(--ll-glow-bull)]
