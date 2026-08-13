@@ -1,138 +1,241 @@
 'use client';
 
-import { motion } from 'framer-motion';
-import { FaGithub, FaLinkedin, FaEnvelope, FaFacebook } from 'react-icons/fa';
+import { useEffect, useRef, useState } from 'react';
+import { FaGithub, FaLinkedin, FaEnvelope } from 'react-icons/fa';
 import type { IconType } from 'react-icons';
 import AudioToggle from '@/components/animations/AudioToggle';
 import PageNavigator from '@/components/navigations/PageNavigator';
 import StatusBar from '@/components/navigations/StatusBar';
-import profileData from '@/data/profile.json';
+import CandlestickSparkline from '@/components/home/CandlestickSparkline';
+import TickerTape from '@/components/home/TickerTape';
 import socialsData from '@/data/socials.json';
 
 const iconMap: Record<string, IconType> = {
   github:   FaGithub,
   linkedin: FaLinkedin,
   email:    FaEnvelope,
-  facebook: FaFacebook,
 };
 
-const stagger = {
-  animate: { transition: { staggerChildren: 0.1 } },
-};
+const DOSSIER = [
+  { label: 'LOC',     value: 'Vancouver, BC' },
+  { label: 'STATUS',  value: 'Open to Work' },
+  { label: 'STACK',   value: 'Data & Fullstack' },
+  { label: 'SIGNAL',  value: 'SFU Class of 2026' },
+  { label: 'CHANNEL', value: 'Available for hire' },
+];
 
-const fadeUp = {
-  initial: { opacity: 0, y: 22 },
-  animate: { opacity: 1, y: 0, transition: { duration: 0.75, ease: [0.22, 1, 0.36, 1] } },
-};
+type CursorPos = 'cmd1' | 'name' | 'cmd2' | 'role' | 'cmd3' | 'dossier' | 'done';
 
-const [firstName, ...rest] = profileData.name.split(' ');
-const lastName = rest.join(' ');
+const sleep = (ms: number) => new Promise<void>(res => setTimeout(res, ms));
+
+async function typeInto(
+  text: string,
+  ms: number,
+  set: (s: string) => void,
+  signal: AbortSignal,
+) {
+  for (let i = 1; i <= text.length; i++) {
+    if (signal.aborted) return;
+    set(text.slice(0, i));
+    await sleep(ms);
+  }
+}
+
+function BlinkCursor() {
+  return <span className="cursor-blink ml-0.5" style={{ color: 'var(--ll-bull)' }}>▋</span>;
+}
 
 export default function HomePage() {
+  const [cmd1, setCmd1]           = useState('');
+  const [nameText, setNameText]   = useState('');
+  const [cmd2, setCmd2]           = useState('');
+  const [roleText, setRoleText]   = useState('');
+  const [cmd3, setCmd3]           = useState('');
+  const [dossierRows, setDossierRows] = useState(0);
+  const [showCta, setShowCta]     = useState(false);
+  const [cursor, setCursor]       = useState<CursorPos>('cmd1');
+  const bodyRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const ac = new AbortController();
+    const { signal } = ac;
+
+    (async () => {
+      await typeInto('> whoami', 75, setCmd1, signal);
+      if (signal.aborted) return;
+      await sleep(450);
+
+      setCursor('name');
+      await typeInto('DARIAN WONG', 65, setNameText, signal);
+      if (signal.aborted) return;
+      await sleep(300);
+
+      setCursor('cmd2');
+      await typeInto('> role', 35, setCmd2, signal);
+      if (signal.aborted) return;
+      await sleep(300);
+
+      setCursor('role');
+      await typeInto('data & fullstack engineer', 30, setRoleText, signal);
+      if (signal.aborted) return;
+      await sleep(300);
+
+      setCursor('cmd3');
+      await typeInto('> cat dossier.txt', 50, setCmd3, signal);
+      if (signal.aborted) return;
+      await sleep(300);
+
+      setCursor('dossier');
+      for (let i = 1; i <= DOSSIER.length; i++) {
+        if (signal.aborted) return;
+        setDossierRows(i);
+        await sleep(80);
+      }
+
+      await sleep(220);
+      setShowCta(true);
+      setCursor('done');
+    })();
+
+    return () => ac.abort();
+  }, []);
+
+  // Keep terminal body scrolled to bottom as content appears
+  useEffect(() => {
+    if (bodyRef.current) {
+      bodyRef.current.scrollTop = bodyRef.current.scrollHeight;
+    }
+  }, [cmd1, nameText, cmd2, roleText, cmd3, dossierRows, showCta]);
+
   return (
-    <div className="h-dvh flex flex-col overflow-hidden bg-bg0 text-white">
+    <div className="h-dvh flex flex-col overflow-hidden text-white" style={{ background: 'var(--ll-bg-0)', color: 'var(--ll-fg-0)' }}>
 
-      {/* ── Atmosphere orbs ── */}
-      <div className="fixed inset-0 pointer-events-none z-0">
-        <div className="absolute inset-0 glow-purple" />
-        <div className="absolute inset-0 glow-pink" />
-      </div>
-
-      {/* ── Decorative ghost word ── */}
-      <div className="fixed inset-0 pointer-events-none select-none overflow-hidden z-0">
-        <span
-          className="absolute right-[-2%] bottom-[2%] font-extrabold text-white/[0.018]
-                     leading-none tracking-tighter uppercase"
-          style={{ fontSize: 'clamp(5rem, 18vw, 16rem)' }}
-        >
-          HOME
-        </span>
+      {/* Atmosphere */}
+      <div className="fixed inset-0 pointer-events-none z-0" style={{ background: 'var(--ll-bg-0)' }}>
+        <CandlestickSparkline />
       </div>
 
       <StatusBar />
 
-      {/* ── Main content ── */}
-      <main className="relative z-10 flex-1 flex flex-col items-center justify-center min-h-0
-                       max-w-5xl mx-auto w-full px-6 sm:px-12 pb-40 overflow-y-auto">
+      <main className="relative z-10 flex-1 flex items-center justify-center min-h-0 px-4 pb-40">
 
-        <motion.div
-          variants={stagger}
-          initial="initial"
-          animate="animate"
-          className="flex flex-col items-center text-center w-full"
+        {/* Terminal window */}
+        <div
+          className="ll-glass-effect rounded-xl overflow-hidden w-full flex flex-col"
+          style={{ maxWidth: '820px', maxHeight: '540px' }}
         >
-          {/* Eyebrow */}
-          <motion.p variants={fadeUp} className="text-[10px] tracking-[0.45em] text-white/30 uppercase font-medium mb-10">
-            Portfolio
-          </motion.p>
 
-          {/* Name — first line white, second line gradient */}
-          <motion.h1
-            variants={fadeUp}
-            className="font-extrabold leading-[0.88] tracking-tight text-white"
-            style={{ fontSize: 'clamp(3.8rem, 10.5vw, 9rem)' }}
+          {/* Titlebar */}
+          <div
+            className="flex items-center gap-1.5 px-4 py-3 flex-shrink-0"
+            style={{ borderBottom: '1px solid var(--ll-line)' }}
           >
-            {firstName}
-          </motion.h1>
-          <motion.h1
-            variants={fadeUp}
-            className="font-extrabold leading-[0.88] tracking-tight text-gradient mb-8"
-            style={{ fontSize: 'clamp(3.8rem, 10.5vw, 9rem)' }}
-          >
-            {lastName}.
-          </motion.h1>
+            <span className="w-3 h-3 rounded-full bg-[#ff5f57]" />
+            <span className="w-3 h-3 rounded-full bg-[#febc2e]" />
+            <span className="w-3 h-3 rounded-full bg-[#28c840]" />
+            <span className="ml-auto flex items-center gap-2 font-mono text-xs" style={{ color: 'var(--ll-fg-3)' }}>
+              <span
+                className="status-dot w-1.5 h-1.5 rounded-full"
+                style={{ background: 'var(--ll-bull)', boxShadow: '0 0 8px var(--ll-bull)' }}
+              />
+              [ broker.console ]
+            </span>
+          </div>
 
-          {/* Tagline */}
-          <motion.p
-            variants={fadeUp}
-            className="text-sm sm:text-base text-white/38 font-medium tracking-[0.1em] uppercase mb-12"
+          {/* Body */}
+          <div
+            ref={bodyRef}
+            className="flex-1 overflow-y-auto p-6 min-h-0 space-y-3 font-mono text-sm leading-relaxed"
           >
-            {profileData.tagline}
-          </motion.p>
 
-          {/* Divider */}
-          <motion.div
-            initial={{ scaleX: 0, opacity: 0 }}
-            animate={{ scaleX: 1, opacity: 1 }}
-            transition={{ duration: 0.9, delay: 0.65, ease: [0.22, 1, 0.36, 1] }}
-            className="h-px w-full max-w-xs bg-gradient-to-r from-transparent via-purple-500/30 to-transparent mb-10"
-          />
+            {/* > whoami */}
+            {cmd1 && (
+              <p style={{ color: 'var(--ll-fg-2)' }}>
+                {cmd1}{cursor === 'cmd1' && <BlinkCursor />}
+              </p>
+            )}
 
-          {/* Social links */}
-          <motion.div
-            initial={{ opacity: 0, y: 14 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.6, delay: 0.8 }}
-            className="flex flex-wrap justify-center gap-2.5"
-          >
-          {socialsData.map((social) => {
-            const Icon = iconMap[social.icon] ?? FaEnvelope;
-            const isEmail = social.id === 'email';
-            return (
-              <motion.a
-                key={social.id}
-                href={social.url}
-                target={isEmail ? undefined : '_blank'}
-                rel="noopener noreferrer"
-                whileHover={{ y: -3, scale: 1.04 }}
-                whileTap={{ scale: 0.96 }}
-                className="group flex items-center gap-2 px-4 py-2.5 rounded-full glass-effect
-                           text-[11px] font-semibold tracking-[0.06em] text-white/45
-                           hover:text-white hover:border-purple-500/30
-                           hover:shadow-[0_0_18px_rgba(168,85,247,0.12)]
-                           transition-all duration-200"
+            {/* DARIAN WONG */}
+            {nameText && (
+              <p
+                className="font-ledgerDisplay text-3xl tracking-tight leading-none bg-clip-text text-transparent"
+                style={{ paddingBottom: '2px', backgroundImage: 'var(--ll-grad-name)' }}
               >
-                <Icon
-                  size={13}
-                  className="text-white/35 group-hover:text-purple-400 transition-colors"
-                />
-                {social.label}
-              </motion.a>
-            );
-          })}
-          </motion.div>
-        </motion.div>
+                {nameText}{cursor === 'name' && <BlinkCursor />}
+              </p>
+            )}
 
+            {/* > role */}
+            {cmd2 && (
+              <p style={{ color: 'var(--ll-fg-2)' }}>
+                {cmd2}{cursor === 'cmd2' && <BlinkCursor />}
+              </p>
+            )}
+
+            {/* data & fullstack engineer */}
+            {roleText && (
+              <p style={{ color: 'var(--ll-fg-1)' }}>
+                {roleText}{cursor === 'role' && <BlinkCursor />}
+              </p>
+            )}
+
+            {/* > cat dossier.txt */}
+            {cmd3 && (
+              <p style={{ color: 'var(--ll-fg-2)' }}>
+                {cmd3}{cursor === 'cmd3' && <BlinkCursor />}
+              </p>
+            )}
+
+            {/* Dossier rows */}
+            {dossierRows > 0 && (
+              <div className="space-y-1">
+                {DOSSIER.slice(0, dossierRows).map((row, i) => (
+                  <p key={row.label} className="quote-tick" style={{ color: 'var(--ll-fg-1)' }}>
+                    <span className="inline-block w-16" style={{ color: 'var(--ll-amber)' }}>{row.label}</span>
+                    <span style={{ color: 'var(--ll-fg-4)' }}> · </span>
+                    {row.value}
+                    {cursor === 'dossier' && i === dossierRows - 1 && <BlinkCursor />}
+                  </p>
+                ))}
+              </div>
+            )}
+
+            {/* CTA pills */}
+            {showCta && (
+              <div className="flex flex-wrap gap-2.5 pt-2">
+                {socialsData.map((social) => {
+                  const Icon = iconMap[social.icon] ?? FaEnvelope;
+                  const isEmail = social.id === 'email';
+                  return (
+                    <a
+                      key={social.id}
+                      href={social.url}
+                      target={isEmail ? undefined : '_blank'}
+                      rel="noopener noreferrer"
+                      className="quote-tick flex items-center gap-2 px-4 py-2 rounded-full ll-glass-effect
+                                 text-[11px] font-mono tracking-[0.1em] uppercase
+                                 hover:border-[var(--ll-line-acc)]
+                                 transition-all duration-200"
+                      style={{ color: 'var(--ll-fg-2)' }}
+                      onMouseEnter={(e) => (e.currentTarget.style.boxShadow = 'var(--ll-glow-bull)')}
+                      onMouseLeave={(e) => (e.currentTarget.style.boxShadow = 'none')}
+                    >
+                      <span style={{ color: 'var(--ll-bull)' }}>▲</span>
+                      <Icon size={12} style={{ color: 'var(--ll-fg-1)' }} />
+                      {social.label}
+                    </a>
+                  );
+                })}
+              </div>
+            )}
+
+          </div>
+        </div>
+
+        {/* Ticker tape */}
+        <div className="absolute bottom-0 inset-x-0">
+          <TickerTape />
+        </div>
       </main>
 
       <PageNavigator />
