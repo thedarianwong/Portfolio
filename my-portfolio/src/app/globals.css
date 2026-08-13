@@ -138,6 +138,13 @@ body::after {
   animation-play-state: paused;
 }
 
+/* Ticker tape edge fade — items fade out at the strip's edges instead
+   of hard-cutting mid-glyph. */
+.ticker-fade {
+  mask-image: linear-gradient(90deg, transparent 0%, black 6%, black 94%, transparent 100%);
+  -webkit-mask-image: linear-gradient(90deg, transparent 0%, black 6%, black 94%, transparent 100%);
+}
+
 /* Quote-tick: number settle-in used by CandlestickSparkline labels and ticker values */
 @keyframes quote-tick {
   0%   { opacity: 0; transform: translateY(3px); }

@@ -1,7 +1,14 @@
 'use client';
 
-import { useEffect, useState } from 'react';
-import { motion, useReducedMotion } from 'framer-motion';
+import { useEffect, useState, useRef } from 'react';
+import {
+  motion,
+  useReducedMotion,
+  useMotionValue,
+  useSpring,
+  useTransform,
+  useMotionValueEvent,
+} from 'framer-motion';
 import Delta from '@/components/icons/Delta';
 
 type DossierItem = { label: string; value: string };
@@ -45,6 +52,12 @@ const CANDLES = generateCandles(CANDLE_COUNT);
 const LAST_X = (CANDLE_COUNT - 1) * (CANDLE_WIDTH + GAP) + CANDLE_WIDTH / 2;
 const LAST_Y = Math.min(CANDLES[CANDLES.length - 1][0], CANDLES[CANDLES.length - 1][1]);
 
+// Stylized "price" reading for the crosshair readout — flavor text for
+// the metaphor, not a real financial claim.
+function priceAt(close: number): string {
+  return `$${(100 - close).toFixed(2)}`;
+}
+
 // Pin dossier facts along the timeline, evenly spaced — these only
 // need an x-position (a dot on the chart); their text lives in a
 // separate flex row below, so nothing can ever overlap the chart or
@@ -59,7 +72,23 @@ function annotationSpots(count: number, items: number): number[] {
 
 export default function HeroInstrument({ name, role, dossier }: HeroInstrumentProps) {
   const [status, setStatus] = useState<'pre' | 'open'>('pre');
+  const [hoverDossierIdx, setHoverDossierIdx] = useState<number | null>(null);
+  const [crosshairActive, setCrosshairActive] = useState(false);
+  const [crosshairIdx, setCrosshairIdx] = useState(CANDLE_COUNT - 1);
   const reduceMotion = useReducedMotion();
+  const chartRef = useRef<HTMLDivElement>(null);
+
+  // Spring-follows the pointer so the crosshair has real momentum
+  // instead of snapping instantly (decorative mouse interaction, per
+  // Emil Kowalski's spring-tracking pattern).
+  const rawX = useMotionValue(100);
+  const springX = useSpring(rawX, { stiffness: 300, damping: 32 });
+  const crosshairLeft = useTransform(springX, (v) => `${v}%`);
+
+  useMotionValueEvent(rawX, 'change', (latest) => {
+    const idx = Math.round((latest / 100) * (CANDLE_COUNT - 1));
+    setCrosshairIdx(Math.min(Math.max(idx, 0), CANDLE_COUNT - 1));
+  });
 
   useEffect(() => {
     const id = setTimeout(() => setStatus('open'), reduceMotion ? 0 : 550);
@@ -67,6 +96,15 @@ export default function HeroInstrument({ name, role, dossier }: HeroInstrumentPr
   }, [reduceMotion]);
 
   const spots = annotationSpots(CANDLE_COUNT, dossier.length);
+
+  function handlePointerMove(e: React.MouseEvent<HTMLDivElement>) {
+    if (!chartRef.current) return;
+    const rect = chartRef.current.getBoundingClientRect();
+    const pct = ((e.clientX - rect.left) / rect.width) * 100;
+    rawX.set(Math.min(Math.max(pct, 0), 100));
+  }
+
+  const crosshairCandle = CANDLES[crosshairIdx];
 
   return (
     <div className="relative w-full flex flex-col gap-4 md:gap-6">
@@ -118,8 +156,14 @@ export default function HeroInstrument({ name, role, dossier }: HeroInstrumentPr
         </motion.div>
       </div>
 
-      {/* Chart — pure graphic, no text laid over it. */}
-      <div className="relative w-full h-[30vh] min-h-[220px] md:h-[38vh] md:min-h-[300px]">
+      {/* Chart — pure graphic, no text laid over it except the hover readout. */}
+      <div
+        ref={chartRef}
+        className="relative w-full h-[30vh] min-h-[220px] md:h-[38vh] md:min-h-[300px]"
+        onMouseMove={handlePointerMove}
+        onMouseEnter={() => setCrosshairActive(true)}
+        onMouseLeave={() => setCrosshairActive(false)}
+      >
         <svg
           viewBox={`0 0 ${VIEW_W} ${VIEW_H}`}
           preserveAspectRatio="none"
@@ -170,43 +214,74 @@ export default function HeroInstrument({ name, role, dossier }: HeroInstrumentPr
             })}
 
           {/* Annotation ticks — a dot on the line only, no text; the text
-              lives in the strip below. */}
+              lives in the strip below. Highlights when its strip item is hovered. */}
           {status === 'open' &&
             spots.map((idx, i) => {
               const [o, c] = CANDLES[idx];
               const x = idx * (CANDLE_WIDTH + GAP) + CANDLE_WIDTH / 2;
               const y = Math.min(o, c);
+              const highlighted = hoverDossierIdx === i;
               return (
                 <motion.circle
                   key={idx}
                   cx={x}
                   cy={y}
-                  r={1.6}
                   fill="var(--ll-amber)"
                   initial={{ opacity: 0, scale: reduceMotion ? 1 : 0 }}
-                  animate={{ opacity: 1, scale: 1 }}
-                  transition={{ delay: reduceMotion ? 0 : 0.9 + i * 0.08, duration: 0.25, ease: EASE_OUT }}
+                  animate={{
+                    opacity: 1,
+                    scale: 1,
+                    r: highlighted ? 3 : 1.6,
+                  }}
+                  transition={{
+                    delay: reduceMotion ? 0 : 0.9 + i * 0.08,
+                    duration: highlighted ? 0.2 : 0.25,
+                    ease: EASE_OUT,
+                  }}
+                  style={highlighted ? { filter: 'drop-shadow(0 0 3px var(--ll-amber))' } : undefined}
                 />
               );
             })}
 
-          {/* Live marker at the endpoint — pulses, no text, no collision risk. */}
+          {/* Live marker at the endpoint — pulses continuously, not just on entrance. */}
           {status === 'open' && (
             <motion.circle
               cx={LAST_X}
               cy={LAST_Y}
               r={2}
               fill="var(--ll-bull)"
+              className="status-dot"
               initial={{ opacity: 0, scale: reduceMotion ? 1 : 0 }}
               animate={{ opacity: 1, scale: 1 }}
               transition={{ delay: reduceMotion ? 0 : 1.05, duration: 0.3, ease: EASE_OUT }}
             />
           )}
         </svg>
+
+        {/* Crosshair — spring-follows the pointer, desktop only (no touch mousemove). */}
+        {status === 'open' && !reduceMotion && (
+          <motion.div
+            className="absolute inset-y-0 pointer-events-none hidden md:block"
+            style={{
+              left: crosshairLeft,
+              opacity: crosshairActive ? 1 : 0,
+              borderLeft: '1px dashed var(--ll-line-acc)',
+              transition: 'opacity 150ms ease-out',
+            }}
+          >
+            <div
+              className="absolute top-2 -translate-x-1/2 whitespace-nowrap font-mono text-[10px] px-1.5 py-0.5 rounded"
+              style={{ background: 'var(--ll-bg-1)', color: 'var(--ll-data)', border: '1px solid var(--ll-line-dim)' }}
+            >
+              {priceAt(Math.min(crosshairCandle[0], crosshairCandle[1]))}
+            </div>
+          </motion.div>
+        )}
       </div>
 
       {/* Annotation strip — dossier facts as a normal flex row, so they
-          can never overlap the chart, the masthead, or each other. */}
+          can never overlap the chart, the masthead, or each other.
+          Hovering an item highlights its dot on the chart above. */}
       <div
         className="flex flex-wrap gap-x-6 gap-y-2 pt-4"
         style={{ borderTop: '1px solid var(--ll-line-dim)' }}
@@ -214,7 +289,7 @@ export default function HeroInstrument({ name, role, dossier }: HeroInstrumentPr
         {dossier.map((item, i) => (
           <motion.div
             key={item.label}
-            className="font-mono text-[10px] md:text-xs tracking-wide whitespace-nowrap"
+            className="font-mono text-[10px] md:text-xs tracking-wide whitespace-nowrap cursor-default"
             initial={false}
             animate={status === 'open' ? 'shown' : 'hidden'}
             variants={{
@@ -222,6 +297,8 @@ export default function HeroInstrument({ name, role, dossier }: HeroInstrumentPr
               shown: { opacity: 1, y: 0 },
             }}
             transition={{ delay: reduceMotion ? 0 : 0.95 + i * 0.06, duration: 0.3, ease: EASE_OUT }}
+            onMouseEnter={() => setHoverDossierIdx(i)}
+            onMouseLeave={() => setHoverDossierIdx((cur) => (cur === i ? null : cur))}
           >
             <span style={{ color: 'var(--ll-amber)' }}>{item.label}</span>
             <span style={{ color: 'var(--ll-fg-2)' }}> · {item.value}</span>

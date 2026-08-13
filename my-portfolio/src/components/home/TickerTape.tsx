@@ -45,7 +45,7 @@ export default function TickerTape() {
 
   return (
     <div
-      className="relative w-full overflow-hidden select-none"
+      className="ticker-fade relative w-full overflow-hidden select-none"
       style={{ borderTop: '1px solid var(--ll-line-dim)', borderBottom: '1px solid var(--ll-line-dim)' }}
     >
       <div className="ticker-track flex w-max">
