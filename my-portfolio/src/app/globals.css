@@ -214,3 +214,11 @@ body::after {
   .bracket:hover::before,
   .bracket:hover::after { opacity: 1; }
 }
+
+/* Reticle cursor — hides the OS cursor only once ReticleCursor confirms
+   fine-pointer + no-reduced-motion, so there's no SSR/hydration flash
+   of a hidden cursor on touch devices. */
+html.reticle-active,
+html.reticle-active * {
+  cursor: none !important;
+}
