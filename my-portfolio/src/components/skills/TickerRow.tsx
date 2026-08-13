@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import Delta from '@/components/icons/Delta';
-import MiniSparkline from './MiniSparkline';
+import MiniSparkline from '@/components/ui/MiniSparkline';
 import { proficiencyFill, type MarketItem } from '@/lib/marketData';
 import { skillIcons } from '@/lib/skillIcons';
 

@@ -99,7 +99,7 @@ body::after {
 }
 
 /* Scrollbar */
-::-webkit-scrollbar { width: 4px; }
+::-webkit-scrollbar { width: 4px; height: 4px; }
 ::-webkit-scrollbar-track { background: transparent; }
 ::-webkit-scrollbar-thumb { background: oklch(0.45 0.18 320 / 0.3); border-radius: 2px; }
 ::-webkit-scrollbar-thumb:hover { background: oklch(0.55 0.20 320 / 0.5); }
