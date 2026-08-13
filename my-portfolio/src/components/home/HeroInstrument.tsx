@@ -28,6 +28,8 @@ const CANDLE_WIDTH = 6;
 const GAP = 2.5;
 const VIEW_W = CANDLE_COUNT * (CANDLE_WIDTH + GAP);
 const VIEW_H = 100;
+const VOL_H = 40;
+const GRID_LEVELS = [10, 30, 50, 70, 90];
 
 // Deterministic upward-trending price path with organic noise — a pure
 // function of index, no randomness, so it's stable across renders/SSR.
@@ -48,14 +50,29 @@ function generateCandles(count: number): [number, number, number, number][] {
   return candles;
 }
 
+// Deterministic volume bars, loosely correlated to each candle's body size.
+function generateVolumes(candles: [number, number, number, number][]): number[] {
+  return candles.map(([open, close], i) => {
+    const base = Math.abs(close - open) * 2.2;
+    const noise = Math.abs(Math.sin(i * 1.9)) * 12 + Math.abs(Math.cos(i * 0.6)) * 6;
+    return Math.min(VOL_H - 2, Math.max(4, base + noise));
+  });
+}
+
 const CANDLES = generateCandles(CANDLE_COUNT);
+const VOLUMES = generateVolumes(CANDLES);
 const LAST_X = (CANDLE_COUNT - 1) * (CANDLE_WIDTH + GAP) + CANDLE_WIDTH / 2;
 const LAST_Y = Math.min(CANDLES[CANDLES.length - 1][0], CANDLES[CANDLES.length - 1][1]);
 
+const Y_AXIS_LABELS = GRID_LEVELS.map((v) => `$${(100 - v).toFixed(0)}`);
+
+const X_AXIS_INDEXES = [0, Math.round(CANDLE_COUNT * 0.25), Math.round(CANDLE_COUNT * 0.5), Math.round(CANDLE_COUNT * 0.75), CANDLE_COUNT - 1];
+const X_AXIS_LABELS = X_AXIS_INDEXES.map((i) => (i === CANDLE_COUNT - 1 ? 'NOW' : `T-${CANDLE_COUNT - 1 - i}`));
+
 // Stylized "price" reading for the crosshair readout — flavor text for
 // the metaphor, not a real financial claim.
-function priceAt(close: number): string {
-  return `$${(100 - close).toFixed(2)}`;
+function priceAt(y: number): string {
+  return `$${(100 - y).toFixed(2)}`;
 }
 
 // Pin dossier facts along the timeline, evenly spaced — these only
@@ -104,7 +121,7 @@ export default function HeroInstrument({ name, role, dossier }: HeroInstrumentPr
     rawX.set(Math.min(Math.max(pct, 0), 100));
   }
 
-  const crosshairCandle = CANDLES[crosshairIdx];
+  const [cOpen, cClose, cHigh, cLow] = CANDLES[crosshairIdx];
 
   return (
     <div className="relative w-full flex flex-col gap-4 md:gap-6">
@@ -156,127 +173,201 @@ export default function HeroInstrument({ name, role, dossier }: HeroInstrumentPr
         </motion.div>
       </div>
 
-      {/* Chart — pure graphic, no text laid over it except the hover readout. */}
-      <div
-        ref={chartRef}
-        className="relative w-full h-[30vh] min-h-[220px] md:h-[38vh] md:min-h-[300px]"
-        onMouseMove={handlePointerMove}
-        onMouseEnter={() => setCrosshairActive(true)}
-        onMouseLeave={() => setCrosshairActive(false)}
-      >
-        <svg
-          viewBox={`0 0 ${VIEW_W} ${VIEW_H}`}
-          preserveAspectRatio="none"
-          className="absolute inset-0 w-full h-full"
-          aria-hidden="true"
+      {/* Price chart + Y-axis */}
+      <div className="flex gap-2 md:gap-3">
+        <div
+          ref={chartRef}
+          className="relative flex-1 min-w-0 h-[26vh] min-h-[200px] md:h-[32vh] md:min-h-[260px]"
+          onMouseMove={handlePointerMove}
+          onMouseEnter={() => setCrosshairActive(true)}
+          onMouseLeave={() => setCrosshairActive(false)}
         >
-          {status === 'pre' && (
-            <motion.line
-              x1={0}
-              y1={82}
-              x2={VIEW_W}
-              y2={82}
-              stroke="var(--ll-fg-4)"
-              strokeWidth={0.5}
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              transition={{ duration: 0.3 }}
-            />
-          )}
-
-          {status === 'open' &&
-            CANDLES.map(([open, close, high, low], i) => {
-              const x = i * (CANDLE_WIDTH + GAP);
-              const bullish = close < open;
-              const bodyTop = Math.min(open, close);
-              const bodyHeight = Math.max(Math.abs(close - open), 1.5);
-              const color = bullish ? 'var(--ll-bull)' : 'var(--ll-bear)';
-
-              return (
-                <motion.g
-                  key={i}
-                  initial={{ opacity: 0, scaleY: reduceMotion ? 1 : 0.3 }}
-                  animate={{ opacity: 1, scaleY: 1 }}
-                  transition={{ delay: reduceMotion ? 0 : i * 0.035, duration: 0.35, ease: EASE_OUT }}
-                  style={{ transformOrigin: `${x + CANDLE_WIDTH / 2}px ${VIEW_H / 2}px` }}
-                >
-                  <line
-                    x1={x + CANDLE_WIDTH / 2}
-                    y1={high}
-                    x2={x + CANDLE_WIDTH / 2}
-                    y2={low}
-                    stroke={color}
-                    strokeWidth={1}
-                  />
-                  <rect x={x} y={bodyTop} width={CANDLE_WIDTH} height={bodyHeight} fill={color} />
-                </motion.g>
-              );
-            })}
-
-          {/* Annotation ticks — a dot on the line only, no text; the text
-              lives in the strip below. Highlights when its strip item is hovered. */}
-          {status === 'open' &&
-            spots.map((idx, i) => {
-              const [o, c] = CANDLES[idx];
-              const x = idx * (CANDLE_WIDTH + GAP) + CANDLE_WIDTH / 2;
-              const y = Math.min(o, c);
-              const highlighted = hoverDossierIdx === i;
-              return (
-                <motion.circle
-                  key={idx}
-                  cx={x}
-                  cy={y}
-                  fill="var(--ll-amber)"
-                  initial={{ opacity: 0, scale: reduceMotion ? 1 : 0 }}
-                  animate={{
-                    opacity: 1,
-                    scale: 1,
-                    r: highlighted ? 3 : 1.6,
-                  }}
-                  transition={{
-                    delay: reduceMotion ? 0 : 0.9 + i * 0.08,
-                    duration: highlighted ? 0.2 : 0.25,
-                    ease: EASE_OUT,
-                  }}
-                  style={highlighted ? { filter: 'drop-shadow(0 0 3px var(--ll-amber))' } : undefined}
-                />
-              );
-            })}
-
-          {/* Live marker at the endpoint — pulses continuously, not just on entrance. */}
-          {status === 'open' && (
-            <motion.circle
-              cx={LAST_X}
-              cy={LAST_Y}
-              r={2}
-              fill="var(--ll-bull)"
-              className="status-dot"
-              initial={{ opacity: 0, scale: reduceMotion ? 1 : 0 }}
-              animate={{ opacity: 1, scale: 1 }}
-              transition={{ delay: reduceMotion ? 0 : 1.05, duration: 0.3, ease: EASE_OUT }}
-            />
-          )}
-        </svg>
-
-        {/* Crosshair — spring-follows the pointer, desktop only (no touch mousemove). */}
-        {status === 'open' && !reduceMotion && (
-          <motion.div
-            className="absolute inset-y-0 pointer-events-none hidden md:block"
-            style={{
-              left: crosshairLeft,
-              opacity: crosshairActive ? 1 : 0,
-              borderLeft: '1px dashed var(--ll-line-acc)',
-              transition: 'opacity 150ms ease-out',
-            }}
+          <svg
+            viewBox={`0 0 ${VIEW_W} ${VIEW_H}`}
+            preserveAspectRatio="none"
+            className="absolute inset-0 w-full h-full"
+            aria-hidden="true"
           >
-            <div
-              className="absolute top-2 -translate-x-1/2 whitespace-nowrap font-mono text-[10px] px-1.5 py-0.5 rounded"
-              style={{ background: 'var(--ll-bg-1)', color: 'var(--ll-data)', border: '1px solid var(--ll-line-dim)' }}
+            {/* Gridlines — chart furniture, present pre-market too */}
+            {GRID_LEVELS.map((level) => (
+              <line
+                key={level}
+                x1={0}
+                y1={level}
+                x2={VIEW_W}
+                y2={level}
+                stroke="var(--ll-line-dim)"
+                strokeWidth={0.3}
+              />
+            ))}
+
+            {status === 'pre' && (
+              <motion.line
+                x1={0}
+                y1={82}
+                x2={VIEW_W}
+                y2={82}
+                stroke="var(--ll-fg-4)"
+                strokeWidth={0.5}
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                transition={{ duration: 0.3 }}
+              />
+            )}
+
+            {status === 'open' &&
+              CANDLES.map(([open, close, high, low], i) => {
+                const x = i * (CANDLE_WIDTH + GAP);
+                const bullish = close < open;
+                const bodyTop = Math.min(open, close);
+                const bodyHeight = Math.max(Math.abs(close - open), 1.5);
+                const color = bullish ? 'var(--ll-bull)' : 'var(--ll-bear)';
+
+                return (
+                  <motion.g
+                    key={i}
+                    initial={{ opacity: 0, scaleY: reduceMotion ? 1 : 0.3 }}
+                    animate={{ opacity: 1, scaleY: 1 }}
+                    transition={{ delay: reduceMotion ? 0 : i * 0.035, duration: 0.35, ease: EASE_OUT }}
+                    style={{ transformOrigin: `${x + CANDLE_WIDTH / 2}px ${VIEW_H / 2}px` }}
+                  >
+                    <line
+                      x1={x + CANDLE_WIDTH / 2}
+                      y1={high}
+                      x2={x + CANDLE_WIDTH / 2}
+                      y2={low}
+                      stroke={color}
+                      strokeWidth={1}
+                    />
+                    <rect x={x} y={bodyTop} width={CANDLE_WIDTH} height={bodyHeight} fill={color} />
+                  </motion.g>
+                );
+              })}
+
+            {/* Annotation ticks — a dot on the line only, no text; the text
+                lives in the strip below. Highlights when its strip item is hovered. */}
+            {status === 'open' &&
+              spots.map((idx, i) => {
+                const [o, c] = CANDLES[idx];
+                const x = idx * (CANDLE_WIDTH + GAP) + CANDLE_WIDTH / 2;
+                const y = Math.min(o, c);
+                const highlighted = hoverDossierIdx === i;
+                return (
+                  <motion.circle
+                    key={idx}
+                    cx={x}
+                    cy={y}
+                    fill="var(--ll-amber)"
+                    initial={{ opacity: 0, scale: reduceMotion ? 1 : 0 }}
+                    animate={{
+                      opacity: 1,
+                      scale: 1,
+                      r: highlighted ? 3 : 1.6,
+                    }}
+                    transition={{
+                      delay: reduceMotion ? 0 : 0.9 + i * 0.08,
+                      duration: highlighted ? 0.2 : 0.25,
+                      ease: EASE_OUT,
+                    }}
+                    style={highlighted ? { filter: 'drop-shadow(0 0 3px var(--ll-amber))' } : undefined}
+                  />
+                );
+              })}
+
+            {/* Live marker at the endpoint — pulses continuously, not just on entrance. */}
+            {status === 'open' && (
+              <motion.circle
+                cx={LAST_X}
+                cy={LAST_Y}
+                r={2}
+                fill="var(--ll-bull)"
+                className="status-dot"
+                initial={{ opacity: 0, scale: reduceMotion ? 1 : 0 }}
+                animate={{ opacity: 1, scale: 1 }}
+                transition={{ delay: reduceMotion ? 0 : 1.05, duration: 0.3, ease: EASE_OUT }}
+              />
+            )}
+          </svg>
+
+          {/* Crosshair — spring-follows the pointer, desktop only (no touch mousemove). */}
+          {status === 'open' && !reduceMotion && (
+            <motion.div
+              className="absolute inset-y-0 pointer-events-none hidden md:block"
+              style={{
+                left: crosshairLeft,
+                opacity: crosshairActive ? 1 : 0,
+                borderLeft: '1px dashed var(--ll-line-acc)',
+                transition: 'opacity 150ms ease-out',
+              }}
             >
-              {priceAt(Math.min(crosshairCandle[0], crosshairCandle[1]))}
-            </div>
-          </motion.div>
-        )}
+              <div
+                className="absolute top-2 -translate-x-1/2 whitespace-nowrap font-mono text-[9px] leading-[1.6] px-2 py-1 rounded"
+                style={{ background: 'var(--ll-bg-1)', border: '1px solid var(--ll-line-dim)' }}
+              >
+                <div style={{ color: 'var(--ll-fg-2)' }}>O <span style={{ color: 'var(--ll-fg-1)' }}>{priceAt(cOpen)}</span></div>
+                <div style={{ color: 'var(--ll-fg-2)' }}>H <span style={{ color: 'var(--ll-bull)' }}>{priceAt(cHigh)}</span></div>
+                <div style={{ color: 'var(--ll-fg-2)' }}>L <span style={{ color: 'var(--ll-bear)' }}>{priceAt(cLow)}</span></div>
+                <div style={{ color: 'var(--ll-fg-2)' }}>C <span style={{ color: 'var(--ll-fg-1)' }}>{priceAt(cClose)}</span></div>
+              </div>
+            </motion.div>
+          )}
+        </div>
+
+        {/* Y-axis price labels */}
+        <div
+          className="hidden md:flex flex-col justify-between py-0.5 w-14 shrink-0 font-mono text-[9px] text-right"
+          style={{ color: 'var(--ll-fg-3)' }}
+        >
+          {Y_AXIS_LABELS.map((label) => (
+            <span key={label}>{label}</span>
+          ))}
+        </div>
+      </div>
+
+      {/* Volume sub-chart, width-matched to the price chart above */}
+      <div className="flex gap-2 md:gap-3">
+        <div className="relative flex-1 min-w-0 h-[7vh] min-h-[42px]">
+          <svg
+            viewBox={`0 0 ${VIEW_W} ${VOL_H}`}
+            preserveAspectRatio="none"
+            className="absolute inset-0 w-full h-full"
+            aria-hidden="true"
+          >
+            {status === 'open' &&
+              CANDLES.map(([open, close], i) => {
+                const x = i * (CANDLE_WIDTH + GAP);
+                const bullish = close < open;
+                const barHeight = VOLUMES[i];
+                return (
+                  <motion.rect
+                    key={i}
+                    x={x}
+                    y={VOL_H - barHeight}
+                    width={CANDLE_WIDTH}
+                    height={barHeight}
+                    fill={bullish ? 'var(--ll-bull)' : 'var(--ll-bear)'}
+                    initial={{ opacity: 0 }}
+                    animate={{ opacity: 0.45 }}
+                    transition={{ delay: reduceMotion ? 0 : 0.4 + i * 0.02, duration: 0.3, ease: EASE_OUT }}
+                  />
+                );
+              })}
+          </svg>
+        </div>
+        <div className="hidden md:block w-14 shrink-0" />
+      </div>
+
+      {/* X-axis time labels, width-matched to the price chart above */}
+      <div className="flex gap-2 md:gap-3 -mt-2">
+        <div
+          className="hidden sm:flex flex-1 min-w-0 justify-between font-mono text-[9px] px-0.5"
+          style={{ color: 'var(--ll-fg-4)' }}
+        >
+          {X_AXIS_LABELS.map((label) => (
+            <span key={label}>{label}</span>
+          ))}
+        </div>
+        <div className="hidden md:block w-14 shrink-0" />
       </div>
 
       {/* Annotation strip — dossier facts as a normal flex row, so they
