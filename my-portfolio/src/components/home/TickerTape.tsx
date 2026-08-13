@@ -1,6 +1,7 @@
 'use client';
 
 import skillsData from '@/data/skills.json';
+import Delta from '@/components/icons/Delta';
 
 type SkillItem = {
   name: string;
@@ -55,9 +56,11 @@ export default function TickerTape() {
           >
             <span style={{ color: 'var(--ll-fg-1)' }}>{entry.symbol}</span>
             <span
+              className="flex items-center gap-1"
               style={{ color: entry.positive ? 'var(--ll-bull)' : 'var(--ll-bear)' }}
             >
-              {entry.positive ? '▲' : '▼'} {entry.change}
+              <Delta direction={entry.positive ? 'up' : 'down'} size={8} />
+              {entry.change}
             </span>
           </span>
         ))}
