@@ -6,7 +6,7 @@ import AudioToggle from '@/components/animations/AudioToggle';
 import PageNavigator from '@/components/navigations/PageNavigator';
 import StatusBar from '@/components/navigations/StatusBar';
 import HeroInstrument from '@/components/home/HeroInstrument';
-import TickerTape from '@/components/home/TickerTape';
+import TickerTape from '@/components/layout/TickerTape';
 import WatchlistPanel from '@/components/home/WatchlistPanel';
 import Delta from '@/components/icons/Delta';
 import socialsData from '@/data/socials.json';
