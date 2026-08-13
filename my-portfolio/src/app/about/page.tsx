@@ -37,6 +37,12 @@ export default function AboutPage() {
       className="h-dvh flex flex-col overflow-hidden text-white"
       style={{ background: 'var(--ll-bg-0)', color: 'var(--ll-fg-0)' }}
     >
+      {/* Atmosphere — About has no chart to carry color, so a soft field does it instead */}
+      <div className="fixed inset-0 pointer-events-none z-0">
+        <div className="absolute inset-0 ll-atmosphere-bull" />
+        <div className="absolute inset-0 ll-atmosphere-amber" />
+      </div>
+
       <StatusBar />
       <TickerTape />
 
@@ -48,13 +54,13 @@ export default function AboutPage() {
               aria-hidden="true"
               className="absolute select-none pointer-events-none font-ledgerDisplay font-semibold whitespace-nowrap"
               style={{
-                color: 'var(--ll-fg-0)',
-                opacity: 0.06,
+                color: 'var(--ll-bull)',
+                opacity: 0.12,
                 fontSize: 'clamp(5rem, 20vw, 15rem)',
                 top: '-1.2rem',
               }}
               initial={{ opacity: 0, scale: reduceMotion ? 1 : 0.9 }}
-              animate={{ opacity: 0.06, scale: 1 }}
+              animate={{ opacity: 0.12, scale: 1 }}
               transition={{ duration: 0.9, ease: EASE_OUT }}
             >
               $DW
@@ -72,7 +78,10 @@ export default function AboutPage() {
 
             <motion.div
               className="relative mt-6 w-full max-w-md h-px"
-              style={{ background: 'var(--ll-line-dim)', transformOrigin: 'center' }}
+              style={{
+                background: 'linear-gradient(90deg, transparent 0%, var(--ll-bull) 50%, transparent 100%)',
+                transformOrigin: 'center',
+              }}
               initial={{ scaleX: 0 }}
               animate={{ scaleX: 1 }}
               transition={{ duration: 0.7, delay: reduceMotion ? 0 : 0.55, ease: EASE_OUT }}
@@ -88,12 +97,19 @@ export default function AboutPage() {
                 <span key={item.label} className="flex items-center gap-4 md:gap-6">
                   <span>
                     <span style={{ color: 'var(--ll-fg-4)' }}>{item.label}: </span>
-                    <span style={{ color: item.label === 'Rating' ? 'var(--ll-bull)' : 'var(--ll-fg-2)' }}>
-                      {item.value}
-                    </span>
+                    {item.label === 'Rating' ? (
+                      <span
+                        className="inline-block px-2 py-0.5 rounded-sm font-semibold"
+                        style={{ background: 'var(--ll-bull)', color: 'var(--ll-bg-0)' }}
+                      >
+                        {item.value}
+                      </span>
+                    ) : (
+                      <span style={{ color: 'var(--ll-fg-2)' }}>{item.value}</span>
+                    )}
                   </span>
                   {i < COVERAGE_LINE.length - 1 && (
-                    <span style={{ color: 'var(--ll-line-dim)' }}>|</span>
+                    <span style={{ color: 'var(--ll-amber)' }}>|</span>
                   )}
                 </span>
               ))}
@@ -120,10 +136,12 @@ export default function AboutPage() {
 
             <motion.blockquote
               variants={fadeUp}
-              className="font-ledgerDisplay italic text-center leading-snug"
-              style={{ color: 'var(--ll-fg-0)', fontSize: 'clamp(1.5rem, 3.2vw, 2.25rem)', maxWidth: '20ch' }}
+              className="relative font-ledgerDisplay italic text-center leading-snug"
+              style={{ color: 'var(--ll-amber)', fontSize: 'clamp(1.5rem, 3.2vw, 2.25rem)', maxWidth: '22ch' }}
             >
+              <span aria-hidden="true" style={{ color: 'var(--ll-bull)', opacity: 0.5 }}>&ldquo;</span>
               Fast, intentional, and a little obsessive about the details.
+              <span aria-hidden="true" style={{ color: 'var(--ll-bull)', opacity: 0.5 }}>&rdquo;</span>
             </motion.blockquote>
 
             <motion.p

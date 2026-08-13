@@ -180,6 +180,15 @@ body::after {
     border: 1px solid var(--ll-line-dim);
   }
 
+  /* Live Ledger atmosphere — soft color fields for pages without a chart
+     to carry color (e.g. About). Same recipe as the legacy .glow-* pair. */
+  .ll-atmosphere-bull {
+    background: radial-gradient(ellipse at 18% 8%, oklch(0.40 0.15 150 / 0.18) 0%, transparent 60%);
+  }
+  .ll-atmosphere-amber {
+    background: radial-gradient(ellipse at 85% 92%, oklch(0.50 0.13 85 / 0.15) 0%, transparent 60%);
+  }
+
   /* Atmosphere glow orbs — updated to magenta/violet */
   .glow-purple {
     background: radial-gradient(ellipse at 30% 20%, oklch(0.25 0.10 320 / 0.30) 0%, transparent 60%);
