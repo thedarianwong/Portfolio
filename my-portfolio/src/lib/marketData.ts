@@ -41,14 +41,24 @@ export function proficiencyFill(proficiency: SkillItem['proficiency']): number {
   return 30;
 }
 
-export function getMarketItems(limit = 12): MarketItem[] {
+function allSkillItems(): SkillItem[] {
   const categories = skillsData as SkillCategory[];
-  const flat = categories.flatMap((c) => c.items);
-  return flat.slice(0, limit).map((item) => ({
+  return categories.flatMap((c) => c.items);
+}
+
+export function getAllMarketItems(): MarketItem[] {
+  return allSkillItems().map((item) => ({
     symbol: toSymbol(item.name),
     name: item.name,
     proficiency: item.proficiency,
     years: item.years,
     ...toChange(item),
   }));
+}
+
+// `offset` lets independent surfaces (ticker tape, watchlist) draw from
+// non-overlapping slices of the same skill list instead of repeating
+// the same symbols in both places.
+export function getMarketItems(limit = 12, offset = 0): MarketItem[] {
+  return getAllMarketItems().slice(offset, offset + limit);
 }

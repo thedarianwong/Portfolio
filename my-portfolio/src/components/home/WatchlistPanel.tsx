@@ -7,7 +7,9 @@ import Delta from '@/components/icons/Delta';
 const EASE_OUT: [number, number, number, number] = [0.23, 1, 0.32, 1];
 
 export default function WatchlistPanel() {
-  const items = getMarketItems(8);
+  // Offset past the 12 symbols TickerTape already shows, so the two
+  // surfaces never repeat the same skill.
+  const items = getMarketItems(8, 12);
   const reduceMotion = useReducedMotion();
 
   return (

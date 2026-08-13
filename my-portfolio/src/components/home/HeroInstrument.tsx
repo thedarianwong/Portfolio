@@ -10,6 +10,7 @@ import {
   useMotionValueEvent,
 } from 'framer-motion';
 import Delta from '@/components/icons/Delta';
+import { getAllMarketItems, proficiencyFill } from '@/lib/marketData';
 
 type DossierItem = { label: string; value: string };
 
@@ -31,17 +32,37 @@ const VIEW_H = 100;
 const VOL_H = 40;
 const GRID_LEVELS = [10, 30, 50, 70, 90];
 
-// Deterministic upward-trending price path with organic noise — a pure
-// function of index, no randomness, so it's stable across renders/SSR.
-function generateCandles(count: number): [number, number, number, number][] {
-  const candles: [number, number, number, number][] = [];
-  let price = 82;
+// The chart's price is literally set by the watchlist gauges: skills
+// sorted oldest-first (years desc, a proxy for "learned earliest") are
+// bucketed into `count` groups, and each group's average proficiency
+// fill becomes that candle's target price. Deterministic — a pure
+// function of the skill data, no randomness.
+function skillDrivenTargets(count: number): number[] {
+  const items = [...getAllMarketItems()].sort((a, b) => b.years - a.years);
+  const targets: number[] = [];
   for (let i = 0; i < count; i++) {
-    const trend = (i / count) * 62;
-    const wiggle = Math.sin(i * 1.7) * 4 + Math.cos(i * 0.9) * 2.5;
+    const start = Math.floor((i / count) * items.length);
+    const end = Math.max(start + 1, Math.floor(((i + 1) / count) * items.length));
+    const slice = items.slice(start, end);
+    const avgFill = slice.reduce((sum, it) => sum + proficiencyFill(it.proficiency), 0) / slice.length;
+    targets.push(avgFill);
+  }
+  return targets;
+}
+
+// Candles chain open = previous close (as real OHLC data does) and
+// close toward each bucket's proficiency-driven target, with a small
+// index-based wiggle for texture — the trend is real data, the noise
+// is just candle-to-candle visual variation.
+function generateCandles(count: number, targets: number[]): [number, number, number, number][] {
+  const candles: [number, number, number, number][] = [];
+  let price = 95 - (targets[0] / 100) * 85;
+  for (let i = 0; i < count; i++) {
+    const targetY = 95 - (targets[i] / 100) * 85; // higher proficiency -> smaller y -> higher price
+    const wiggle = Math.sin(i * 1.7) * 2.5 + Math.cos(i * 0.9) * 1.8;
     const open = price;
-    const close = Math.max(8, 82 - trend + wiggle);
-    const spread = 2 + Math.abs(Math.sin(i * 2.3)) * 3;
+    const close = Math.min(94, Math.max(6, targetY + wiggle));
+    const spread = 1.5 + Math.abs(Math.sin(i * 2.3)) * 2.5;
     const high = Math.max(2, Math.min(open, close) - spread);
     const low = Math.min(VIEW_H - 2, Math.max(open, close) + spread);
     candles.push([open, close, high, low]);
@@ -59,7 +80,8 @@ function generateVolumes(candles: [number, number, number, number][]): number[] 
   });
 }
 
-const CANDLES = generateCandles(CANDLE_COUNT);
+const SKILL_TARGETS = skillDrivenTargets(CANDLE_COUNT);
+const CANDLES = generateCandles(CANDLE_COUNT, SKILL_TARGETS);
 const VOLUMES = generateVolumes(CANDLES);
 const LAST_X = (CANDLE_COUNT - 1) * (CANDLE_WIDTH + GAP) + CANDLE_WIDTH / 2;
 const LAST_Y = Math.min(CANDLES[CANDLES.length - 1][0], CANDLES[CANDLES.length - 1][1]);
