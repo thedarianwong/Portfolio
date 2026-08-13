@@ -1,5 +1,5 @@
 import type { Metadata } from 'next'
-import { Bowlby_One_SC, Inter_Tight, JetBrains_Mono } from 'next/font/google'
+import { Bowlby_One_SC, Inter_Tight, JetBrains_Mono, Fraunces } from 'next/font/google'
 import './globals.css'
 
 const bowlby = Bowlby_One_SC({
@@ -20,6 +20,13 @@ const jetbrainsMono = JetBrains_Mono({
   variable: '--font-mono',
 });
 
+const fraunces = Fraunces({
+  subsets: ['latin'],
+  weight: ['500', '600', '700'],
+  style: ['normal', 'italic'],
+  variable: '--font-ledger-display',
+});
+
 export const metadata: Metadata = {
   title: "Darian Wong",
   description: "Data Engineer & Fullstack Developer",
@@ -32,7 +39,7 @@ export default function RootLayout({
 }) {
   return (
     <html lang="en">
-      <body className={`${bowlby.variable} ${interTight.variable} ${jetbrainsMono.variable} ${interTight.className}`}>
+      <body className={`${bowlby.variable} ${interTight.variable} ${jetbrainsMono.variable} ${fraunces.variable} ${interTight.className}`}>
         {children}
       </body>
     </html>
