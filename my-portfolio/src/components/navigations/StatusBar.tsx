@@ -11,7 +11,7 @@ const PAGES = [
   { path: '/projects',   label: 'PROJECTS' },
 ];
 
-const SEP = { borderLeft: '1px solid var(--line-dim)' } as const;
+const SEP = { borderLeft: '1px solid var(--ll-line-dim)' } as const;
 
 export default function StatusBar() {
   const pathname = usePathname();
@@ -40,21 +40,21 @@ export default function StatusBar() {
     <div
       className="h-14 flex items-center justify-between overflow-hidden whitespace-nowrap flex-shrink-0
                  font-mono text-[10.5px] tracking-[0.12em] uppercase select-none"
-      style={{ color: 'var(--fg-3)', borderBottom: '1px solid var(--line-dim)' }}
+      style={{ color: 'var(--ll-fg-3)', borderBottom: '1px solid var(--ll-line-dim)' }}
     >
       {/* Left */}
       <div className="flex items-center min-w-0">
         <span
           className="flex items-center gap-2 px-3.5"
-          style={{ borderRight: '1px solid var(--line-dim)' }}
+          style={{ borderRight: '1px solid var(--ll-line-dim)' }}
         >
           <span
             className="status-dot w-1.5 h-1.5 rounded-full flex-shrink-0"
-            style={{ background: 'var(--acc-mag)', boxShadow: '0 0 8px var(--acc-mag)' }}
+            style={{ background: 'var(--ll-bull)', boxShadow: '0 0 8px var(--ll-bull)' }}
           />
           LIVE
         </span>
-        <span className="px-3.5" style={{ borderRight: '1px solid var(--line-dim)' }}>
+        <span className="px-3.5" style={{ borderRight: '1px solid var(--ll-line-dim)' }}>
           BRK://DARIAN.WONG
         </span>
         <span className="px-3.5">VANCOUVER · BC</span>
