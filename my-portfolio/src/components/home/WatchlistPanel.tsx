@@ -1,6 +1,9 @@
 'use client';
 
+import { useRef } from 'react';
 import { motion, useReducedMotion } from 'framer-motion';
+import { useGSAP } from '@gsap/react';
+import gsap from 'gsap';
 import { getMarketItems, proficiencyFill } from '@/lib/marketData';
 import Delta from '@/components/icons/Delta';
 
@@ -11,9 +14,43 @@ export default function WatchlistPanel() {
   // surfaces never repeat the same skill.
   const items = getMarketItems(8, 12);
   const reduceMotion = useReducedMotion();
+  const containerRef = useRef<HTMLDivElement>(null);
+
+  useGSAP(
+    () => {
+      if (reduceMotion || !containerRef.current) return;
+      items.forEach((item) => {
+        const bar = containerRef.current!.querySelector<HTMLDivElement>(`[data-bar="${item.symbol}"]`);
+        const changeEl = containerRef.current!.querySelector<HTMLSpanElement>(`[data-change="${item.symbol}"]`);
+
+        if (bar) {
+          gsap.fromTo(
+            bar,
+            { width: '0%' },
+            { width: `${proficiencyFill(item.proficiency)}%`, duration: 0.8, delay: 0.3, ease: 'power2.out' }
+          );
+        }
+
+        if (changeEl) {
+          const magnitude = Math.abs(parseFloat(item.change));
+          const proxy = { value: 0 };
+          gsap.to(proxy, {
+            value: magnitude,
+            duration: 0.8,
+            delay: 0.3,
+            ease: 'power2.out',
+            onUpdate: () => {
+              changeEl.textContent = `${item.positive ? '+' : '-'}${proxy.value.toFixed(1)}%`;
+            },
+          });
+        }
+      });
+    },
+    { scope: containerRef, dependencies: [reduceMotion] }
+  );
 
   return (
-    <div className="flex flex-col h-full" style={{ border: '1px solid var(--ll-line-dim)' }}>
+    <div ref={containerRef} className="flex flex-col h-full" style={{ border: '1px solid var(--ll-line-dim)' }}>
       <div
         className="flex items-center justify-between px-3 py-2 shrink-0"
         style={{ borderBottom: '1px solid var(--ll-line-dim)' }}
@@ -47,9 +84,10 @@ export default function WatchlistPanel() {
               </div>
               <div className="mt-1 h-[3px] rounded-full overflow-hidden" style={{ background: 'var(--ll-line-dim)' }}>
                 <div
+                  data-bar={item.symbol}
                   className="h-full rounded-full"
                   style={{
-                    width: `${proficiencyFill(item.proficiency)}%`,
+                    width: reduceMotion ? `${proficiencyFill(item.proficiency)}%` : '0%',
                     background: item.positive ? 'var(--ll-bull)' : 'var(--ll-bear)',
                   }}
                 />
@@ -60,7 +98,7 @@ export default function WatchlistPanel() {
               style={{ color: item.positive ? 'var(--ll-bull)' : 'var(--ll-bear)' }}
             >
               <Delta direction={item.positive ? 'up' : 'down'} size={7} />
-              {item.change}
+              <span data-change={item.symbol}>{reduceMotion ? item.change : '+0.0%'}</span>
             </div>
           </motion.div>
         ))}
