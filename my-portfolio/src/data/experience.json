@@ -1,13 +1,12 @@
 [
   {
-    "id": "exp-1",
+    "id": "work-1",
     "company": "Company Name",
     "role": "Data Analyst / Engineer Intern",
-    "type": "Internship",
+    "type": "INTERNSHIP",
     "startDate": "May 2024",
     "endDate": "Aug 2024",
-    "location": "City, Province",
-    "logo": "/images/companies/company1.png",
+    "location": "Vancouver, BC",
     "description": [
       "Bullet point describing what you built or improved",
       "Quantified impact (e.g. reduced query time by 40%)",
@@ -16,19 +15,108 @@
     "skills": ["Python", "SQL", "Pandas"]
   },
   {
-    "id": "exp-2",
+    "id": "work-2",
     "company": "Company Name 2",
     "role": "Software Developer Intern",
-    "type": "Internship",
+    "type": "INTERNSHIP",
     "startDate": "Sep 2023",
     "endDate": "Dec 2023",
-    "location": "City, Province",
-    "logo": "/images/companies/company2.png",
+    "location": "Vancouver, BC",
     "description": [
       "Bullet point describing what you built or improved",
       "Quantified impact",
       "Tech used and why it mattered"
     ],
     "skills": ["React", "Node.js", "TypeScript"]
+  },
+  {
+    "id": "work-3",
+    "company": "Company Name 3",
+    "role": "Data Intern",
+    "type": "INTERNSHIP",
+    "startDate": "Jan 2023",
+    "endDate": "Apr 2023",
+    "location": "Remote",
+    "description": [
+      "Placeholder bullet for internship three",
+      "Quantified impact",
+      "Tech used and why it mattered"
+    ],
+    "skills": ["Python", "Tableau", "SQL"]
+  },
+  {
+    "id": "work-4",
+    "company": "Company Name 4",
+    "role": "Junior Developer Intern",
+    "type": "INTERNSHIP",
+    "startDate": "May 2022",
+    "endDate": "Aug 2022",
+    "location": "Vancouver, BC",
+    "description": [
+      "Placeholder bullet for internship four",
+      "Quantified impact",
+      "Tech used and why it mattered"
+    ],
+    "skills": ["JavaScript", "CSS", "Firebase"]
+  },
+  {
+    "id": "work-5",
+    "company": "Company Name 5",
+    "role": "Research Assistant",
+    "type": "INTERNSHIP",
+    "startDate": "Sep 2021",
+    "endDate": "Dec 2021",
+    "location": "Burnaby, BC",
+    "description": [
+      "Placeholder bullet for internship five",
+      "Quantified impact",
+      "Tech used and why it mattered"
+    ],
+    "skills": ["Python", "NumPy", "Pandas"]
+  },
+  {
+    "id": "lead-1",
+    "company": "SFU Malaysia-Singaporean Student Club",
+    "role": "President",
+    "type": "LEADERSHIP",
+    "startDate": "May 2024",
+    "endDate": "Apr 2025",
+    "location": "Burnaby, BC",
+    "description": [
+      "Led a 10-person exec team and organized Malaysia Singapore Night 2025 in collaboration with UBC clubs.",
+      "Event attracted 220+ attendees across two universities.",
+      "Managed club operations, sponsorships, and cross-club partnerships."
+    ],
+    "skills": ["Leadership", "Event Planning", "Collaboration"]
+  },
+  {
+    "id": "lead-2",
+    "company": "SFU Surge",
+    "role": "HR Coordinator",
+    "type": "LEADERSHIP",
+    "startDate": "Sep 2023",
+    "endDate": "Oct 2025",
+    "location": "Burnaby, BC",
+    "description": [
+      "Recruited and onboarded talent across departments for a 50+ exec tech club.",
+      "Managed hiring for StormHacks, SFU's flagship hackathon with 800+ participants.",
+      "Streamlined onboarding workflows and built the club's HR processes."
+    ],
+    "skills": ["Recruiting", "HR", "Community Building"]
+  },
+  {
+    "id": "lead-3",
+    "company": "Simon Fraser University",
+    "role": "Science Peer Mentor",
+    "type": "MENTORSHIP",
+    "startDate": "Sep 2022",
+    "endDate": "Apr 2023",
+    "location": "Burnaby, BC",
+    "description": [
+      "Guided two first-year students through their university transition.",
+      "Provided ongoing academic and personal support across the full academic year.",
+      "Helped mentees navigate course selection and research opportunities at SFU."
+    ],
+    "skills": ["Mentoring", "Communication", "Advising"]
   }
 ]

@@ -47,7 +47,7 @@
     ]
   },
   {
-    "category": "Data & Analytics",
+    "category": "Data & ML",
     "items": [
       {
         "name": "Pandas",
@@ -104,11 +104,25 @@
         "proficiency": "intermediate",
         "years": 1,
         "description": "Used to deliver business dashboards on top of a Snowflake warehouse in my TransLink transit analytics project. Good for fast, readable reporting without heavy configuration."
+      },
+      {
+        "name": "PySpark",
+        "icon": "spark",
+        "proficiency": "beginner",
+        "years": 1,
+        "description": "Introductory experience through coursework. Understand the distributed computing model and how it fits into large-scale data pipelines."
+      },
+      {
+        "name": "dbt Core",
+        "icon": "dbt",
+        "proficiency": "intermediate",
+        "years": 1,
+        "description": "Used to build and test transformation models across RAW, STAGING, and ANALYTICS schemas. Still growing here but have shipped models with automated test suites in production."
       }
     ]
   },
   {
-    "category": "Web & Mobile",
+    "category": "Frontend",
     "items": [
       {
         "name": "React",
@@ -139,6 +153,25 @@
         "description": "My preferred backend for projects that need a relational foundation. I use it for PostgreSQL-backed storage, Row Level Security, and Auth, especially for client-facing production deployments."
       },
       {
+        "name": "Flutter",
+        "icon": "flutter",
+        "proficiency": "beginner",
+        "years": 1,
+        "description": "Built cross-platform mobile apps targeting iOS and Android. Comfortable with widget trees, state management, and integrating REST APIs."
+      },
+      {
+        "name": "Figma",
+        "icon": "figma",
+        "proficiency": "intermediate",
+        "years": 2,
+        "description": "Use Figma for UI/UX design before coding. Comfortable with components, auto-layout, prototyping, and handing off designs to developers."
+      }
+    ]
+  },
+  {
+    "category": "Backend",
+    "items": [
+      {
         "name": "Node.js",
         "icon": "nodejs",
         "proficiency": "intermediate",
@@ -153,52 +186,17 @@
         "description": "Familiar from personal and project work. Used for building lightweight REST APIs on the backend."
       },
       {
-        "name": "Flutter",
-        "icon": "flutter",
-        "proficiency": "beginner",
-        "years": 1,
-        "description": "Built cross-platform mobile apps targeting iOS and Android. Comfortable with widget trees, state management, and integrating REST APIs."
+        "name": "PostgreSQL",
+        "icon": "postgresql",
+        "proficiency": "intermediate",
+        "years": 2,
+        "description": "My go-to relational database for personal projects. Comfortable with schema design, indexing, and writing performant queries."
       }
     ]
   },
   {
-    "category": "Tools & Infra",
+    "category": "Cloud & DevOps",
     "items": [
-      {
-        "name": "Git",
-        "icon": "git",
-        "proficiency": "advanced",
-        "years": 4,
-        "description": "Version control is second nature to me. I use Git across every project I work on, from solo scripts to collaborative pipelines."
-      },
-      {
-        "name": "Docker",
-        "icon": "docker",
-        "proficiency": "intermediate",
-        "years": 2,
-        "description": "Comfortable containerizing applications end-to-end. I use Docker across most of my projects to keep environments consistent and deployments clean."
-      },
-      {
-        "name": "Azure Data Factory",
-        "icon": "adf",
-        "proficiency": "intermediate",
-        "years": 1,
-        "description": "Used professionally at TransLink to build incremental ETL pipelines that transformed staging data into dimensional models powering real-time dashboards."
-      },
-      {
-        "name": "Apache Airflow",
-        "icon": "airflow",
-        "proficiency": "intermediate",
-        "years": 1,
-        "description": "Used to orchestrate multi-task DAGs with parallel ingestion and automated quality gates. Comfortable designing pipelines that fail gracefully and recover cleanly."
-      },
-      {
-        "name": "dbt Core",
-        "icon": "dbt",
-        "proficiency": "intermediate",
-        "years": 1,
-        "description": "Used to build and test transformation models across RAW, STAGING, and ANALYTICS schemas. Still growing here but have shipped models with automated test suites in production."
-      },
       {
         "name": "AWS",
         "icon": "aws",
@@ -214,11 +212,25 @@
         "description": "Used professionally at TransLink across Azure Data Factory, Log Analytics Workspace, and DevOps. Comfortable navigating the Azure ecosystem for data and pipeline work."
       },
       {
-        "name": "PostgreSQL",
-        "icon": "postgresql",
+        "name": "Docker",
+        "icon": "docker",
         "proficiency": "intermediate",
         "years": 2,
-        "description": "My go-to relational database for personal projects. Comfortable with schema design, indexing, and writing performant queries."
+        "description": "Comfortable containerizing applications end-to-end. I use Docker across most of my projects to keep environments consistent and deployments clean."
+      },
+      {
+        "name": "Apache Airflow",
+        "icon": "airflow",
+        "proficiency": "intermediate",
+        "years": 1,
+        "description": "Used to orchestrate multi-task DAGs with parallel ingestion and automated quality gates. Comfortable designing pipelines that fail gracefully and recover cleanly."
+      },
+      {
+        "name": "Azure Data Factory",
+        "icon": "adf",
+        "proficiency": "intermediate",
+        "years": 1,
+        "description": "Used professionally at TransLink to build incremental ETL pipelines that transformed staging data into dimensional models powering real-time dashboards."
       },
       {
         "name": "GitLab CI/CD",
@@ -228,18 +240,11 @@
         "description": "Familiar with setting up pipelines for automated testing and deployment through coursework. Understand the principles of continuous integration in a team environment."
       },
       {
-        "name": "PySpark",
-        "icon": "spark",
-        "proficiency": "beginner",
-        "years": 1,
-        "description": "Introductory experience through coursework. Understand the distributed computing model and how it fits into large-scale data pipelines."
-      },
-      {
-        "name": "Figma",
-        "icon": "figma",
-        "proficiency": "intermediate",
-        "years": 2,
-        "description": "Use Figma for UI/UX design before coding. Comfortable with components, auto-layout, prototyping, and handing off designs to developers."
+        "name": "Git",
+        "icon": "git",
+        "proficiency": "advanced",
+        "years": 4,
+        "description": "Version control is second nature to me. I use Git across every project I work on, from solo scripts to collaborative pipelines."
       }
     ]
   }
