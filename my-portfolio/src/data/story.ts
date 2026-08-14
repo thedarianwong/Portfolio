@@ -1,5 +1,9 @@
 export type PanelType = 'static' | 'video';
 export type PanelLayout = 'full-bleed' | 'split' | 'stat-sheet';
+// Frame shape drives the panel's crop/size, matched to the shot type the
+// art was generated for -- a wide establishing shot and a tight close-up
+// should never render in the same box. See Panel.tsx's FRAME_STYLES.
+export type PanelFrame = 'wide' | 'tall' | 'square' | 'medium';
 
 export interface Panel {
   id: string;
@@ -8,6 +12,7 @@ export interface Panel {
   poster?: string;
   caption: string;
   layout: PanelLayout;
+  frame?: PanelFrame;
   sourceRef?: string;
   cta?: boolean;
   skillCategory?: string;
@@ -39,6 +44,7 @@ export const chapters: Chapter[] = [
         art: '/story/ch0/prologue-cutout.png',
         caption: 'Darian Wong — a story about chasing signal in the noise.',
         layout: 'full-bleed',
+        frame: 'tall',
       },
     ],
   },
@@ -56,6 +62,7 @@ export const chapters: Chapter[] = [
         art: '/story/ch1/origins-sfu.png',
         caption: 'Vancouver, 2022. Math & Computing Science at SFU — the spark that turned curiosity into code.',
         layout: 'full-bleed',
+        frame: 'wide',
         sourceRef: 'education:edu-1',
       },
       {
@@ -64,6 +71,7 @@ export const chapters: Chapter[] = [
         art: '/story/ch1/origins-basketball.png',
         caption: 'Some problems are best solved on hardwood. The court taught me how to lose well before anything else did.',
         layout: 'full-bleed',
+        frame: 'tall',
       },
       {
         id: 'origins-trading',
@@ -71,6 +79,7 @@ export const chapters: Chapter[] = [
         art: '/story/ch1/origins-trading.png',
         caption: "Charts open at midnight, coffee going cold. Reading markets is its own kind of data pipeline.",
         layout: 'full-bleed',
+        frame: 'square',
       },
       {
         id: 'origins-social',
@@ -78,6 +87,7 @@ export const chapters: Chapter[] = [
         art: '/story/ch1/origins-social.png',
         caption: "None of this happens alone — the people around the table matter as much as the work.",
         layout: 'full-bleed',
+        frame: 'medium',
       },
     ],
   },
@@ -95,6 +105,7 @@ export const chapters: Chapter[] = [
         art: PLACEHOLDER,
         caption: 'First year of leading anyone: two first-year students, a lot of questions, and no script.',
         layout: 'split',
+        frame: 'medium',
         sourceRef: 'experience:lead-3',
       },
       {
@@ -103,6 +114,7 @@ export const chapters: Chapter[] = [
         art: PLACEHOLDER,
         caption: 'Recruiting and onboarding for a 50-person exec team taught me more about people than any course did.',
         layout: 'split',
+        frame: 'square',
         sourceRef: 'experience:lead-2',
       },
       {
@@ -111,6 +123,7 @@ export const chapters: Chapter[] = [
         art: PLACEHOLDER,
         caption: "Ten people, one exec team, one very ambitious event. This is where I learned to lead, not just help.",
         layout: 'split',
+        frame: 'wide',
         sourceRef: 'experience:lead-1',
       },
     ],
@@ -129,6 +142,7 @@ export const chapters: Chapter[] = [
         art: PLACEHOLDER,
         caption: 'Endless nights of tutorials, docs, and debugging. Nobody sees the grind before the highlight reel.',
         layout: 'full-bleed',
+        frame: 'square',
       },
       {
         id: 'training-grind-practice',
@@ -136,6 +150,7 @@ export const chapters: Chapter[] = [
         art: PLACEHOLDER,
         caption: 'Every skill on this list cost hours nobody clocks.',
         layout: 'full-bleed',
+        frame: 'medium',
       },
       {
         id: 'training-languages',
@@ -193,6 +208,7 @@ export const chapters: Chapter[] = [
         art: PLACEHOLDER,
         caption: 'Side quest: the site you\'re standing on right now.',
         layout: 'full-bleed',
+        frame: 'medium',
         sourceRef: 'project:proj-w1',
       },
       {
@@ -201,6 +217,7 @@ export const chapters: Chapter[] = [
         art: PLACEHOLDER,
         caption: 'Side quest: turning a city\'s worth of transit data into something legible.',
         layout: 'full-bleed',
+        frame: 'wide',
         sourceRef: 'project:proj-d1',
       },
       {
@@ -209,6 +226,7 @@ export const chapters: Chapter[] = [
         art: PLACEHOLDER,
         caption: 'Side quest: judging 800+ hackers in real time, live, with no room for bugs.',
         layout: 'full-bleed',
+        frame: 'wide',
         sourceRef: 'project:proj-w4',
       },
     ],
@@ -227,6 +245,7 @@ export const chapters: Chapter[] = [
         art: PLACEHOLDER,
         caption: "First real job, first real deadline. The corporate world doesn't go easy on rookies.",
         layout: 'full-bleed',
+        frame: 'medium',
         sourceRef: 'experience:work-1',
       },
       {
@@ -235,6 +254,7 @@ export const chapters: Chapter[] = [
         art: PLACEHOLDER,
         caption: 'Round two. Different stack, same lesson: ship it, then make it better.',
         layout: 'full-bleed',
+        frame: 'square',
         sourceRef: 'experience:work-2',
       },
       {
@@ -243,6 +263,7 @@ export const chapters: Chapter[] = [
         art: PLACEHOLDER,
         caption: 'Every battle leaves you better equipped for the next one.',
         layout: 'full-bleed',
+        frame: 'wide',
         sourceRef: 'experience:work-3',
       },
       {
@@ -251,6 +272,7 @@ export const chapters: Chapter[] = [
         art: PLACEHOLDER,
         caption: 'The grind rarely looks glamorous from the inside.',
         layout: 'full-bleed',
+        frame: 'medium',
         sourceRef: 'experience:work-4',
       },
     ],
@@ -269,6 +291,7 @@ export const chapters: Chapter[] = [
         art: PLACEHOLDER,
         caption: "Still leveling up. To be continued...",
         layout: 'full-bleed',
+        frame: 'tall',
         cta: true,
       },
     ],

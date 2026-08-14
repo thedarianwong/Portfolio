@@ -43,6 +43,10 @@ export default function PanelArt({
 
   // Slow, subtle Ken Burns drift so a still panel doesn't feel dead while
   // it's the active frame. Frame's overflow-hidden clips the drift.
+  // object-cover below is intentional here (not the earlier viewport-crop
+  // bug): the frame's aspect-ratio is fixed by Panel.tsx's FRAME_STYLES,
+  // not derived from the viewport, so the crop is deterministic and
+  // purposeful -- matched per-panel to the shot type the art was made for.
   useGSAP(
     () => {
       if (reducedMotion || (type !== 'static' && !failed) || !imgWrapRef.current) return;
@@ -68,7 +72,7 @@ export default function PanelArt({
           sizes="(max-width: 640px) 90vw, 512px"
           priority={priority}
           onError={() => setFailed(true)}
-          className="object-contain"
+          className="object-cover"
         />
       </div>
     );
