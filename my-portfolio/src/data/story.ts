@@ -30,7 +30,7 @@ export const chapters: Chapter[] = [
       {
         id: 'prologue-title',
         type: 'static',
-        art: PLACEHOLDER,
+        art: '/story/ch0/prologue-title.png',
         caption: 'Darian Wong — a story about chasing signal in the noise.',
         layout: 'full-bleed',
       },
