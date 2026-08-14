@@ -1,6 +1,6 @@
 import type { SourceRecord } from '@/lib/storySource';
 
-function Badge({ children }: { children: string }) {
+export function Badge({ children }: { children: string }) {
   return (
     <span className="inline-block rounded-full border border-[var(--acc-vio)]/50 bg-[var(--acc-vio)]/10 px-3 py-1 text-[10px] font-semibold uppercase tracking-wide text-[var(--acc-vio)]">
       {children}
