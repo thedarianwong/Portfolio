@@ -17,17 +17,18 @@ export default function Panel({ panel, priority = false }: { panel: PanelData; p
   const clickable = Boolean(panel.sourceRef);
 
   return (
-    <div className="relative flex min-h-screen w-full items-end">
-      <PanelArt
-        type={panel.type}
-        art={panel.art}
-        poster={panel.poster}
-        alt={panel.caption}
-        priority={priority}
-      />
-      <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent" />
-      <div className="relative z-10 w-full p-6 text-white">
-        <p className="max-w-xl text-base leading-relaxed sm:text-lg">{panel.caption}</p>
+    <div className="relative flex min-h-screen w-full flex-col items-center justify-center gap-6 px-6 py-20">
+      <div className="relative aspect-[3/4] w-full max-w-md overflow-hidden rounded-sm border-2 border-white/15 shadow-[0_20px_60px_rgba(0,0,0,0.55)] sm:max-w-lg">
+        <PanelArt
+          type={panel.type}
+          art={panel.art}
+          poster={panel.poster}
+          alt={panel.caption}
+          priority={priority}
+        />
+      </div>
+      <div className="w-full max-w-md text-center text-white sm:max-w-lg">
+        <p className="text-base leading-relaxed text-white/90 sm:text-lg">{panel.caption}</p>
         {clickable && (
           <button
             className="mt-3 text-sm text-white/60 underline hover:text-white"

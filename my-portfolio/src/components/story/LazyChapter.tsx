@@ -29,5 +29,12 @@ export default function LazyChapter({ chapter }: { chapter: ChapterData }) {
 
   if (mounted) return <Chapter chapter={chapter} />;
 
-  return <div ref={placeholderRef} data-chapter-id={chapter.id} className="min-h-screen" />;
+  return (
+    <div
+      ref={placeholderRef}
+      data-chapter-id={chapter.id}
+      className="min-h-screen"
+      style={{ backgroundColor: chapter.bg }}
+    />
+  );
 }

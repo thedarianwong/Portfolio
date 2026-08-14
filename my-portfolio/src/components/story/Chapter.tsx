@@ -49,8 +49,23 @@ export default function Chapter({
   );
 
   return (
-    <section ref={containerRef} className="relative" data-chapter-id={chapter.id}>
-      <h2 className="sr-only">{chapter.title}</h2>
+    <section
+      ref={containerRef}
+      className="relative"
+      data-chapter-id={chapter.id}
+      style={{
+        backgroundColor: chapter.bg,
+        backgroundImage: `radial-gradient(ellipse 90% 55% at 50% 20%, ${chapter.glow} 0%, transparent 70%)`,
+        backgroundAttachment: 'fixed',
+        backgroundRepeat: 'no-repeat',
+      }}
+    >
+      <div className="pointer-events-none absolute left-6 top-6 z-20 sm:left-10 sm:top-10">
+        <h2 className="text-xs uppercase tracking-[0.2em] text-white/50">{chapter.title}</h2>
+        {chapter.subtitle && (
+          <p className="mt-1 max-w-[220px] text-sm text-white/30">{chapter.subtitle}</p>
+        )}
+      </div>
       {chapter.panels.map((panel, i) => (
         <div
           key={panel.id}

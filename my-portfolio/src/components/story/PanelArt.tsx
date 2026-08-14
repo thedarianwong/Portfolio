@@ -2,6 +2,9 @@
 
 import { useEffect, useRef, useState } from 'react';
 import Image from 'next/image';
+import { useGSAP } from '@gsap/react';
+import gsap from 'gsap';
+import { useReducedMotionScroll } from '@/lib/gsapScroll';
 
 export default function PanelArt({
   type,
@@ -18,6 +21,8 @@ export default function PanelArt({
 }) {
   const [failed, setFailed] = useState(false);
   const videoRef = useRef<HTMLVideoElement>(null);
+  const imgWrapRef = useRef<HTMLDivElement>(null);
+  const reducedMotion = useReducedMotionScroll();
 
   useEffect(() => {
     if (type !== 'video' || !videoRef.current) return;
@@ -36,17 +41,36 @@ export default function PanelArt({
     return () => observer.disconnect();
   }, [type]);
 
+  // Slow, subtle Ken Burns drift so a still panel doesn't feel dead while
+  // it's the active frame. Frame's overflow-hidden clips the drift.
+  useGSAP(
+    () => {
+      if (reducedMotion || (type !== 'static' && !failed) || !imgWrapRef.current) return;
+      const tween = gsap.fromTo(
+        imgWrapRef.current,
+        { scale: 1, xPercent: 0, yPercent: 0 },
+        { scale: 1.08, xPercent: -2, yPercent: -1, duration: 18, ease: 'sine.inOut', yoyo: true, repeat: -1 }
+      );
+      return () => {
+        tween.kill();
+      };
+    },
+    { scope: imgWrapRef, dependencies: [reducedMotion, art, type, failed] }
+  );
+
   if (type === 'static' || failed) {
     return (
-      <Image
-        src={failed ? '/story/placeholder.svg' : art}
-        alt={alt}
-        fill
-        sizes="100vw"
-        priority={priority}
-        onError={() => setFailed(true)}
-        className="object-cover"
-      />
+      <div ref={imgWrapRef} className="absolute inset-0">
+        <Image
+          src={failed ? '/story/placeholder.svg' : art}
+          alt={alt}
+          fill
+          sizes="(max-width: 640px) 90vw, 512px"
+          priority={priority}
+          onError={() => setFailed(true)}
+          className="object-contain"
+        />
+      </div>
     );
   }
 

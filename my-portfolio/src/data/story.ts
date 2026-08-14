@@ -17,6 +17,8 @@ export interface Chapter {
   id: string;
   title: string;
   subtitle?: string;
+  bg: string;
+  glow: string;
   panels: Panel[];
 }
 
@@ -26,6 +28,8 @@ export const chapters: Chapter[] = [
   {
     id: 'prologue',
     title: 'Prologue',
+    bg: '#0d0a1a',
+    glow: 'rgba(120,90,220,0.25)',
     panels: [
       {
         id: 'prologue-title',
@@ -40,6 +44,8 @@ export const chapters: Chapter[] = [
     id: 'origins',
     title: 'Ch. 1 — Origins',
     subtitle: 'Where it started, and who I am off the clock',
+    bg: '#0a141c',
+    glow: 'rgba(90,180,200,0.2)',
     panels: [
       {
         id: 'origins-sfu',
@@ -76,6 +82,8 @@ export const chapters: Chapter[] = [
     id: 'guild',
     title: 'Ch. 2 — The Guild',
     subtitle: 'Finding your party before the training montage',
+    bg: '#1a130a',
+    glow: 'rgba(230,170,90,0.22)',
     panels: [
       {
         id: 'guild-mentor',
@@ -107,6 +115,8 @@ export const chapters: Chapter[] = [
     id: 'training',
     title: 'Ch. 3 — Training Arc',
     subtitle: 'Leveling up, one stack at a time',
+    bg: '#0a0e1c',
+    glow: 'rgba(90,130,230,0.22)',
     panels: [
       {
         id: 'training-languages',
@@ -154,6 +164,8 @@ export const chapters: Chapter[] = [
     id: 'boss-battles',
     title: 'Ch. 4 — Boss Battles',
     subtitle: 'Real fights, real stakes',
+    bg: '#1a0a0a',
+    glow: 'rgba(220,80,80,0.25)',
     panels: [
       {
         id: 'boss-work-1',
@@ -225,6 +237,8 @@ export const chapters: Chapter[] = [
     id: 'present-day',
     title: 'Final Chapter — Present Day',
     subtitle: 'Where the story is right now',
+    bg: '#0a1a14',
+    glow: 'rgba(90,220,160,0.22)',
     panels: [
       {
         id: 'present-day-cta',
