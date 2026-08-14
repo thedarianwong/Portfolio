@@ -5,15 +5,15 @@ import { useGSAP } from '@gsap/react';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import type { Panel as PanelData } from '@/data/story';
-import { useStoryUI } from '@/lib/storyUI';
+import { resolveSourceRef } from '@/lib/storySource';
 import { ensureScrollTrigger, useReducedMotionScroll } from '@/lib/gsapScroll';
 import PanelArt from './PanelArt';
 import StatPanel from './StatPanel';
+import DataCard from './DataCard';
 import SocialLinks from '@/components/ui/SocialLinks';
 import profileData from '@/data/profile.json';
 
 export default function Panel({ panel, priority = false }: { panel: PanelData; priority?: boolean }) {
-  const { openDrawer } = useStoryUI();
   const rootRef = useRef<HTMLDivElement>(null);
   const reducedMotion = useReducedMotionScroll();
 
@@ -40,14 +40,14 @@ export default function Panel({ panel, priority = false }: { panel: PanelData; p
     return <StatPanel categoryName={panel.skillCategory} caption={panel.caption} />;
   }
 
-  const clickable = Boolean(panel.sourceRef);
+  const record = panel.sourceRef ? resolveSourceRef(panel.sourceRef) : null;
 
   return (
     <div
       ref={rootRef}
       className="relative flex min-h-screen w-full flex-col items-center justify-center gap-6 px-6 py-20"
     >
-      <div className="relative mx-auto h-[55vh] w-full max-w-md overflow-hidden sm:h-[65vh] sm:max-w-lg">
+      <div className="relative mx-auto h-[55vh] w-full max-w-md overflow-hidden rounded-sm border border-[var(--acc-vio)]/25 shadow-[0_0_40px_rgba(196,77,255,0.1)] sm:h-[65vh] sm:max-w-lg">
         <PanelArt
           type={panel.type}
           art={panel.art}
@@ -58,14 +58,6 @@ export default function Panel({ panel, priority = false }: { panel: PanelData; p
       </div>
       <div className="w-full max-w-md text-center text-white sm:max-w-lg">
         <p className="text-base leading-relaxed text-white/90 sm:text-lg">{panel.caption}</p>
-        {clickable && (
-          <button
-            className="mt-3 text-sm text-white/60 underline hover:text-white"
-            onClick={() => openDrawer(panel.sourceRef as string)}
-          >
-            See the details
-          </button>
-        )}
         {panel.cta && (
           <div className="mt-6">
             <p className="text-sm text-white/70">
@@ -81,6 +73,11 @@ export default function Panel({ panel, priority = false }: { panel: PanelData; p
           </div>
         )}
       </div>
+      {record && (
+        <div className="flex w-full justify-center">
+          <DataCard record={record} />
+        </div>
+      )}
     </div>
   );
 }

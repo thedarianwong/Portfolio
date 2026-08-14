@@ -16,6 +16,7 @@ export interface Panel {
 export interface Chapter {
   id: string;
   title: string;
+  navLabel: string;
   subtitle?: string;
   bg: string;
   glow: string;
@@ -28,6 +29,7 @@ export const chapters: Chapter[] = [
   {
     id: 'prologue',
     title: 'Prologue',
+    navLabel: 'Prologue',
     bg: '#0d0a1a',
     glow: 'rgba(120,90,220,0.25)',
     panels: [
@@ -43,6 +45,7 @@ export const chapters: Chapter[] = [
   {
     id: 'origins',
     title: 'Ch. 1 — Origins',
+    navLabel: 'Ch.01',
     subtitle: 'Where it started, and who I am off the clock',
     bg: '#0a141c',
     glow: 'rgba(90,180,200,0.2)',
@@ -81,6 +84,7 @@ export const chapters: Chapter[] = [
   {
     id: 'guild',
     title: 'Ch. 2 — The Guild',
+    navLabel: 'Ch.02',
     subtitle: 'Finding your party before the training montage',
     bg: '#1a130a',
     glow: 'rgba(230,170,90,0.22)',
@@ -114,6 +118,7 @@ export const chapters: Chapter[] = [
   {
     id: 'training',
     title: 'Ch. 3 — Training Arc',
+    navLabel: 'Ch.03',
     subtitle: 'Leveling up, one stack at a time',
     bg: '#0a0e1c',
     glow: 'rgba(90,130,230,0.22)',
@@ -163,6 +168,7 @@ export const chapters: Chapter[] = [
   {
     id: 'boss-battles',
     title: 'Ch. 4 — Boss Battles',
+    navLabel: 'Ch.04',
     subtitle: 'Real fights, real stakes',
     bg: '#1a0a0a',
     glow: 'rgba(220,80,80,0.25)',
@@ -236,6 +242,7 @@ export const chapters: Chapter[] = [
   {
     id: 'present-day',
     title: 'Final Chapter — Present Day',
+    navLabel: 'Present',
     subtitle: 'Where the story is right now',
     bg: '#0a1a14',
     glow: 'rgba(90,220,160,0.22)',

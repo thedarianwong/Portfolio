@@ -45,17 +45,25 @@ export default function ProgressRail({ chapters }: { chapters: ChapterData[] }) 
   };
 
   return (
-    <nav className="fixed right-4 top-1/2 z-50 flex -translate-y-1/2 flex-col gap-3">
-      {chapters.map((chapter) => (
-        <button
-          key={chapter.id}
-          aria-label={chapter.title}
-          onClick={() => jumpTo(chapter.id)}
-          className={`h-2.5 w-2.5 rounded-full transition-colors ${
-            activeId === chapter.id ? 'bg-white' : 'bg-white/25 hover:bg-white/50'
-          }`}
-        />
-      ))}
+    <nav className="fixed bottom-6 left-1/2 z-50 -translate-x-1/2">
+      <div className="flex items-center gap-1 rounded-full border border-white/10 bg-black/60 p-1.5 backdrop-blur-md">
+        {chapters.map((chapter) => {
+          const active = activeId === chapter.id;
+          return (
+            <button
+              key={chapter.id}
+              onClick={() => jumpTo(chapter.id)}
+              className={`whitespace-nowrap rounded-full px-3 py-1.5 text-xs font-medium transition-colors ${
+                active
+                  ? 'bg-[var(--acc-vio)] text-white'
+                  : 'text-white/50 hover:bg-white/10 hover:text-white/80'
+              }`}
+            >
+              {chapter.navLabel}
+            </button>
+          );
+        })}
+      </div>
     </nav>
   );
 }
