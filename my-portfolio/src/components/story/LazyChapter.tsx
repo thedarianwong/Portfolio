@@ -29,12 +29,7 @@ export default function LazyChapter({ chapter }: { chapter: ChapterData }) {
 
   if (mounted) return <Chapter chapter={chapter} />;
 
-  return (
-    <div
-      ref={placeholderRef}
-      data-chapter-id={chapter.id}
-      className="min-h-screen"
-      style={{ backgroundColor: chapter.bg }}
-    />
-  );
+  // No background here — Backdrop.tsx owns the page's color and needs to
+  // show through; an opaque placeholder would hide its cross-chapter blend.
+  return <div ref={placeholderRef} data-chapter-id={chapter.id} className="min-h-screen" />;
 }
