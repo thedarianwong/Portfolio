@@ -53,7 +53,7 @@ export const chapters: Chapter[] = [
       {
         id: 'origins-sfu',
         type: 'static',
-        art: PLACEHOLDER,
+        art: '/story/ch1/origins-sfu.png',
         caption: 'Vancouver, 2022. Math & Computing Science at SFU — the spark that turned curiosity into code.',
         layout: 'full-bleed',
         sourceRef: 'education:edu-1',
@@ -61,21 +61,21 @@ export const chapters: Chapter[] = [
       {
         id: 'origins-basketball',
         type: 'static',
-        art: PLACEHOLDER,
+        art: '/story/ch1/origins-basketball.png',
         caption: 'Some problems are best solved on hardwood. The court taught me how to lose well before anything else did.',
         layout: 'full-bleed',
       },
       {
         id: 'origins-trading',
         type: 'static',
-        art: PLACEHOLDER,
+        art: '/story/ch1/origins-trading.png',
         caption: "Charts open at midnight, coffee going cold. Reading markets is its own kind of data pipeline.",
         layout: 'full-bleed',
       },
       {
         id: 'origins-social',
         type: 'static',
-        art: PLACEHOLDER,
+        art: '/story/ch1/origins-social.png',
         caption: "None of this happens alone — the people around the table matter as much as the work.",
         layout: 'full-bleed',
       },
