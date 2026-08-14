@@ -222,3 +222,13 @@ html.reticle-active,
 html.reticle-active * {
   cursor: none !important;
 }
+
+html {
+  background: #000;
+  color: #fff;
+  scroll-behavior: smooth;
+}
+
+body {
+  background: #000;
+}
