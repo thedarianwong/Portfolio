@@ -1,63 +1,58 @@
 [
   {
     "id": "work-1",
-    "company": "Company Name",
-    "role": "Data Analyst / Engineer Intern",
+    "company": "TransLink",
+    "role": "Software Test Analyst",
     "type": "INTERNSHIP",
-    "startDate": "May 2024",
-    "endDate": "Aug 2024",
-    "location": "Vancouver, BC",
+    "startDate": "Jan 2024",
+    "endDate": "Sep 2024",
+    "location": "Metro Vancouver, BC",
     "description": [
-      "Bullet point describing what you built or improved",
-      "Quantified impact (e.g. reduced query time by 40%)",
-      "Tech used and why it mattered"
+      "Tested and validated data pipelines and reporting systems supporting TransLink's transit operations.",
+      "Details to be refined."
     ],
-    "skills": ["Python", "SQL", "Pandas"]
+    "skills": ["Azure Data Factory", "Snowflake", "SQL"]
   },
   {
     "id": "work-2",
-    "company": "Company Name 2",
-    "role": "Software Developer Intern",
+    "company": "WorkSafeBC",
+    "role": "Analytics Solutions Engineer",
     "type": "INTERNSHIP",
-    "startDate": "Sep 2023",
-    "endDate": "Dec 2023",
-    "location": "Vancouver, BC",
+    "startDate": "Jan 2025",
+    "endDate": "Dec 2025",
+    "location": "Metro Vancouver, BC",
     "description": [
-      "Bullet point describing what you built or improved",
-      "Quantified impact",
-      "Tech used and why it mattered"
+      "Built production Power BI dashboards and a department-wide design system used across teams.",
+      "Details to be refined."
     ],
-    "skills": ["React", "Node.js", "TypeScript"]
+    "skills": ["Power BI", "DAX", "SQL"]
   },
   {
     "id": "work-3",
-    "company": "Company Name 3",
-    "role": "Data Intern",
+    "company": "Vancity",
+    "role": "Data and People Analytics",
     "type": "INTERNSHIP",
-    "startDate": "Jan 2023",
-    "endDate": "Apr 2023",
-    "location": "Remote",
+    "startDate": "May 2026",
+    "endDate": "Aug 2026",
+    "location": "Vancouver, BC",
     "description": [
-      "Placeholder bullet for internship three",
-      "Quantified impact",
-      "Tech used and why it mattered"
+      "Worked on people analytics initiatives at Vancity, a Vancouver-based credit union.",
+      "Details to be refined."
     ],
-    "skills": ["Python", "Tableau", "SQL"]
+    "skills": ["Python", "SQL"]
   },
   {
     "id": "work-4",
-    "company": "Company Name 4",
-    "role": "Junior Developer Intern",
+    "company": "BCI (British Columbia Investment Management Corporation)",
+    "role": "Data and Analytics Engineer",
     "type": "INTERNSHIP",
-    "startDate": "May 2022",
-    "endDate": "Aug 2022",
-    "location": "Vancouver, BC",
+    "startDate": "Sep 2026",
+    "endDate": "Present",
+    "location": "British Columbia",
     "description": [
-      "Placeholder bullet for internship four",
-      "Quantified impact",
-      "Tech used and why it mattered"
+      "Details to be refined."
     ],
-    "skills": ["JavaScript", "CSS", "Firebase"]
+    "skills": []
   },
   {
     "id": "work-5",
