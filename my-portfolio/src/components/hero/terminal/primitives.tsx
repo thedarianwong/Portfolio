@@ -49,24 +49,26 @@ export function Label({
  * is between sections.
  */
 export function SectionHead({
-  code,
   title,
   brief,
   tight = false,
 }: {
-  code: string;
   title: string;
   brief: string;
   /** Less air below, for acts with enough rows to risk the bottom edge. */
   tight?: boolean;
 }) {
   return (
-    <header data-act-in className={tight ? 'mb-5 sm:mb-7' : 'mb-8 sm:mb-12'}>
-      <Label>{code}</Label>
-      <h2 className="mt-3 text-[clamp(30px,5vw,58px)] font-semibold leading-[1.04] tracking-[-0.035em] text-[var(--t-fg)]">
+    <header data-act-in className={tight ? 'mb-5 sm:mb-7' : 'mb-8 sm:mb-11'}>
+      {/*
+        No numbered eyebrow. The sequence carries no information a reader
+        needs -- it was decoration dressed as structure, and the heading
+        already holds the position on its own.
+      */}
+      <h2 className="text-[clamp(32px,5.2vw,60px)] font-semibold leading-[1.04] tracking-[-0.032em] text-[var(--t-fg)]">
         {title}
       </h2>
-      <p className="mt-2.5 max-w-[46ch] text-[14px] leading-[1.55] text-[var(--t-fg-dim)] sm:text-[15px]">
+      <p className="mt-2.5 max-w-[46ch] text-[15px] leading-[1.5] text-[var(--t-fg-dim)] sm:text-[16px]">
         {brief}
       </p>
     </header>

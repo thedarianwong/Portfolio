@@ -99,6 +99,12 @@
   /* Bull and bear carry the only colour on the page, so they stay the
      system reds and greens -- saturated enough to read at 10px, restrained
      enough not to shout. */
+  /* The island is a material, not a decoration: it floats over live content
+     and has to stay readable against anything that scrolls under it. */
+  --t-island: rgba(255, 255, 255, 0.72);
+  --t-island-edge: rgba(0, 0, 0, 0.09);
+  --t-select: rgba(10, 132, 255, 0.18);
+
   --t-bull: #248a3d;
   --t-bear: #d70015;
   --t-amber: #8a6200;
@@ -114,6 +120,10 @@
   --t-fg: #f5f5f7;
   --t-fg-dim: #86868b;
   --t-fg-faint: #5c5c61;
+
+  --t-island: rgba(28, 28, 30, 0.72);
+  --t-island-edge: rgba(255, 255, 255, 0.14);
+  --t-select: rgba(10, 132, 255, 0.32);
 
   --t-bull: #30d158;
   --t-bear: #ff453a;
@@ -133,14 +143,6 @@ html.hero-fixed {
 html.hero-fixed::-webkit-scrollbar {
   width: 0;
   height: 0;
-}
-
-/* Terminal grid backdrop -- the faint graph paper a trading desk sits on. */
-.t-grid-bg {
-  background-image:
-    linear-gradient(var(--t-grid) 1px, transparent 1px),
-    linear-gradient(90deg, var(--t-grid) 1px, transparent 1px);
-  background-size: 96px 96px;
 }
 
 /* Ticker tape: one track duplicated, translated by exactly -50%. */
@@ -354,4 +356,79 @@ html {
 
 body {
   background: #000;
+}
+
+
+/* ---------------------------------------------------------------------------
+   Browser surfaces.
+
+   Selection, focus rings and scrollbars ship with defaults that belong to no
+   design system. Theming them is the cheapest signal that a page was built
+   rather than assembled.
+   ------------------------------------------------------------------------ */
+html[data-theme] ::selection {
+  background: var(--t-select);
+  color: var(--t-fg);
+}
+
+html[data-theme] :focus-visible {
+  outline: 2px solid var(--t-fg);
+  outline-offset: 3px;
+  border-radius: 4px;
+}
+
+/* The island scrolls horizontally on narrow screens; the bar would cut
+   straight through the glass. */
+.island-rail {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+  scroll-behavior: smooth;
+}
+.island-rail::-webkit-scrollbar {
+  display: none;
+}
+
+/* The projects rail keeps a scrollbar -- it is a long list and hiding the
+   affordance would hide that there is more. It is just quieter. */
+.rail-x {
+  scrollbar-width: thin;
+  scrollbar-color: var(--t-grid-strong) transparent;
+  scroll-snap-type: x mandatory;
+  overscroll-behavior-x: contain;
+}
+.rail-x::-webkit-scrollbar {
+  height: 4px;
+}
+.rail-x::-webkit-scrollbar-thumb {
+  background: var(--t-grid-strong);
+  border-radius: 999px;
+}
+.rail-x::-webkit-scrollbar-track {
+  background: transparent;
+}
+.rail-x > * {
+  scroll-snap-align: start;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .island-rail {
+    scroll-behavior: auto;
+  }
+  .rail-x {
+    scroll-snap-type: none;
+  }
+}
+
+
+/* The active destination's name, re-mounted on each change so it re-enters
+   rather than cutting. */
+@keyframes island-label-in {
+  from { opacity: 0; transform: translate3d(0, 4px, 0); }
+  to   { opacity: 1; transform: none; }
+}
+.island-label {
+  animation: island-label-in 320ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .island-label { animation: none; }
 }

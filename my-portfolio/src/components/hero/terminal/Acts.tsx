@@ -1,18 +1,19 @@
 'use client';
 
-import { useState } from 'react';
 import { COMPANY_LOGOS } from '@/lib/companyLogos';
 import {
   education,
   kpis,
   leadership,
   profile,
-  projectCategories,
   projects,
   skillCategories,
   workHistory,
 } from '@/lib/hero/content';
-import { Candles, Label, Meter, Row, SectionHead, Stat } from './primitives';
+import type { IconType } from 'react-icons';
+import { LuArrowUpRight, LuFileText, LuGithub, LuMail } from 'react-icons/lu';
+import { PROJECT_SHELVES, fieldOf, lookOf } from '@/lib/hero/categories';
+import { Label, Meter, Row, SectionHead, Stat } from './primitives';
 
 /*
  * Seven acts, each sized to exactly one viewport.
@@ -38,6 +39,26 @@ function Act({
     >
       {children}
     </div>
+  );
+}
+
+/**
+ * Leadership has no category to borrow colour from, so the three roles carry
+ * their own marks -- enough to separate them at a glance without turning a
+ * list of people into a chart.
+ */
+const LEAD_DOTS = ['#0b5ed7', '#7b2ff7', '#0f9d58'];
+
+/** A category's icon at label scale, tinted with its own colour. */
+function SkillIcon({ category }: { category: string }) {
+  const look = lookOf(category);
+  const Icon = look.icon;
+  return (
+    <Icon
+      aria-hidden="true"
+      className="h-[15px] w-[15px] shrink-0"
+      style={{ color: look.from }}
+    />
   );
 }
 
@@ -113,7 +134,7 @@ export function ProfileAct() {
   const edu = education()[0];
   return (
     <Act>
-      <SectionHead code="01" title="Profile" brief="Who is behind the terminal" />
+      <SectionHead title="Profile" brief="Who is behind the terminal" />
 
       <p
         data-act-in
@@ -147,14 +168,19 @@ export function LeadershipAct() {
   const items = leadership();
   return (
     <Act>
-      <SectionHead code="02" title="Leadership" brief="Teams built, people backed" />
+      <SectionHead title="Leadership" brief="Teams built, people backed" />
 
       <div>
         {items.map((l, i) => (
           <Row key={l.id} rule={i > 0}>
             <div className="flex flex-col gap-1.5 sm:flex-row sm:items-baseline sm:justify-between sm:gap-8">
               <div className="min-w-0">
-                <h3 className="text-[19px] font-semibold tracking-[-0.022em] text-[var(--t-fg)] sm:text-[22px]">
+                <h3 className="flex items-center gap-2.5 text-[19px] font-semibold tracking-[-0.022em] text-[var(--t-fg)] sm:text-[22px]">
+                  <span
+                    aria-hidden="true"
+                    className="h-[7px] w-[7px] shrink-0 rounded-full"
+                    style={{ background: LEAD_DOTS[i % LEAD_DOTS.length] }}
+                  />
                   {l.role}
                 </h3>
                 <p className="mt-1 text-[14px] text-[var(--t-fg-dim)] sm:text-[15px]">
@@ -182,23 +208,24 @@ export function SkillsAct() {
   const max = cats.reduce((m, c) => Math.max(m, c.items.length), 1);
   return (
     <Act>
-      <SectionHead code="03" title="Skills" brief="The stack, by depth" />
+      <SectionHead title="Skills" brief="The stack, by depth" tight />
 
       <div>
         {cats.map((c, i) => (
-          <Row key={c.category} rule={i > 0} className="sm:py-6">
+          <Row key={c.category} rule={i > 0} className="!py-3 sm:!py-4">
             <div className="flex items-baseline justify-between gap-6">
-              <h3 className="text-[17px] font-semibold tracking-[-0.02em] text-[var(--t-fg)] sm:text-[20px]">
+              <h3 className="flex items-baseline gap-2.5 text-[17px] font-semibold tracking-[-0.02em] text-[var(--t-fg)] sm:text-[20px]">
+                <SkillIcon category={c.category} />
                 {c.category}
               </h3>
               <span className="font-[family-name:var(--font-mono)] text-[11px] tabular-nums text-[var(--t-fg-faint)]">
-                {String(c.items.length).padStart(2, '0')}
+                {c.items.length}
               </span>
             </div>
-            <div className="mt-3.5">
+            <div className="mt-3">
               <Meter ratio={c.items.length / max} />
             </div>
-            <p className="mt-3.5 text-[13px] leading-[1.6] text-[var(--t-fg-dim)] sm:text-[14px]">
+            <p className="mt-3 text-[13px] leading-[1.55] text-[var(--t-fg-dim)] sm:text-[13.5px]">
               {c.items.map((s) => s.name).join(' · ')}
             </p>
           </Row>
@@ -211,77 +238,81 @@ export function SkillsAct() {
 /* ------------------------------------------------------------------- 04 */
 
 export function ProjectsAct() {
-  const cats = projectCategories();
-  const [active, setActive] = useState(cats[0]?.name ?? '');
   const all = projects();
-  const shown = all.filter((p) => p.category === active).slice(0, 3);
-  const total = all.length;
 
   return (
     <Act wide>
-      <SectionHead code="04" title="Projects" brief="Shipped, and still running" />
+      <SectionHead title="Projects" brief="Shipped, and still running" tight />
 
-      {/* Category rail. Underline marks the active one -- no pills, no fills. */}
-      <div
-        data-act-in
-        className="-mx-1 flex flex-wrap gap-x-1 gap-y-1 border-b border-[var(--t-grid)] pb-px"
-      >
-        {cats.map((c) => {
-          const on = c.name === active;
+      <div className="flex flex-col gap-5 sm:gap-6">
+        {PROJECT_SHELVES.map((shelf) => {
+          const items = all
+            .filter((p) => shelf.categories.includes(p.category))
+            .sort((a, b) => Number(b.featured) - Number(a.featured) || b.year - a.year);
+          if (items.length === 0) return null;
+
           return (
-            <button
-              key={c.name}
-              type="button"
-              onClick={() => setActive(c.name)}
-              className="relative px-3 py-2 font-[family-name:var(--font-mono)] text-[10px] uppercase tracking-[0.14em] transition-colors"
-              style={{ color: on ? 'var(--t-fg)' : 'var(--t-fg-faint)' }}
-            >
-              {c.name} <span className="tabular-nums">{c.count}</span>
-              <span
-                aria-hidden="true"
-                className="absolute inset-x-2 -bottom-px h-[1.5px] origin-center transition-transform duration-300"
-                style={{
-                  background: 'var(--t-fg)',
-                  transform: on ? 'scaleX(1)' : 'scaleX(0)',
-                }}
-              />
-            </button>
+            <section key={shelf.title} data-act-in>
+              <div className="mb-2.5 flex items-baseline gap-2.5">
+                <h3 className="text-[14px] font-semibold tracking-[-0.015em] text-[var(--t-fg)] sm:text-[15px]">
+                  {shelf.title}
+                </h3>
+                <span className="font-[family-name:var(--font-mono)] text-[10px] tabular-nums text-[var(--t-fg-faint)]">
+                  {items.length}
+                </span>
+              </div>
+
+              {/* Landscape tiles on a shelf. Scrolling sideways shows depth
+                  without spending vertical space the act does not have.
+                  scroll-pl matches the inset: scroll-snap otherwise aligns the
+                  first tile to the container edge and swallows the padding,
+                  leaving the tiles flush while the heading sits indented. */}
+              <div className="rail-x -mx-6 flex gap-3 overflow-x-auto px-6 pb-2 scroll-pl-6 sm:-mx-10 sm:scroll-pl-10 sm:px-10">
+                {items.map((p) => {
+                  const look = lookOf(p.category);
+                  const Icon = look.icon;
+                  return (
+                    <article
+                      key={p.id}
+                      title={p.description}
+                      className="group relative flex h-[122px] w-[204px] shrink-0 flex-col justify-end overflow-hidden rounded-[13px] p-3.5 transition-transform duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] hover:-translate-y-1 sm:h-[132px] sm:w-[226px]"
+                      style={{ background: fieldOf(p.category) }}
+                    >
+                      <Icon
+                        aria-hidden="true"
+                        className="absolute right-3 top-3 h-[26px] w-[26px] opacity-40 transition-transform duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:scale-110"
+                        style={{ color: look.ink }}
+                      />
+                      {/* A floor under the type so a title stays readable over
+                          the lighter end of any field. */}
+                      <span
+                        aria-hidden="true"
+                        className="pointer-events-none absolute inset-x-0 bottom-0 h-2/3"
+                        style={{
+                          background:
+                            'linear-gradient(to top, rgba(0,0,0,0.45), transparent)',
+                        }}
+                      />
+                      <h4
+                        className="relative text-[14px] font-semibold leading-[1.25] tracking-[-0.015em]"
+                        style={{ color: look.ink }}
+                      >
+                        {p.title}
+                      </h4>
+                      <span
+                        className="relative mt-1 font-[family-name:var(--font-mono)] text-[9px] uppercase tracking-[0.12em] opacity-75"
+                        style={{ color: look.ink }}
+                      >
+                        {p.tags[0]} · {p.year}
+                      </span>
+                    </article>
+                  );
+                })}
+              </div>
+            </section>
           );
         })}
       </div>
-
-      <div className="mt-2">
-        {shown.map((p, i) => (
-          <Row key={p.id} rule={i > 0}>
-            <div className="flex items-start justify-between gap-6">
-              <div className="min-w-0">
-                <h3 className="text-[18px] font-semibold tracking-[-0.022em] text-[var(--t-fg)] sm:text-[21px]">
-                  {p.title}
-                </h3>
-                <p className="mt-1.5 max-w-[62ch] text-[14px] leading-[1.6] text-[var(--t-fg-dim)] sm:text-[15px]">
-                  {p.description}
-                </p>
-                <p className="mt-2.5 font-[family-name:var(--font-mono)] text-[10px] uppercase tracking-[0.14em] text-[var(--t-fg-faint)]">
-                  {p.tags.slice(0, 4).join(' · ')}
-                </p>
-              </div>
-              <div className="hidden shrink-0 items-center gap-4 sm:flex">
-                <Candles seed={p.id} bars={14} up={p.featured} />
-                <span className="font-[family-name:var(--font-mono)] text-[10px] tabular-nums text-[var(--t-fg-faint)]">
-                  {p.year}
-                </span>
-              </div>
-            </div>
-          </Row>
-        ))}
-      </div>
-
-      <p
-        data-act-in
-        className="mt-6 font-[family-name:var(--font-mono)] text-[10px] uppercase tracking-[0.14em] text-[var(--t-fg-dim)]"
-      >
-        {total} projects in total
-      </p>
     </Act>
   );
 }
@@ -294,7 +325,6 @@ export function ExperienceAct() {
   return (
     <Act>
       <SectionHead
-        code="05"
         title="Experience"
         brief="Production systems, real deadlines"
         tight
@@ -353,18 +383,29 @@ export function ContactAct() {
    * repo, so there is no LinkedIn row -- a fabricated handle would render as
    * a confident dead link, which is worse than an absent one.
    */
-  const links: Array<{ label: string; value: string; href: string }> = [
-    { label: 'Email', value: profile.email, href: `mailto:${profile.email}` },
+  const links: Array<{ label: string; value: string; href: string; Icon: IconType }> = [
+    {
+      label: 'Email',
+      value: profile.email,
+      href: `mailto:${profile.email}`,
+      Icon: LuMail,
+    },
   ];
   if (profile.github) {
     links.push({
       label: 'GitHub',
       value: profile.github.replace(/^https?:\/\//, ''),
       href: profile.github,
+      Icon: LuGithub,
     });
   }
   if (profile.resumeUrl) {
-    links.push({ label: 'Resume', value: 'Download PDF', href: profile.resumeUrl });
+    links.push({
+      label: 'Resume',
+      value: 'Download PDF',
+      href: profile.resumeUrl,
+      Icon: LuFileText,
+    });
   }
 
   return (
@@ -394,11 +435,21 @@ export function ContactAct() {
             href={l.href}
             target={l.href.startsWith('http') ? '_blank' : undefined}
             rel={l.href.startsWith('http') ? 'noreferrer' : undefined}
-            className="group flex items-baseline justify-between gap-6 border-b border-[var(--t-grid)] py-4 transition-opacity hover:opacity-60"
+            className="group flex items-center justify-between gap-6 border-b border-[var(--t-grid)] py-4 transition-colors hover:bg-[var(--t-panel-2)]"
           >
-            <Label>{l.label}</Label>
-            <span className="truncate text-[15px] tracking-[-0.012em] text-[var(--t-fg)] sm:text-[17px]">
+            <span className="flex items-center gap-3">
+              <l.Icon
+                aria-hidden="true"
+                className="h-4 w-4 text-[var(--t-fg-faint)] transition-colors group-hover:text-[var(--t-fg)]"
+              />
+              <Label>{l.label}</Label>
+            </span>
+            <span className="flex items-center gap-2 truncate text-[15px] tracking-[-0.012em] text-[var(--t-fg)] sm:text-[17px]">
               {l.value}
+              <LuArrowUpRight
+                aria-hidden="true"
+                className="h-3.5 w-3.5 shrink-0 text-[var(--t-fg-faint)] transition-transform duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:-translate-y-0.5 group-hover:translate-x-0.5"
+              />
             </span>
           </a>
         ))}
