@@ -22,21 +22,27 @@ export function applyCamera(
 }
 
 /**
- * Depth parallax. Far particles (z -> 1) are pulled toward the camera centre
- * so they traverse less screen distance during a camera move, which is what
- * reads as depth. z = 0 is a no-op.
+ * Depth parallax, expressed as lag behind the camera's displacement from its
+ * neutral position. Far particles (z -> 1) trail the move; near ones track it.
+ *
+ * It must be formulated as a displacement, not as a pull toward the camera
+ * centre: a centre-pull scaled by random per-particle depth scatters every
+ * particle even when the camera is still, which smears a 3px-tight roofline
+ * across ~35px and destroys any edge a formation builds. At rest this is the
+ * identity, so static geometry survives exactly as authored.
  */
 export function parallax(
   x: number,
   y: number,
   z: number,
   cam: Camera,
-  amount = 0.3,
+  home: Camera,
+  amount = 0.35,
 ): { x: number; y: number } {
-  const f = 1 - z * amount;
+  const k = z * amount;
   return {
-    x: cam.x + (x - cam.x) * f,
-    y: cam.y + (y - cam.y) * f,
+    x: x + (cam.x - home.x) * k,
+    y: y + (cam.y - home.y) * k,
   };
 }
 

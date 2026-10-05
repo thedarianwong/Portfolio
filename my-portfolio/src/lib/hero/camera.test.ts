@@ -12,27 +12,42 @@ describe('centeredCamera', () => {
 });
 
 describe('parallax', () => {
-  it('leaves near particles (z=0) exactly where they are', () => {
-    expect(parallax(100, 200, 0, cam)).toEqual({ x: 100, y: 200 });
+  const home = cam;
+
+  it('is the identity when the camera sits at its neutral position', () => {
+    // The critical property: a still camera must not scatter particles, or
+    // every crisp edge a formation builds gets smeared by random depth.
+    for (const z of [0, 0.25, 0.5, 0.75, 0.99]) {
+      expect(parallax(100, 200, z, home, home)).toEqual({ x: 100, y: 200 });
+    }
   });
 
-  it('pulls far particles (z=1) toward the camera centre', () => {
-    const out = parallax(100, 200, 1, cam, 0.5);
-    // halfway from (100,200) to the camera centre (720,450)
-    expect(out.x).toBeCloseTo(410, 6);
-    expect(out.y).toBeCloseTo(325, 6);
+  it('leaves near particles (z=0) untouched even during a camera move', () => {
+    const moved: Camera = { ...home, x: home.x + 300 };
+    expect(parallax(100, 200, 0, moved, home)).toEqual({ x: 100, y: 200 });
   });
 
-  it('never moves a particle already at the camera centre', () => {
-    const out = parallax(cam.x, cam.y, 1, cam, 0.9);
-    expect(out.x).toBeCloseTo(cam.x, 6);
-    expect(out.y).toBeCloseTo(cam.y, 6);
+  it('lags far particles behind the camera displacement', () => {
+    const moved: Camera = { ...home, x: home.x + 300, y: home.y + 100 };
+    const out = parallax(100, 200, 1, moved, home, 0.5);
+    expect(out.x).toBeCloseTo(100 + 300 * 0.5, 6);
+    expect(out.y).toBeCloseTo(200 + 100 * 0.5, 6);
   });
 
-  it('is monotonic in z', () => {
-    let prev = 100;
+  it('preserves the distance between two particles at the same depth', () => {
+    const moved: Camera = { ...home, x: home.x + 420 };
+    const a = parallax(100, 400, 0.6, moved, home);
+    const b = parallax(100, 403, 0.6, moved, home);
+    // A 3px-tight band must stay 3px tight -- this is what the old
+    // centre-pull formulation broke.
+    expect(b.y - a.y).toBeCloseTo(3, 6);
+  });
+
+  it('is monotonic in z for a given camera displacement', () => {
+    const moved: Camera = { ...home, x: home.x + 200 };
+    let prev = -Infinity;
     for (let z = 0; z <= 1; z += 0.1) {
-      const { x } = parallax(100, 200, z, cam, 0.4);
+      const { x } = parallax(100, 200, z, moved, home, 0.4);
       expect(x).toBeGreaterThanOrEqual(prev);
       prev = x;
     }

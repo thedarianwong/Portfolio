@@ -1,12 +1,13 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
+import HeroStage, { type HeroMeter } from '@/components/hero/HeroStage';
 import HeroTopbar, { HERO_MODE_KEY, type HeroMode } from '@/components/hero/HeroTopbar';
-import { SCROLL_VH } from '@/lib/hero/constants';
 import { SHOTS } from '@/lib/hero/shots';
 
 export default function HeroPage() {
   const [mode, setMode] = useState<HeroMode>('story');
+  const [meter, setMeter] = useState<HeroMeter | null>(null);
 
   // Resolve the stored/preferred mode after mount so SSR output stays stable.
   useEffect(() => {
@@ -35,23 +36,21 @@ export default function HeroPage() {
     window.scrollTo(0, 0);
   };
 
+  const onMeter = useCallback((m: HeroMeter) => setMeter(m), []);
+
   return (
     <>
       <HeroTopbar
         mode={mode}
-        fps={null}
-        shotTitle={SHOTS[0].title}
-        particles={0}
+        fps={meter?.fps ?? null}
+        shotTitle={meter?.shotTitle ?? SHOTS[0].title}
+        particles={meter?.particles ?? 0}
         onModeChange={changeMode}
       />
 
       {mode === 'story' ? (
-        <main id="hero-scroll" className="relative" style={{ height: `${SCROLL_VH}vh` }}>
-          <div className="sticky top-0 flex h-screen items-center justify-center">
-            <p className="font-[family-name:var(--font-mono)] text-sm text-white/40">
-              stage mounts here
-            </p>
-          </div>
+        <main id="hero-scroll">
+          <HeroStage onMeter={onMeter} />
         </main>
       ) : (
         <main className="relative px-4 pb-40 pt-24">
