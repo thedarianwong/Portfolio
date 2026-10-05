@@ -1,7 +1,6 @@
 'use client';
 
 import { useEffect, useRef } from 'react';
-import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { ensureScrollTrigger } from '@/lib/gsapScroll';
 import { ACTS, ACT_COUNT } from '@/lib/hero/acts';
@@ -10,121 +9,113 @@ import { accentOf } from './primitives';
 /** Scroll distance allotted per act. Pure input -- nothing moves vertically. */
 const VH_PER_ACT = 110;
 
+/**
+ * How close (in act-units) you must be for an act to be fully opaque, and how
+ * far before it is fully gone. The narrow plateau is what keeps two acts from
+ * being legible at the same time.
+ */
+const FULL_WITHIN = 0.16;
+const GONE_BY = 0.5;
+
+/** Drift, in px, an act travels across its whole visible range. */
+const DRIFT_PX = 54;
+
 interface Props {
   children: React.ReactNode[];
-  onAct?: (index: number) => void;
+  /** Continuous act position, e.g. 2.37 = 37% of the way from act 2 to act 3. */
+  onProgress?: (actPos: number) => void;
+}
+
+function clamp01(v: number) {
+  return v < 0 ? 0 : v > 1 ? 1 : v;
 }
 
 /**
  * A fixed 100vh stage. The page never scrolls visually: a tall invisible
- * spacer collects scroll input, and the stage swaps acts in place.
+ * spacer collects scroll input, and the stage cross-dissolves acts in place.
  *
- * This is the single biggest thing for smoothness. Scrolling a 6,600px
- * document while compositing two full-screen canvases forces the browser to
- * repaint the whole page every frame; a fixed stage only ever composites
- * transforms and opacity, which is what makes a 120Hz display reachable.
+ * Everything here is a CONTINUOUS function of scroll position -- no snapping,
+ * no per-act tweens with their own durations. That matters for two reasons:
+ * snapping throws away all the scroll input between thresholds (which is what
+ * made this feel sluggish), and independent tween clocks let the DOM and the
+ * particle field drift out of sync (which is what made the fields overlap).
  */
-export default function Stage({ children, onAct }: Props) {
+export default function Stage({ children, onProgress }: Props) {
   const spacerRef = useRef<HTMLDivElement>(null);
   const actRefs = useRef<Array<HTMLDivElement | null>>([]);
   const railRefs = useRef<Array<HTMLSpanElement | null>>([]);
-  const current = useRef(-1);
-  const onActRef = useRef(onAct);
-  onActRef.current = onAct;
+  const lastIndex = useRef(-1);
+  const onProgressRef = useRef(onProgress);
+  onProgressRef.current = onProgress;
 
   useEffect(() => {
     ensureScrollTrigger();
     const els = actRefs.current.filter(Boolean) as HTMLDivElement[];
     if (els.length === 0) return;
 
-    // Acts start hidden and off-axis; `show` is the only thing that moves them.
-    els.forEach((el, i) => {
-      gsap.set(el, { autoAlpha: i === 0 ? 1 : 0, pointerEvents: i === 0 ? 'auto' : 'none' });
-      gsap.set(el.querySelectorAll('[data-act-in]'), { autoAlpha: 1, y: 0 });
-    });
+    // Cached per-act child lists; querying every frame would be wasteful.
+    const parts = els.map((el) =>
+      Array.from(el.querySelectorAll<HTMLElement>('[data-act-in]')),
+    );
 
-    const show = (next: number, dir: number) => {
-      if (next === current.current) return;
-      const prev = current.current;
-      current.current = next;
-      onActRef.current?.(next);
+    const apply = (actPos: number) => {
+      for (let i = 0; i < els.length; i++) {
+        const el = els[i];
+        const delta = actPos - i;
+        const dist = Math.abs(delta);
+        const vis = 1 - clamp01((dist - FULL_WITHIN) / (GONE_BY - FULL_WITHIN));
 
-      if (prev >= 0 && els[prev]) {
-        gsap.to(els[prev], {
-          autoAlpha: 0,
-          y: -18 * dir,
-          duration: 0.28,
-          ease: 'power2.in',
-          pointerEvents: 'none',
-          overwrite: true,
+        // Only transform and opacity -- both composite, neither reflows.
+        el.style.opacity = String(vis);
+        el.style.transform = `translate3d(0, ${delta * DRIFT_PX}px, 0)`;
+        el.style.visibility = vis <= 0.001 ? 'hidden' : 'visible';
+        el.style.pointerEvents = vis > 0.6 ? 'auto' : 'none';
+
+        // Children trail the act slightly, scaled by how far off-centre it is,
+        // so arrival still reads as assembly rather than a flat crossfade.
+        const list = parts[i];
+        for (let j = 0; j < list.length; j++) {
+          const lag = 1 + j * 0.16;
+          list[j].style.transform = `translate3d(0, ${delta * DRIFT_PX * 0.45 * lag}px, 0)`;
+          list[j].style.opacity = String(clamp01(vis * 1.25 - j * 0.015));
+        }
+      }
+
+      const idx = Math.max(0, Math.min(ACT_COUNT - 1, Math.round(actPos)));
+      if (idx !== lastIndex.current) {
+        lastIndex.current = idx;
+        railRefs.current.forEach((r, i) => {
+          if (!r) return;
+          r.style.background = i === idx ? accentOf(ACTS[idx].accent) : 'var(--t-grid-strong)';
+          r.style.transform = i === idx ? 'scaleX(1)' : 'scaleX(0.4)';
         });
       }
-
-      const el = els[next];
-      if (!el) return;
-      gsap.killTweensOf(el);
-      gsap.fromTo(
-        el,
-        { autoAlpha: 0, y: 22 * dir },
-        {
-          autoAlpha: 1,
-          y: 0,
-          duration: 0.42,
-          ease: 'power3.out',
-          pointerEvents: 'auto',
-          overwrite: true,
-        },
-      );
-      // Children stagger in behind the act, so arrival reads as assembly
-      // rather than a crossfade.
-      const parts = el.querySelectorAll('[data-act-in]');
-      if (parts.length) {
-        gsap.fromTo(
-          parts,
-          { autoAlpha: 0, y: 14 * dir },
-          {
-            autoAlpha: 1,
-            y: 0,
-            duration: 0.45,
-            ease: 'power3.out',
-            stagger: 0.035,
-            overwrite: true,
-          },
-        );
-      }
-
-      railRefs.current.forEach((r, i) => {
-        if (!r) return;
-        r.style.background = i === next ? accentOf(ACTS[next].accent) : 'var(--t-grid-strong)';
-        r.style.transform = i === next ? 'scaleX(1)' : 'scaleX(0.4)';
-      });
+      onProgressRef.current?.(actPos);
     };
 
-    show(0, 1);
+    els.forEach((el) => {
+      el.style.willChange = 'transform, opacity';
+    });
+    apply(0);
 
     const st = ScrollTrigger.create({
       trigger: spacerRef.current!,
       start: 'top top',
       end: 'bottom bottom',
-      onUpdate: (self) => {
-        const idx = Math.max(
-          0,
-          Math.min(ACT_COUNT - 1, Math.round(self.progress * (ACT_COUNT - 1))),
-        );
-        show(idx, self.direction >= 0 ? 1 : -1);
-      },
+      // Smoothing lives here and ONLY here, so the DOM and the particle field
+      // are always reading the same number on the same frame.
+      scrub: 0.45,
+      onUpdate: (self) => apply(self.progress * (ACT_COUNT - 1)),
     });
 
-    // Arrow keys and Home/End -- an app affordance, and the only way to use
-    // this without a trackpad.
     const goTo = (i: number) => {
       const clamped = Math.max(0, Math.min(ACT_COUNT - 1, i));
       const max = document.body.scrollHeight - window.innerHeight;
       window.scrollTo({ top: (clamped / (ACT_COUNT - 1)) * max, behavior: 'smooth' });
     };
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'ArrowDown' || e.key === 'PageDown') goTo(current.current + 1);
-      else if (e.key === 'ArrowUp' || e.key === 'PageUp') goTo(current.current - 1);
+      if (e.key === 'ArrowDown' || e.key === 'PageDown') goTo(lastIndex.current + 1);
+      else if (e.key === 'ArrowUp' || e.key === 'PageUp') goTo(lastIndex.current - 1);
       else if (e.key === 'Home') goTo(0);
       else if (e.key === 'End') goTo(ACT_COUNT - 1);
       else return;
@@ -151,14 +142,12 @@ export default function Stage({ children, onAct }: Props) {
               actRefs.current[i] = el;
             }}
             className="absolute inset-0 flex items-center pb-16 pt-24 sm:pb-20 sm:pt-28"
-            style={{ willChange: 'transform, opacity' }}
           >
             {child}
           </div>
         ))}
       </div>
 
-      {/* Progress rail: where you are, and how much is left. */}
       <nav
         className="fixed bottom-5 left-1/2 z-30 flex -translate-x-1/2 items-center gap-1.5 sm:bottom-7"
         aria-label="Sections"

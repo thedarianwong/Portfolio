@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import HeroBackdrop, { type HeroMeter } from '@/components/hero/HeroBackdrop';
 import HeroTopbar from '@/components/hero/HeroTopbar';
 import Stage from '@/components/hero/terminal/Stage';
@@ -21,6 +21,9 @@ export default function HeroPage() {
   const [theme, setTheme] = useState<AdTheme>('dark');
   const [meter, setMeter] = useState<HeroMeter | null>(null);
   const [act, setAct] = useState(0);
+  // The backdrop hands back a setter; the stage calls it on every scroll
+  // frame, so both read the same number on the same frame.
+  const setActPos = useRef<((p: number) => void) | null>(null);
 
   useEffect(() => {
     let stored: string | null = null;
@@ -55,11 +58,20 @@ export default function HeroPage() {
   };
 
   const onMeter = useCallback((m: HeroMeter) => setMeter(m), []);
-  const onAct = useCallback((i: number) => setAct(i), []);
+  const onReady = useCallback((fn: (p: number) => void) => {
+    setActPos.current = fn;
+  }, []);
+  const onProgress = useCallback((p: number) => {
+    setActPos.current?.(p);
+    // React state only for the chrome label, and only when it changes --
+    // re-rendering on every scroll frame would undo the whole point.
+    const idx = Math.max(0, Math.min(ACTS.length - 1, Math.round(p)));
+    setAct((prev) => (prev === idx ? prev : idx));
+  }, []);
 
   return (
     <div className="bg-[var(--t-bg)]">
-      <HeroBackdrop theme={theme} actIndex={act} onMeter={onMeter} />
+      <HeroBackdrop theme={theme} onMeter={onMeter} onReady={onReady} />
 
       <div className="fixed inset-x-0 top-0 z-40 bg-[var(--t-bg)]/90 backdrop-blur-sm">
         <HeroTopbar
@@ -72,7 +84,7 @@ export default function HeroPage() {
         <TickerTape />
       </div>
 
-      <Stage onAct={onAct}>
+      <Stage onProgress={onProgress}>
         <HeroAct />
         <ProfileAct />
         <LeadershipAct />

@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import {
-  BEAT_FIELDS,
   FIELDS,
   THEME_KEY,
   fieldHex,
@@ -9,7 +8,6 @@ import {
   paperHex,
   resolveTheme,
 } from './theme';
-import { SHOT_COUNT } from './constants';
 
 const HEX = /^#[0-9a-f]{6}$/i;
 
@@ -20,26 +18,6 @@ describe('FIELDS', () => {
       expect(field.light).toMatch(HEX);
       expect(field.dark).toMatch(HEX);
       expect(field.cssVar).toMatch(/^var\(--ad-[a-z]+\)$/);
-    }
-  });
-});
-
-describe('BEAT_FIELDS', () => {
-  it('assigns one field to every beat', () => {
-    expect(BEAT_FIELDS).toHaveLength(SHOT_COUNT);
-    for (const id of BEAT_FIELDS) {
-      expect(FIELDS[id]).toBeDefined();
-    }
-  });
-
-  it('bookends the film on paper so the loud colour lives in the middle', () => {
-    expect(BEAT_FIELDS[0]).toBe('paper');
-    expect(BEAT_FIELDS[BEAT_FIELDS.length - 1]).toBe('paper');
-  });
-
-  it('never repeats a field on consecutive beats, so every cut is visible', () => {
-    for (let i = 1; i < BEAT_FIELDS.length; i++) {
-      expect(BEAT_FIELDS[i]).not.toBe(BEAT_FIELDS[i - 1]);
     }
   });
 });

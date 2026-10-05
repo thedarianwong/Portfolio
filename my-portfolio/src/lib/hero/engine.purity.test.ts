@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { STREAK_DT, render } from './engine';
 import { createBuffers } from './buffers';
-import { createHeroState } from './beats';
+import { createHeroState } from './acts';
 import { SHOT_COUNT } from './constants';
 import { OUT_A, OUT_B, OUT_G, OUT_R, OUT_X, OUT_Y } from './types';
 import type { Formation, Viewport } from './types';

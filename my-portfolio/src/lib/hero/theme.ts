@@ -26,20 +26,6 @@ export const FIELDS: Record<string, FieldColor> = {
   green: { id: 'green', cssVar: 'var(--ad-green)', light: '#0b7a52', dark: '#11a06c' },
 };
 
-/**
- * Field per beat, in scroll order: HOOK, PROBLEM, PRODUCT, SPECS, PROOF, CLOSE.
- * Paper bookends keep the loud colour in the middle, so five saturated cuts in
- * 24s read as an ad rather than as a toy.
- */
-export const BEAT_FIELDS: readonly string[] = [
-  'paper',
-  'red',
-  'blue',
-  'amber',
-  'green',
-  'paper',
-];
-
 export function fieldHex(id: string, theme: AdTheme): string {
   const field = FIELDS[id] ?? FIELDS.paper;
   return theme === 'dark' ? field.dark : field.light;

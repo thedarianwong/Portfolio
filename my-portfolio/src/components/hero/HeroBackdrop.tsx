@@ -8,7 +8,7 @@ import { createBuffers, particleCount } from '@/lib/hero/buffers';
 import { MOBILE_BREAKPOINT, SHOT_SECONDS } from '@/lib/hero/constants';
 import { render } from '@/lib/hero/engine';
 import { createFormations } from '@/lib/hero/formations';
-import { createHeroState } from '@/lib/hero/beats';
+import { createHeroState } from '@/lib/hero/acts';
 import { type AdTheme } from '@/lib/hero/theme';
 import { buildTimeline } from '@/lib/hero/timeline';
 import type { Viewport } from '@/lib/hero/types';
@@ -30,9 +30,9 @@ export interface HeroMeter {
 
 interface Props {
   theme: AdTheme;
-  /** Which act is on stage. Drives which formation the field holds. */
-  actIndex: number;
   onMeter?: (meter: HeroMeter) => void;
+  /** Receives the setter the stage calls on every scroll frame. */
+  onReady?: (setActPos: (p: number) => void) => void;
 }
 
 /** Mark colour, as rgb. Dark terminal gets light marks and vice versa. */
@@ -48,7 +48,7 @@ function inkRgb(theme: AdTheme): readonly [number, number, number] {
  * touches layout or scroll, so the per-frame cost is flat -- which is what
  * makes a 120Hz display reachable.
  */
-export default function HeroBackdrop({ theme, actIndex, onMeter }: Props) {
+export default function HeroBackdrop({ theme, onMeter, onReady }: Props) {
   const farRef = useRef<HTMLCanvasElement>(null);
   const nearRef = useRef<HTMLCanvasElement>(null);
   const uiRef = useRef<HTMLCanvasElement>(null);
@@ -56,10 +56,10 @@ export default function HeroBackdrop({ theme, actIndex, onMeter }: Props) {
   meterRef.current = onMeter;
   const themeRef = useRef(theme);
   themeRef.current = theme;
-  // The act the stage wants, and a handle to re-run the transition. Kept in
-  // refs so changing acts never tears down and rebuilds the timeline.
-  const actTarget = useRef(actIndex);
-  const actRef = useRef<(() => void) | null>(null);
+  // Continuous act position, written by the stage every scroll frame.
+  const actPos = useRef(0);
+  const onReadyRef = useRef(onReady);
+  onReadyRef.current = onReady;
 
   useEffect(() => {
     const far = farRef.current;
@@ -112,19 +112,18 @@ export default function HeroBackdrop({ theme, actIndex, onMeter }: Props) {
       window.__timelines.hero = tl;
       window.__heroRender = draw;
 
-      // The stage owns which act is showing, so the backdrop simply follows
-      // it. Nothing here reads scroll position -- that is what keeps the
-      // frame cost flat regardless of how long the page is.
-      actRef.current = () => {
-        const target = Math.max(0, Math.min(ACT_COUNT - 1, actTarget.current));
-        gsap.to(tl, {
-          time: target * SHOT_SECONDS + SHOT_SECONDS * 0.5,
-          duration: 0.9,
-          ease: 'power2.inOut',
-          overwrite: true,
-        });
+      // The stage writes actPos on every scroll frame and the timeline is
+      // read from it directly -- no second tween, no second clock. A separate
+      // easing here is exactly what let the DOM and the field drift apart and
+      // show two particle formations at once.
+      const setActPos = (p: number) => {
+        actPos.current = p;
+        // Centre each act on the middle of its 4s slot, so the formation
+        // crossfade lands squarely between two acts.
+        tl.time(p * SHOT_SECONDS + SHOT_SECONDS * 0.5);
       };
-      actRef.current();
+      setActPos(actPos.current);
+      onReadyRef.current?.(setActPos);
 
       let raf = 0;
       let frames = 0;
@@ -139,7 +138,8 @@ export default function HeroBackdrop({ theme, actIndex, onMeter }: Props) {
         if (acc >= 0.5) {
           meterRef.current?.({
             fps: Math.round(frames / acc),
-            shotTitle: ACTS[Math.min(ACT_COUNT - 1, actTarget.current)].title,
+            shotTitle:
+              ACTS[Math.max(0, Math.min(ACT_COUNT - 1, Math.round(actPos.current)))].title,
             particles: particleCount(vp),
           });
           frames = 0;
@@ -160,7 +160,6 @@ export default function HeroBackdrop({ theme, actIndex, onMeter }: Props) {
         cancelAnimationFrame(raf);
         window.removeEventListener('resize', onResize);
         tl.kill();
-        actRef.current = null;
         if (window.__timelines) delete window.__timelines.hero;
         delete window.__heroRender;
       };
@@ -175,12 +174,6 @@ export default function HeroBackdrop({ theme, actIndex, onMeter }: Props) {
 
     return () => mm.revert();
   }, []);
-
-  // Follow the stage's act without tearing down the timeline.
-  useEffect(() => {
-    actTarget.current = actIndex;
-    actRef.current?.();
-  }, [actIndex]);
 
   return (
     <div aria-hidden="true">

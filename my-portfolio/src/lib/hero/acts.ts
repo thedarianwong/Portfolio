@@ -91,3 +91,36 @@ export const ACT_COUNT = ACTS.length;
 export function actById(id: string): Act | undefined {
   return ACTS.find((a) => a.id === id);
 }
+
+/* ---------------------------------------------------------------- timing */
+
+// Timing lives here, not in constants.ts, because constants.ts needs the act
+// count -- importing back the other way would be a module cycle, and at init
+// ACTS would still be undefined.
+
+import type { HeroState } from './types';
+
+/** Each act owns a fixed slot of the master timeline. */
+export const ACT_SECONDS = 4;
+export const TOTAL_ACT_SECONDS = ACT_COUNT * ACT_SECONDS;
+
+function clamp(v: number, lo: number, hi: number): number {
+  return v < lo ? lo : v > hi ? hi : v;
+}
+
+/** Which act a timeline position falls in. Clamps out-of-range input. */
+export function actIndexAt(t: number): number {
+  return clamp(Math.floor(t / ACT_SECONDS), 0, ACT_COUNT - 1);
+}
+
+/** Position within the current act, always in [0, ACT_SECONDS). */
+export function actLocalTime(t: number): number {
+  const clamped = clamp(t, 0, TOTAL_ACT_SECONDS - 1e-9);
+  return clamped - actIndexAt(clamped) * ACT_SECONDS;
+}
+
+export function createHeroState(): HeroState {
+  const w = new Float32Array(ACT_COUNT);
+  w[0] = 1;
+  return { cam: { x: 0, y: 0, zoom: 1, rot: 0 }, w, t: 0, shot: 0 };
+}

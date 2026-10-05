@@ -1,4 +1,4 @@
-import { beatLocalTime } from './beats';
+import { actLocalTime } from './acts';
 import { easeInOutCubic } from './buffers';
 import { applyCamera, centeredCamera, parallax } from './camera';
 import {
@@ -135,7 +135,7 @@ export function render(
   pass: DepthPass = 'all',
 ): void {
   const active = activeWeights(state.w);
-  const local = beatLocalTime(state.t);
+  const local = actLocalTime(state.t);
   const indices =
     pass === 'far' ? buf.farIdx : pass === 'near' ? buf.nearIdx : buf.allIdx;
 
