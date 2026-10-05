@@ -2,7 +2,6 @@
 
 import { useEffect, useRef } from 'react';
 import gsap from 'gsap';
-import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { ensureScrollTrigger } from '@/lib/gsapScroll';
 import { ACTS, ACT_COUNT } from '@/lib/hero/acts';
 import { createBuffers, particleCount } from '@/lib/hero/buffers';
@@ -31,6 +30,8 @@ export interface HeroMeter {
 
 interface Props {
   theme: AdTheme;
+  /** Which act is on stage. Drives which formation the field holds. */
+  actIndex: number;
   onMeter?: (meter: HeroMeter) => void;
 }
 
@@ -40,16 +41,14 @@ function inkRgb(theme: AdTheme): readonly [number, number, number] {
 }
 
 /**
- * The living backdrop behind the terminal: two particle canvases split by
- * depth with the product card between them.
+ * The living particle field behind the terminal: two canvases split by depth,
+ * with the product card between them.
  *
- * The page is content-driven now, so acts have wildly different heights.
- * Rather than one fixed-length scroll container, EACH act section maps its own
- * scroll range onto its own 4-second slot of the master timeline. The timeline
- * stays a single seekable object, and `t` still advances continuously across
- * the page, but a tall act (projects) simply takes longer to cross.
+ * It follows the stage's act rather than reading scroll position. Nothing here
+ * touches layout or scroll, so the per-frame cost is flat -- which is what
+ * makes a 120Hz display reachable.
  */
-export default function HeroBackdrop({ theme, onMeter }: Props) {
+export default function HeroBackdrop({ theme, actIndex, onMeter }: Props) {
   const farRef = useRef<HTMLCanvasElement>(null);
   const nearRef = useRef<HTMLCanvasElement>(null);
   const uiRef = useRef<HTMLCanvasElement>(null);
@@ -57,6 +56,10 @@ export default function HeroBackdrop({ theme, onMeter }: Props) {
   meterRef.current = onMeter;
   const themeRef = useRef(theme);
   themeRef.current = theme;
+  // The act the stage wants, and a handle to re-run the transition. Kept in
+  // refs so changing acts never tears down and rebuilds the timeline.
+  const actTarget = useRef(actIndex);
+  const actRef = useRef<(() => void) | null>(null);
 
   useEffect(() => {
     const far = farRef.current;
@@ -109,93 +112,34 @@ export default function HeroBackdrop({ theme, onMeter }: Props) {
       window.__timelines.hero = tl;
       window.__heroRender = draw;
 
-      const triggers: ScrollTrigger[] = [];
-
-      const attach = () => {
-        triggers.forEach((t) => t.kill());
-        triggers.length = 0;
-
-        // One trigger per act section: its scroll range drives that act's
-        // slot of the timeline. Never attach a ScrollTrigger to the timeline
-        // itself -- that hands over the playhead and breaks seeking.
-        ACTS.forEach((act) => {
-          const el = document.querySelector<HTMLElement>(`[data-act="${act.id}"]`);
-          if (!el) return;
-          triggers.push(
-            ScrollTrigger.create({
-              trigger: el,
-              start: 'top bottom',
-              end: 'bottom top',
-              scrub: 1,
-              onUpdate: (self) => {
-                tl.time(act.index * SHOT_SECONDS + self.progress * SHOT_SECONDS);
-              },
-            }),
-          );
-        });
-
-        // The product card lives in a fixed layer so particles can pass in
-        // front of it, which also means it would hang over every section.
-        // It belongs to the hero act only: tie its visibility to that section.
-        const card = document.querySelector<HTMLElement>('[data-card-wrap]');
-        const heroEl = document.querySelector<HTMLElement>('[data-act="hero"]');
-        if (card && heroEl) {
-          triggers.push(
-            ScrollTrigger.create({
-              trigger: heroEl,
-              start: 'top top',
-              end: 'bottom top',
-              scrub: 0.6,
-              onUpdate: (self) => {
-                // Dock away rather than simply vanish: it recedes and lifts,
-                // so leaving the hero reads as the object being put down.
-                const p = self.progress;
-                gsap.set(card, {
-                  opacity: 1 - Math.min(1, p * 1.6),
-                  scale: 1 - p * 0.18,
-                  y: -p * 70,
-                });
-              },
-            }),
-          );
-        }
-
-        // Reveal pass. Content is static in the DOM and animated in here, so
-        // it stays readable with JS off and to screen readers.
-        document.querySelectorAll<HTMLElement>('[data-reveal]').forEach((el) => {
-          gsap.set(el, { opacity: 0, y: 18 });
-          triggers.push(
-            ScrollTrigger.create({
-              trigger: el,
-              start: 'top 88%',
-              once: true,
-              onEnter: () =>
-                gsap.to(el, { opacity: 1, y: 0, duration: 0.55, ease: 'power2.out' }),
-            }),
-          );
+      // The stage owns which act is showing, so the backdrop simply follows
+      // it. Nothing here reads scroll position -- that is what keeps the
+      // frame cost flat regardless of how long the page is.
+      actRef.current = () => {
+        const target = Math.max(0, Math.min(ACT_COUNT - 1, actTarget.current));
+        gsap.to(tl, {
+          time: target * SHOT_SECONDS + SHOT_SECONDS * 0.5,
+          duration: 0.9,
+          ease: 'power2.inOut',
+          overwrite: true,
         });
       };
-
-      attach();
+      actRef.current();
 
       let raf = 0;
       let frames = 0;
       let acc = 0;
       let last = 0;
       const loop = (now: number) => {
-        const dt = last ? Math.min(0.05, (now - last) / 1000) : 0.016;
+        const dt = last ? Math.min(0.05, (now - last) / 1000) : 0.008;
         last = now;
         draw();
         frames++;
         acc += dt;
         if (acc >= 0.5) {
-          const idx = Math.max(
-            0,
-            Math.min(ACT_COUNT - 1, Math.floor(state.t / SHOT_SECONDS)),
-          );
           meterRef.current?.({
             fps: Math.round(frames / acc),
-            shotTitle: ACTS[idx].title,
+            shotTitle: ACTS[Math.min(ACT_COUNT - 1, actTarget.current)].title,
             particles: particleCount(vp),
           });
           frames = 0;
@@ -207,7 +151,6 @@ export default function HeroBackdrop({ theme, onMeter }: Props) {
 
       const onResize = () => {
         layout();
-        ScrollTrigger.refresh();
         draw();
       };
       window.addEventListener('resize', onResize);
@@ -216,37 +159,40 @@ export default function HeroBackdrop({ theme, onMeter }: Props) {
       return () => {
         cancelAnimationFrame(raf);
         window.removeEventListener('resize', onResize);
-        triggers.forEach((t) => t.kill());
         tl.kill();
+        actRef.current = null;
         if (window.__timelines) delete window.__timelines.hero;
         delete window.__heroRender;
       };
     });
 
-    // Reduced motion: one static frame, no rAF, content fully visible.
+    // Reduced motion: one static frame, no rAF.
     mm.add('(prefers-reduced-motion: reduce)', () => {
-      state.t = SHOT_SECONDS * 0.6;
+      state.t = SHOT_SECONDS * 0.5;
       state.w[0] = 1;
       draw();
-      document
-        .querySelectorAll<HTMLElement>('[data-reveal]')
-        .forEach((el) => gsap.set(el, { opacity: 1, y: 0 }));
     });
 
     return () => mm.revert();
   }, []);
 
+  // Follow the stage's act without tearing down the timeline.
+  useEffect(() => {
+    actTarget.current = actIndex;
+    actRef.current?.();
+  }, [actIndex]);
+
   return (
     <div aria-hidden="true">
       {/* Faint graph paper under everything -- the desk the terminal sits on. */}
-      <div className="t-grid-bg fixed inset-0 z-0 opacity-70" />
+      <div className="t-grid-bg fixed inset-0 z-0 opacity-50" />
       <canvas
         ref={farRef}
-        className="pointer-events-none fixed inset-0 z-[1] h-full w-full opacity-70"
+        className="pointer-events-none fixed inset-0 z-[1] h-full w-full opacity-45"
       />
       <canvas
         ref={nearRef}
-        className="pointer-events-none fixed inset-0 z-[3] h-full w-full opacity-70"
+        className="pointer-events-none fixed inset-0 z-[3] h-full w-full opacity-30"
       />
       <canvas
         ref={uiRef}

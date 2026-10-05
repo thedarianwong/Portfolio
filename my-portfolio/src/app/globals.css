@@ -116,6 +116,20 @@
   --t-data: #5b8cff;
 }
 
+/* The hero stage never scrolls visually: a tall invisible spacer collects
+   wheel and touch input while the stage stays fixed. Hide the scrollbar so
+   nothing contradicts that, and disable native smooth-scroll so the stage's
+   own transitions are the only easing in play. */
+html.hero-fixed {
+  scrollbar-width: none;
+  scroll-behavior: auto;
+  overscroll-behavior-y: none;
+}
+html.hero-fixed::-webkit-scrollbar {
+  width: 0;
+  height: 0;
+}
+
 /* Terminal grid backdrop -- the faint graph paper a trading desk sits on. */
 .t-grid-bg {
   background-image:
