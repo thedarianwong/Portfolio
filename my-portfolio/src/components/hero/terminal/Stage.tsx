@@ -7,18 +7,23 @@ import { ACTS, ACT_COUNT } from '@/lib/hero/acts';
 import { accentOf } from './primitives';
 
 /** Scroll distance allotted per act. Pure input -- nothing moves vertically. */
-const VH_PER_ACT = 110;
+const VH_PER_ACT = 150;
 
 /**
  * How close (in act-units) you must be for an act to be fully opaque, and how
- * far before it is fully gone. The narrow plateau is what keeps two acts from
- * being legible at the same time.
+ * far before it is fully gone.
+ *
+ * The plateau is deliberately WIDE and the fade deliberately short: content is
+ * the point, so an act holds fully legible for ~76% of its travel and swaps
+ * over the remaining ~12% at each edge. The first cut of this had the ratio
+ * inverted -- 32% holding, 68% mid-transition -- which is why nothing ever
+ * seemed to settle.
  */
-const FULL_WITHIN = 0.16;
+const FULL_WITHIN = 0.38;
 const GONE_BY = 0.5;
 
 /** Drift, in px, an act travels across its whole visible range. */
-const DRIFT_PX = 54;
+const DRIFT_PX = 44;
 
 interface Props {
   children: React.ReactNode[];

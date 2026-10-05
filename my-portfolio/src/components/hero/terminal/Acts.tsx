@@ -129,7 +129,7 @@ export function HeroAct() {
             )}
           </div>
         </div>
-        <div data-act-in className="hidden lg:block">
+        <div data-act-in className="hidden justify-self-end lg:block">
           <ProductCard />
         </div>
       </div>
