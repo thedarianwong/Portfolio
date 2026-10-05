@@ -27,6 +27,20 @@ export default function LazyChapter({ chapter }: { chapter: ChapterData }) {
     return () => observer.disconnect();
   }, [mounted]);
 
+  useEffect(() => {
+    if (mounted) return;
+    // ProgressRail dispatches this before jumping to a chapter, so
+    // everything above and including the destination mounts with its
+    // real height before the scroll target is computed -- see the
+    // comment in ProgressRail.tsx's jumpTo for why that ordering matters.
+    const handleForceMount = (e: Event) => {
+      const ids = (e as CustomEvent<{ ids: string[] }>).detail?.ids;
+      if (ids?.includes(chapter.id)) setMounted(true);
+    };
+    window.addEventListener('story:force-mount', handleForceMount);
+    return () => window.removeEventListener('story:force-mount', handleForceMount);
+  }, [mounted, chapter.id]);
+
   if (mounted) return <Chapter chapter={chapter} />;
 
   // No background here — Backdrop.tsx owns the page's color and needs to

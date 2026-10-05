@@ -8,6 +8,8 @@ import { createBuffers, particleCount } from '@/lib/hero/buffers';
 import { MOBILE_BREAKPOINT, SCROLL_VH } from '@/lib/hero/constants';
 import { render } from '@/lib/hero/engine';
 import { createFormations } from '@/lib/hero/formations';
+import CaptionLayer from '@/components/hero/CaptionLayer';
+import ProductCard from '@/components/hero/ProductCard';
 import { BEATS, beatIndexAt, createHeroState } from '@/lib/hero/beats';
 import { BEAT_FIELDS, fieldHex, type AdTheme } from '@/lib/hero/theme';
 import { buildTimeline } from '@/lib/hero/timeline';
@@ -33,9 +35,17 @@ interface Props {
   onMeter?: (meter: HeroMeter) => void;
 }
 
+/** Paper, as rgb. Marks on a saturated field are always paper-coloured. */
+const PAPER_RGB = [242, 240, 235] as const;
+
+function inkRgb(theme: AdTheme): readonly [number, number, number] {
+  return theme === 'dark' ? PAPER_RGB : [14, 14, 14];
+}
+
 export default function HeroStage({ theme, onMeter }: Props) {
   const wrapRef = useRef<HTMLDivElement>(null);
   const fxRef = useRef<HTMLCanvasElement>(null);
+  const nearRef = useRef<HTMLCanvasElement>(null);
   const uiRef = useRef<HTMLCanvasElement>(null);
   const bgRef = useRef<HTMLDivElement>(null);
   // Held in refs so the effect never re-runs when these change -- re-running
@@ -47,13 +57,15 @@ export default function HeroStage({ theme, onMeter }: Props) {
 
   useEffect(() => {
     const fx = fxRef.current;
+    const nearCv = nearRef.current;
     const ui = uiRef.current;
     const wrap = wrapRef.current;
-    if (!fx || !ui || !wrap) return;
+    if (!fx || !nearCv || !ui || !wrap) return;
 
     const ctx = fx.getContext('2d');
+    const nctx = nearCv.getContext('2d');
     const uctx = ui.getContext('2d');
-    if (!ctx || !uctx) return;
+    if (!ctx || !nctx || !uctx) return;
 
     ensureScrollTrigger();
 
@@ -71,7 +83,7 @@ export default function HeroStage({ theme, onMeter }: Props) {
       const classChanged = mobile !== vp.mobile || vp.w === 0;
       vp = { w, h, dpr, mobile };
 
-      for (const cv of [fx, ui]) {
+      for (const cv of [fx, nearCv, ui]) {
         cv.width = Math.round(w * dpr);
         cv.height = Math.round(h * dpr);
       }
@@ -82,7 +94,16 @@ export default function HeroStage({ theme, onMeter }: Props) {
     layout();
 
     const draw = () => {
-      render(ctx, uctx, state, vp, buf, formations);
+      // Marks must read on paper AND on a saturated field, so the ink is
+      // resolved per frame: ink-on-paper, paper-on-colour.
+      const field = BEAT_FIELDS[state.shot] ?? BEAT_FIELDS[0];
+      vp.ink = field === 'paper' ? inkRgb(themeRef.current) : PAPER_RGB;
+
+      // Two passes split by depth, with the product card (z-2) sandwiched
+      // between them. Near particles crossing in front of the card are what
+      // make it read as an object inside the scene rather than pasted on top.
+      render(ctx, uctx, state, vp, buf, formations, 1, 'far');
+      render(nctx, uctx, state, vp, buf, formations, 1, 'near');
       if (bgRef.current) {
         // Flat field, HARD CUT at the beat boundary -- never interpolated.
         // Crossfading red into blue passes through purple, which is mud; a
@@ -96,7 +117,7 @@ export default function HeroStage({ theme, onMeter }: Props) {
     const mm = gsap.matchMedia();
 
     mm.add('(prefers-reduced-motion: no-preference)', () => {
-      const tl = buildTimeline({ state, vp, onFrame: draw });
+      const tl = buildTimeline({ state, vp, onFrame: draw, root: wrap });
 
       window.__timelines = window.__timelines ?? {};
       window.__timelines.hero = tl;
@@ -178,11 +199,18 @@ export default function HeroStage({ theme, onMeter }: Props) {
         aria-hidden="true"
         className="pointer-events-none fixed inset-0 z-[1] h-full w-full"
       />
+      <ProductCard />
+      <canvas
+        ref={nearRef}
+        aria-hidden="true"
+        className="pointer-events-none fixed inset-0 z-[3] h-full w-full"
+      />
       <canvas
         ref={uiRef}
         aria-hidden="true"
         className="pointer-events-none fixed inset-0 z-[4] h-full w-full"
       />
+      <CaptionLayer />
     </div>
   );
 }

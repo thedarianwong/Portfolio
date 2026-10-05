@@ -2,9 +2,6 @@
 
 import { useEffect, useRef, useState } from 'react';
 import Image from 'next/image';
-import { useGSAP } from '@gsap/react';
-import gsap from 'gsap';
-import { useReducedMotionScroll } from '@/lib/gsapScroll';
 
 export default function PanelArt({
   type,
@@ -21,8 +18,6 @@ export default function PanelArt({
 }) {
   const [failed, setFailed] = useState(false);
   const videoRef = useRef<HTMLVideoElement>(null);
-  const imgWrapRef = useRef<HTMLDivElement>(null);
-  const reducedMotion = useReducedMotionScroll();
 
   useEffect(() => {
     if (type !== 'video' || !videoRef.current) return;
@@ -41,30 +36,9 @@ export default function PanelArt({
     return () => observer.disconnect();
   }, [type]);
 
-  // Slow, subtle Ken Burns drift so a still panel doesn't feel dead while
-  // it's the active frame. Frame's overflow-hidden clips the drift.
-  // object-cover below is intentional here (not the earlier viewport-crop
-  // bug): the frame's aspect-ratio is fixed by Panel.tsx's FRAME_STYLES,
-  // not derived from the viewport, so the crop is deterministic and
-  // purposeful -- matched per-panel to the shot type the art was made for.
-  useGSAP(
-    () => {
-      if (reducedMotion || (type !== 'static' && !failed) || !imgWrapRef.current) return;
-      const tween = gsap.fromTo(
-        imgWrapRef.current,
-        { scale: 1, xPercent: 0, yPercent: 0 },
-        { scale: 1.08, xPercent: -2, yPercent: -1, duration: 18, ease: 'sine.inOut', yoyo: true, repeat: -1 }
-      );
-      return () => {
-        tween.kill();
-      };
-    },
-    { scope: imgWrapRef, dependencies: [reducedMotion, art, type, failed] }
-  );
-
   if (type === 'static' || failed) {
     return (
-      <div ref={imgWrapRef} className="absolute inset-0">
+      <div className="absolute inset-0">
         <Image
           src={failed ? '/story/placeholder.svg' : art}
           alt={alt}

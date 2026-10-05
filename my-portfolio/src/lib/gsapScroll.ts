@@ -2,7 +2,6 @@
 
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
-import { useSafeReducedMotion } from './motionPrefs';
 
 let registered = false;
 
@@ -13,5 +12,3 @@ export function ensureScrollTrigger(): void {
   gsap.registerPlugin(ScrollTrigger);
   registered = true;
 }
-
-export { useSafeReducedMotion as useReducedMotionScroll };

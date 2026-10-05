@@ -1,33 +1,34 @@
-import { LAND_B, SHOT_COUNT } from '../constants';
-import { createSkylineFormation } from './skyline';
+import { BEATS } from '../beats';
+import { SHOT_COUNT } from '../constants';
+import {
+  createBarsFormation,
+  createDriftFormation,
+  createLineFormation,
+  createNoiseFormation,
+  createPipelineFormation,
+} from './adFields';
 import type { Formation } from '../types';
 
-/**
- * A stand-in for a formation that has not been built yet: it holds the
- * previous shot's resolved geometry so the timeline runs end-to-end without
- * crashing. Replaced one at a time by the remaining shot tasks.
- */
-function createPendingFormation(id: string, base: Formation): Formation {
-  return {
-    id,
-    layout: (vp, buf) => base.layout(vp, buf),
-    // Freeze the base at its fully-resolved moment rather than passing `t`
-    // through, so a placeholder shot holds a still frame instead of looping
-    // the previous shot's animation.
-    sample: (i, _t, vp, buf, out) => base.sample(i, LAND_B, vp, buf, out),
-  };
-}
+const BUILDERS: Record<string, () => Formation> = {
+  drift: createDriftFormation,
+  noise: createNoiseFormation,
+  line: createLineFormation,
+  bars: createBarsFormation,
+  pipeline: createPipelineFormation,
+};
 
+/**
+ * One formation instance per beat, in beat order. Beats 0 and 5 both use
+ * `drift`, but each gets its OWN instance so their layout buffers can differ.
+ */
 export function createFormations(): Formation[] {
-  const skyline = createSkylineFormation();
-  const formations: Formation[] = [
-    skyline,
-    createPendingFormation('line', skyline),
-    createPendingFormation('guild', skyline),
-    createPendingFormation('training', skyline),
-    createPendingFormation('pipeline', skyline),
-    createPendingFormation('present', skyline),
-  ];
+  const formations = BEATS.map((beat) => {
+    const build = BUILDERS[beat.formation];
+    if (!build) {
+      throw new Error(`beat "${beat.id}" wants unknown formation "${beat.formation}"`);
+    }
+    return build();
+  });
   if (formations.length !== SHOT_COUNT) {
     throw new Error(`expected ${SHOT_COUNT} formations, got ${formations.length}`);
   }

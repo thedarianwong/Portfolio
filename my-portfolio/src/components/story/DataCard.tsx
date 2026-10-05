@@ -1,4 +1,5 @@
 import type { SourceRecord } from '@/lib/storySource';
+import { COMPANY_LOGOS } from '@/lib/companyLogos';
 
 export function Badge({ children }: { children: string }) {
   return (
@@ -13,7 +14,17 @@ export default function DataCard({ record }: { record: SourceRecord }) {
     <div className="w-full max-w-md rounded-sm border border-[var(--acc-vio)]/30 bg-white/[0.03] p-5 text-left shadow-[0_0_30px_rgba(196,77,255,0.08)] sm:max-w-lg">
       {record.kind === 'experience' && (
         <>
-          <Badge>{record.entry.type}</Badge>
+          <div className="flex items-center justify-between">
+            <Badge>{record.entry.type}</Badge>
+            {COMPANY_LOGOS[record.entry.id] && (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                src={COMPANY_LOGOS[record.entry.id]}
+                alt={`${record.entry.company} logo`}
+                className="h-9 w-9 rounded-md object-cover"
+              />
+            )}
+          </div>
           <h3 className="mt-2 text-lg font-semibold text-white">{record.entry.role}</h3>
           <p className="text-sm text-white/60">
             {record.entry.company} · {record.entry.location}

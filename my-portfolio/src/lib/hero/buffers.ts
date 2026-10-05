@@ -7,6 +7,9 @@ import {
 import { mulberry32 } from './rng';
 import type { ParticleBuffers, Viewport } from './types';
 
+/** Particles at or above this depth draw behind the product card. */
+export const DEPTH_SPLIT = 0.5;
+
 export function particleCount(vp: Viewport): number {
   return vp.mobile ? PARTICLES_MOBILE : PARTICLES_DESKTOP;
 }
@@ -27,6 +30,9 @@ export function createBuffers(vp: Viewport): ParticleBuffers {
     dl: new Float32Array(n),
     z: new Float32Array(n),
     lane: new Float32Array(n),
+    farIdx: new Int32Array(0),
+    nearIdx: new Int32Array(0),
+    allIdx: new Int32Array(n),
   };
   for (let i = 0; i < n; i++) {
     buf.r1[i] = rand();
@@ -36,7 +42,17 @@ export function createBuffers(vp: Viewport): ParticleBuffers {
     buf.dl[i] = rand();
     buf.z[i] = rand();
     buf.lane[i] = rand() * 2 - 1;
+    buf.allIdx[i] = i;
   }
+
+  // Partition by depth once. The near/far passes then walk only their own
+  // particles instead of walking all n and skipping.
+  const far: number[] = [];
+  const near: number[] = [];
+  for (let i = 0; i < n; i++) (buf.z[i] >= DEPTH_SPLIT ? far : near).push(i);
+  buf.farIdx = Int32Array.from(far);
+  buf.nearIdx = Int32Array.from(near);
+
   return buf;
 }
 

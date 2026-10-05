@@ -1,5 +1,5 @@
 import { beatLocalTime } from './beats';
-import { easeInOutCubic, morphProgress } from './buffers';
+import { easeInOutCubic } from './buffers';
 import { applyCamera, centeredCamera, parallax } from './camera';
 import {
   OUT_A,
@@ -33,6 +33,34 @@ export const STREAK_DT = 0.022;
 
 /** Below this many px of travel, a streak is not worth the stroke setup. */
 const STREAK_MIN_PX = 0.6;
+
+/**
+ * Fraction of a morph that any single particle spends in transit.
+ *
+ * Averaging two formations position-by-position puts every particle at the
+ * midpoint of two shapes, which is a third shape that is neither -- always
+ * mush, and on a scroll page someone will stop and stare at exactly that
+ * frame. Instead each particle *switches* over this short window, and the
+ * windows are spread radially, so at any instant ~85% of particles are fully
+ * in one shape or the other and only a thin travelling band is in between.
+ */
+const SWITCH_SPAN = 0.15;
+
+/** Which depth slice a pass draws. The product card sits between near and far. */
+export type DepthPass = 'far' | 'near' | 'all';
+
+/**
+ * Per-particle morph delay: normalised distance from the frame centre, where
+ * the product card sits. Every transformation therefore ripples outward from
+ * the product rather than dissolving uniformly.
+ */
+function radialDelay(x: number, y: number, vp: Viewport): number {
+  const dx = x - vp.w / 2;
+  const dy = y - vp.h / 2;
+  const maxR = Math.hypot(vp.w / 2, vp.h / 2);
+  const d = Math.hypot(dx, dy) / maxR;
+  return d < 0 ? 0 : d > 1 ? 1 : d;
+}
 
 export function activeWeights(
   w: Float32Array,
@@ -70,8 +98,17 @@ function sampleBlended(
 ): void {
   formations[primary.index].sample(i, t, vp, buf, out);
   if (!secondary) return;
-  const e = easeInOutCubic(morphProgress(primary.weight, buf.dl[i]));
+
+  // Outgoing shape first -- its position decides when this particle switches,
+  // so the ripple starts where the particle currently *is*.
   formations[secondary.index].sample(i, t, vp, buf, scratch);
+
+  const delay = radialDelay(scratch[OUT_X], scratch[OUT_Y], vp);
+  const start = delay * (1 - SWITCH_SPAN);
+  const e = easeInOutCubic(
+    Math.max(0, Math.min(1, (primary.weight - start) / SWITCH_SPAN)),
+  );
+
   for (let k = 0; k < OUT_SIZE; k++) {
     out[k] = scratch[k] + (out[k] - scratch[k]) * e;
   }
@@ -95,17 +132,25 @@ export function render(
   buf: ParticleBuffers,
   formations: Formation[],
   streakScale = 1,
+  pass: DepthPass = 'all',
 ): void {
   const active = activeWeights(state.w);
   const local = beatLocalTime(state.t);
+  const indices =
+    pass === 'far' ? buf.farIdx : pass === 'near' ? buf.nearIdx : buf.allIdx;
 
   // Full clear, every frame. Nothing survives from the previous frame.
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.globalCompositeOperation = 'source-over';
   ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height);
 
-  uctx.setTransform(vp.dpr, 0, 0, vp.dpr, 0, 0);
-  uctx.clearRect(0, 0, vp.w, vp.h);
+  // Furniture is drawn once per frame, on the near pass only -- the far pass
+  // would otherwise clear and redraw it for no reason.
+  const drawsFurniture = pass !== 'far';
+  if (drawsFurniture) {
+    uctx.setTransform(vp.dpr, 0, 0, vp.dpr, 0, 0);
+    uctx.clearRect(0, 0, vp.w, vp.h);
+  }
 
   if (active.length === 0) return;
 
@@ -136,7 +181,8 @@ export function render(
     }
   };
 
-  for (let i = 0; i < buf.n; i++) {
+  for (let n = 0; n < indices.length; n++) {
+    const i = indices[n];
     sampleBlended(a, b, i, local, vp, buf, formations, primary, secondary);
     if (a[OUT_A] < 0.02) continue;
 
@@ -176,7 +222,9 @@ export function render(
 
   // Chart furniture: crisp, unblended, on its own canvas and outside the
   // camera transform so axis labels stay pixel-aligned and legible.
-  for (const { index, weight } of active) {
-    formations[index].furniture?.(uctx, weight, local, vp);
+  if (drawsFurniture) {
+    for (const { index, weight } of active) {
+      formations[index].furniture?.(uctx, weight, local, vp);
+    }
   }
 }

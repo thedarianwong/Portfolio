@@ -12,6 +12,18 @@ export interface Viewport {
   h: number;
   dpr: number;
   mobile: boolean;
+  /**
+   * Mark colour for the current beat, as [r,g,b]. Formations cannot know the
+   * theme or the field colour, but their marks have to stay legible on paper
+   * AND on a saturated field -- so the stage resolves one high-contrast ink
+   * per frame and formations just use it.
+   */
+  ink?: readonly [number, number, number];
+}
+
+/** Mark colour with a safe default, for callers that don't set one. */
+export function inkOf(vp: Viewport): readonly [number, number, number] {
+  return vp.ink ?? [14, 14, 14];
 }
 
 /**
@@ -44,6 +56,14 @@ export interface ParticleBuffers {
   z: Float32Array;
   /** Signed lane offset, [-1,1]. Used by flow formations. */
   lane: Float32Array;
+  /**
+   * Particle indices pre-partitioned by depth. `z` never changes, so the
+   * split is computed once rather than re-tested per particle per pass --
+   * otherwise each of the two depth passes walks all n and skips most of them.
+   */
+  farIdx: Int32Array;
+  nearIdx: Int32Array;
+  allIdx: Int32Array;
 }
 
 // Indices into the `out` array that Formation.sample writes.

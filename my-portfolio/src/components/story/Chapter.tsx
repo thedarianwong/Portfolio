@@ -2,6 +2,10 @@
 
 import type { Chapter as ChapterData } from '@/data/story';
 import Panel from './Panel';
+import PanelRow from './PanelRow';
+import MonologueBlock from './MonologueBlock';
+import StatPanel from './StatPanel';
+import StatPanelRow from './StatPanelRow';
 
 export default function Chapter({
   chapter,
@@ -11,16 +15,31 @@ export default function Chapter({
   priority?: boolean;
 }) {
   return (
-    <section className="relative" data-chapter-id={chapter.id}>
-      <div className="pointer-events-none absolute left-6 top-6 z-20 sm:left-10 sm:top-10">
-        <h2 className="text-xs uppercase tracking-[0.2em] text-white/50">{chapter.title}</h2>
+    <section className="relative py-20 sm:py-28" data-chapter-id={chapter.id}>
+      <div className="mx-auto mb-14 flex w-full max-w-2xl flex-col items-center px-4 text-center sm:mb-20 sm:px-0">
+        <h2 className="text-sm uppercase tracking-[0.4em] text-white/60">{chapter.title}</h2>
         {chapter.subtitle && (
-          <p className="mt-1 max-w-[220px] text-sm text-white/30">{chapter.subtitle}</p>
+          <p className="mt-1 max-w-[260px] text-sm text-white/30">{chapter.subtitle}</p>
         )}
       </div>
-      {chapter.panels.map((panel, i) => (
-        <Panel key={panel.id} panel={panel} priority={priority && i === 0} />
-      ))}
+      <div className="mx-auto flex w-full max-w-2xl flex-col gap-3 px-4 sm:px-0">
+        {chapter.beats.map((beat, i) => {
+          switch (beat.kind) {
+            case 'panel':
+              return <Panel key={beat.panel.id} panel={beat.panel} priority={priority && i === 0} />;
+            case 'row':
+              return <PanelRow key={`row-${i}`} row={beat} />;
+            case 'text':
+              return <MonologueBlock key={`text-${i}`} beat={beat} />;
+            case 'stat':
+              return (
+                <StatPanel key={beat.skillCategory} categoryName={beat.skillCategory} caption={beat.caption} />
+              );
+            case 'statRow':
+              return <StatPanelRow key={`statRow-${i}`} row={beat} />;
+          }
+        })}
+      </div>
     </section>
   );
 }
