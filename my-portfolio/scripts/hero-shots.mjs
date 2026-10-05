@@ -59,9 +59,10 @@ for (const vp of VIEWPORTS) {
       window.__heroRender?.();
     }, t);
 
-    // Let the trail buffer accumulate across real frames before shooting -- a
-    // cold seek renders trail-free and would misrepresent the look.
-    await page.waitForTimeout(450);
+    // No settle needed: the renderer keeps no frame history, so a cold seek
+    // is already the final frame. (This used to wait 450ms for the trail
+    // buffer to accumulate.)
+    await page.waitForTimeout(40);
 
     const file = `${OUT}/shot-${i}-${vp.name}.png`;
     await page.screenshot({ path: file });

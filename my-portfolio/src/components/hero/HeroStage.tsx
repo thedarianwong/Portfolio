@@ -33,12 +33,6 @@ interface Props {
   onMeter?: (meter: HeroMeter) => void;
 }
 
-/**
- * Trail decay per frame. Derived from a fixed 60fps step rather than the real
- * frame delta so the look is identical in the browser and in exported video.
- */
-const FADE = 1 - 0.72;
-
 export default function HeroStage({ theme, onMeter }: Props) {
   const wrapRef = useRef<HTMLDivElement>(null);
   const fxRef = useRef<HTMLCanvasElement>(null);
@@ -88,7 +82,7 @@ export default function HeroStage({ theme, onMeter }: Props) {
     layout();
 
     const draw = () => {
-      render(ctx, uctx, state, vp, buf, formations, FADE);
+      render(ctx, uctx, state, vp, buf, formations);
       if (bgRef.current) {
         // Flat field, HARD CUT at the beat boundary -- never interpolated.
         // Crossfading red into blue passes through purple, which is mud; a
