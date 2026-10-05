@@ -13,7 +13,6 @@ import {
   skillCategories,
   workHistory,
 } from '@/lib/hero/content';
-import ProductCard from '@/components/hero/ProductCard';
 import { Candles, Label, Meter, accentOf } from './primitives';
 
 /*
@@ -95,7 +94,7 @@ export function HeroAct() {
   const live = work.find((w) => w.ongoing);
   return (
     <div className="mx-auto flex h-full w-full max-w-6xl flex-col justify-center px-5 sm:px-10">
-      <div className="grid items-center gap-8 lg:grid-cols-[1.1fr_auto]">
+      <div className="grid items-center gap-8">
         <div>
           <div data-act-in>
             <Label>Now trading</Label>
@@ -128,9 +127,30 @@ export function HeroAct() {
               </span>
             )}
           </div>
-        </div>
-        <div data-act-in className="hidden justify-self-end lg:block">
-          <ProductCard />
+
+          {/*
+            The right half of this act belongs to the 3D object now, so the
+            quote card's figures move inline rather than being dropped -- the
+            card and the object were occupying exactly the same space and the
+            object is the stronger thing to put there.
+          */}
+          <dl
+            data-act-in
+            className="mt-8 flex max-w-[30rem] divide-x divide-[var(--t-grid)] border-y border-[var(--t-grid-strong)]"
+          >
+            {kpis()
+              .slice(0, 3)
+              .map((k) => (
+                <div key={k.label} className="flex-1 py-3 pl-4 first:pl-0">
+                  <dt className="font-[family-name:var(--font-mono)] text-[8.5px] uppercase leading-tight tracking-[0.12em] text-[var(--t-fg-faint)]">
+                    {k.label}
+                  </dt>
+                  <dd className="mt-1 font-[family-name:var(--font-display)] text-[22px] leading-none tabular-nums text-[var(--t-fg)]">
+                    {k.value}
+                  </dd>
+                </div>
+              ))}
+          </dl>
         </div>
       </div>
     </div>
