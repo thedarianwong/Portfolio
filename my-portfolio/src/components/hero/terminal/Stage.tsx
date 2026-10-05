@@ -4,7 +4,6 @@ import { useEffect, useRef } from 'react';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { ensureScrollTrigger } from '@/lib/gsapScroll';
 import { ACTS, ACT_COUNT } from '@/lib/hero/acts';
-import { accentOf } from './primitives';
 
 /** Scroll distance allotted per act. Pure input -- nothing moves vertically. */
 const VH_PER_ACT = 150;
@@ -91,7 +90,7 @@ export default function Stage({ children, onProgress }: Props) {
         lastIndex.current = idx;
         railRefs.current.forEach((r, i) => {
           if (!r) return;
-          r.style.background = i === idx ? accentOf(ACTS[idx].accent) : 'var(--t-grid-strong)';
+          r.style.background = i === idx ? 'var(--t-fg)' : 'var(--t-grid-strong)';
           r.style.transform = i === idx ? 'scaleX(1)' : 'scaleX(0.4)';
         });
       }

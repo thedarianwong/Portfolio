@@ -3,10 +3,16 @@
 import type { ReactNode } from 'react';
 
 /*
- * Terminal primitives. Bloomberg grammar: hairline grid, monospace labels,
- * tabular numerals, a small fixed set of data colours that each mean one
- * thing. Everything here is layout-only -- motion is applied by the act
- * sections so it stays on one timeline.
+ * The type system.
+ *
+ * Three roles, and only three: a semibold tightly-tracked sans for anything
+ * that carries meaning, the same sans at regular weight for prose, and a small
+ * uppercase mono for data labels. Colour appears only where it means
+ * something -- bull green and bear red -- and nowhere else.
+ *
+ * Structure is carried by hairlines and whitespace rather than by boxes. The
+ * previous version drew a border around almost every element, which is what
+ * made a page of real content read as a form to be filled in.
  */
 
 export const ACCENT: Record<string, string> = {
@@ -17,10 +23,10 @@ export const ACCENT: Record<string, string> = {
 };
 
 export function accentOf(id: string): string {
-  return ACCENT[id] ?? ACCENT.amber;
+  return ACCENT[id] ?? ACCENT.bull;
 }
 
-/** Small uppercase mono label -- the workhorse of the whole layout. */
+/** Small uppercase mono label. The only decorative typeface on the page. */
 export function Label({
   children,
   className = '',
@@ -30,133 +36,121 @@ export function Label({
 }) {
   return (
     <span
-      className={`font-[family-name:var(--font-mono)] text-[10px] uppercase leading-none tracking-[0.16em] text-[var(--t-fg-dim)] ${className}`}
+      className={`font-[family-name:var(--font-mono)] text-[10px] uppercase leading-none tracking-[0.16em] text-[var(--t-fg-faint)] ${className}`}
     >
       {children}
     </span>
   );
 }
 
-/** Bordered surface. `inset` drops the padding for tables that rule themselves. */
-export function Panel({
-  children,
-  className = '',
-  inset = false,
-}: {
-  children: ReactNode;
-  className?: string;
-  inset?: boolean;
-}) {
-  return (
-    <div
-      className={`border border-[var(--t-grid-strong)] bg-[var(--t-panel)] ${
-        inset ? '' : 'p-4 sm:p-5'
-      } ${className}`}
-    >
-      {children}
-    </div>
-  );
-}
-
 /**
- * Section header. The code + rule + brief is what makes a page of content read
- * as a terminal screen rather than as a CV.
+ * Section header: a numbered eyebrow, a large tight title, one line of
+ * context. Identical on every act, so the eye never has to re-learn where it
+ * is between sections.
  */
-export function ActHeader({
+export function SectionHead({
   code,
   title,
   brief,
-  accent,
+  tight = false,
 }: {
   code: string;
   title: string;
   brief: string;
-  accent: string;
+  /** Less air below, for acts with enough rows to risk the bottom edge. */
+  tight?: boolean;
 }) {
-  const color = accentOf(accent);
   return (
-    <header className="mb-6 sm:mb-8">
-      <div className="flex items-baseline gap-3">
-        <span
-          className="font-[family-name:var(--font-mono)] text-[11px] tabular-nums tracking-[0.18em]"
-          style={{ color }}
-        >
-          {code}
-        </span>
-        <h2 className="font-[family-name:var(--font-display)] text-[clamp(26px,5vw,52px)] uppercase leading-[0.9] tracking-[-0.01em] text-[var(--t-fg)]">
-          {title}
-        </h2>
-      </div>
-      <div className="mt-3 flex items-center gap-3">
-        <span className="h-[2px] w-10 shrink-0" style={{ background: color }} />
-        <div className="h-px flex-1 bg-[var(--t-grid)]" />
-      </div>
-      <p className="mt-2 font-[family-name:var(--font-mono)] text-[11px] uppercase tracking-[0.14em] text-[var(--t-fg-dim)]">
+    <header data-act-in className={tight ? 'mb-5 sm:mb-7' : 'mb-8 sm:mb-12'}>
+      <Label>{code}</Label>
+      <h2 className="mt-3 text-[clamp(30px,5vw,58px)] font-semibold leading-[1.04] tracking-[-0.035em] text-[var(--t-fg)]">
+        {title}
+      </h2>
+      <p className="mt-2.5 max-w-[46ch] text-[14px] leading-[1.55] text-[var(--t-fg-dim)] sm:text-[15px]">
         {brief}
       </p>
     </header>
   );
 }
 
-/** Big tabular number with a label and a note. The dashboard's headline unit. */
-export function KpiTile({
+/**
+ * A hairline-separated list row. `rule` is false on the first row of a list so
+ * the group opens without a stray line above it.
+ */
+export function Row({
+  children,
+  rule = true,
+  className = '',
+}: {
+  children: ReactNode;
+  rule?: boolean;
+  className?: string;
+}) {
+  return (
+    <div
+      data-act-in
+      className={`py-4 sm:py-5 ${rule ? 'border-t border-[var(--t-grid)]' : ''} ${className}`}
+    >
+      {children}
+    </div>
+  );
+}
+
+/** A figure and its label. Tabular so columns of numbers line up. */
+export function Stat({
   label,
   value,
-  note,
-  accent = 'bull',
+  accent,
 }: {
   label: string;
   value: string;
-  note: string;
   accent?: string;
 }) {
-  const color = accentOf(accent);
   return (
-    <div className="border border-[var(--t-grid-strong)] bg-[var(--t-panel)] p-3 sm:p-4">
-      <Label>{label}</Label>
-      <div className="mt-2 flex items-baseline gap-1.5">
-        <span
-          data-kpi-value
-          className="font-[family-name:var(--font-display)] text-[clamp(28px,4.4vw,44px)] leading-none tabular-nums"
-          style={{ color }}
-        >
-          {value}
-        </span>
-        <span className="font-[family-name:var(--font-mono)] text-[11px]" style={{ color }}>
-          &#9650;
-        </span>
+    <div>
+      <div
+        className="text-[clamp(26px,3.4vw,40px)] font-semibold leading-none tracking-[-0.03em] tabular-nums"
+        style={{ color: accent ? accentOf(accent) : 'var(--t-fg)' }}
+      >
+        {value}
       </div>
-      <p className="mt-1.5 font-[family-name:var(--font-mono)] text-[10px] uppercase tracking-[0.1em] text-[var(--t-fg-faint)]">
-        {note}
-      </p>
+      <div className="mt-2">
+        <Label>{label}</Label>
+      </div>
     </div>
   );
 }
 
 /**
- * Horizontal meter. Animated with scaleX (a transform) rather than width,
- * so it composites instead of forcing layout on every frame.
+ * A hairline meter. Animated with scaleX -- a transform composites, where
+ * animating width would force layout on every frame.
  */
 export function Meter({ ratio, accent = 'bull' }: { ratio: number; accent?: string }) {
   return (
-    <div className="h-[6px] w-full border border-[var(--t-grid-strong)] bg-[var(--t-panel-2)]">
+    <div className="h-px w-full bg-[var(--t-grid-strong)]">
       <div
         data-meter
         className="h-full origin-left"
-        style={{ transform: `scaleX(${Math.max(0, Math.min(1, ratio))})`, background: accentOf(accent) }}
+        style={{
+          transform: `scaleX(${Math.max(0, Math.min(1, ratio))})`,
+          background: accentOf(accent),
+        }}
       />
     </div>
   );
 }
 
 /**
- * Deterministic candlestick sparkline. Seeded off the row's own key so a given
- * project or skill always draws the same series -- it is decoration, but it
+ * Deterministic candlestick sparkline, seeded off the row's own key so a given
+ * project or skill always draws the same series. It is decoration, but it
  * should not flicker into something different on every render.
+ *
+ * Drawn finer than the old version: 2px bodies and hairline wicks, so at a
+ * glance it reads as texture and only resolves into candles up close.
  */
 export function Candles({
   seed,
-  bars = 14,
+  bars = 16,
   up = true,
   className = '',
 }: {
@@ -176,21 +170,20 @@ export function Candles({
     return ((h ^= h >>> 16) >>> 0) / 4294967296;
   };
 
-  const W = 4;
-  const GAP = 2;
-  const H = 26;
+  const W = 2;
+  const GAP = 2.5;
+  const H = 22;
   let price = H * 0.5;
   const out: Array<{ x: number; o: number; c: number; hi: number; lo: number }> = [];
   for (let i = 0; i < bars; i++) {
     const o = price;
-    const drift = up ? 0.55 : -0.3;
-    const c = Math.max(3, Math.min(H - 3, o + (rand() - 0.5) * 7 + drift));
+    const c = Math.max(3, Math.min(H - 3, o + (rand() - 0.5) * 6 + (up ? 0.5 : -0.28)));
     out.push({
       x: i * (W + GAP),
       o,
       c,
-      hi: Math.min(H - 1, Math.max(o, c) + rand() * 3),
-      lo: Math.max(1, Math.min(o, c) - rand() * 3),
+      hi: Math.min(H - 1, Math.max(o, c) + rand() * 2.4),
+      lo: Math.max(1, Math.min(o, c) - rand() * 2.4),
     });
     price = c;
   }
@@ -204,10 +197,7 @@ export function Candles({
       aria-hidden="true"
     >
       {out.map((d, i) => {
-        const bull = d.c >= d.o;
-        const col = bull ? 'var(--t-bull)' : 'var(--t-bear)';
-        const top = H - Math.max(d.o, d.c);
-        const bodyH = Math.max(1.5, Math.abs(d.c - d.o));
+        const col = d.c >= d.o ? 'var(--t-bull)' : 'var(--t-bear)';
         return (
           <g key={i} fill={col} stroke={col}>
             <line
@@ -215,9 +205,14 @@ export function Candles({
               x2={d.x + W / 2}
               y1={H - d.hi}
               y2={H - d.lo}
-              strokeWidth={1}
+              strokeWidth={0.75}
             />
-            <rect x={d.x} y={top} width={W} height={bodyH} />
+            <rect
+              x={d.x}
+              y={H - Math.max(d.o, d.c)}
+              width={W}
+              height={Math.max(1.25, Math.abs(d.c - d.o))}
+            />
           </g>
         );
       })}

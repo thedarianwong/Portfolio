@@ -85,35 +85,40 @@
      Bloomberg grammar: a near-black ground, hairline grid, and a small
      fixed set of data colours that mean something. Light mode keeps the
      same hues but darkens them so they hold against paper. */
-  --t-bg: #f2f0eb;
+  --t-bg: #fbfbfd;
   --t-panel: #ffffff;
-  --t-panel-2: #ebe8e1;
-  --t-grid: rgba(14, 14, 14, 0.14);
-  --t-grid-strong: rgba(14, 14, 14, 0.32);
-  --t-fg: #0e0e0e;
-  --t-fg-dim: rgba(14, 14, 14, 0.62);
-  --t-fg-faint: rgba(14, 14, 14, 0.34);
+  --t-panel-2: #f5f5f7;
+  /* Hairlines, not borders. Boxes everywhere are what made the old layout
+     read as a form rather than as a page. */
+  --t-grid: rgba(0, 0, 0, 0.07);
+  --t-grid-strong: rgba(0, 0, 0, 0.13);
+  --t-fg: #1d1d1f;
+  --t-fg-dim: #6e6e73;
+  --t-fg-faint: #a1a1a6;
 
-  --t-bull: #0b7a52;
-  --t-bear: #c8281b;
-  --t-amber: #b47708;
-  --t-data: #1b3fe0;
+  /* Bull and bear carry the only colour on the page, so they stay the
+     system reds and greens -- saturated enough to read at 10px, restrained
+     enough not to shout. */
+  --t-bull: #248a3d;
+  --t-bear: #d70015;
+  --t-amber: #8a6200;
+  --t-data: #0b5ed7;
 }
 
 [data-theme='dark'] {
-  --t-bg: #0a0b0d;
-  --t-panel: #121417;
-  --t-panel-2: #1a1d21;
-  --t-grid: rgba(242, 240, 235, 0.12);
-  --t-grid-strong: rgba(242, 240, 235, 0.3);
-  --t-fg: #f2f0eb;
-  --t-fg-dim: rgba(242, 240, 235, 0.62);
-  --t-fg-faint: rgba(242, 240, 235, 0.32);
+  --t-bg: #000000;
+  --t-panel: #0b0b0c;
+  --t-panel-2: #141416;
+  --t-grid: rgba(255, 255, 255, 0.09);
+  --t-grid-strong: rgba(255, 255, 255, 0.16);
+  --t-fg: #f5f5f7;
+  --t-fg-dim: #86868b;
+  --t-fg-faint: #5c5c61;
 
-  --t-bull: #21d08a;
-  --t-bear: #ff5a4d;
-  --t-amber: #ffb224;
-  --t-data: #5b8cff;
+  --t-bull: #30d158;
+  --t-bear: #ff453a;
+  --t-amber: #ffd60a;
+  --t-data: #0a84ff;
 }
 
 /* The hero stage never scrolls visually: a tall invisible spacer collects
@@ -135,7 +140,7 @@ html.hero-fixed::-webkit-scrollbar {
   background-image:
     linear-gradient(var(--t-grid) 1px, transparent 1px),
     linear-gradient(90deg, var(--t-grid) 1px, transparent 1px);
-  background-size: 48px 48px;
+  background-size: 96px 96px;
 }
 
 /* Ticker tape: one track duplicated, translated by exactly -50%. */
