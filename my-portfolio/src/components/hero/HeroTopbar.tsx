@@ -1,64 +1,55 @@
 'use client';
 
-export type HeroMode = 'story' | 'catalog';
-
-export const HERO_MODE_KEY = 'dw-hero-mode';
+import type { AdTheme } from '@/lib/hero/theme';
 
 interface Props {
-  mode: HeroMode;
+  theme: AdTheme;
   /** Measured frames per second, or null while unknown. */
   fps: number | null;
-  /** Current shot title, e.g. "THE PIPELINE". */
-  shotTitle: string;
+  /** Current beat title, e.g. "SPECS". */
+  beatTitle: string;
   particles: number;
-  onModeChange: (mode: HeroMode) => void;
+  onThemeChange: (theme: AdTheme) => void;
 }
 
+/**
+ * Deliberately minimal, following the reference: wordmark left, one control
+ * right, nothing else competing with the field. Chrome is ink-on-transparent
+ * so it reads against whatever field colour is underneath.
+ */
 export default function HeroTopbar({
-  mode,
+  theme,
   fps,
-  shotTitle,
+  beatTitle,
   particles,
-  onModeChange,
+  onThemeChange,
 }: Props) {
   return (
-    <div className="fixed inset-x-0 top-0 z-20 flex items-center justify-between gap-3 bg-gradient-to-b from-black/90 to-transparent px-4 pb-3 pt-[calc(env(safe-area-inset-top,0px)+12px)]">
-      <div className="flex min-w-0 items-baseline gap-3.5">
-        <b className="font-[family-name:var(--font-display)] text-[22px] leading-none tracking-[0.04em] text-white">
+    <header className="pointer-events-none fixed inset-x-0 top-0 z-50 flex items-start justify-between gap-3 px-5 pb-3 pt-[calc(env(safe-area-inset-top,0px)+16px)] sm:px-7">
+      <div className="flex min-w-0 flex-col gap-1">
+        <b className="font-[family-name:var(--font-display)] text-[20px] leading-none tracking-[0.02em] text-[var(--ad-ink)] sm:text-[22px]">
           DW
         </b>
-        {mode === 'story' && fps !== null && (
-          <span className="truncate font-[family-name:var(--font-mono)] text-[11px] tabular-nums text-white/50">
-            {fps} fps
-            <span className="hidden sm:inline">
-              {' · '}
-              {particles.toLocaleString()} points · {shotTitle}
-            </span>
+        {fps !== null && (
+          <span className="hidden truncate font-[family-name:var(--font-mono)] text-[10px] uppercase tracking-[0.14em] tabular-nums text-[var(--ad-ink-soft)] sm:block">
+            {fps} fps · {particles.toLocaleString()} pts · {beatTitle}
           </span>
         )}
       </div>
 
-      <div
-        role="group"
-        aria-label="Viewing mode"
-        className="inline-flex rounded-full border border-white/15 bg-black/70 p-[3px]"
+      <button
+        type="button"
+        onClick={() => onThemeChange(theme === 'dark' ? 'light' : 'dark')}
+        aria-label={`Switch to ${theme === 'dark' ? 'light' : 'dark'} mode`}
+        className="pointer-events-auto flex items-center gap-2 border-[1.5px] border-[var(--ad-rule)] bg-[var(--ad-paper)] px-3 py-2 font-[family-name:var(--font-mono)] text-[11px] uppercase tracking-[0.14em] text-[var(--ad-ink)] transition-opacity hover:opacity-70"
       >
-        {(['story', 'catalog'] as const).map((m) => (
-          <button
-            key={m}
-            type="button"
-            aria-pressed={mode === m}
-            onClick={() => onModeChange(m)}
-            className={`rounded-full px-3.5 py-2 text-[13px] font-medium capitalize transition-colors ${
-              mode === m
-                ? 'bg-[var(--ll-amber)] text-black'
-                : 'text-white/55 hover:text-white/80'
-            }`}
-          >
-            {m}
-          </button>
-        ))}
-      </div>
-    </div>
+        <span
+          aria-hidden="true"
+          className="inline-block h-2.5 w-2.5 border-[1.5px] border-[var(--ad-rule)]"
+          style={{ background: theme === 'dark' ? 'transparent' : 'var(--ad-ink)' }}
+        />
+        {theme === 'dark' ? 'Dark' : 'Light'}
+      </button>
+    </header>
   );
 }

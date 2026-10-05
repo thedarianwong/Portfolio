@@ -2,38 +2,41 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import HeroStage, { type HeroMeter } from '@/components/hero/HeroStage';
-import HeroTopbar, { HERO_MODE_KEY, type HeroMode } from '@/components/hero/HeroTopbar';
+import HeroTopbar from '@/components/hero/HeroTopbar';
 import { SHOTS } from '@/lib/hero/shots';
+import { THEME_KEY, resolveTheme, type AdTheme } from '@/lib/hero/theme';
 
 export default function HeroPage() {
-  const [mode, setMode] = useState<HeroMode>('story');
+  const [theme, setTheme] = useState<AdTheme>('light');
   const [meter, setMeter] = useState<HeroMeter | null>(null);
 
-  // Resolve the stored/preferred mode after mount so SSR output stays stable.
+  // Resolved after mount so SSR output stays stable and there is no
+  // hydration mismatch on the theme attribute.
   useEffect(() => {
     let stored: string | null = null;
     try {
-      stored = localStorage.getItem(HERO_MODE_KEY);
+      stored = localStorage.getItem(THEME_KEY);
     } catch {
       stored = null;
     }
-    if (stored === 'story' || stored === 'catalog') {
-      setMode(stored);
-      return;
-    }
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      setMode('catalog');
-    }
+    const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+    setTheme(resolveTheme(stored, prefersDark));
   }, []);
 
-  const changeMode = (next: HeroMode) => {
-    setMode(next);
+  // The field colour is painted by HeroStage, but data-theme has to live on
+  // <html> so the --ad-* custom properties cascade to every layer.
+  useEffect(() => {
+    document.documentElement.setAttribute('data-theme', theme);
+    return () => document.documentElement.removeAttribute('data-theme');
+  }, [theme]);
+
+  const changeTheme = (next: AdTheme) => {
+    setTheme(next);
     try {
-      localStorage.setItem(HERO_MODE_KEY, next);
+      localStorage.setItem(THEME_KEY, next);
     } catch {
       /* private browsing -- in-memory only */
     }
-    window.scrollTo(0, 0);
   };
 
   const onMeter = useCallback((m: HeroMeter) => setMeter(m), []);
@@ -41,24 +44,15 @@ export default function HeroPage() {
   return (
     <>
       <HeroTopbar
-        mode={mode}
+        theme={theme}
         fps={meter?.fps ?? null}
-        shotTitle={meter?.shotTitle ?? SHOTS[0].title}
+        beatTitle={meter?.shotTitle ?? SHOTS[0].title}
         particles={meter?.particles ?? 0}
-        onModeChange={changeMode}
+        onThemeChange={changeTheme}
       />
-
-      {mode === 'story' ? (
-        <main id="hero-scroll">
-          <HeroStage onMeter={onMeter} />
-        </main>
-      ) : (
-        <main className="relative px-4 pb-40 pt-24">
-          <p className="mx-auto max-w-3xl font-[family-name:var(--font-mono)] text-sm text-white/40">
-            catalog mounts here
-          </p>
-        </main>
-      )}
+      <main id="hero-scroll">
+        <HeroStage theme={theme} onMeter={onMeter} />
+      </main>
     </>
   );
 }

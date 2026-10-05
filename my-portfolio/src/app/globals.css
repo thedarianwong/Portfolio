@@ -58,6 +58,49 @@
 
   --ll-glow-bull: 0 0 24px oklch(0.65 0.19 150 / 0.4), 0 0 48px oklch(0.55 0.17 150 / 0.22);
   --ll-glow-amber: 0 0 24px oklch(0.75 0.15 85 / 0.35), 0 0 48px oklch(0.65 0.13 85 / 0.2);
+
+  /* ---------------------------------------------------------------------
+     Ad campaign tokens -- /hero v3. Additive: nothing above is touched.
+     Light is the default; the dark block below swaps only paper and ink.
+     Field colours are deliberately identical in both themes -- they are
+     saturated enough to hold against either paper, and keeping them fixed
+     is what makes the beat cuts read the same way in dark and light.
+     --------------------------------------------------------------------- */
+  --ad-paper: #f2f0eb;
+  --ad-ink: #0e0e0e;
+  --ad-rule: #0e0e0e;
+  /* Ink at low alpha, for hairlines and dimmed chrome. */
+  --ad-ink-soft: rgba(14, 14, 14, 0.55);
+  --ad-ink-faint: rgba(14, 14, 14, 0.22);
+
+  --ad-red: #c8281b;
+  --ad-blue: #1b3fe0;
+  --ad-amber: #e2a014;
+  --ad-green: #0b7a52;
+
+  /* Type that sits ON a saturated field is always paper-coloured. */
+  --ad-on-field: #f2f0eb;
+}
+
+/* The ad wants flat, poster-clean colour fields. The global scanline and grain
+   overlays (body::before / ::after) sit at z-9998/9999 and would veil them.
+   data-theme is only ever set by /hero, so it doubles as the scoping hook. */
+html[data-theme] body::before,
+html[data-theme] body::after {
+  display: none;
+}
+
+[data-theme='dark'] {
+  --ad-paper: #0e0e0e;
+  --ad-ink: #f2f0eb;
+  --ad-rule: #f2f0eb;
+  --ad-ink-soft: rgba(242, 240, 235, 0.55);
+  --ad-ink-faint: rgba(242, 240, 235, 0.22);
+  /* Fields hold, but lift slightly so they don't sink into a black paper. */
+  --ad-red: #e03527;
+  --ad-blue: #3357ff;
+  --ad-amber: #f0b22a;
+  --ad-green: #11a06c;
 }
 
 body {

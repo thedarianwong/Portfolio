@@ -6,9 +6,10 @@ import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { ensureScrollTrigger } from '@/lib/gsapScroll';
 import { createBuffers, particleCount } from '@/lib/hero/buffers';
 import { MOBILE_BREAKPOINT, SCROLL_VH } from '@/lib/hero/constants';
-import { atmosphereFor, render } from '@/lib/hero/engine';
+import { render } from '@/lib/hero/engine';
 import { createFormations } from '@/lib/hero/formations';
 import { SHOTS, createHeroState, shotIndexAt } from '@/lib/hero/shots';
+import { BEAT_FIELDS, fieldHex, type AdTheme } from '@/lib/hero/theme';
 import { buildTimeline } from '@/lib/hero/timeline';
 import type { Viewport } from '@/lib/hero/types';
 
@@ -28,6 +29,7 @@ export interface HeroMeter {
 }
 
 interface Props {
+  theme: AdTheme;
   onMeter?: (meter: HeroMeter) => void;
 }
 
@@ -37,15 +39,17 @@ interface Props {
  */
 const FADE = 1 - 0.72;
 
-export default function HeroStage({ onMeter }: Props) {
+export default function HeroStage({ theme, onMeter }: Props) {
   const wrapRef = useRef<HTMLDivElement>(null);
   const fxRef = useRef<HTMLCanvasElement>(null);
   const uiRef = useRef<HTMLCanvasElement>(null);
   const bgRef = useRef<HTMLDivElement>(null);
-  // Held in a ref so the effect never re-runs when the callback identity
-  // changes -- re-running would rebuild the whole timeline.
+  // Held in refs so the effect never re-runs when these change -- re-running
+  // would tear down and rebuild the whole timeline mid-scroll.
   const meterRef = useRef(onMeter);
   meterRef.current = onMeter;
+  const themeRef = useRef(theme);
+  themeRef.current = theme;
 
   useEffect(() => {
     const fx = fxRef.current;
@@ -86,11 +90,12 @@ export default function HeroStage({ onMeter }: Props) {
     const draw = () => {
       render(ctx, uctx, state, vp, buf, formations, FADE);
       if (bgRef.current) {
-        // Atmosphere: the chapter's flat bg plus its glow as a soft field, so
-        // the frame has depth behind the particles rather than flat black.
-        const { glow } = atmosphereFor(state.shot);
-        bgRef.current.style.background =
-          `radial-gradient(ellipse 80% 55% at 50% 62%, ${glow} 0%, transparent 70%), ${state.bg}`;
+        // Flat field, HARD CUT at the beat boundary -- never interpolated.
+        // Crossfading red into blue passes through purple, which is mud; a
+        // clean cut is the correct edit, and the card's rotation carrying
+        // continuously through it is what makes the cut read as authored.
+        const field = BEAT_FIELDS[state.shot] ?? BEAT_FIELDS[0];
+        bgRef.current.style.backgroundColor = fieldHex(field, themeRef.current);
       }
     };
 
@@ -160,21 +165,29 @@ export default function HeroStage({ onMeter }: Props) {
 
   return (
     <div ref={wrapRef} className="relative" style={{ height: `${SCROLL_VH}vh` }}>
+      {/*
+        Layer stack. Must not use negative z-index -- that would place the
+        field behind <body>'s own background and paint it black. Reserved
+        slots: z-2 is the product card, z-3 the near-particle canvas.
+          0  field        1  far particles
+          2  card         3  near particles
+          4  UI chrome    5+ captions / topbar
+      */}
       <div
         ref={bgRef}
-        className="fixed inset-0 -z-10"
-        style={{ backgroundColor: atmosphereFor(0).bg }}
+        className="fixed inset-0 z-0"
+        style={{ backgroundColor: fieldHex(BEAT_FIELDS[0], theme) }}
         aria-hidden="true"
       />
       <canvas
         ref={fxRef}
         aria-hidden="true"
-        className="pointer-events-none fixed inset-0 h-full w-full"
+        className="pointer-events-none fixed inset-0 z-[1] h-full w-full"
       />
       <canvas
         ref={uiRef}
         aria-hidden="true"
-        className="pointer-events-none fixed inset-0 h-full w-full"
+        className="pointer-events-none fixed inset-0 z-[4] h-full w-full"
       />
     </div>
   );
