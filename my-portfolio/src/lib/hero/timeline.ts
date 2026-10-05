@@ -1,6 +1,5 @@
 import gsap from 'gsap';
 import { EXIT_START, SHOT_COUNT, SHOT_SECONDS, TOTAL_SECONDS } from './constants';
-import { atmosphereFor } from './engine';
 import type { HeroState, Viewport } from './types';
 
 /**
@@ -112,22 +111,11 @@ export function buildTimeline(opts: {
     tl.to(state.w, { [i + 1]: 1, duration: CROSSFADE_DURATION, ease: 'none' }, start);
   }
 
-  // Shot index steps at each cut; atmosphere cross-fades into it.
-  tl.set(state, { bg: atmosphereFor(0).bg }, 0);
+  // Beat index steps at each cut. The field colour is NOT tweened -- it is
+  // derived from state.shot and cuts hard, because interpolating red into
+  // blue passes through purple.
   for (let i = 0; i < SHOT_COUNT; i++) {
     tl.set(state, { shot: i }, at(i, 0));
-    if (i > 0) {
-      tl.to(
-        state,
-        { bg: atmosphereFor(i).bg, duration: CROSSFADE_DURATION, ease: 'none' },
-        at(i - 1, CROSSFADE_START),
-      );
-    }
-    // The one shot spanning two chapters fades again inside itself.
-    const { bgEnd } = atmosphereFor(i);
-    if (bgEnd !== undefined) {
-      tl.to(state, { bg: bgEnd, duration: 1.6, ease: 'none' }, at(i, 1.4));
-    }
   }
 
   cameraMoves(tl, state, vp);

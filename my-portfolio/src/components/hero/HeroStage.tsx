@@ -8,7 +8,7 @@ import { createBuffers, particleCount } from '@/lib/hero/buffers';
 import { MOBILE_BREAKPOINT, SCROLL_VH } from '@/lib/hero/constants';
 import { render } from '@/lib/hero/engine';
 import { createFormations } from '@/lib/hero/formations';
-import { SHOTS, createHeroState, shotIndexAt } from '@/lib/hero/shots';
+import { BEATS, beatIndexAt, createHeroState } from '@/lib/hero/beats';
 import { BEAT_FIELDS, fieldHex, type AdTheme } from '@/lib/hero/theme';
 import { buildTimeline } from '@/lib/hero/timeline';
 import type { Viewport } from '@/lib/hero/types';
@@ -131,7 +131,7 @@ export default function HeroStage({ theme, onMeter }: Props) {
         if (acc >= 0.5) {
           meterRef.current?.({
             fps: Math.round(frames / acc),
-            shotTitle: SHOTS[shotIndexAt(state.t)].title,
+            shotTitle: BEATS[beatIndexAt(state.t)].title,
             particles: particleCount(vp),
           });
           frames = 0;

@@ -1,8 +1,6 @@
-import { chapters } from '@/data/story';
+import { beatLocalTime } from './beats';
 import { easeInOutCubic, morphProgress } from './buffers';
 import { applyCamera, centeredCamera, parallax } from './camera';
-import { SHOT_COUNT } from './constants';
-import { SHOTS, shotLocalTime } from './shots';
 import {
   OUT_A,
   OUT_B,
@@ -30,35 +28,6 @@ export function activeWeights(
   return out;
 }
 
-function clampIndex(i: number): number {
-  return i < 0 ? 0 : i > SHOT_COUNT - 1 ? SHOT_COUNT - 1 : Math.floor(i);
-}
-
-function chapterColors(id: string): { bg: string; glow: string } {
-  const chapter = chapters.find((c) => c.id === id);
-  if (!chapter) throw new Error(`no chapter "${id}" in story.ts`);
-  return { bg: chapter.bg, glow: chapter.glow };
-}
-
-/**
- * Each shot borrows its background and glow from the webtoon chapter it
- * retells, so /hero shares one palette with the rest of the site. Reading from
- * story.ts rather than copying hex values keeps the two in sync.
- *
- * `bgEnd` is set only for the shot that spans two chapters, which fades
- * between them internally.
- */
-export function atmosphereFor(shotIndex: number): {
-  bg: string;
-  glow: string;
-  bgEnd?: string;
-} {
-  const shot = SHOTS[clampIndex(shotIndex)];
-  const start = chapterColors(shot.chapterId);
-  if (shot.chapterIdEnd === undefined) return start;
-  return { ...start, bgEnd: chapterColors(shot.chapterIdEnd).bg };
-}
-
 // Scratch buffers, reused across every particle to keep the hot loop
 // allocation-free.
 const a = new Float32Array(OUT_SIZE);
@@ -83,7 +52,7 @@ export function render(
   fade: number,
 ): void {
   const active = activeWeights(state.w);
-  const local = shotLocalTime(state.t);
+  const local = beatLocalTime(state.t);
 
   // Fade the previous frame rather than clearing it -- that is what produces
   // the motion trails. Identity transform so the fade covers device pixels.

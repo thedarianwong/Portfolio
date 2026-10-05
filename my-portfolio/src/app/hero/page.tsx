@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import HeroStage, { type HeroMeter } from '@/components/hero/HeroStage';
 import HeroTopbar from '@/components/hero/HeroTopbar';
-import { SHOTS } from '@/lib/hero/shots';
+import { BEATS } from '@/lib/hero/beats';
 import { THEME_KEY, resolveTheme, type AdTheme } from '@/lib/hero/theme';
 
 export default function HeroPage() {
@@ -46,7 +46,7 @@ export default function HeroPage() {
       <HeroTopbar
         theme={theme}
         fps={meter?.fps ?? null}
-        beatTitle={meter?.shotTitle ?? SHOTS[0].title}
+        beatTitle={meter?.shotTitle ?? BEATS[0].title}
         particles={meter?.particles ?? 0}
         onThemeChange={changeTheme}
       />

@@ -26,10 +26,8 @@ export interface HeroState {
   w: Float32Array;
   /** Timeline position in seconds, 0..24. The only clock the renderer sees. */
   t: number;
-  /** Current shot index 0..5, for furniture and the meter. */
+  /** Current beat index 0..5, for furniture, field colour and the meter. */
   shot: number;
-  /** Interpolated atmosphere colour, as a CSS colour string. */
-  bg: string;
 }
 
 export interface ParticleBuffers {
@@ -81,22 +79,4 @@ export interface Formation {
   ): void;
 }
 
-export interface Shot {
-  readonly index: number;
-  readonly id: string;
-  /** Chapter id in src/data/story.ts that supplies this shot's atmosphere. */
-  readonly chapterId: string;
-  /**
-   * Second chapter, for the one shot that spans two. Shot 5 covers Side Quests
-   * and Boss Battles, so its atmosphere fades orange -> red internally.
-   */
-  readonly chapterIdEnd?: string;
-  readonly title: string;
-  /** Absolute timeline seconds this shot begins. */
-  readonly start: number;
-  /** Headline landing at LAND_A, and the line landing at LAND_B. */
-  readonly lineA: string;
-  readonly lineB: string;
-  /** The single phrase in lineB set in Fraunces italic. Must appear in lineB. */
-  readonly emphasis: string;
-}
+// The Beat config type lives in beats.ts, next to the data it describes.

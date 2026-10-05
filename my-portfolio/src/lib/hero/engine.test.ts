@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { activeWeights, atmosphereFor } from './engine';
-import { SHOTS } from './shots';
+import { activeWeights } from './engine';
 import { SHOT_COUNT } from './constants';
 
 describe('activeWeights', () => {
@@ -38,40 +37,6 @@ describe('activeWeights', () => {
   });
 });
 
-describe('atmosphereFor', () => {
-  it('returns a hex bg and an rgba glow for every shot', () => {
-    for (let i = 0; i < SHOT_COUNT; i++) {
-      const a = atmosphereFor(i);
-      expect(a.bg).toMatch(/^#[0-9a-f]{6}$/i);
-      expect(a.glow).toMatch(/^rgba\(/);
-    }
-  });
-
-  it('maps each shot to its storyboard chapter colour', () => {
-    expect(atmosphereFor(0).bg).toBe('#0d0a1a'); // prologue
-    expect(atmosphereFor(1).bg).toBe('#0a141c'); // origins
-    expect(atmosphereFor(5).bg).toBe('#0a1a14'); // present-day
-  });
-
-  it('clamps out-of-range indices', () => {
-    expect(atmosphereFor(-1).bg).toBe(atmosphereFor(0).bg);
-    expect(atmosphereFor(99).bg).toBe(atmosphereFor(SHOT_COUNT - 1).bg);
-  });
-
-  it('has an atmosphere for every configured shot', () => {
-    expect(SHOTS.every((s) => atmosphereFor(s.index).bg.length === 7)).toBe(true);
-  });
-
-  it('resolves the second chapter for the shot that spans two', () => {
-    // Shot 5 covers Side Quests -> Boss Battles, so it fades orange to red.
-    const spanning = SHOTS.find((s) => s.chapterIdEnd !== undefined);
-    expect(spanning).toBeDefined();
-    const a = atmosphereFor(spanning!.index);
-    expect(a.bgEnd).toBe('#1a0a0a'); // boss-battles
-    expect(a.bgEnd).not.toBe(a.bg);
-  });
-
-  it('leaves bgEnd undefined for single-chapter shots', () => {
-    expect(atmosphereFor(0).bgEnd).toBeUndefined();
-  });
-});
+// Field colour moved out of the engine entirely: it is a pure lookup from the
+// beat index via theme.ts, covered by theme.test.ts and beats.test.ts. The
+// engine no longer imports src/data/story.ts at all.
