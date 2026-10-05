@@ -1,4 +1,8 @@
+import educationData from '@/data/education.json';
 import experienceData from '@/data/experience.json';
+import leadershipData from '@/data/leadership.json';
+import profileData from '@/data/profile.json';
+import projectsData from '@/data/projects.json';
 import skillsData from '@/data/skills.json';
 import { LAND_A, LAND_B } from './constants';
 
@@ -119,4 +123,177 @@ export function beatTimes(n: number): number[] {
   if (n === 1) return [LAND_B];
   const step = (LAND_B - LAND_A) / (n - 1);
   return Array.from({ length: n }, (_, i) => LAND_A + i * step);
+}
+
+/* ------------------------------------------------------------------ SKILLS */
+
+export interface SkillItem {
+  name: string;
+  icon: string;
+  proficiency: 'advanced' | 'intermediate' | 'beginner';
+  years: number;
+  description: string;
+}
+
+export interface SkillCategory {
+  category: string;
+  items: SkillItem[];
+}
+
+export function skillCategories(): SkillCategory[] {
+  return skillsData as SkillCategory[];
+}
+
+export function allSkills(): SkillItem[] {
+  return skillCategories().flatMap((c) => c.items);
+}
+
+/* -------------------------------------------------------------- LEADERSHIP */
+
+export interface LeadershipEntry {
+  id: string;
+  role: string;
+  org: string;
+  orgShort: string;
+  dates: string;
+  detail: string;
+}
+
+/** Newest first -- the presidency should lead, not the first mentorship. */
+export function leadership(): LeadershipEntry[] {
+  const raw = leadershipData as LeadershipEntry[];
+  return [...raw].sort((a, b) => b.id.localeCompare(a.id)).reverse();
+}
+
+/* ---------------------------------------------------------------- PROJECTS */
+
+export interface ProjectEntry {
+  id: string;
+  title: string;
+  category: string;
+  tags: string[];
+  description: string;
+  longDescription: string | null;
+  github: string | null;
+  demo: string | null;
+  featured: boolean;
+  client: boolean;
+  date: string;
+  year: number;
+  month: number;
+}
+
+interface RawProject {
+  id: string;
+  title: string;
+  category: string;
+  tags: string[];
+  description: string;
+  longDescription: string | null;
+  github: string | null;
+  demo: string | null;
+  featured: boolean;
+  client: boolean;
+  date: string;
+}
+
+const FILLER_TAIL = /\s*details to be refined\.?\s*$/i;
+
+/**
+ * Several longDescriptions trail a filler sentence left over from seeding the
+ * data. Strip it, and collapse the field entirely when nothing real remains,
+ * so the UI can omit a section rather than render an apology.
+ */
+export function stripPlaceholderTail(text: string): string | null {
+  const trimmed = text.replace(FILLER_TAIL, '').trim();
+  return trimmed.length > 0 ? trimmed : null;
+}
+
+export function projects(): ProjectEntry[] {
+  return (projectsData as RawProject[])
+    .map((p) => {
+      const [y, m] = p.date.split('-');
+      return {
+        ...p,
+        longDescription: p.longDescription ? stripPlaceholderTail(p.longDescription) : null,
+        github: p.github || null,
+        demo: p.demo || null,
+        year: Number(y),
+        month: Number(m ?? '1'),
+      };
+    })
+    .sort((a, b) => b.year * 100 + b.month - (a.year * 100 + a.month));
+}
+
+export function projectCategories(): Array<{ name: string; count: number }> {
+  const counts = new Map<string, number>();
+  for (const p of projects()) counts.set(p.category, (counts.get(p.category) ?? 0) + 1);
+  return [...counts.entries()]
+    .map(([name, count]) => ({ name, count }))
+    .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
+}
+
+/* --------------------------------------------------------------- EDUCATION */
+
+export interface EducationEntry {
+  id: string;
+  institution: string;
+  degree: string;
+  field: string;
+  startDate: string;
+  endDate: string;
+  location: string;
+}
+
+export function education(): EducationEntry[] {
+  return educationData as EducationEntry[];
+}
+
+export const profile = profileData;
+
+/* -------------------------------------------------------------------- KPIs */
+
+export interface Kpi {
+  label: string;
+  value: string;
+  /** Small note under the number, terminal-style. */
+  note: string;
+  /** Drives the accent colour: up = bull, flat = neutral. */
+  trend: 'up' | 'flat';
+}
+
+/**
+ * Headline numbers for the terminal. Every one is derived from the JSON, so
+ * they cannot drift out of sync with the rest of the page.
+ */
+export function kpis(): Kpi[] {
+  const skills = allSkills();
+  const years = skills.reduce((m, s) => Math.max(m, s.years ?? 0), 0);
+  const tags = new Set(projects().flatMap((p) => p.tags));
+  return [
+    {
+      label: 'Co-op terms',
+      value: String(workHistory().length),
+      note: 'shipped to production',
+      trend: 'up',
+    },
+    {
+      label: 'Projects',
+      value: String(projects().length),
+      note: `${projectCategories().length} categories`,
+      trend: 'up',
+    },
+    {
+      label: 'Technologies',
+      value: String(skills.length),
+      note: `${tags.size} in production`,
+      trend: 'up',
+    },
+    {
+      label: 'Years building',
+      value: String(years),
+      note: 'and counting',
+      trend: 'up',
+    },
+  ];
 }

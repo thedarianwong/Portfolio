@@ -72,7 +72,7 @@ const AudioToggle = () => {
   };
 
   return (
-    <div className="fixed bottom-6 right-6 z-50">
+    <div data-audio-toggle className="fixed bottom-6 right-6 z-50">
 
       {/* Tooltip */}
       <AnimatePresence>

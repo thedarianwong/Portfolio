@@ -1,9 +1,10 @@
-import { BEATS } from '../beats';
-import { SHOT_COUNT } from '../constants';
+import { ACTS, ACT_COUNT } from '../acts';
 import {
   createBarsFormation,
+  createCandlesFormation,
   createDriftFormation,
   createLineFormation,
+  createNetworkFormation,
   createNoiseFormation,
   createPipelineFormation,
 } from './adFields';
@@ -13,24 +14,27 @@ const BUILDERS: Record<string, () => Formation> = {
   drift: createDriftFormation,
   noise: createNoiseFormation,
   line: createLineFormation,
+  network: createNetworkFormation,
   bars: createBarsFormation,
+  candles: createCandlesFormation,
   pipeline: createPipelineFormation,
 };
 
 /**
- * One formation instance per beat, in beat order. Beats 0 and 5 both use
- * `drift`, but each gets its OWN instance so their layout buffers can differ.
+ * One formation instance per act, in act order. Acts may share a formation id
+ * (hero and contact both drift), but each gets its OWN instance so their
+ * layout buffers stay independent.
  */
 export function createFormations(): Formation[] {
-  const formations = BEATS.map((beat) => {
-    const build = BUILDERS[beat.formation];
+  const formations = ACTS.map((act) => {
+    const build = BUILDERS[act.formation];
     if (!build) {
-      throw new Error(`beat "${beat.id}" wants unknown formation "${beat.formation}"`);
+      throw new Error(`act "${act.id}" wants unknown formation "${act.formation}"`);
     }
     return build();
   });
-  if (formations.length !== SHOT_COUNT) {
-    throw new Error(`expected ${SHOT_COUNT} formations, got ${formations.length}`);
+  if (formations.length !== ACT_COUNT) {
+    throw new Error(`expected ${ACT_COUNT} formations, got ${formations.length}`);
   }
   return formations;
 }

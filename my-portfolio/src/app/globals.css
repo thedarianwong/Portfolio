@@ -80,14 +80,75 @@
 
   /* Type that sits ON a saturated field is always paper-coloured. */
   --ad-on-field: #f2f0eb;
+
+  /* --- Terminal layer -------------------------------------------------
+     Bloomberg grammar: a near-black ground, hairline grid, and a small
+     fixed set of data colours that mean something. Light mode keeps the
+     same hues but darkens them so they hold against paper. */
+  --t-bg: #f2f0eb;
+  --t-panel: #ffffff;
+  --t-panel-2: #ebe8e1;
+  --t-grid: rgba(14, 14, 14, 0.14);
+  --t-grid-strong: rgba(14, 14, 14, 0.32);
+  --t-fg: #0e0e0e;
+  --t-fg-dim: rgba(14, 14, 14, 0.62);
+  --t-fg-faint: rgba(14, 14, 14, 0.34);
+
+  --t-bull: #0b7a52;
+  --t-bear: #c8281b;
+  --t-amber: #b47708;
+  --t-data: #1b3fe0;
 }
 
-/* The ad wants flat, poster-clean colour fields. The global scanline and grain
-   overlays (body::before / ::after) sit at z-9998/9999 and would veil them.
-   data-theme is only ever set by /hero, so it doubles as the scoping hook. */
+[data-theme='dark'] {
+  --t-bg: #0a0b0d;
+  --t-panel: #121417;
+  --t-panel-2: #1a1d21;
+  --t-grid: rgba(242, 240, 235, 0.12);
+  --t-grid-strong: rgba(242, 240, 235, 0.3);
+  --t-fg: #f2f0eb;
+  --t-fg-dim: rgba(242, 240, 235, 0.62);
+  --t-fg-faint: rgba(242, 240, 235, 0.32);
+
+  --t-bull: #21d08a;
+  --t-bear: #ff5a4d;
+  --t-amber: #ffb224;
+  --t-data: #5b8cff;
+}
+
+/* Terminal grid backdrop -- the faint graph paper a trading desk sits on. */
+.t-grid-bg {
+  background-image:
+    linear-gradient(var(--t-grid) 1px, transparent 1px),
+    linear-gradient(90deg, var(--t-grid) 1px, transparent 1px);
+  background-size: 48px 48px;
+}
+
+/* Ticker tape: one track duplicated, translated by exactly -50%. */
+@keyframes t-ticker {
+  from { transform: translate3d(0, 0, 0); }
+  to   { transform: translate3d(-50%, 0, 0); }
+}
+.t-ticker-track {
+  animation: t-ticker 42s linear infinite;
+  will-change: transform;
+}
+@media (prefers-reduced-motion: reduce) {
+  .t-ticker-track { animation: none; }
+}
+
+/* The terminal wants a clean ground. The global scanline and grain overlays
+   (body::before / ::after) sit at z-9998/9999 and would veil it, and the
+   floating audio widget is clutter on a data screen. data-theme is only ever
+   set by /hero, so it doubles as the scoping hook -- the webtoon at / keeps
+   both. */
 html[data-theme] body::before,
 html[data-theme] body::after {
   display: none;
+}
+html[data-theme] #global-audio-toggle,
+html[data-theme] [data-audio-toggle] {
+  display: none !important;
 }
 
 [data-theme='dark'] {

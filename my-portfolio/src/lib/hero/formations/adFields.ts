@@ -213,6 +213,100 @@ export function createBarsFormation(): Formation {
   };
 }
 
+/* ---------------------------------------------------------------- NETWORK */
+/** LEADERSHIP. Clusters around a few hubs -- teams, not a crowd. */
+export function createNetworkFormation(): Formation {
+  const HUBS = 3;
+  let hubX = new Float32Array(0);
+  let hubY = new Float32Array(0);
+  let ofHub = new Int32Array(0);
+  let orbit = new Float32Array(0);
+
+  return {
+    id: 'network',
+    layout(vp, buf) {
+      const r = region(vp);
+      hubX = new Float32Array(HUBS);
+      hubY = new Float32Array(HUBS);
+      for (let k = 0; k < HUBS; k++) {
+        hubX[k] = r.x0 + ((k + 0.5) / HUBS) * (r.x1 - r.x0);
+        hubY[k] = (r.y0 + r.y1) / 2 + (k % 2 === 0 ? -1 : 1) * (r.y1 - r.y0) * 0.12;
+      }
+      ofHub = new Int32Array(buf.n);
+      orbit = new Float32Array(buf.n);
+      const rand = mulberry32(SEED ^ 0x0e77);
+      for (let i = 0; i < buf.n; i++) {
+        ofHub[i] = Math.floor(rand() * HUBS);
+        // Radius biased inward so hubs read as dense cores with sparse halos.
+        orbit[i] = Math.pow(rand(), 1.7) * Math.min(vp.w, vp.h) * 0.22;
+      }
+    },
+    sample(i, t, vp, buf, out) {
+      const k = ofHub[i];
+      // Inner particles orbit faster, like a real force graph settling.
+      const speed = 0.5 / (orbit[i] * 0.01 + 0.6);
+      const ang = buf.ph[i] * 6.2832 + t * speed;
+      const x = hubX[k] + Math.cos(ang) * orbit[i];
+      const y = hubY[k] + Math.sin(ang) * orbit[i] * 0.52;
+      write(out, x, y, vp, 0.2 + (1 - orbit[i] / (Math.min(vp.w, vp.h) * 0.22)) * 0.45);
+    },
+  };
+}
+
+/* ---------------------------------------------------------------- CANDLES */
+/** PROJECTS. A watchlist: many small series side by side. */
+export function createCandlesFormation(): Formation {
+  const C = 30;
+  const open = new Float32Array(C);
+  const close = new Float32Array(C);
+  let cx = new Float32Array(0);
+  let cy = new Float32Array(0);
+  let ofCandle = new Int32Array(0);
+
+  {
+    const rand = mulberry32(SEED ^ 0x0ca5);
+    let p = 0.5;
+    for (let k = 0; k < C; k++) {
+      open[k] = p;
+      p = Math.min(0.9, Math.max(0.1, p + gaussian(rand) * 0.09 + 0.008));
+      close[k] = p;
+    }
+  }
+
+  return {
+    id: 'candles',
+    layout(vp, buf) {
+      const r = region(vp);
+      const bandW = (r.x1 - r.x0) / C;
+      cx = new Float32Array(buf.n);
+      cy = new Float32Array(buf.n);
+      ofCandle = new Int32Array(buf.n);
+      for (let i = 0; i < buf.n; i++) {
+        const k = i % C;
+        ofCandle[i] = k;
+        // A quarter of the particles form the wick, the rest the body.
+        const isWick = buf.r1[i] < 0.26;
+        const bodyW = bandW * 0.5;
+        cx[i] = r.x0 + (k + 0.5) * bandW + (isWick ? 0 : (buf.r2[i] - 0.5) * bodyW);
+        const hi = Math.max(open[k], close[k]) + 0.06;
+        const lo = Math.min(open[k], close[k]) - 0.06;
+        const v = isWick
+          ? lo + (hi - lo) * buf.r3[i]
+          : Math.min(open[k], close[k]) +
+            Math.abs(close[k] - open[k]) * buf.r3[i];
+        cy[i] = r.y1 - v * (r.y1 - r.y0);
+      }
+    },
+    sample(i, t, vp, buf, out) {
+      // Candles breathe rather than sit, so the field is never frozen.
+      const k = ofCandle[i];
+      const pulse = Math.sin(t * 1.1 + k * 0.4) * 1.6;
+      const bull = close[k] >= open[k];
+      write(out, cx[i], cy[i] + pulse, vp, bull ? 0.55 : 0.4);
+    },
+  };
+}
+
 /* --------------------------------------------------------------- PIPELINE */
 /** PROOF. Flow through three nodes, with real employers arriving. */
 export function createPipelineFormation(): Formation {
