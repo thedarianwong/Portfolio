@@ -1,0 +1,138 @@
+// Runtime schema and validation for exhibits (PRD "Content model", FR-15). Types come from src/types.
+import type { Category, Exhibit, RoomId, Status, Wall } from '../types';
+
+/** Marker for any value the PRD does not give yet. Shown in the report and on the page. */
+export const PLACEHOLDER = '[PLACEHOLDER]';
+
+/** The 11 PRD statuses, in PRD order. */
+export const STATUSES = [
+  'Concept',
+  'Brainstorm',
+  'Scoped',
+  'Planning',
+  'Study',
+  'Shipped',
+  'Live',
+  'Current',
+  'Past',
+  'Graduated',
+  'Transferred',
+] as const satisfies readonly Status[];
+
+/** Places reached from the court, in PRD order. */
+export const ROOM_IDS = ['projects', 'work', 'research', 'education', 'personal', 'press'] as const satisfies readonly RoomId[];
+
+/** Walk of Fame frames. */
+export const CATEGORIES = ['real-consumers', 'data', 'software'] as const satisfies readonly Category[];
+
+/** Locker room walls. */
+export const WALLS = ['work', 'captain'] as const satisfies readonly Wall[];
+
+/** Human names for the rooms, used by the prerender script and the court. */
+export const ROOM_NAMES: Record<RoomId, string> = {
+  projects: 'Walk of Fame',
+  work: 'Locker room',
+  research: 'Film room',
+  education: 'Rafters',
+  personal: 'Personal',
+  press: 'Press room',
+};
+
+/** Human names for the Walk of Fame frames. */
+export const CATEGORY_NAMES: Record<Category, string> = {
+  'real-consumers': 'Real Consumers',
+  data: 'Data',
+  software: 'Software',
+};
+
+/** Which statuses each room may show (PRD "Used in" column). Personal and press show none. */
+export const STATUS_BY_ROOM: Record<RoomId, readonly Status[]> = {
+  projects: ['Concept', 'Brainstorm', 'Scoped', 'Planning', 'Shipped', 'Live'],
+  research: ['Study', 'Live'],
+  work: ['Current', 'Past'],
+  education: ['Graduated', 'Transferred'],
+  personal: [],
+  press: [],
+};
+
+const KEBAB = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+
+function isOneOf<T extends string>(list: readonly T[], value: unknown): value is T {
+  return typeof value === 'string' && (list as readonly string[]).includes(value);
+}
+
+/**
+ * Checks a list of exhibits against the content rules. Returns one message per problem; [] means valid.
+ * Rules: unique kebab-case ids; no id equal to a category slug; status only from the room's list;
+ * category only on projects; wall and captain only on work; captain only when wall is captain;
+ * every seeAlso target exists and links back.
+ */
+export function validateExhibits(list: readonly Exhibit[]): string[] {
+  const errors: string[] = [];
+  const byId = new Map<string, Exhibit>();
+
+  for (const e of list) {
+    const where = `exhibit "${e.id}"`;
+    if (!KEBAB.test(e.id)) {
+      errors.push(`${where}: id must be kebab-case`);
+    }
+    if (byId.has(e.id)) {
+      errors.push(`${where}: duplicate id`);
+    } else {
+      byId.set(e.id, e);
+    }
+    if ((CATEGORIES as readonly string[]).includes(e.id)) {
+      errors.push(`${where}: id equals a category slug`);
+    }
+    if (!isOneOf(ROOM_IDS, e.room)) {
+      errors.push(`${where}: unknown room "${String(e.room)}"`);
+      continue;
+    }
+    if (e.status !== undefined) {
+      if (!isOneOf(STATUSES, e.status)) {
+        errors.push(`${where}: status "${String(e.status)}" is not in the status list`);
+      } else if (!STATUS_BY_ROOM[e.room].includes(e.status)) {
+        errors.push(`${where}: status "${e.status}" is not used in room "${e.room}"`);
+      }
+    }
+    if (e.category !== undefined) {
+      if (e.room !== 'projects') {
+        errors.push(`${where}: category is only allowed on projects`);
+      } else if (!isOneOf(CATEGORIES, e.category)) {
+        errors.push(`${where}: unknown category "${String(e.category)}"`);
+      }
+    }
+    if (e.wall !== undefined) {
+      if (e.room !== 'work') {
+        errors.push(`${where}: wall is only allowed on work`);
+      } else if (!isOneOf(WALLS, e.wall)) {
+        errors.push(`${where}: unknown wall "${String(e.wall)}"`);
+      }
+    }
+    if (e.captain !== undefined) {
+      if (e.room !== 'work') {
+        errors.push(`${where}: captain is only allowed on work`);
+      } else if (e.wall !== 'captain') {
+        errors.push(`${where}: captain is only allowed when wall is "captain"`);
+      }
+    }
+  }
+
+  for (const e of list) {
+    for (const target of e.seeAlso) {
+      const other = byId.get(target);
+      if (!other) {
+        errors.push(`exhibit "${e.id}": seeAlso target "${target}" does not exist`);
+      } else if (!other.seeAlso.includes(e.id)) {
+        errors.push(`exhibit "${e.id}": seeAlso target "${target}" does not link back`);
+      }
+    }
+  }
+
+  return errors;
+}
+
+// Compile-time check: STATUSES is exactly the Status union from src/types (no missing, no extra).
+type Exact<A, B> = [A] extends [B] ? ([B] extends [A] ? true : false) : false;
+type AssertTrue<T extends true> = T;
+export type StatusListMatchesContract = AssertTrue<Exact<(typeof STATUSES)[number], Status>>;

@@ -1,0 +1,181 @@
+import { describe, expect, it } from 'vitest';
+import type { Exhibit, Palettes, RoomId, Status } from '../types';
+import { EXHIBITS } from './exhibits';
+import { PALETTES } from './palettes';
+import { CATEGORIES, ROOM_IDS, STATUS_BY_ROOM, STATUSES, validateExhibits } from './schema';
+
+function exhibit(over: Partial<Exhibit> = {}): Exhibit {
+  return {
+    id: 'fixture',
+    room: 'projects',
+    year: '2026',
+    title: 'Fixture',
+    oneLine: 'A fixture.',
+    links: {},
+    seeAlso: [],
+    highlights: [],
+    ...over,
+  };
+}
+
+describe('status list', () => {
+  it('has the 11 PRD statuses in PRD order', () => {
+    expect(STATUSES).toEqual([
+      'Concept',
+      'Brainstorm',
+      'Scoped',
+      'Planning',
+      'Study',
+      'Shipped',
+      'Live',
+      'Current',
+      'Past',
+      'Graduated',
+      'Transferred',
+    ]);
+  });
+
+  it('gives each room the statuses from the PRD "Used in" column', () => {
+    expect(STATUS_BY_ROOM.projects).toEqual(['Concept', 'Brainstorm', 'Scoped', 'Planning', 'Shipped', 'Live']);
+    expect(STATUS_BY_ROOM.research).toEqual(['Study', 'Live']);
+    expect(STATUS_BY_ROOM.work).toEqual(['Current', 'Past']);
+    expect(STATUS_BY_ROOM.education).toEqual(['Graduated', 'Transferred']);
+    expect(STATUS_BY_ROOM.personal).toEqual([]);
+    expect(STATUS_BY_ROOM.press).toEqual([]);
+  });
+});
+
+describe('validateExhibits', () => {
+  it('accepts the real exhibits', () => {
+    expect(EXHIBITS).toHaveLength(16);
+    expect(validateExhibits(EXHIBITS)).toEqual([]);
+  });
+
+  it('accepts an exhibit with no status (rookie jersey)', () => {
+    expect(validateExhibits([exhibit({ id: 'rookie', room: 'education' })])).toEqual([]);
+  });
+
+  it('rejects an id that is not kebab-case', () => {
+    const errors = validateExhibits([exhibit({ id: 'Bad_Id' })]);
+    expect(errors).toEqual(['exhibit "Bad_Id": id must be kebab-case']);
+  });
+
+  it('rejects a duplicate id', () => {
+    const errors = validateExhibits([exhibit({ id: 'same' }), exhibit({ id: 'same' })]);
+    expect(errors).toContain('exhibit "same": duplicate id');
+  });
+
+  it('rejects an id equal to a category slug', () => {
+    const errors = validateExhibits([exhibit({ id: 'data' })]);
+    expect(errors).toContain('exhibit "data": id equals a category slug');
+  });
+
+  it('rejects a status outside the status list', () => {
+    const errors = validateExhibits([exhibit({ status: 'Legend' as Status })]);
+    expect(errors.some((m) => m.includes('"Legend" is not in the status list'))).toBe(true);
+  });
+
+  it('rejects a status that the room does not use', () => {
+    const errors = validateExhibits([exhibit({ room: 'work', wall: 'work', status: 'Live' })]);
+    expect(errors).toContain('exhibit "fixture": status "Live" is not used in room "work"');
+  });
+
+  it('rejects a category outside projects', () => {
+    const errors = validateExhibits([exhibit({ room: 'research', category: 'data' })]);
+    expect(errors).toContain('exhibit "fixture": category is only allowed on projects');
+  });
+
+  it('rejects an unknown category on projects', () => {
+    const errors = validateExhibits([exhibit({ category: 'games' as (typeof CATEGORIES)[number] })]);
+    expect(errors).toContain('exhibit "fixture": unknown category "games"');
+  });
+
+  it('rejects a wall outside work', () => {
+    const errors = validateExhibits([exhibit({ wall: 'work' })]);
+    expect(errors).toContain('exhibit "fixture": wall is only allowed on work');
+  });
+
+  it('rejects captain outside work', () => {
+    const errors = validateExhibits([exhibit({ room: 'research', captain: true })]);
+    expect(errors).toContain('exhibit "fixture": captain is only allowed on work');
+  });
+
+  it('rejects captain when the wall is not captain', () => {
+    const errors = validateExhibits([exhibit({ room: 'work', wall: 'work', captain: true })]);
+    expect(errors).toContain('exhibit "fixture": captain is only allowed when wall is "captain"');
+  });
+
+  it('rejects a seeAlso target that does not exist', () => {
+    const errors = validateExhibits([exhibit({ seeAlso: ['ghost'] })]);
+    expect(errors).toContain('exhibit "fixture": seeAlso target "ghost" does not exist');
+  });
+
+  it('rejects a seeAlso link that does not link back', () => {
+    const a = exhibit({ id: 'a', seeAlso: ['b'] });
+    const b = exhibit({ id: 'b' });
+    expect(validateExhibits([a, b])).toContain('exhibit "a": seeAlso target "b" does not link back');
+  });
+
+  it('accepts seeAlso links that go both ways', () => {
+    const a = exhibit({ id: 'a', seeAlso: ['b'] });
+    const b = exhibit({ id: 'b', seeAlso: ['a'] });
+    expect(validateExhibits([a, b])).toEqual([]);
+  });
+});
+
+describe('palettes', () => {
+  // ADR-002 "Room palettes", copied as the expected values.
+  const expected: Record<RoomId | 'court', Omit<Palettes['court'], 'fogDensity'>> = {
+    court: { field: '#1E63C7', accent: '#5B93E6', keyLight: '#EAF0FF', rimLight: '#1E63C7' },
+    personal: { field: '#1E63C7', accent: '#5B93E6', keyLight: '#EAF0FF', rimLight: '#1E63C7' },
+    education: { field: '#F3E7C9', accent: '#E3C06A', keyLight: '#FFD58A', rimLight: null },
+    projects: { field: '#8E1B2C', accent: '#C9A14A', keyLight: '#FFC27A', rimLight: '#8E1B2C' },
+    work: { field: '#4B2E83', accent: '#A78BFA', keyLight: '#FFB870', rimLight: '#4B2E83' },
+    research: { field: '#E0569B', accent: '#E0569B', keyLight: '#DCE6FF', rimLight: '#E0569B' },
+    press: { field: '#C9D1DC', accent: '#C9D1DC', keyLight: '#F4F6FA', rimLight: null },
+  };
+
+  function hue(hex: string): number {
+    const r = parseInt(hex.slice(1, 3), 16) / 255;
+    const g = parseInt(hex.slice(3, 5), 16) / 255;
+    const b = parseInt(hex.slice(5, 7), 16) / 255;
+    const max = Math.max(r, g, b);
+    const min = Math.min(r, g, b);
+    const d = max - min;
+    if (d === 0) return 0;
+    let h: number;
+    if (max === r) h = ((g - b) / d) % 6;
+    else if (max === g) h = (b - r) / d + 2;
+    else h = (r - g) / d + 4;
+    return (h * 60 + 360) % 360;
+  }
+
+  it('has a key for every room plus the court', () => {
+    expect(Object.keys(PALETTES).sort()).toEqual([...ROOM_IDS, 'court'].sort());
+  });
+
+  it('matches the ADR-002 table exactly', () => {
+    for (const [key, values] of Object.entries(expected)) {
+      const p = PALETTES[key as keyof typeof PALETTES];
+      expect(p).toMatchObject(values);
+      expect(typeof p.fogDensity).toBe('number');
+    }
+  });
+
+  it('uses only hex colours', () => {
+    for (const p of Object.values(PALETTES)) {
+      for (const c of [p.field, p.accent, p.keyLight]) expect(c).toMatch(/^#[0-9A-F]{6}$/i);
+      if (p.rimLight !== null) expect(p.rimLight).toMatch(/^#[0-9A-F]{6}$/i);
+    }
+  });
+
+  it('has no hue between 70 and 190 degrees', () => {
+    for (const p of Object.values(PALETTES)) {
+      for (const c of [p.field, p.accent, p.keyLight, p.rimLight]) {
+        if (c === null) continue;
+        const h = hue(c);
+        expect(h < 70 || h > 190, `${c} hue ${h.toFixed(0)}`).toBe(true);
+      }
+    }
+  });
+});

@@ -1,0 +1,186 @@
+import { existsSync } from 'node:fs';
+import { cp, mkdtemp, readFile, readdir, rm, writeFile, mkdir } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { EXHIBITS } from '../src/data/exhibits';
+import { STATUSES, PLACEHOLDER } from '../src/data/schema';
+import type { Exhibit } from '../src/types';
+import { escapeHtml, renderSite } from './prerender';
+
+const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const shell = await readFile(join(root, 'index.html'), 'utf8');
+
+let tmp: string;
+let contentDir: string;
+
+beforeEach(async () => {
+  tmp = await mkdtemp(join(tmpdir(), 'prerender-test-'));
+  contentDir = join(tmp, 'content');
+  await cp(join(root, 'content'), contentDir, { recursive: true });
+});
+
+afterEach(async () => {
+  await rm(tmp, { recursive: true, force: true });
+});
+
+async function listFiles(dir: string, base = dir): Promise<string[]> {
+  const out: string[] = [];
+  for (const entry of await readdir(dir, { withFileTypes: true })) {
+    const full = join(dir, entry.name);
+    if (entry.isDirectory()) out.push(...(await listFiles(full, base)));
+    else out.push(full.slice(base.length + 1));
+  }
+  return out.sort();
+}
+
+function fixture(over: Partial<Exhibit> = {}): Exhibit {
+  return {
+    id: 'fixture-study',
+    room: 'research',
+    year: '2026',
+    title: 'Fixture <b>study</b> & "more"',
+    status: 'Study',
+    oneLine: "One line with 'quotes' & <tags>.",
+    links: {},
+    seeAlso: [],
+    highlights: [],
+    ...over,
+  };
+}
+
+describe('renderSite', () => {
+  it('writes 27 route pages for the real content', async () => {
+    const outDir = join(tmp, 'dist');
+    const routes = await renderSite({ shell, exhibits: EXHIBITS, contentDir, outDir });
+    expect(routes).toHaveLength(27);
+    expect(routes).toContain('/');
+    expect(routes).toContain('/projects/real-consumers');
+    expect(routes).toContain('/research/factor-research');
+    const files = await listFiles(outDir);
+    expect(files).toContain('index.html');
+    expect(files).toContain('research/factor-research/index.html');
+  });
+
+  it('gives every page exactly one h1 and no script beyond the shell script', async () => {
+    const outDir = join(tmp, 'dist');
+    const routes = await renderSite({ shell, exhibits: EXHIBITS, contentDir, outDir });
+    const shellScripts = shell.match(/<script\b/g)?.length ?? 0;
+    for (const route of routes) {
+      const file = route === '/' ? join(outDir, 'index.html') : join(outDir, route, 'index.html');
+      const html = await readFile(file, 'utf8');
+      expect(html.match(/<h1[\s>]/g)?.length ?? 0, route).toBe(1);
+      expect(html.match(/<script\b/g)?.length ?? 0, route).toBe(shellScripts);
+    }
+  });
+
+  it('shows only chips from the status list', async () => {
+    const outDir = join(tmp, 'dist');
+    const routes = await renderSite({ shell, exhibits: EXHIBITS, contentDir, outDir });
+    for (const route of routes) {
+      const file = route === '/' ? join(outDir, 'index.html') : join(outDir, route, 'index.html');
+      const html = await readFile(file, 'utf8');
+      for (const m of html.matchAll(/<span class="chip">([^<]*)<\/span>/g)) {
+        expect(STATUSES as readonly string[], route).toContain(m[1]);
+      }
+    }
+  });
+
+  it('shows the exhibit fields and see-also links on an exhibit page', async () => {
+    const outDir = join(tmp, 'dist');
+    await renderSite({ shell, exhibits: EXHIBITS, contentDir, outDir });
+    const html = await readFile(join(outDir, 'research', 'factor-research', 'index.html'), 'utf8');
+    expect(html).toContain('<h1>Factor Research</h1>');
+    expect(html).toContain('2026');
+    expect(html).toContain('<span class="chip">Live</span>');
+    expect(html).toContain('Four-factor S&amp;P 500 model, honest backtest');
+    expect(html).toContain('href="/projects/unified-quant-system"');
+    expect(html).toContain('<h2>Story</h2>');
+    expect(html).toContain(PLACEHOLDER);
+  });
+
+  it('renders the rookie jersey with no status chip', async () => {
+    const outDir = join(tmp, 'dist');
+    await renderSite({ shell, exhibits: EXHIBITS, contentDir, outDir });
+    const html = await readFile(join(outDir, 'education', 'rookie-jersey', 'index.html'), 'utf8');
+    expect(html).not.toContain('class="chip"');
+  });
+
+  it('shows the placeholder on empty rooms and categories', async () => {
+    const outDir = join(tmp, 'dist');
+    await renderSite({ shell, exhibits: EXHIBITS, contentDir, outDir });
+    const realConsumers = await readFile(join(outDir, 'projects', 'real-consumers', 'index.html'), 'utf8');
+    expect(realConsumers).toContain(PLACEHOLDER);
+    const press = await readFile(join(outDir, 'press', 'index.html'), 'utf8');
+    expect(press).toContain(PLACEHOLDER);
+  });
+
+  it('escapes every text value', async () => {
+    const outDir = join(tmp, 'dist');
+    await renderSite({ shell, exhibits: [fixture()], contentDir: await fixtureContent(['fixture-study']), outDir });
+    const html = await readFile(join(outDir, 'research', 'fixture-study', 'index.html'), 'utf8');
+    expect(html).toContain('<h1>Fixture &lt;b&gt;study&lt;/b&gt; &amp; &quot;more&quot;</h1>');
+    expect(html).toContain('One line with &#39;quotes&#39; &amp; &lt;tags&gt;.');
+    expect(html).not.toContain('<b>study</b>');
+  });
+
+  it('escapeHtml escapes the five special characters', () => {
+    expect(escapeHtml(`&<>"'`)).toBe('&amp;&lt;&gt;&quot;&#39;');
+  });
+
+  it('writes a fixture exhibit and story with no other change', async () => {
+    const outDir = join(tmp, 'dist');
+    await renderSite({ shell, exhibits: EXHIBITS, contentDir, outDir });
+    const before = await listFiles(outDir);
+    const unchanged = new Map<string, string>();
+    for (const f of before) unchanged.set(f, await readFile(join(outDir, f), 'utf8'));
+
+    await writeFile(join(contentDir, 'fixture-study.md'), '# Fixture\n\nA story.\n', 'utf8');
+    await renderSite({ shell, exhibits: [...EXHIBITS, fixture()], contentDir, outDir });
+
+    const after = await listFiles(outDir);
+    expect(after.filter((f) => !before.includes(f))).toEqual(['research/fixture-study/index.html']);
+    const changed: string[] = [];
+    for (const [f, text] of unchanged) {
+      if (f === 'research/index.html') continue;
+      if ((await readFile(join(outDir, f), 'utf8')) !== text) changed.push(f);
+    }
+    expect(changed).toEqual([]);
+  });
+
+  it('fails when an exhibit has no story file', async () => {
+    await rm(join(contentDir, 'bci.md'));
+    await expect(renderSite({ shell, exhibits: EXHIBITS, contentDir, outDir: join(tmp, 'dist') })).rejects.toThrow(
+      'missing content/bci.md',
+    );
+  });
+
+  it('fails when a story file has no exhibit', async () => {
+    await writeFile(join(contentDir, 'orphan.md'), '# Orphan\n', 'utf8');
+    await expect(renderSite({ shell, exhibits: EXHIBITS, contentDir, outDir: join(tmp, 'dist') })).rejects.toThrow(
+      'content/orphan.md has no exhibit',
+    );
+  });
+
+  it('fails when the shell has no simple-mode main', async () => {
+    await expect(
+      renderSite({ shell: '<html></html>', exhibits: EXHIBITS, contentDir, outDir: join(tmp, 'dist') }),
+    ).rejects.toThrow('no <main id="simple">');
+  });
+
+  it('fails on invalid exhibits before writing anything', async () => {
+    const outDir = join(tmp, 'dist');
+    await expect(
+      renderSite({ shell, exhibits: [fixture({ room: 'work', wall: 'work', status: 'Live' })], contentDir, outDir }),
+    ).rejects.toThrow('is not used in room "work"');
+    expect(existsSync(join(outDir, 'index.html'))).toBe(false);
+  });
+});
+
+async function fixtureContent(ids: string[]): Promise<string> {
+  const dir = join(tmp, 'fixture-content');
+  await mkdir(dir, { recursive: true });
+  for (const id of ids) await writeFile(join(dir, `${id}.md`), '# Fixture\n\nA story.\n', 'utf8');
+  return dir;
+}
