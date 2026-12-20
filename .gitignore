@@ -1,13 +1,18 @@
-# Design handoff reference (prototype files, not production code)
-design_handoff_darian_portfolio/
+node_modules/
+dist/
+artifacts/
+.env
+.env.*
+*.log
 
-# Claude Code project files
-.claude/
-CLAUDE.md
+# Everything from the previous build lives here, kept on disk for reference
+# but out of git. The work itself is still in history up to the last commit
+# before the move.
+Archive/
 
-# Planning & notes
-*.md
-!my-portfolio/README.md
+# Claude Code: agents, hooks, settings and skills are committed; personal and temporary files are not
+.claude/worktrees/
+.claude/settings.local.json
 
 # macOS
 .DS_Store
