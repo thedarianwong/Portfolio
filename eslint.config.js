@@ -1,4 +1,5 @@
 import js from '@eslint/js';
+import { defineConfig } from 'eslint/config';
 import tseslint from 'typescript-eslint';
 
 const FRAMEWORK_MSG = 'No UI frameworks: vanilla TypeScript only (CLAUDE.md, Stack).';
@@ -7,10 +8,10 @@ const frameworkNames = ['react', 'react-dom', 'vue', 'svelte'];
 const frameworks = frameworkNames.map((name) => ({ name, message: FRAMEWORK_MSG }));
 const frameworkPatterns = [{ group: frameworkNames.map((n) => `${n}/*`), message: FRAMEWORK_MSG }];
 
-export default tseslint.config(
+export default defineConfig(
   { ignores: ['dist/', 'artifacts/', 'node_modules/', 'Archive/', '.claude/', 'test-results/', 'playwright-report/'] },
   js.configs.recommended,
-  ...tseslint.configs.recommended,
+  tseslint.configs.recommended,
   {
     rules: {
       'no-restricted-imports': ['error', { paths: frameworks, patterns: frameworkPatterns }],
