@@ -82,7 +82,7 @@ export const EXHIBITS: Exhibit[] = [
     year: '2026',
     title: 'Factor Research',
     status: 'Live',
-    oneLine: 'Four-factor S&P 500 model, honest backtest',
+    oneLine: PLACEHOLDER,
     links: {},
     seeAlso: ['unified-quant-system'],
     highlights: [],

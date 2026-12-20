@@ -94,7 +94,8 @@ describe('renderSite', () => {
     expect(html).toContain('<h1>Factor Research</h1>');
     expect(html).toContain('2026');
     expect(html).toContain('<span class="chip">Live</span>');
-    expect(html).toContain('Four-factor S&amp;P 500 model, honest backtest');
+    expect(html).not.toContain('Four-factor');
+    expect(html).toContain(PLACEHOLDER);
     expect(html).toContain('href="/projects/unified-quant-system"');
     expect(html).toContain('<h2>Story</h2>');
     expect(html).toContain(PLACEHOLDER);
@@ -137,6 +138,31 @@ describe('renderSite', () => {
   it('reads the output folder from HALL_OUT_DIR, defaulting to dist', () => {
     expect(outputDir(root, {})).toBe(join(root, 'dist'));
     expect(outputDir(root, { HALL_OUT_DIR: 'dist-e2e' })).toBe(join(root, 'dist-e2e'));
+  });
+
+  it('keeps $ patterns in authored text literal', () => {
+    const html = fillShell(shell, { route: '/court', title: 'Cost $& test', body: '<p>$& $` $\'</p>' });
+    expect(html).toContain('<title>Cost $&amp; test | Hall of Fame</title>');
+    expect(html).toContain("<p>$& $` $'</p>");
+  });
+
+  it('looks up see-also targets in the exhibits it was given', async () => {
+    const a = fixture({ id: 'alpha-one', room: 'research', status: 'Study', seeAlso: ['beta-two'] });
+    const b = fixture({ id: 'beta-two', room: 'research', status: 'Study', seeAlso: ['alpha-one'] });
+    const dir = await fixtureContent(['alpha-one', 'beta-two']);
+    const outDir = join(tmp, 'dist-see');
+    await renderSite({ shell, exhibits: [a, b], contentDir: dir, outDir });
+    const html = await readFile(join(outDir, 'research', 'alpha-one', 'index.html'), 'utf8');
+    expect(html).toContain('href="/research/beta-two"');
+    expect(html).toContain('>Fixture &lt;b&gt;study&lt;/b&gt; &amp; &quot;more&quot;</a>');
+  });
+
+  it('rejects authored markdown with script tags or javascript: links', async () => {
+    const dir = await fixtureContent(['fixture-study']);
+    await writeFile(join(dir, 'fixture-study.md'), '# X\n\n<SCRIPT>alert(1)</SCRIPT>\n', 'utf8');
+    await expect(renderSite({ shell, exhibits: [fixture()], contentDir: dir, outDir: join(tmp, 'd1') })).rejects.toThrow('script');
+    await writeFile(join(dir, 'fixture-study.md'), '# X\n\n[go](JavaScript:alert(1))\n', 'utf8');
+    await expect(renderSite({ shell, exhibits: [fixture()], contentDir: dir, outDir: join(tmp, 'd2') })).rejects.toThrow('javascript:');
   });
 
   it('escapeHtml escapes the five special characters', () => {
