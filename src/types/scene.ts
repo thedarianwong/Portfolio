@@ -22,5 +22,9 @@ export interface SceneApi {
   setQuality(tier: QualityTier): void;
   setCameraPose(pose: CameraPose): void;
   pick(clientX: number, clientY: number): PickTarget | null;
+  /** Render one frame now; resolves after it is on screen (used by window.__hall.seek). */
+  renderNow(): Promise<void>;
+  /** Stop or restart the render loop: simple mode, hidden tabs, open exhibits over a still frame. */
+  setPaused(paused: boolean): void;
   dispose(): void;
 }

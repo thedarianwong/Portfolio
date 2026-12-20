@@ -17,8 +17,8 @@ export default defineConfig({
     { name: 'portrait', use: { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true } },
   ],
   webServer: {
-    command: `npm run build && npm run preview -- --port ${PORT} --strictPort`,
-    // Builds with window.__hall so tests can seek beat labels (dev/preview only, never production).
+    command: `npm run build -- --outDir dist-e2e && npm run preview -- --outDir dist-e2e --port ${PORT} --strictPort`,
+    // Builds with window.__hall into dist-e2e/, so a debug build never overwrites dist/.
     env: { VITE_HALL_DEBUG: '1' },
     url: BASE_URL,
     ignoreHTTPSErrors: true,
