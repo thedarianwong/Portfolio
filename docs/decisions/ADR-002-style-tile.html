@@ -1,0 +1,333 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ADR-002 style tile: Lights on for one</title>
+<!--
+  Style tile for docs/decisions/ADR-002-design-direction.md (status: proposed).
+  Self-contained: no external requests, no fonts loaded.
+  Chosen fonts (self-hosted in the build, both SIL OFL 1.1):
+    Display: Big Shoulders Display (600 signs/nav, 800 titles)
+    Text:    Atkinson Hyperlegible Next (400 body, 700 emphasis)
+  This file shows them only if installed locally; otherwise the system fallbacks below render.
+  All copy is placeholder. Nothing here is a fact about Darian.
+-->
+<style>
+  :root {
+    --black: #000000; --ink-1: #0B1220; --ink-2: #142033; --line: #2A3A55;
+    --text-1: #F2F4F8; --text-2: #A9B4C6; --text-3: #7D8AA0;
+    --blue: #1E63C7; --blue-bright: #5B93E6;
+    --gold: #C9A14A; --gold-light: #E3C06A; --orange: #F06A1C;
+    --ease-settle: cubic-bezier(.16,1,.3,1);
+    --display: "Big Shoulders Display", "Avenir Next Condensed", "Arial Narrow", "Roboto Condensed", sans-serif;
+    --text: "Atkinson Hyperlegible Next", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    --field: var(--blue); --accent: var(--blue-bright);
+  }
+  .room-court    { --field: #1E63C7; --accent: #5B93E6; }
+  .room-rafters  { --field: #F3E7C9; --accent: #E3C06A; }
+  .room-walk     { --field: #8E1B2C; --accent: #C9A14A; }
+  .room-locker   { --field: #4B2E83; --accent: #A78BFA; }
+  .room-film     { --field: #E0569B; --accent: #E0569B; }
+  .room-press    { --field: #C9D1DC; --accent: #C9D1DC; }
+
+  * { box-sizing: border-box; }
+  html { background: var(--black); }
+  body {
+    margin: 0; color: var(--text-1); background: var(--black);
+    font: 400 18px/1.6 var(--text);
+  }
+  a { color: var(--blue-bright); }
+  :focus-visible { outline: 2px solid var(--orange); outline-offset: 2px; }
+
+  .wrap { max-width: 1120px; margin: 0 auto; padding: 96px 24px 96px; }
+  section { margin-top: 96px; }
+  h1, h2, h3 { font-family: var(--display); line-height: 1; margin: 0; }
+  h1 { font-weight: 800; font-size: clamp(48px, 7vw, 72px); }
+  h2 { font-weight: 600; font-size: 36px; margin-bottom: 24px; }
+  h3 { font-weight: 600; font-size: 24px; }
+  p { margin: 0 0 16px; max-width: 68ch; }
+  .lede { font-size: 21px; color: var(--text-2); margin-top: 24px; }
+  .note { font-size: 14px; color: var(--text-3); }
+
+  /* Signature: jersey twill. Outline in the room field, painted behind the fill. */
+  .twill { color: var(--text-1); }
+  @supports (paint-order: stroke fill) {
+    .twill { -webkit-text-stroke: .08em var(--field); paint-order: stroke fill; }
+  }
+
+  /* Persistent controls + jumbotron */
+  .chrome {
+    position: sticky; top: 0; z-index: 5; display: grid;
+    grid-template-columns: 1fr auto 1fr; align-items: center; gap: 12px;
+    padding: 12px 24px; background: var(--black); border-bottom: 1px solid var(--line);
+  }
+  .btn {
+    display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 16px;
+    font: 700 16px/1 var(--text); color: var(--text-1); background: var(--ink-2);
+    border: 1px solid var(--line); border-radius: 2px; text-decoration: none; cursor: pointer;
+    transition: border-color 200ms var(--ease-settle);
+  }
+  .btn:hover { border-color: var(--text-2); }
+  .chrome .right { justify-self: end; display: flex; gap: 8px; }
+  .jumbo-toggle {
+    font: 600 21px/1 var(--display); background: var(--black); border-radius: 0;
+    border-color: var(--text-3); padding: 0 20px;
+  }
+  .led {
+    background-color: var(--black);
+    background-image: radial-gradient(circle, rgba(255,255,255,.06) 1px, transparent 1.3px);
+    background-size: 4px 4px;
+  }
+  .jumbo {
+    border: 1px solid var(--text-3); border-radius: 0; padding: 24px;
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px;
+  }
+  .sign {
+    display: block; padding: 12px 16px 12px 20px; text-decoration: none; color: var(--text-1);
+    border-left: 4px solid var(--field); background: rgba(11,18,32,.7); min-height: 44px;
+    transition: background-color 200ms var(--ease-settle);
+  }
+  .sign:hover { background: var(--ink-2); }
+  .sign strong { display: block; font: 600 28px/1.1 var(--display); }
+  .sign span { color: var(--text-2); font-size: 16px; }
+  .sign .here { color: var(--orange); font-weight: 700; }
+
+  /* Swatches */
+  .rooms { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 24px; }
+  .room {
+    border: 1px solid var(--line); border-top: 3px solid var(--field); border-radius: 6px;
+    padding: 24px; background:
+      radial-gradient(120% 70% at 50% 0%, color-mix(in srgb, var(--field) 12%, transparent), transparent 70%),
+      var(--black);
+  }
+  .room h3.twill { font-weight: 800; font-size: 36px; margin-bottom: 16px; }
+  .chips-row { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+  .sw { width: 100%; display: grid; grid-template-columns: 48px 1fr; gap: 12px; align-items: center; margin-top: 8px; font-size: 14px; color: var(--text-2); }
+  .sw i { display: block; height: 32px; border-radius: 2px; border: 1px solid var(--line); }
+  .sw b { color: var(--text-1); font-weight: 700; }
+  .base { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 16px; }
+  .base .sw { grid-template-columns: 1fr; }
+  .base .sw i { height: 56px; }
+
+  /* Type scale */
+  .scale > div { display: grid; grid-template-columns: 64px 1fr; gap: 16px; align-items: baseline; padding: 12px 0; border-top: 1px solid var(--line); }
+  .scale .px { font-size: 14px; color: var(--text-3); }
+
+  /* Exhibit panel */
+  .stage { display: grid; grid-template-columns: 1fr min(560px, 100%); gap: 24px; align-items: start; }
+  .backdrop {
+    min-height: 520px; border-radius: 6px; border: 1px solid var(--line);
+    background:
+      radial-gradient(40% 55% at 50% 30%, rgba(234,240,255,.16), transparent 70%),
+      radial-gradient(70% 40% at 50% 100%, rgba(198,138,78,.18), transparent 70%),
+      var(--black);
+    display: grid; place-items: end start; padding: 16px;
+  }
+  .panel {
+    background: var(--ink-1); border: 1px solid var(--line); border-radius: 6px;
+    position: relative; overflow: hidden; padding: 32px 32px 32px;
+  }
+  .panel::before {
+    content: ""; position: absolute; inset: 0 0 auto 0; height: 3px; background: var(--field);
+    transform-origin: left; animation: stripe 320ms var(--ease-settle) both;
+  }
+  @keyframes stripe { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+  .panel .close { position: absolute; top: 16px; right: 16px; }
+  .meta { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; }
+  .year { font: 600 24px/1 var(--display); color: var(--accent); }
+  .panel h1 { margin: 0 0 16px; padding-right: 96px; }
+  .who { color: var(--text-2); margin: 0 0 24px; }
+  .who span { display: block; }
+  .one { font-size: 21px; line-height: 1.45; margin-bottom: 24px; }
+  .links { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 32px; }
+  .links .btn { background: transparent; border-color: var(--text-2); }
+  .story { color: var(--text-1); }
+  .see { margin-top: 32px; padding-top: 16px; border-top: 1px solid var(--line); }
+  .see h2 { font-size: 24px; margin-bottom: 8px; }
+
+  /* Status chips */
+  .chip {
+    display: inline-flex; align-items: center; min-height: 28px; padding: 0 10px;
+    font: 700 14px/1 var(--text); border-radius: 2px; white-space: nowrap;
+  }
+  .chip.now { background: var(--orange); color: #000; }
+  .chip.done { background: var(--ink-2); color: var(--text-1); border: 1px solid var(--text-3); }
+  .chip.early { background: transparent; color: var(--text-2); border: 1px dashed var(--text-2); }
+
+  /* Skip link */
+  .door {
+    position: relative; min-height: 260px; border: 1px solid var(--line); border-radius: 6px;
+    background: radial-gradient(30% 50% at 50% 85%, rgba(240,106,28,.18), transparent 70%), var(--black);
+  }
+  .skip {
+    position: absolute; right: 16px; bottom: 16px; display: inline-flex; align-items: center;
+    min-height: 44px; padding: 0 16px; color: var(--text-1); background: var(--black);
+    border: 1px solid var(--text-2); border-radius: 2px; text-decoration: none;
+    font: 700 16px/1 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  .skip:hover { text-decoration: underline; }
+  .to-content { position: absolute; left: -9999px; top: 8px; z-index: 10; }
+  .to-content:focus { left: 8px; }
+  .ball { position: absolute; left: 50%; bottom: 24px; width: 40px; height: 40px; margin-left: -20px; border-radius: 50%; background: var(--orange); }
+
+  @media (max-width: 760px) {
+    .stage { grid-template-columns: 1fr; }
+    .backdrop { min-height: 200px; }
+    .chrome { grid-template-columns: auto 1fr; }
+    .chrome .center { grid-column: 1 / -1; grid-row: 2; justify-self: center; }
+    .panel { padding: 24px; }
+  }
+  @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+</style>
+</head>
+<body>
+<a class="btn to-content" href="#tile">Skip to content</a>
+
+<header class="chrome led">
+  <div><a class="btn" href="#tile">Back to court</a></div>
+  <div class="center"><button class="btn jumbo-toggle" type="button" aria-expanded="true" aria-controls="jumbo">Court</button></div>
+  <div class="right">
+    <button class="btn" type="button" aria-pressed="true">Motion on</button>
+    <button class="btn" type="button" aria-pressed="false">Sound off</button>
+  </div>
+</header>
+
+<main class="wrap" id="tile">
+  <h1 class="twill room-court">Lights on for one</h1>
+  <p class="lede">The house lights are off and the work hangs in the light like a retired number. One black building, a pool of coloured light per room, and exhibit titles set like sewn jersey lettering.</p>
+  <p class="note">Display: Big Shoulders Display (SIL OFL 1.1). Text: Atkinson Hyperlegible Next (SIL OFL 1.1). Both self-hosted in the build; this tile renders with system fallbacks unless they are installed. All copy is placeholder.</p>
+
+  <section aria-labelledby="h-jumbo">
+    <h2 id="h-jumbo">Jumbotron</h2>
+    <nav id="jumbo" class="jumbo led" aria-label="Places">
+      <a class="sign room-court" href="#tile" aria-current="page"><strong>Court</strong><span class="here">You are here</span></a>
+      <a class="sign room-walk" href="#tile"><strong>Walk of Fame</strong><span>Projects</span></a>
+      <a class="sign room-locker" href="#tile"><strong>Locker room</strong><span>Work and leadership</span></a>
+      <a class="sign room-film" href="#tile"><strong>Film room</strong><span>Research</span></a>
+      <a class="sign room-press" href="#tile"><strong>Press room</strong><span>Contact</span></a>
+      <a class="sign room-rafters" href="#tile"><strong>Rafters</strong><span>Education</span></a>
+      <a class="sign room-court" href="#tile"><strong>Shoot-around</strong><span>Personal interests</span></a>
+    </nav>
+  </section>
+
+  <section aria-labelledby="h-panel">
+    <h2 id="h-panel">Exhibit panel</h2>
+    <div class="stage room-walk">
+      <div class="backdrop" aria-hidden="true"><span class="note">Live 3D end frame sits here</span></div>
+      <article class="panel" aria-labelledby="ex-title">
+        <button class="btn close" type="button">Close</button>
+        <div class="meta"><span class="year">Year placeholder</span><span class="chip early">Planning</span></div>
+        <h1 id="ex-title" class="twill">Exhibit title placeholder</h1>
+        <p class="who"><span>Role placeholder</span><span>Organisation placeholder</span></p>
+        <p class="one">One-line summary placeholder. A single sentence from the exhibit data goes here.</p>
+        <div class="links">
+          <a class="btn" href="#tile">Open the repo</a>
+          <a class="btn" href="#tile">Read the write-up</a>
+        </div>
+        <div class="story">
+          <p>Story placeholder. This paragraph stands in for the markdown story from content/&lt;id&gt;.md. It is set at 18px with a 1.6 line height and stops at 68 characters a line so long reads stay comfortable.</p>
+          <p>A second placeholder paragraph shows rhythm between paragraphs and a <a href="#tile">link inside body text</a>.</p>
+        </div>
+        <div class="see"><h2>See also</h2><a href="#tile">Related exhibit placeholder</a></div>
+      </article>
+    </div>
+  </section>
+
+  <section aria-labelledby="h-chips">
+    <h2 id="h-chips">Status chips</h2>
+    <p>The text always names the status. Colour groups the state and never signals prestige.</p>
+    <h3>Now</h3>
+    <div class="chips-row" style="margin-top:12px"><span class="chip now">Live</span><span class="chip now">Current</span></div>
+    <h3>Done or delivered</h3>
+    <div class="chips-row" style="margin-top:12px"><span class="chip done">Shipped</span><span class="chip done">Study</span><span class="chip done">Past</span><span class="chip done">Graduated</span><span class="chip done">Transferred</span></div>
+    <h3>Not built yet</h3>
+    <div class="chips-row" style="margin-top:12px"><span class="chip early">Concept</span><span class="chip early">Brainstorm</span><span class="chip early">Scoped</span><span class="chip early">Planning</span></div>
+  </section>
+
+  <section aria-labelledby="h-skip">
+    <h2 id="h-skip">Front door skip link</h2>
+    <div class="door">
+      <div class="ball" aria-hidden="true"></div>
+      <a class="skip" href="#tile">Skip to the court</a>
+    </div>
+    <p class="note" style="margin-top:12px">Visible from the first frame. System font only, so the shot never waits on a font request.</p>
+  </section>
+
+  <section aria-labelledby="h-base">
+    <h2 id="h-base">Base palette</h2>
+    <div class="base">
+      <div class="sw"><i style="background:#000000"></i><span><b>black</b> #000000, base and fog</span></div>
+      <div class="sw"><i style="background:#0B1220"></i><span><b>ink-1</b> #0B1220, panels</span></div>
+      <div class="sw"><i style="background:#142033"></i><span><b>ink-2</b> #142033, controls</span></div>
+      <div class="sw"><i style="background:#2A3A55"></i><span><b>line</b> #2A3A55, decorative</span></div>
+      <div class="sw"><i style="background:#F2F4F8"></i><span><b>text-1</b> #F2F4F8, 19.1 on black</span></div>
+      <div class="sw"><i style="background:#A9B4C6"></i><span><b>text-2</b> #A9B4C6, 10.0 on black</span></div>
+      <div class="sw"><i style="background:#7D8AA0"></i><span><b>text-3</b> #7D8AA0, 6.0 on black</span></div>
+      <div class="sw"><i style="background:#1E63C7"></i><span><b>blue</b> #1E63C7, 5.7 with white text</span></div>
+      <div class="sw"><i style="background:#5B93E6"></i><span><b>blue-bright</b> #5B93E6, 6.8 on black</span></div>
+      <div class="sw"><i style="background:#C9A14A"></i><span><b>gold</b> #C9A14A, 8.7 on black</span></div>
+      <div class="sw"><i style="background:#E3C06A"></i><span><b>gold-light</b> #E3C06A, 12.0 on black</span></div>
+      <div class="sw"><i style="background:#F06A1C"></i><span><b>orange</b> #F06A1C, black text 6.8</span></div>
+    </div>
+  </section>
+
+  <section aria-labelledby="h-rooms">
+    <h2 id="h-rooms">Room palettes</h2>
+    <div class="rooms">
+      <div class="room room-court">
+        <h3 class="twill">Court</h3>
+        <div class="sw"><i style="background:#1E63C7"></i><span><b>field</b> #1E63C7</span></div>
+        <div class="sw"><i style="background:#5B93E6"></i><span><b>accent</b> #5B93E6, 6.8 / 6.0</span></div>
+        <div class="sw"><i style="background:#EAF0FF"></i><span><b>key light</b> #EAF0FF cool LED</span></div>
+        <div class="sw"><i style="background:#C68A4E"></i><span><b>maple</b> #C68A4E, 3D only</span></div>
+      </div>
+      <div class="room room-rafters">
+        <h3 class="twill">Rafters</h3>
+        <div class="sw"><i style="background:#F3E7C9"></i><span><b>field</b> #F3E7C9 felt</span></div>
+        <div class="sw"><i style="background:#E3C06A"></i><span><b>accent</b> #E3C06A, 12.0 / 10.7</span></div>
+        <div class="sw"><i style="background:#FFD58A"></i><span><b>key light</b> #FFD58A gold spot</span></div>
+      </div>
+      <div class="room room-walk">
+        <h3 class="twill">Walk of Fame</h3>
+        <div class="sw"><i style="background:#8E1B2C"></i><span><b>field</b> #8E1B2C carpet</span></div>
+        <div class="sw"><i style="background:#C9A14A"></i><span><b>accent</b> #C9A14A, 8.7 / 7.7</span></div>
+        <div class="sw"><i style="background:#FFC27A"></i><span><b>key light</b> #FFC27A 2700K</span></div>
+      </div>
+      <div class="room room-locker">
+        <h3 class="twill">Locker room</h3>
+        <div class="sw"><i style="background:#4B2E83"></i><span><b>field</b> #4B2E83 steel</span></div>
+        <div class="sw"><i style="background:#A78BFA"></i><span><b>accent</b> #A78BFA, 7.7 / 6.9</span></div>
+        <div class="sw"><i style="background:#FFB870"></i><span><b>key light</b> #FFB870 tungsten</span></div>
+      </div>
+      <div class="room room-film">
+        <h3 class="twill">Film room</h3>
+        <div class="sw"><i style="background:#E0569B"></i><span><b>field and accent</b> #E0569B, 6.0 / 5.3</span></div>
+        <div class="sw"><i style="background:#DCE6FF"></i><span><b>key light</b> #DCE6FF projector</span></div>
+      </div>
+      <div class="room room-press">
+        <h3 class="twill">Press room</h3>
+        <div class="sw"><i style="background:#C9D1DC"></i><span><b>field and accent</b> #C9D1DC, 13.6 / 12.2</span></div>
+        <div class="sw"><i style="background:#F4F6FA"></i><span><b>key light</b> #F4F6FA softbox</span></div>
+      </div>
+    </div>
+    <p class="note" style="margin-top:16px">Contrast is shown as on black / on ink-1. No room uses hues from 70 to 190 degrees.</p>
+  </section>
+
+  <section aria-labelledby="h-type">
+    <h2 id="h-type">Type scale</h2>
+    <div class="scale">
+      <div><span class="px">72</span><span class="twill room-court" style="font:800 72px/1 var(--display)">Display title</span></div>
+      <div><span class="px">48</span><span class="twill room-locker" style="font:800 48px/1 var(--display)">Panel title</span></div>
+      <div><span class="px">36</span><span style="font:600 36px/1 var(--display)">Section heading</span></div>
+      <div><span class="px">28</span><span style="font:600 28px/1.1 var(--display)">Jumbotron sign</span></div>
+      <div><span class="px">24</span><span style="font:600 24px/1 var(--display)">Year and subheading</span></div>
+      <div><span class="px">21</span><span style="font-size:21px">One-line summary in the text face</span></div>
+      <div><span class="px">18</span><span>Body text at 18px with a 1.6 line height</span></div>
+      <div><span class="px">16</span><span style="font-size:16px;font-weight:700">Controls and links, 700</span></div>
+      <div><span class="px">14</span><span style="font-size:14px;color:var(--text-3)">Meta and chip text</span></div>
+    </div>
+  </section>
+</main>
+</body>
+</html>

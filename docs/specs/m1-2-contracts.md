@@ -13,8 +13,10 @@ PRD: Content model (Exhibit fields), State machine, Rendering, Testing. BUILD_PL
 - Budgets: none. src/types/ is type-only and adds 0 bytes to dist.
 
 ## Files (all lead-owned)
-- `src/types/exhibit.ts`, `state.ts`, `events.ts`, `scene.ts`, `paths.ts`, `debug.ts`, `env.d.ts`,
-  `index.ts` (re-exports).
+- `src/types/exhibit.ts`, `state.ts`, `events.ts`, `scene.ts`, `paths.ts`, `debug.ts`, `palette.ts`,
+  `env.d.ts`, `index.ts` (re-exports).
+- `palette.ts` (ADR-002, accepted) holds the type only. The values go in `src/data/palettes.ts`,
+  owned by content-dev in M1-3. Scene and UI read them; they don't edit them.
 - `src/main.ts`: install `window.__hall` only when `import.meta.env.DEV` or
   `import.meta.env.VITE_HALL_DEBUG === '1'`. Stub implementation: `state()` returns
   `{ name: 'frontDoor' }`, `labels()` returns `[]`, `seek()` resolves immediately. M2 wires the real versions.
@@ -80,6 +82,13 @@ export interface HallDebug {
   state(): HallState; mode(): Mode; labels(path?: PathId): string[];
 }
 declare global { interface Window { __hall?: HallDebug } }
+// palette.ts (ADR-002). Type only; values live in src/data/palettes.ts (M1-3)
+export type HexColor = `#${string}`;
+export interface RoomPalette {
+  field: HexColor; accent: HexColor; keyLight: HexColor; rimLight: HexColor | null;
+  fogDensity: number; // fog colour is always #000000, so only density varies
+}
+export type Palettes = Record<RoomId | 'court', RoomPalette>; // 'personal' repeats the court values
 ```
 `status` is optional because the PRD's rookie jersey row reads "n/a". No status means no chip.
 
@@ -90,6 +99,11 @@ declare global { interface Window { __hall?: HallDebug } }
       `VITE_HALL_DEBUG=1 npm run build`: present.
 - [ ] Exhibit fields match the PRD Exhibit fields table one to one. Status matches the Status list exactly.
 - [ ] No contract imports `three`, `gsap` or anything under src/ outside src/types/.
+- [ ] `palette.ts` is type only: it contains no palette values or hex literals other than the `#` in `HexColor`.
+- [ ] `Palettes` is a `Record` over every `RoomId` plus `'court'`, so an object missing any key fails
+      typecheck. A type test that leaves out one key gets a `@ts-expect-error`.
+- [ ] Every colour field is `HexColor`, so a plain string such as `'red'` fails typecheck. M1-3 adds
+      the runtime check that each value is a 6-digit hex.
 - [ ] Visual: none.
 
 ## Out of scope
