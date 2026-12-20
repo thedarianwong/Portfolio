@@ -1,0 +1,20 @@
+import type { RoomId } from './exhibit';
+import type { Mode, PickTarget, QualityTier } from './state';
+
+/** Event bus payloads (FR-25). Add events here; rooms never depend on listeners. */
+export interface HallEvents {
+  'shot:made': { tries: number };
+  'room:entered': { room: RoomId; viaWalkIn: boolean };
+  'exhibit:opened': { id: string };
+  'scene:picked': { target: PickTarget };
+  'mode:changed': { mode: Mode };
+  'quality:changed': { tier: QualityTier };
+}
+
+export type HallEventName = keyof HallEvents;
+
+export interface EventBus {
+  /** Returns an unsubscribe function. */
+  on<K extends HallEventName>(name: K, fn: (payload: HallEvents[K]) => void): () => void;
+  emit<K extends HallEventName>(name: K, payload: HallEvents[K]): void;
+}

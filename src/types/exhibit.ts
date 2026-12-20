@@ -1,0 +1,56 @@
+// Exhibit content model: one entry per exhibit, mirroring the PRD "Exhibit fields" table.
+
+/** Places reached from the court. The court itself is a place, not a RoomId. */
+export type RoomId = 'projects' | 'work' | 'research' | 'education' | 'personal' | 'press';
+
+/** Walk of Fame frames (projects only). */
+export type Category = 'real-consumers' | 'data' | 'software';
+
+/** Locker room walls (work only). */
+export type Wall = 'work' | 'captain';
+
+/** The fixed, honest status list (PRD "Status list"). The runtime list lives in src/data/schema.ts. */
+export type Status =
+  | 'Concept'
+  | 'Brainstorm'
+  | 'Scoped'
+  | 'Planning'
+  | 'Study'
+  | 'Shipped'
+  | 'Live'
+  | 'Current'
+  | 'Past'
+  | 'Graduated'
+  | 'Transferred';
+
+export interface ExhibitLinks {
+  repo?: string;
+  demo?: string;
+  writeup?: string;
+}
+
+export interface Exhibit {
+  /** Unique; also the URL slug. */
+  id: string;
+  room: RoomId;
+  /** Projects only. */
+  category?: Category;
+  /** Locker room only. */
+  wall?: Wall;
+  /** Captain's wall only: shows the "C" when Darian led the group. */
+  captain?: boolean;
+  /** Year or range, e.g. "2024–25". */
+  year: string;
+  title: string;
+  /** Optional: no status means no chip (e.g. the rookie jersey). */
+  status?: Status;
+  role?: string;
+  org?: string;
+  /** One sentence. */
+  oneLine: string;
+  links: ExhibitLinks;
+  /** Cross-links by exhibit id. */
+  seeAlso: string[];
+  /** Locker shelf; empty for now. */
+  highlights: string[];
+}

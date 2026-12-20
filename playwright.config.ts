@@ -18,6 +18,8 @@ export default defineConfig({
   ],
   webServer: {
     command: `npm run build && npm run preview -- --port ${PORT} --strictPort`,
+    // Builds with window.__hall so tests can seek beat labels (dev/preview only, never production).
+    env: { VITE_HALL_DEBUG: '1' },
     url: BASE_URL,
     ignoreHTTPSErrors: true,
     reuseExistingServer: !process.env.CI,
