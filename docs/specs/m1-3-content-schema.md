@@ -31,6 +31,10 @@ PRD: Content model (Exhibit fields, Status list, Where today's content goes), FR
     SFU Surge is wall `captain` with `captain: false`. Role and org are split as written in the PRD.
   - Rookie jersey (2019, Brunei to Canada): room `education`, no status.
   - Personal and Press get no exhibits (PRD: "to be supplied").
+- `src/data/palettes.ts`: `export const PALETTES = {...} satisfies Palettes`, with the values copied
+  exactly from ADR-002's Room palettes table: `court` and `personal` share the court values,
+  `rimLight: null` where the table says "none". The `fogDensity` values are starting guesses that
+  scene-dev tunes later through a content-dev PR. Scene and UI import it read-only.
 - `content/<id>.md` × 16: `# <title>` plus the placeholder line. No frontmatter.
 - `scripts/prerender.ts`: runs after `vite build`. It uses `dist/index.html` as the shell, sets
   `<title>`, and fills `<main id="simple">`. It writes `dist/<route>/index.html` for `/court`,
@@ -44,7 +48,7 @@ PRD: Content model (Exhibit fields, Status list, Where today's content goes), FR
 - `package.json` on this branch: `build` becomes `vite build && <runner> scripts/prerender.ts`.
   The runner is tsx, or Node 22 native type stripping if it handles the imports (lead's choice).
   Also add one pinned markdown-to-HTML devDependency.
-- No contract changes. Uses M1-2 `Exhibit` and `Status` read-only.
+- No contract changes. Uses M1-2 `Exhibit`, `Status` and `Palettes` read-only.
 
 ## Acceptance checks
 - [ ] typecheck and test pass. Each validation rule has a test with a failing fixture.
@@ -57,6 +61,8 @@ PRD: Content model (Exhibit fields, Status list, Where today's content goes), FR
 - [ ] JS disabled (Playwright `javaScriptEnabled: false`): every route shows one h1 and its content.
       Exhibit pages show title, year, status chip if any, role and org if any, one line, story and see-also links.
 - [ ] Every chip on every page is in the status list.
+- [ ] `PALETTES` has a key for every `RoomId` plus `court`. Every colour matches `/^#[0-9A-F]{6}$/i`.
+      Every value equals the ADR-002 table. No hue falls between 70 and 190 degrees (no green).
 - [ ] A test adds a fixture exhibit and .md in a temp dir. Prerender writes its page with no other change.
 - [ ] Visual: no beat labels. JS-off screenshots of /court, /projects and /research/factor-research,
       desktop and portrait.

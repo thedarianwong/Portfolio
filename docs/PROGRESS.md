@@ -5,8 +5,8 @@ Keep it short: current state, not history. Finished milestones collapse to one l
 
 ## Now
 - Milestone: M1 Scaffold (Phase 0 verified 2026-12-19)
-- Step: spec-writer drafting M1-1 to M1-4 specs.
-- Waiting on Darian: spec approval (next); setup commit + push of feat/portfolio before first build.
+- Step: M1-1 PR #1 open (CI running). ADR-002 accepted.
+- Waiting on Darian: merge PR #1; then a small docs PR (ADR-002 + spec revisions).
 
 ## Phase 0 status
 - [x] Eight agents, guard-paths.mjs and settings.json copied from the starter kit (read, unchanged).
@@ -20,15 +20,16 @@ Keep it short: current state, not history. Finished milestones collapse to one l
 - [x] `gh` installed and authenticated; Node v22.23.2.
 
 ## Next
-1. Darian approves M1 specs in docs/specs/.
-2. Setup commit on feat/portfolio (when Darian says): CLAUDE.md, docs/, prompts/, .claude/,
-   .gitignore, README, my-portfolio/ removal. Worktrees only see committed files.
-3. feat/portfolio pushed to origin so PRs can target it.
-4. Build M1-1 (lead), then M1-2, M1-3, M1-4 lanes per spec order.
+1. M1-1: test-runner -> reviewer (sonnet) -> PR into feat/portfolio.
+2. After M1-1 merges: M1-2 (lead) then M1-3 (content-dev); M1-4 lanes A and B in parallel.
 
 ## Tasks in this milestone
 | ID | Task | Owner | Branch | Spec | Status |
 | --- | --- | --- | --- | --- | --- |
+| M1-1 | Scaffold | lead | feature/m1-1-scaffold | docs/specs/m1-1-scaffold.md | PR #1, check+review PASS |
+| M1-2 | Contracts | lead | feature/m1-2-contracts | docs/specs/m1-2-contracts.md | approved |
+| M1-3 | Content schema | content-dev | feature/m1-3-content-schema | docs/specs/m1-3-content-schema.md | approved |
+| M1-4 | Renderer spike A/B | scene-dev | feature/m1-4-spike-webgpu / -webgl | docs/specs/m1-4-renderer-spike.md | approved |
 
 ## Decisions
 - Stay in this repo. Integration branch is feat/portfolio (acts as main for the build).
@@ -36,10 +37,14 @@ Keep it short: current state, not history. Finished milestones collapse to one l
   PRs target feat/portfolio. Darian reviews and merges per milestone in batches; agents never merge.
 - Skill installs: lead reads each skill, Darian gives an explicit yes, then lead copies the reviewed
   commit into .claude/skills/ and pins it.
-- No commits or pushes until Darian asks.
+- Setup commits made and feat/portfolio pushed 2026-12-19 (Darian: "start now").
+- Content: PRD placeholders as-is (rookie jersey no chip, SFU Surge etc.); final content sweep in M7.
+- M1-4: CC0 GLB allowed; spike branches close unmerged after ADR-001; phone model asked at test time.
+- Debug hook: dev and local preview builds only, not production.
 - Preview: local HTTPS via @vitejs/plugin-basic-ssl (`npm run preview -- --host`), phone on same
   Wi-Fi. No Cloudflare in M1; hosting is decided last (M7). Fold into M1-1/M1-4 specs.
-- Design direction beyond PRD "Look and feel" is not set yet; proposed as a design brief before M2.
+- ADR-002 design direction "Lights on for one" accepted 2026-12-19 with all three proposals
+  (locker violet, jersey-twill titles, chip scheme). RoomPalette type added to M1-2 contracts.
 
 ## Done
 - (one line per finished milestone, with its gate result)
