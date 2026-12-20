@@ -26,7 +26,7 @@ export interface SiteInput {
   outDir: string;
 }
 
-interface Page {
+export interface Page {
   /** URL path, e.g. '/projects/data'. '/' is the front door. */
   route: string;
   title: string;
@@ -226,13 +226,23 @@ function allPages(exhibits: readonly Exhibit[], stories: ReadonlyMap<string, str
   return [frontDoor, court, ...roomPages(exhibits), ...exhibitPages];
 }
 
-function fillShell(shell: string, page: Page): string {
-  const titled = shell.replace(/<title>[\s\S]*?<\/title>/, `<title>${escapeHtml(page.title)} | Hall of Fame</title>`);
+/** The front door title is exactly "Hall of Fame"; every other page is "<page> | Hall of Fame". */
+export function pageTitle(route: string, title: string): string {
+  return route === '/' ? 'Hall of Fame' : `${title} | Hall of Fame`;
+}
+
+export function fillShell(shell: string, page: Page): string {
+  const titled = shell.replace(/<title>[\s\S]*?<\/title>/, `<title>${escapeHtml(pageTitle(page.route, page.title))}</title>`);
   const mainPattern = /<main id="simple">[\s\S]*?<\/main>/;
   if (!mainPattern.test(titled)) {
     throw new Error('shell has no <main id="simple"> element');
   }
   return titled.replace(mainPattern, `<main id="simple">\n${page.body}\n</main>`);
+}
+
+/** Output folder: HALL_OUT_DIR (relative to the repo root) or dist. Playwright uses dist-e2e. */
+export function outputDir(root: string, env: NodeJS.ProcessEnv): string {
+  return resolve(root, env.HALL_OUT_DIR ?? 'dist');
 }
 
 /**
@@ -274,7 +284,7 @@ const isMain = process.argv[1] !== undefined && import.meta.url === pathToFileUR
 
 if (isMain) {
   const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-  const dist = join(root, 'dist');
+  const dist = outputDir(root, process.env);
   const shell = await readFile(join(dist, 'index.html'), 'utf8');
   const routes = await renderSite({
     shell,

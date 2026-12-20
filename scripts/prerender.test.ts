@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { EXHIBITS } from '../src/data/exhibits';
 import { STATUSES, PLACEHOLDER } from '../src/data/schema';
 import type { Exhibit } from '../src/types';
-import { escapeHtml, renderSite } from './prerender';
+import { escapeHtml, fillShell, outputDir, pageTitle, renderSite } from './prerender';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const shell = await readFile(join(root, 'index.html'), 'utf8');
@@ -123,6 +123,20 @@ describe('renderSite', () => {
     expect(html).toContain('<h1>Fixture &lt;b&gt;study&lt;/b&gt; &amp; &quot;more&quot;</h1>');
     expect(html).toContain('One line with &#39;quotes&#39; &amp; &lt;tags&gt;.');
     expect(html).not.toContain('<b>study</b>');
+  });
+
+  it('sets the front door title to exactly "Hall of Fame" and suffixes other pages', () => {
+    expect(pageTitle('/', 'Hall of Fame')).toBe('Hall of Fame');
+    expect(pageTitle('/court', 'Court')).toBe('Court | Hall of Fame');
+    const html = fillShell(shell, { route: '/', title: 'Hall of Fame', body: '<h1>Hall of Fame</h1>' });
+    expect(html).toContain('<title>Hall of Fame</title>');
+    const court = fillShell(shell, { route: '/court', title: 'Court', body: '<h1>Court</h1>' });
+    expect(court).toContain('<title>Court | Hall of Fame</title>');
+  });
+
+  it('reads the output folder from HALL_OUT_DIR, defaulting to dist', () => {
+    expect(outputDir(root, {})).toBe(join(root, 'dist'));
+    expect(outputDir(root, { HALL_OUT_DIR: 'dist-e2e' })).toBe(join(root, 'dist-e2e'));
   });
 
   it('escapeHtml escapes the five special characters', () => {
