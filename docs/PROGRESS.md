@@ -4,32 +4,23 @@ The lead updates this after every step. A new session reads it first and resumes
 Keep it short: current state, not history. Finished milestones collapse to one line.
 
 ## Now
-- Milestone: M1 Scaffold (Phase 0 verified 2026-12-19)
-- Step: M1-1 PR #1 open (CI running). ADR-002 accepted.
-- Waiting on Darian: merge PR #1; then a small docs PR (ADR-002 + spec revisions).
-
-## Phase 0 status
-- [x] Eight agents, guard-paths.mjs and settings.json copied from the starter kit (read, unchanged).
-- [x] Folder guard script tested directly: 7/7 cases (allowed, other folder, `..`, look-alike,
-      absolute outside, root file).
-- [x] Wave 1 skills installed (16), pinned in docs/decisions/skills-lock.md.
-- [x] .gitignore: .claude/ now tracked except worktrees and settings.local.json; kit entries added.
-- [x] Branch renamed feat/hall-of-fame -> feat/portfolio.
-- [x] All eight agents load as Agent types. Live test: ui-dev write to src/scene/test.ts was
-      blocked by the hook with the folder message; no file created.
-- [x] `gh` installed and authenticated; Node v22.23.2.
+- Milestone: M1 Scaffold. M1-1, M1-2, M1-3 merged (PR #1, #3, #4); ADR-002 accepted (PR #2).
+- M1-4: phone tested 2026-12-20 (iPhone Safari, model to confirm): all paths ~58.8 fps; first frame
+  A 240 ms, A-forced-WebGL 161 ms, B 1186 ms. Rule says keep WebGPU + TSL. spec-writer drafting
+  ADR-001 on feature/m1-docs-adr-001 (main checkout). Spike servers :4173/:4174 still running.
 
 ## Next
-1. M1-1: test-runner -> reviewer (sonnet) -> PR into feat/portfolio.
-2. After M1-1 merges: M1-2 (lead) then M1-3 (content-dev); M1-4 lanes A and B in parallel.
+1. ADR-001 + PROGRESS -> docs PR. Close both spike branches unmerged, stop spike servers, remove worktrees.
+2. M1 gate: Darian approves. Then /clear and paste prompts/main-session.md.
+3. M2 must code-split the 3D chunk away from the front door (A is 249.5 KB gz; budget is JS before the shot).
 
 ## Tasks in this milestone
 | ID | Task | Owner | Branch | Spec | Status |
 | --- | --- | --- | --- | --- | --- |
-| M1-1 | Scaffold | lead | feature/m1-1-scaffold | docs/specs/m1-1-scaffold.md | PR #1, check+review PASS |
-| M1-2 | Contracts | lead | feature/m1-2-contracts | docs/specs/m1-2-contracts.md | approved |
-| M1-3 | Content schema | content-dev | feature/m1-3-content-schema | docs/specs/m1-3-content-schema.md | approved |
-| M1-4 | Renderer spike A/B | scene-dev | feature/m1-4-spike-webgpu / -webgl | docs/specs/m1-4-renderer-spike.md | approved |
+| M1-1 | Scaffold | lead | feature/m1-1-scaffold | docs/specs/m1-1-scaffold.md | merged (PR #1) |
+| M1-2 | Contracts | lead | feature/m1-2-contracts | docs/specs/m1-2-contracts.md | merged (PR #3) |
+| M1-3 | Content schema | content-dev | feature/m1-3-content-schema | docs/specs/m1-3-content-schema.md | merged (PR #4) |
+| M1-4 | Renderer spike A/B | scene-dev | feature/m1-4-spike-webgpu / -webgl | docs/specs/m1-4-renderer-spike.md | phone PASS, ADR-001 drafting |
 
 ## Decisions
 - Stay in this repo. Integration branch is feat/portfolio (acts as main for the build).
@@ -54,3 +45,6 @@ Keep it short: current state, not history. Finished milestones collapse to one l
 - playwright-cli's SKILL.md suggests `npm install -g @playwright/cli`; use the local devDependency
   (`npx playwright cli`) instead, no global installs.
 - impeccable (hooks unregistered, keep off) and emil-design-eng are extra skills, not in the plan.
+- Run commands in worktrees via subshells `(cd W && ...)`; a bare `cd` moves the session (and agents) there.
+- Browser checks headless only. Verify agents' test counts yourself (M1-3 reported 8/0, was 8/52).
+- E2E uses port 4317 and dist-e2e/ via HALL_OUT_DIR; preview has a clean-URL middleware (merged with M1-3). appType mpa: M2 router must not rely on SPA fallback in dev.
