@@ -20,7 +20,16 @@ Keep it short: current state, not history. Finished milestones collapse to one l
 | M2-C | Prerender, markdown, no-JS | content-dev | feature/m2-c-content | merged #8 |
 | M2-B | State, router, panels, simple mode | ui-dev | feature/m2-b-ui | merged #9 |
 | M2-A | Primitive scene, tiers, rig, picking | scene-dev | feature/m2-a-scene | merged #10 |
+| M2-U | UI fixes before gate (spec below) | ui-dev | feature/m2-ui-fixes | building |
 | M2-W | Wire lanes in src/main.ts, tabindex, lighthouse | lead | feature/m2-wire | checking |
+
+### M2-U spec (lead, Darian approved 2026-12-20)
+1. Phone simple mode (390x844): no title clips its chip (e.g. "SFU Malaysia-Singaporean Club"); wrap instead. The
+   jumbotron takes at most ~1/4 of the first screen (compact grid or collapsed list); a11y 100 holds.
+2. Early Tab: the motion toggle and bar controls exist synchronously at mountUi, before any async page render,
+   so the first Tab after load reaches them in order. Test it.
+3. FR-12 changed: in motion mode every PICK of a room from the court goes to `walkIn` (no visited shortcut);
+   update machine + tests. Deep links and popstate still never land on walkIn. Owner ui-dev, src/state+src/ui+tests/ui.
 
 ## Decisions
 - Stay in this repo. Integration branch is feat/portfolio (acts as main for the build).

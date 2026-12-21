@@ -208,7 +208,7 @@ Each requirement is written so a test or a reviewer can say yes or no.
 
 - **FR-10** Each room has one walk-in, built as a GSAP timeline with named beats.
 - **FR-11** Any input during a walk-in skips to its end frame.
-- **FR-12** A walk-in plays only the first time per visit; later entries go straight to the end frame.
+- **FR-12** A walk-in plays on every entry in motion mode (Darian 2026-12-20); any input skips it to `end`. Deep links still skip it.
 
 ### Exhibits
 
