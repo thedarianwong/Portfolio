@@ -174,8 +174,8 @@ export function buildArena({ exhibits, palette, palettes }: BuildContext): Built
   // Jumbotron block: no text, no pick.
   const jumbo = new THREE.Group();
   jumbo.position.set(0, 6, 0);
-  box(std(0x14161b, 0.5, 0.4), 5, 2.4, 2.4, 0, 0, 0, jumbo);
-  box(glow(0x1e63c7, 1.4), 5.02, 1.5, 2.42, 0, 0, 0, jumbo);
+  // Self-lit block: it must not cast a rectangular shadow onto the court floor.
+  for (const m of [box(std(0x14161b, 0.5, 0.4), 5, 2.4, 2.4, 0, 0, 0, jumbo), box(glow(0x1e63c7, 1.4), 5.02, 1.5, 2.42, 0, 0, 0, jumbo)]) m.castShadow = false;
   group.add(jumbo);
 
   const { group: lights, key } = placeLights(palette, {

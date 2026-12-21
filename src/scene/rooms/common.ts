@@ -56,7 +56,10 @@ export function placeLights(
   const key = new THREE.SpotLight(palette.keyLight, o.keyIntensity, 0, o.angle, 0.6, 2);
   key.position.set(...o.keyAt);
   key.target.position.set(...o.keyTo);
-  key.shadow.bias = -0.0003;
+  key.shadow.bias = -0.0005;
+  key.shadow.normalBias = 0.02;
+  key.shadow.camera.near = 1;
+  key.shadow.camera.far = 40;
   group.add(key, key.target);
   if (palette.rimLight) {
     const rim = new THREE.PointLight(palette.rimLight, o.rimIntensity, 0, 2);

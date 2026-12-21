@@ -2,6 +2,7 @@
 import * as THREE from 'three/webgpu';
 import { pass } from 'three/tsl';
 import { bloom } from 'three/addons/tsl/display/BloomNode.js';
+import { browserEnv, probeSupport } from './support';
 
 export class HallUnsupportedError extends Error {
   override name = 'HallUnsupportedError';
@@ -17,6 +18,9 @@ export interface HallRenderer {
 /** Rejects with HallUnsupportedError when neither WebGPU nor WebGL 2 starts (FR-19). */
 export async function createRenderer(canvas: HTMLCanvasElement, search: string): Promise<HallRenderer> {
   const forceWebGL = new URLSearchParams(search).get('forceWebGL') === '1';
+  if (!(await probeSupport(browserEnv()))) {
+    throw new HallUnsupportedError('Neither WebGPU nor WebGL 2 is available.');
+  }
   let renderer: THREE.WebGPURenderer | null = null;
   try {
     renderer = new THREE.WebGPURenderer({ canvas, antialias: true, forceWebGL });

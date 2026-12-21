@@ -119,9 +119,15 @@ export function createHallScene(deps: SceneDeps): HallScene {
     fog.density = deps.palettes[place].fogDensity;
   };
 
+  // Counters of the last completed frame, so stats() never reads a half-reset renderer.info.
+  let lastCalls = 0;
+  let lastTriangles = 0;
   const frame = (): void => {
     if (pipeline) pipeline.render();
     else need().render(scene, camera);
+    const info = need().info.render;
+    lastCalls = info.drawCalls;
+    lastTriangles = info.triangles;
   };
 
   const startLoop = (): void => {
@@ -208,12 +214,11 @@ export function createHallScene(deps: SceneDeps): HallScene {
     },
 
     stats() {
-      const info = need().info.render;
       return {
         backend,
         tier,
-        drawCalls: info.drawCalls,
-        triangles: info.triangles,
+        drawCalls: lastCalls,
+        triangles: lastTriangles,
         pixelRatio: need().getPixelRatio(),
         shadows: need().shadowMap.enabled,
         bloom: pipeline !== null,
