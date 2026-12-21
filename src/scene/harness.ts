@@ -1,0 +1,74 @@
+// Dev-only harness (scene-harness.html). Fixture exhibits, a console bus, ?place=, ?quality=, ?stats=1.
+import { FIXTURE_EXHIBITS } from '../../tests/scene/fixtures';
+import { PALETTES } from '../data/palettes';
+import type { HallEventName, HallEvents, PlaceId } from '../types';
+import { createHallScene } from './hall';
+import { chooseTier, readSignals } from './quality';
+
+const PLACES: readonly PlaceId[] = ['court', 'projects', 'work', 'research', 'education', 'personal', 'press'];
+const params = new URLSearchParams(window.location.search);
+const placeParam = params.get('place');
+const place = PLACES.find((p) => p === placeParam) ?? 'court';
+
+const events: Array<{ name: string; payload: unknown }> = [];
+const bus = {
+  emit<K extends HallEventName>(name: K, payload: HallEvents[K]): void {
+    events.push({ name, payload });
+    console.info(name, JSON.stringify(payload));
+  },
+};
+
+document.documentElement.style.cssText = 'height:100%;background:#000';
+document.body.style.cssText = 'margin:0;height:100%;overflow:hidden';
+const canvas = document.createElement('canvas');
+canvas.style.cssText = 'display:block;width:100vw;height:100vh;touch-action:none';
+document.body.appendChild(canvas);
+
+const scene = createHallScene({ bus, exhibits: FIXTURE_EXHIBITS, palettes: PALETTES });
+const harness = { scene, events, async go(next: PlaceId) {
+  await scene.attachRoom(next);
+  scene.setCameraPose(scene.endFrame(next));
+  await scene.renderNow();
+} };
+Object.assign(window, { __harness: harness });
+
+async function start(): Promise<void> {
+  await scene.init(canvas, chooseTier(readSignals(), window.location.search));
+  await harness.go(place);
+  document.documentElement.dataset.ready = '1';
+  if (params.get('stats') === '1') showStats();
+}
+
+function showStats(): void {
+  const el = document.createElement('pre');
+  el.style.cssText =
+    'position:fixed;left:8px;top:8px;margin:0;padding:6px 8px;font:12px/1.4 ui-monospace,monospace;background:rgba(0,0,0,.6);color:#f2f4f8;pointer-events:none';
+  document.body.appendChild(el);
+  let frames = 0;
+  let last = performance.now();
+  let fps = 0;
+  const tick = (now: number): void => {
+    frames++;
+    if (now - last >= 500) {
+      fps = (frames * 1000) / (now - last);
+      frames = 0;
+      last = now;
+      const s = scene.stats();
+      el.textContent =
+        `backend ${s.backend}  tier ${s.tier}  dpr ${s.pixelRatio}\n` +
+        `draw calls ${s.drawCalls}  triangles ${s.triangles}  fps ${fps.toFixed(0)}\n` +
+        `shadows ${s.shadows}  bloom ${s.bloom}\nbuilt ${s.built.join(', ')}  active ${s.active}`;
+    }
+    requestAnimationFrame(tick);
+  };
+  requestAnimationFrame(tick);
+}
+
+start().catch((err: unknown) => {
+  const name = err instanceof Error ? err.name : 'Error';
+  document.documentElement.dataset.error = name;
+  const el = document.createElement('p');
+  el.style.cssText = 'color:#f2f4f8;font:14px sans-serif;padding:16px';
+  el.textContent = `${name}: ${err instanceof Error ? err.message : String(err)}`;
+  document.body.appendChild(el);
+});

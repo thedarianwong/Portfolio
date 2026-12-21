@@ -1,0 +1,525 @@
+{
+ "court|high|desk": {
+  "st": "ready",
+  "ms": 575,
+  "stats": {
+   "backend": "WebGL2",
+   "tier": "high",
+   "drawCalls": 54,
+   "triangles": 1709,
+   "pixelRatio": 1,
+   "shadows": true,
+   "bloom": true,
+   "built": [
+    "court"
+   ],
+   "active": "court"
+  },
+  "bad": [
+   "warning: [.WebGL-0x11c00827800]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels",
+   "warning: [.WebGL-0x11c00827800]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels (this message will no longer repeat)"
+  ]
+ },
+ "court|high|mob": {
+  "st": "ready",
+  "ms": 249,
+  "stats": {
+   "backend": "WebGL2",
+   "tier": "high",
+   "drawCalls": 48,
+   "triangles": 1657,
+   "pixelRatio": 1,
+   "shadows": true,
+   "bloom": true,
+   "built": [
+    "court"
+   ],
+   "active": "court"
+  },
+  "bad": []
+ },
+ "projects|high|desk": {
+  "st": "ready",
+  "ms": 221,
+  "stats": {
+   "backend": "WebGL2",
+   "tier": "high",
+   "drawCalls": 32,
+   "triangles": 171,
+   "pixelRatio": 1,
+   "shadows": true,
+   "bloom": true,
+   "built": [
+    "court",
+    "projects"
+   ],
+   "active": "projects"
+  },
+  "bad": []
+ },
+ "projects|high|mob": {
+  "st": "ready",
+  "ms": 260,
+  "stats": {
+   "backend": "WebGL2",
+   "tier": "high",
+   "drawCalls": 32,
+   "triangles": 171,
+   "pixelRatio": 1,
+   "shadows": true,
+   "bloom": true,
+   "built": [
+    "court",
+    "projects"
+   ],
+   "active": "projects"
+  },
+  "bad": []
+ },
+ "work|high|desk": {
+  "st": "ready",
+  "ms": 199,
+  "stats": {
+   "backend": "WebGL2",
+   "tier": "high",
+   "drawCalls": 40,
+   "triangles": 277,
+   "pixelRatio": 1,
+   "shadows": true,
+   "bloom": true,
+   "built": [
+    "court",
+    "work"
+   ],
+   "active": "work"
+  },
+  "bad": []
+ },
+ "work|high|mob": {
+  "st": "ready",
+  "ms": 222,
+  "stats": {
+   "backend": "WebGL2",
+   "tier": "high",
+   "drawCalls": 30,
+   "triangles": 157,
+   "pixelRatio": 1,
+   "shadows": true,
+   "bloom": true,
+   "built": [
+    "court",
+    "work"
+   ],
+   "active": "work"
+  },
+  "bad": []
+ },
+ "research|high|desk": {
+  "st": "ready",
+  "ms": 194,
+  "stats": {
+   "backend": "WebGL2",
+   "tier": "high",
+   "drawCalls": 39,
+   "triangles": 265,
+   "pixelRatio": 1,
+   "shadows": true,
+   "bloom": true,
+   "built": [
+    "court",
+    "research"
+   ],
+   "active": "research"
+  },
+  "bad": []
+ },
+ "research|high|mob": {
+  "st": "ready",
+  "ms": 245,
+  "stats": {
+   "backend": "WebGL2",
+   "tier": "high",
+   "drawCalls": 39,
+   "triangles": 265,
+   "pixelRatio": 1,
+   "shadows": true,
+   "bloom": true,
+   "built": [
+    "court",
+    "research"
+   ],
+   "active": "research"
+  },
+  "bad": []
+ },
+ "education|high|desk": {
+  "st": "ready",
+  "ms": 220,
+  "stats": {
+   "backend": "WebGL2",
+   "tier": "high",
+   "drawCalls": 48,
+   "triangles": 1129,
+   "pixelRatio": 1,
+   "shadows": true,
+   "bloom": true,
+   "built": [
+    "court"
+   ],
+   "active": "education"
+  },
+  "bad": []
+ },
+ "education|high|mob": {
+  "st": "ready",
+  "ms": 252,
+  "stats": {
+   "backend": "WebGL2",
+   "tier": "high",
+   "drawCalls": 46,
+   "triangles": 1125,
+   "pixelRatio": 1,
+   "shadows": true,
+   "bloom": true,
+   "built": [
+    "court"
+   ],
+   "active": "education"
+  },
+  "bad": []
+ },
+ "personal|high|desk": {
+  "st": "ready",
+  "ms": 209,
+  "stats": {
+   "backend": "WebGL2",
+   "tier": "high",
+   "drawCalls": 48,
+   "triangles": 1977,
+   "pixelRatio": 1,
+   "shadows": true,
+   "bloom": true,
+   "built": [
+    "court"
+   ],
+   "active": "personal"
+  },
+  "bad": []
+ },
+ "personal|high|mob": {
+  "st": "ready",
+  "ms": 238,
+  "stats": {
+   "backend": "WebGL2",
+   "tier": "high",
+   "drawCalls": 42,
+   "triangles": 1437,
+   "pixelRatio": 1,
+   "shadows": true,
+   "bloom": true,
+   "built": [
+    "court"
+   ],
+   "active": "personal"
+  },
+  "bad": []
+ },
+ "press|high|desk": {
+  "st": "ready",
+  "ms": 239,
+  "stats": {
+   "backend": "WebGL2",
+   "tier": "high",
+   "drawCalls": 36,
+   "triangles": 249,
+   "pixelRatio": 1,
+   "shadows": true,
+   "bloom": true,
+   "built": [
+    "court",
+    "press"
+   ],
+   "active": "press"
+  },
+  "bad": []
+ },
+ "press|high|mob": {
+  "st": "ready",
+  "ms": 250,
+  "stats": {
+   "backend": "WebGL2",
+   "tier": "high",
+   "drawCalls": 36,
+   "triangles": 249,
+   "pixelRatio": 1,
+   "shadows": true,
+   "bloom": true,
+   "built": [
+    "court",
+    "press"
+   ],
+   "active": "press"
+  },
+  "bad": []
+ },
+ "court|low|desk": {
+  "st": "ready",
+  "ms": 175,
+  "stats": {
+   "backend": "WebGL2",
+   "tier": "low",
+   "drawCalls": 26,
+   "triangles": 997,
+   "pixelRatio": 1,
+   "shadows": false,
+   "bloom": false,
+   "built": [
+    "court"
+   ],
+   "active": "court"
+  },
+  "bad": []
+ },
+ "court|low|mob": {
+  "st": "ready",
+  "ms": 192,
+  "stats": {
+   "backend": "WebGL2",
+   "tier": "low",
+   "drawCalls": 20,
+   "triangles": 945,
+   "pixelRatio": 1,
+   "shadows": false,
+   "bloom": false,
+   "built": [
+    "court"
+   ],
+   "active": "court"
+  },
+  "bad": []
+ },
+ "projects|low|desk": {
+  "st": "ready",
+  "ms": 190,
+  "stats": {
+   "backend": "WebGL2",
+   "tier": "low",
+   "drawCalls": 14,
+   "triangles": 87,
+   "pixelRatio": 1,
+   "shadows": false,
+   "bloom": false,
+   "built": [
+    "court",
+    "projects"
+   ],
+   "active": "projects"
+  },
+  "bad": []
+ },
+ "projects|low|mob": {
+  "st": "ready",
+  "ms": 179,
+  "stats": {
+   "backend": "WebGL2",
+   "tier": "low",
+   "drawCalls": 14,
+   "triangles": 87,
+   "pixelRatio": 1,
+   "shadows": false,
+   "bloom": false,
+   "built": [
+    "court",
+    "projects"
+   ],
+   "active": "projects"
+  },
+  "bad": []
+ },
+ "work|low|desk": {
+  "st": "ready",
+  "ms": 179,
+  "stats": {
+   "backend": "WebGL2",
+   "tier": "low",
+   "drawCalls": 18,
+   "triangles": 145,
+   "pixelRatio": 1,
+   "shadows": false,
+   "bloom": false,
+   "built": [
+    "court",
+    "work"
+   ],
+   "active": "work"
+  },
+  "bad": []
+ },
+ "work|low|mob": {
+  "st": "ready",
+  "ms": 184,
+  "stats": {
+   "backend": "WebGL2",
+   "tier": "low",
+   "drawCalls": 8,
+   "triangles": 25,
+   "pixelRatio": 1,
+   "shadows": false,
+   "bloom": false,
+   "built": [
+    "court",
+    "work"
+   ],
+   "active": "work"
+  },
+  "bad": []
+ },
+ "research|low|desk": {
+  "st": "ready",
+  "ms": 170,
+  "stats": {
+   "backend": "WebGL2",
+   "tier": "low",
+   "drawCalls": 17,
+   "triangles": 133,
+   "pixelRatio": 1,
+   "shadows": false,
+   "bloom": false,
+   "built": [
+    "court",
+    "research"
+   ],
+   "active": "research"
+  },
+  "bad": []
+ },
+ "research|low|mob": {
+  "st": "ready",
+  "ms": 185,
+  "stats": {
+   "backend": "WebGL2",
+   "tier": "low",
+   "drawCalls": 17,
+   "triangles": 133,
+   "pixelRatio": 1,
+   "shadows": false,
+   "bloom": false,
+   "built": [
+    "court",
+    "research"
+   ],
+   "active": "research"
+  },
+  "bad": []
+ },
+ "education|low|desk": {
+  "st": "ready",
+  "ms": 191,
+  "stats": {
+   "backend": "WebGL2",
+   "tier": "low",
+   "drawCalls": 20,
+   "triangles": 417,
+   "pixelRatio": 1,
+   "shadows": false,
+   "bloom": false,
+   "built": [
+    "court"
+   ],
+   "active": "education"
+  },
+  "bad": []
+ },
+ "education|low|mob": {
+  "st": "ready",
+  "ms": 172,
+  "stats": {
+   "backend": "WebGL2",
+   "tier": "low",
+   "drawCalls": 18,
+   "triangles": 413,
+   "pixelRatio": 1,
+   "shadows": false,
+   "bloom": false,
+   "built": [
+    "court"
+   ],
+   "active": "education"
+  },
+  "bad": []
+ },
+ "personal|low|desk": {
+  "st": "ready",
+  "ms": 182,
+  "stats": {
+   "backend": "WebGL2",
+   "tier": "low",
+   "drawCalls": 20,
+   "triangles": 1265,
+   "pixelRatio": 1,
+   "shadows": false,
+   "bloom": false,
+   "built": [
+    "court"
+   ],
+   "active": "personal"
+  },
+  "bad": []
+ },
+ "personal|low|mob": {
+  "st": "ready",
+  "ms": 185,
+  "stats": {
+   "backend": "WebGL2",
+   "tier": "low",
+   "drawCalls": 14,
+   "triangles": 725,
+   "pixelRatio": 1,
+   "shadows": false,
+   "bloom": false,
+   "built": [
+    "court"
+   ],
+   "active": "personal"
+  },
+  "bad": []
+ },
+ "press|low|desk": {
+  "st": "ready",
+  "ms": 200,
+  "stats": {
+   "backend": "WebGL2",
+   "tier": "low",
+   "drawCalls": 16,
+   "triangles": 141,
+   "pixelRatio": 1,
+   "shadows": false,
+   "bloom": false,
+   "built": [
+    "court",
+    "press"
+   ],
+   "active": "press"
+  },
+  "bad": []
+ },
+ "press|low|mob": {
+  "st": "ready",
+  "ms": 188,
+  "stats": {
+   "backend": "WebGL2",
+   "tier": "low",
+   "drawCalls": 16,
+   "triangles": 141,
+   "pixelRatio": 1,
+   "shadows": false,
+   "bloom": false,
+   "built": [
+    "court",
+    "press"
+   ],
+   "active": "press"
+  },
+  "bad": []
+ }
+}
