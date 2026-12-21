@@ -1,6 +1,6 @@
 // Route list and route-to-room lookups. Pure data, no marked and no node: imports, so it can sit in the
 // eager entry graph (content.ts routes()) while the page renderers load lazily (pages.ts).
-import type { Category, Exhibit, PlaceId, RoomId } from '../types';
+import type { Category, Exhibit, RoomId } from '../types';
 import { CATEGORIES, ROOM_IDS } from './schema';
 
 export function roomPath(room: RoomId): string {
@@ -32,13 +32,4 @@ export function routes(exhibits: readonly Exhibit[]): string[] {
     ...ROOM_IDS.filter((room) => room !== 'projects').map(roomPath),
     ...exhibits.map(exhibitPath),
   ];
-}
-
-/** The place a route belongs to, for the bar and the body attributes. Null if the route is unknown. */
-export function routeRoom(route: string, exhibits: readonly Exhibit[]): PlaceId | null {
-  if (route === '/' || route === '/court') return 'court';
-  const exhibit = exhibits.find((e) => exhibitPath(e) === route);
-  if (exhibit) return exhibit.room;
-  const room = ROOM_IDS.find((r) => route === roomPath(r) || route.startsWith(`${roomPath(r)}/`));
-  return room ?? null;
 }

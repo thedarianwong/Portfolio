@@ -115,6 +115,21 @@ describe('renderPage', () => {
     expect(() =>
       render('/research/bad', [exhibit({ id: 'bad', links: { demo: 'javascript:alert(1)' } })], new Map([['bad', '# X\n']])),
     ).toThrow('https:// or mailto:');
+    expect(() =>
+      render('/research/bad', [exhibit({ id: 'bad', links: { repo: 'http://example.com' } })], new Map([['bad', '# X\n']])),
+    ).toThrow('https:// or mailto:');
+  });
+
+  it('rejects unsafe links written in story markdown', () => {
+    const list = [exhibit({ id: 'story' })];
+    expect(() => render('/research/story', list, new Map([['story', '# X\n\n[a](http://example.com)\n']]))).toThrow(
+      'story link must start with https:// or mailto:',
+    );
+    expect(() => render('/research/story', list, new Map([['story', '# X\n\n[b](javascript:alert(1))\n']]))).toThrow(
+      'story link',
+    );
+    const ok = render('/research/story', list, new Map([['story', '# X\n\n[c](https://example.com)\n']]));
+    expect(ok.body).toContain('href="https://example.com"');
   });
 
   it('escapes every text value', () => {

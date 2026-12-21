@@ -1,7 +1,7 @@
 // The one renderer for every route's HTML (m2-c-content). The prerender script and the app's panels both
 // call renderPage, so the static pages and the in-app panels cannot drift. Browser-safe: no node: imports.
 // Markup contract: docs/specs/m2-c-content.md. Every text value is HTML-escaped.
-import { marked } from 'marked';
+import { Marked, type Token } from 'marked';
 import type { Category, Exhibit, PageHtml, PlaceId, RoomId } from '../types';
 import { CATEGORIES, CATEGORY_NAMES, PLACEHOLDER, ROOM_IDS, ROOM_MEANINGS, ROOM_NAMES } from './schema';
 import { categoryPath, exhibitPath, normaliseRoute, roomPath, routes } from './routes';
@@ -41,17 +41,28 @@ export function chip(status: string | undefined): string {
   return ` <span class="chip" data-status="${label}">${label}</span>`;
 }
 
+const SAFE_HREF = /^(https:\/\/|mailto:)/;
+
 function assertSafeHref(href: string, where: string): string {
-  if (!/^(https?:\/\/|mailto:)/.test(href)) {
+  if (!SAFE_HREF.test(href)) {
     throw new Error(`${where}: link must start with https:// or mailto:`);
   }
   return escapeHtml(href);
 }
 
+/** Story markdown uses its own parser instance; every link token must pass the same href rule. */
+const storyParser = new Marked({
+  walkTokens(token: Token) {
+    if (token.type === 'link' && !SAFE_HREF.test(token.href)) {
+      throw new Error(`story link must start with https:// or mailto: (found "${token.href}")`);
+    }
+  },
+});
+
 /** The file's leading "# title" duplicates the page h1, so it is dropped. Other headings move down one level. */
 export function renderStory(markdown: string): string {
   const body = markdown.replace(/^#\s+[^\n]*\n*/, '');
-  const html = String(marked.parse(body, { async: false }));
+  const html = String(storyParser.parse(body, { async: false }));
   return html.replace(/<h1(\s|>)/g, '<h2$1').replace(/<\/h1>/g, '</h2>');
 }
 
