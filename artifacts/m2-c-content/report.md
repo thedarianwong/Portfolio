@@ -13,3 +13,11 @@ Summary: PASS (with notes below)
 10. exhibits.ts diff vs 4789902: empty. ROOM_MEANINGS vs PRD headings: left to reviewer (strings are Projects, Work and leadership, Research, Education, Personal interests, Contact).
 11. Screenshots (JS off): artifacts/m2-c-content/contact-sheet-desktop.png, contact-sheet-portrait.png, individual files in artifacts/m2-c-content/shots/. Unstyled as expected; content, bar and nav visible.
 Console errors: none observed (JS off). Tests edited: tests/e2e/no-js.spec.ts only (additions); no existing assertion changed.
+
+## Round 2 (a452f53)
+
+Summary: PASS
+- typecheck PASS; vitest 4 files / 67 tests PASS; build PASS (27 route pages prerendered).
+- no-JS e2e (port 4317, HALL_OUT_DIR=dist-e2e): 110 passed, desktop + portrait.
+- Code split PASS: entry index-BonPLR5H.js (0.38 KB gz) has no `marked`, no modulepreload.
+- Screenshots skipped (no visual changes). No src/ or test edits.
