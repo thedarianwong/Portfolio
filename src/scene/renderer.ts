@@ -18,7 +18,7 @@ export interface HallRenderer {
 /** Rejects with HallUnsupportedError when neither WebGPU nor WebGL 2 starts (FR-19). */
 export async function createRenderer(canvas: HTMLCanvasElement, search: string): Promise<HallRenderer> {
   const forceWebGL = new URLSearchParams(search).get('forceWebGL') === '1';
-  if (!(await probeSupport(browserEnv()))) {
+  if (!(await probeSupport(browserEnv(), forceWebGL))) {
     throw new HallUnsupportedError('Neither WebGPU nor WebGL 2 is available.');
   }
   let renderer: THREE.WebGPURenderer | null = null;
@@ -39,14 +39,29 @@ export async function createRenderer(canvas: HTMLCanvasElement, search: string):
 
 const BLOOM = { strength: 0.5, radius: 0.4, threshold: 0.9 } as const;
 
+export interface BloomPipeline {
+  pipeline: THREE.RenderPipeline;
+  /** RenderPipeline.dispose() frees only its quad, so the pass and bloom nodes are freed here. */
+  dispose(): void;
+}
+
 /** Scene pass plus bloom (emissives only: HDR values above the threshold). High tier only. */
 export function createBloomPipeline(
   renderer: THREE.WebGPURenderer,
   scene: THREE.Scene,
   camera: THREE.Camera,
-): THREE.RenderPipeline {
+): BloomPipeline {
   const pipeline = new THREE.RenderPipeline(renderer);
-  const color = pass(scene, camera).getTextureNode('output');
-  pipeline.outputNode = color.add(bloom(color, BLOOM.strength, BLOOM.radius, BLOOM.threshold));
-  return pipeline;
+  const scenePass = pass(scene, camera);
+  const color = scenePass.getTextureNode('output');
+  const bloomNode = bloom(color, BLOOM.strength, BLOOM.radius, BLOOM.threshold);
+  pipeline.outputNode = color.add(bloomNode);
+  return {
+    pipeline,
+    dispose() {
+      bloomNode.dispose();
+      scenePass.dispose();
+      pipeline.dispose();
+    },
+  };
 }

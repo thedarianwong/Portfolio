@@ -39,7 +39,7 @@ export interface FrameSlot extends Slot {
 /** Education jerseys hang from the court rafters, staggered in depth. */
 export function jerseySlots(exhibits: readonly Exhibit[]): Slot[] {
   const list = exhibits.filter((e) => e.room === 'education');
-  const gap = 3.4;
+  const gap = 2.6;
   return list.map((e, i) => ({
     id: e.id,
     x: (i - (list.length - 1) / 2) * gap,
@@ -57,10 +57,12 @@ export interface LockerSlots {
 /** Two walls of lockers facing the aisle. Exhibits without a wall go on the work wall. */
 export function lockerSlots(exhibits: readonly Exhibit[]): LockerSlots {
   const list = exhibits.filter((e) => e.room === 'work');
-  const onWall = (wall: 'work' | 'captain', x: number, rotY: number): Slot[] =>
-    list
-      .filter((e) => (e.wall ?? 'work') === wall)
-      .map((e, i) => ({ id: e.id, x, y: 0, z: 5 - i * 1.2, rotY }));
+  // Lockers run from z = 2 down to z = -6, in front of the standing camera.
+  const onWall = (wall: 'work' | 'captain', x: number, rotY: number): Slot[] => {
+    const on = list.filter((e) => (e.wall ?? 'work') === wall);
+    const step = on.length > 1 ? Math.min(1.6, 8 / (on.length - 1)) : 0;
+    return on.map((e, i) => ({ id: e.id, x, y: 0, z: 2 - i * step, rotY }));
+  };
   return {
     work: onWall('work', -4.3, Math.PI / 2),
     captain: onWall('captain', 4.3, -Math.PI / 2),

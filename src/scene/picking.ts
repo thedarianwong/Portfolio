@@ -1,5 +1,5 @@
 // Picking: raycast meshes that carry userData.pick. A tap emits scene:picked once; pick() never emits.
-import { Camera, Object3D, Raycaster, Vector2 } from 'three';
+import { Camera, Object3D, Raycaster, Vector2 } from 'three/webgpu';
 import type { PickTarget, EventBus } from '../types';
 
 const ROOMS = ['projects', 'work', 'research', 'education', 'personal', 'press'];

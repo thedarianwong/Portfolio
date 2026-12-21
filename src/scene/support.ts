@@ -5,15 +5,20 @@ export interface SupportEnv {
   createCanvas(): { getContext(id: string): unknown };
 }
 
-/** True when WebGPU yields an adapter or a throwaway canvas yields a WebGL 2 context. Never throws. */
-export async function probeSupport(env: SupportEnv): Promise<boolean> {
+/** True when WebGPU yields an adapter (unless webglOnly, for ?forceWebGL=1) or a throwaway canvas yields a WebGL 2 context. Never throws. */
+export async function probeSupport(env: SupportEnv, webglOnly = false): Promise<boolean> {
   try {
-    if (env.gpu && (await env.gpu.requestAdapter())) return true;
+    if (!webglOnly && env.gpu && (await env.gpu.requestAdapter())) return true;
   } catch {
     // fall through to WebGL 2
   }
   try {
-    return Boolean(env.createCanvas().getContext('webgl2'));
+    const gl = env.createCanvas().getContext('webgl2') as {
+      getExtension?(name: string): { loseContext(): void } | null;
+    } | null;
+    if (!gl) return false;
+    gl.getExtension?.('WEBGL_lose_context')?.loseContext(); // free the probe's context slot
+    return true;
   } catch {
     return false;
   }

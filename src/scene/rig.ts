@@ -15,15 +15,15 @@ function pose(place: PlaceId, pos: [number, number], target: Vec3, fov: number):
 
 export const END_FRAMES: Record<PlaceId, CameraPose> = {
   // Centre court, looking across at the north tunnel and the jumbotron.
-  court: pose('court', [0, 7], { x: 0, y: 4.2, z: -9 }, 70),
+  court: pose('court', [0, 8.5], { x: 0, y: 8.1, z: -11.5 }, 75),
   // Walk of Fame: far wall with the three frames.
-  projects: pose('projects', [0, 5.5], { x: 0, y: 1.9, z: -7.5 }, 58),
+  projects: pose('projects', [0, 7.2], { x: 0, y: 1.9, z: -7.5 }, 70),
   // Locker room: down the aisle between the two walls.
-  work: pose('work', [0, 7], { x: 0, y: 1.4, z: -4 }, 64),
+  work: pose('work', [0, 7.6], { x: 0, y: 1.4, z: -4 }, 72),
   // Film room: the tape shelf in the dark.
   research: pose('research', [0, 3.5], { x: 0, y: 1.5, z: -7.2 }, 55),
   // Education hangs in the rafters: look up from the court.
-  education: pose('education', [0, 3], { x: 0, y: 9, z: -5 }, 65),
+  education: pose('education', [0, 4], { x: 0, y: 9, z: -6 }, 70),
   // Personal interests are played on the court floor: look at the ball at centre.
   personal: pose('personal', [-5, 5.5], { x: 0, y: 0.5, z: 0 }, 60),
   // Press room: podium and backdrop.

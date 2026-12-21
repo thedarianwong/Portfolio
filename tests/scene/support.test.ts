@@ -18,3 +18,14 @@ describe('probeSupport', () => {
       }),
     ).toBe(false));
 });
+
+describe('probeSupport options', () => {
+  it('webglOnly ignores WebGPU', async () =>
+    expect(await probeSupport({ gpu: { requestAdapter: async () => ({}) }, createCanvas: () => canvas(null) }, true)).toBe(false));
+  it('releases the probe context', async () => {
+    let lost = 0;
+    const gl = { getExtension: () => ({ loseContext: () => void lost++ }) };
+    expect(await probeSupport({ createCanvas: () => canvas(gl) })).toBe(true);
+    expect(lost).toBe(1);
+  });
+});

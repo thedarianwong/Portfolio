@@ -3,14 +3,14 @@ import * as THREE from 'three/webgpu';
 import { lockerSlots, ROOM_SIZE, type Slot } from '../layout';
 import { box, glow, placeLights, setPick, shell, std, type BuildContext, type BuiltSet } from './common';
 
-export function buildWork({ exhibits, palette }: BuildContext): BuiltSet {
+export function buildWork({ exhibits, palette, palettes }: BuildContext): BuiltSet {
   const group = new THREE.Group();
   const pickables: THREE.Mesh[] = [];
   group.add(shell({ ...ROOM_SIZE, floor: 0x1c1a22, wall: 0x2a2433 }));
 
   const body = std(palette.field, 0.45, 0.5);
   const plate = glow(palette.accent, 1.2);
-  const captainPlate = glow('#E8C766', 1.6);
+  const captainPlate = glow(palettes.education.accent, 1.6);
   const bench = std(0x3a3340, 0.8);
 
   const addLocker = (slot: Slot, plateMat: THREE.Material): void => {

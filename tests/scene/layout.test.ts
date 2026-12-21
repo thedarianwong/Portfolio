@@ -13,6 +13,14 @@ describe('layout', () => {
     expect(s.captain.map((x) => x.id)).toEqual(['c-1', 'c-2']);
     expect(s.work[0]!.x).toBeLessThan(0);
     expect(s.captain[0]!.x).toBeGreaterThan(0);
+    for (const l of [...s.work, ...s.captain]) {
+      expect(l.z).toBeLessThanOrEqual(2);
+      expect(l.z).toBeGreaterThanOrEqual(-6);
+    }
+  });
+  it('keeps many lockers inside z 2 to -6', () => {
+    const many = Array.from({ length: 12 }, (_, i) => ({ ...FIXTURE_EXHIBITS.find((x) => x.id === 'w-1')!, id: `m${i}` }));
+    for (const l of lockerSlots(many).work) expect(l.z).toBeGreaterThanOrEqual(-6);
   });
   it('lockers without a wall go on the work wall', () => {
     const e = { ...FIXTURE_EXHIBITS.find((x) => x.id === 'w-1')!, wall: undefined };

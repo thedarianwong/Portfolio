@@ -5,7 +5,7 @@ import { buildArena } from './arena';
 import { groupOf, PLACE_ORIGIN, type GroupId } from './layout';
 import { createPicker, type Picker } from './picking';
 import { TIER_SETTINGS } from './quality';
-import { createBloomPipeline, createRenderer, type BackendName } from './renderer';
+import { createBloomPipeline, createRenderer, type BackendName, type BloomPipeline } from './renderer';
 import { endFrame } from './rig';
 import { buildProjects } from './rooms/projects';
 import { buildPress } from './rooms/press';
@@ -47,7 +47,7 @@ export function createHallScene(deps: SceneDeps): HallScene {
 
   const built = new Map<GroupId, BuiltSet>();
   let renderer: THREE.WebGPURenderer | null = null;
-  let pipeline: THREE.RenderPipeline | null = null;
+  let pipeline: BloomPipeline | null = null;
   let picker: Picker | null = null;
   let resizeObserver: ResizeObserver | null = null;
   let canvasEl: HTMLCanvasElement | null = null;
@@ -123,7 +123,7 @@ export function createHallScene(deps: SceneDeps): HallScene {
   let lastCalls = 0;
   let lastTriangles = 0;
   const frame = (): void => {
-    if (pipeline) pipeline.render();
+    if (pipeline) pipeline.pipeline.render();
     else need().render(scene, camera);
     const info = need().info.render;
     lastCalls = info.drawCalls;

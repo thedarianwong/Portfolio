@@ -91,8 +91,8 @@ interface TunnelDef {
 // PRD Experience map: Press north, Walk of Fame west, Locker east, Film south.
 const TUNNELS: readonly TunnelDef[] = [
   { room: 'press', x: 0, z: -WALL_Z, rotY: 0, fieldOf: 'press' },
-  { room: 'projects', x: -WALL_X, z: 0, rotY: Math.PI / 2, fieldOf: 'projects' },
-  { room: 'work', x: WALL_X, z: 0, rotY: -Math.PI / 2, fieldOf: 'work' },
+  { room: 'projects', x: -WALL_X, z: -6, rotY: Math.PI / 2, fieldOf: 'projects' },
+  { room: 'work', x: WALL_X, z: -6, rotY: -Math.PI / 2, fieldOf: 'work' },
   { room: 'research', x: 0, z: WALL_Z, rotY: Math.PI, fieldOf: 'research' },
 ];
 
@@ -143,8 +143,8 @@ export function buildArena({ exhibits, palette, palettes }: BuildContext): Built
   box(beam, COURT_LENGTH - 4, 0.3, 0.3, 0, 10.1, -4.5, group);
   box(beam, COURT_LENGTH - 4, 0.3, 0.3, 0, 10.1, -6.1, group);
   const jGeo = jerseyGeometry();
-  const jMat = new THREE.MeshStandardNodeMaterial({ color: 0xf3e7c9, roughness: 0.7, side: THREE.DoubleSide });
-  const trimMat = new THREE.MeshStandardNodeMaterial({ color: 0xe3c06a, roughness: 0.6, side: THREE.DoubleSide });
+  const jMat = new THREE.MeshStandardNodeMaterial({ color: palettes.education.field, roughness: 0.7, side: THREE.DoubleSide });
+  const trimMat = new THREE.MeshStandardNodeMaterial({ color: palettes.education.accent, roughness: 0.6, side: THREE.DoubleSide });
   for (const s of jerseySlots(exhibits)) {
     const trim = new THREE.Mesh(jGeo, trimMat);
     trim.scale.setScalar(1.09);
@@ -173,13 +173,13 @@ export function buildArena({ exhibits, palette, palettes }: BuildContext): Built
 
   // Jumbotron block: no text, no pick.
   const jumbo = new THREE.Group();
-  jumbo.position.set(0, 6, 0);
+  jumbo.position.set(0, 6, -7.5); // behind the rafter jerseys, above the north tunnel sign
   // Self-lit block: it must not cast a rectangular shadow onto the court floor.
-  for (const m of [box(std(0x14161b, 0.5, 0.4), 5, 2.4, 2.4, 0, 0, 0, jumbo), box(glow(0x1e63c7, 1.4), 5.02, 1.5, 2.42, 0, 0, 0, jumbo)]) m.castShadow = false;
+  for (const m of [box(std(0x14161b, 0.5, 0.4), 5, 2.4, 2.4, 0, 0, 0, jumbo), box(glow(palettes.court.field, 1.4), 5.02, 1.5, 2.42, 0, 0, 0, jumbo)]) m.castShadow = false;
   group.add(jumbo);
 
   const { group: lights, key } = placeLights(palette, {
-    keyAt: [0, 14, 2],
+    keyAt: [5, 14, 5],
     keyTo: [0, 0, 0],
     keyIntensity: 900,
     angle: 0.95,
