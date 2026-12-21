@@ -1,0 +1,25 @@
+# m2-wire check (branch feature/m2-wire, b74c7f5)
+
+Summary: FAIL (one real visual bug: motion-mode canvas is not sized to the stage). Everything else passes.
+
+- typecheck, test (173/173): pass. build: pass (27 route pages).
+- e2e (4317, dist-e2e): 38 wire tests pass on desktop+portrait after fixing 4 wrong assertions in my own specs.
+- Sizes: eager JS (entry + modulepreload) = 7.7 KB gz (budget 200); no WebGPURenderer, no marked. Lazy: scene chunk 234 KB gz (873 KB raw), pages chunk (marked) 19.8 KB gz. Room asset size: public/assets is empty, so 0 per room.
+- FR-6/7: all 27 routes in simple and motion: 200, h1, title, never walkIn/reveal; `/` is frontDoor (motion) or court (simple). Pass.
+- FR-8: back/forward in both modes never walk-in. Pass. FR-9: tab order skip, Back to court, jumbotron, toggle, content. Pass.
+- FR-13-15: panel text selectable, h1 focused after client navigation, Escape -> room, [data-status] chips present. Pass.
+- FR-16-19: toggle in all states, sessionStorage hall:mode, reduced motion starts simple, ?mode= overrides, stored beats reduced motion, no-GPU stub shows role=status note, simple, no pageerror. Pass.
+- ?mode=simple: no canvas, no scene chunk request. Default build: no `__hall`. Pass. Skip link focuses main#simple. Pass.
+- Scene integration: clicking canvas pickables reached /projects, /work, /personal (sampled 8 cells; not all six rooms tried). Every room's end frame renders. Pass.
+- Console errors: none in the wired runs.
+
+Visual problems (contact-*.png in this folder):
+1. FAIL: motion canvas draws only in a ~180x95 px box at top-left of the stage on both desktop and (likely) portrait; rest is black. Clicks still hit the small area. Probably canvas CSS/size not set to fill #hall-stage.
+2. Motion `/` and `/court`: no "Court"/front door content beyond skip button; fine for M2.
+3. Simple `/` and `/court` show only an h1 and the jumbotron (no content, large empty page).
+4. Portrait simple: jumbotron grid takes about 1/3 of the screen before content; SFU Malaysia-Singaporean Club title clips its trailing chip ("C...").
+5. Content shows [PLACEHOLDER] text throughout (expected pre-M7).
+6. Spec note: first tab press right after load can precede the toggle mounting (my FR-9 test waits for it).
+
+Specs added: tests/e2e/wire-{helpers,routes,modes,split,scene,capture}.ts (capture runs only with CAPTURE_DIR). Contact sheets: artifacts/m2-wire/contact-{motion,simple}-{desktop,portrait}.png.
+Note: Vite preview lock blocked playwright's webServer while perf-auditor ran; I started `vite preview --port 4317 --bypass-lock` myself and stopped it after.
