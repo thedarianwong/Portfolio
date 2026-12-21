@@ -161,7 +161,9 @@ describe('panel (FR-13, FR-14)', () => {
     expect(main().hidden).toBe(false);
     expect(main().dataset['panel']).toBe('open');
     expect(document.activeElement?.tagName).toBe('H1');
-    expect(getComputedStyle(main()).userSelect).not.toBe('none');
+    // happy-dom has no computed styles, so check the stylesheet: nothing may switch selection off.
+    expect(readFileSync('src/ui/hall.css', 'utf8')).not.toMatch(/user-select\s*:\s*none/);
+    expect(main().style.userSelect).not.toBe('none');
     rig.stop();
   });
 
@@ -251,6 +253,19 @@ describe('jumbotron (FR-9)', () => {
       expect(firstContent === -1 || firstContent > toggleAt, route).toBe(true);
       rig.stop();
     }
+  });
+});
+
+describe('tab order in motion mode (FR-9)', () => {
+  it('runs skip link, Back to court, Hall menu, Motion toggle, In this room, content', async () => {
+    const rig = await setup('/work', 'motion');
+    const order = [...document.querySelectorAll<HTMLElement>('a[href], button')]
+      .filter((el) => !el.hidden && !el.closest('[hidden]'))
+      // Collapsed jumbotron links are display:none in CSS, so they are not in the tab order.
+      .filter((el) => !(el.parentElement?.matches('nav.jumbotron') && el.tagName === 'A'))
+      .map((el) => el.className || el.tagName);
+    expect(order.slice(0, 5)).toEqual(['skip-link', 'back-to-court', 'hall-btn jumbo-btn', 'hall-btn mode-toggle', 'hall-btn room-list-btn']);
+    rig.stop();
   });
 });
 

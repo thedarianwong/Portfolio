@@ -26,5 +26,9 @@ for (const name of ['room:entered', 'exhibit:opened', 'mode:changed'] as const) 
   bus.on(name, (payload) => console.info(name, payload));
 }
 const machine = createMachine({ content, mode, path: route, bus });
-mountUi({ bus, machine, content, mode });
+const ui = mountUi({ bus, machine, content, mode });
 startRouter({ machine, content });
+// ?fail=1 shows the FR-19 note and switches to simple mode, so captures need no patching.
+if (params.get('fail') === '1') {
+  ui.fallbackToSimple('3D is not available on this device, so you are seeing the simple version.');
+}
