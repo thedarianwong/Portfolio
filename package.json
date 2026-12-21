@@ -11,7 +11,7 @@
     "lint": "eslint .",
     "test": "vitest run",
     "e2e": "playwright test --pass-with-no-tests",
-    "build": "vite build",
+    "build": "vite build && tsx scripts/prerender.ts",
     "preview": "vite preview"
   },
   "dependencies": {
@@ -25,6 +25,8 @@
     "@types/three": "0.187.0",
     "@vitejs/plugin-basic-ssl": "2.3.0",
     "eslint": "10.17.0",
+    "marked": "18.4.2",
+    "tsx": "4.23.16",
     "typescript": "6.0.3",
     "typescript-eslint": "8.76.0",
     "vite": "8.4.4",

@@ -1,6 +1,7 @@
 import { defineConfig } from '@playwright/test';
 
-const PORT = 4173;
+// Not 4173 (Vite's default), so e2e never reuses a preview someone left running.
+const PORT = 4317;
 const BASE_URL = `https://localhost:${PORT}`;
 
 export default defineConfig({
@@ -17,9 +18,9 @@ export default defineConfig({
     { name: 'portrait', use: { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true } },
   ],
   webServer: {
-    command: `npm run build -- --outDir dist-e2e && npm run preview -- --outDir dist-e2e --port ${PORT} --strictPort`,
+    command: `npm run build && npm run preview -- --port ${PORT} --strictPort`,
     // Builds with window.__hall into dist-e2e/, so a debug build never overwrites dist/.
-    env: { VITE_HALL_DEBUG: '1' },
+    env: { VITE_HALL_DEBUG: '1', HALL_OUT_DIR: 'dist-e2e' },
     url: BASE_URL,
     ignoreHTTPSErrors: true,
     reuseExistingServer: !process.env.CI,
