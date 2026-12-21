@@ -61,6 +61,8 @@ function loadScene(): Promise<void> {
       const canvas = document.createElement('canvas');
       canvas.className = 'hall-canvas';
       canvas.setAttribute('aria-hidden', 'true');
+      // Fill the fixed stage; the scene sizes its drawing buffer from the canvas's client size.
+      canvas.style.cssText = 'display:block;width:100%;height:100%;touch-action:none';
       stage.append(canvas);
       const created = createScene({ bus, exhibits: content.exhibits, palettes: content.palettes });
       await created.init(canvas, chooseTier(readSignals(), window.location.search));
