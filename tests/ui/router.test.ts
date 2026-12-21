@@ -5,8 +5,8 @@ import { createFixtureContent, fixtureRoutes } from './fixtures';
 const content = createFixtureContent();
 
 describe('pathFor and stateFor (FR-6, FR-7)', () => {
-  it('has 27 fixture routes', () => {
-    expect(fixtureRoutes()).toHaveLength(27);
+  it('has 29 fixture routes', () => {
+    expect(fixtureRoutes()).toHaveLength(29);
   });
 
   it('round-trips every route in motion mode', () => {

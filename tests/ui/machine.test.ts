@@ -81,22 +81,24 @@ describe('intro states', () => {
 });
 
 describe('walk-ins (FR-12)', () => {
-  it('plays once per room per page load', () => {
+  it('plays on every pick of a room from the court', () => {
     const { machine, send, rooms } = make('/court');
     send(pickRoom('work'));
     expect(machine.state()).toEqual({ name: 'walkIn', room: 'work' });
     send({ type: 'TIMELINE_END' });
     expect(rooms).toHaveBeenLastCalledWith({ room: 'work', viaWalkIn: true });
     send({ type: 'BACK' }, pickRoom('work'));
-    expect(machine.state()).toEqual({ name: 'room', room: 'work' });
-    send({ type: 'BACK' }, pickRoom('press'));
-    expect(machine.state().name).toBe('walkIn');
+    expect(machine.state()).toEqual({ name: 'walkIn', room: 'work' });
+    send({ type: 'SKIP' }, { type: 'BACK' }, pickRoom('press'));
+    expect(machine.state()).toEqual({ name: 'walkIn', room: 'press' });
   });
 
-  it('a deep link to a room does not mark its walk-in as seen', () => {
+  it('a deep link or popstate never lands on a walk-in, even after one played', () => {
     const { machine, send } = make('/research');
     send({ type: 'BACK' }, pickRoom('research'));
     expect(machine.state().name).toBe('walkIn');
+    send({ type: 'NAVIGATE', path: '/research' });
+    expect(machine.state()).toEqual({ name: 'room', room: 'research' });
   });
 });
 

@@ -133,7 +133,7 @@ describe('link interception (FR-8)', () => {
 
   it('popstate navigates without a walk-in and without pushing history', async () => {
     const rig = await setup('/court', 'motion');
-    // Motion mode: a room link from the court becomes a PICK, which plays the walk-in once.
+    // Motion mode: a room link from the court becomes a PICK, which plays the walk-in every time.
     click(link('/work'));
     await flush();
     expect(rig.machine.state().name).toBe('walkIn');
@@ -306,6 +306,39 @@ describe('tab order in motion mode (FR-9)', () => {
   });
 });
 
+describe('early Tab (no await after mountUi)', () => {
+  const tabOrder = () =>
+    [...document.querySelectorAll<HTMLElement>('a[href], button')]
+      .filter((el) => !el.hidden && !el.closest('[hidden]'))
+      .filter((el) => !(el.parentElement?.matches('nav.jumbotron') && el.tagName === 'A' && document.querySelector('nav.jumbotron:not([data-open])') !== null && document.documentElement.dataset['mode'] === 'motion'))
+      .map((el) => el.className || el.tagName);
+
+  it('motion mode: Back to court, Hall menu, Motion toggle, In this room exist synchronously, in order', () => {
+    window.history.replaceState({}, '', '/work');
+    document.documentElement.removeAttribute('data-mode');
+    prerenderShell('/work');
+    const bus = createBus();
+    const machine = createMachine({ content, mode: 'motion', path: '/work', bus });
+    const ui = mountUi({ bus, machine, content, mode: 'motion' });
+    // No await here: this is what the first Tab after load sees.
+    expect(tabOrder().slice(0, 4)).toEqual(['back-to-court', 'hall-btn jumbo-btn', 'hall-btn mode-toggle', 'hall-btn room-list-btn']);
+    ui.destroy();
+  });
+
+  it('simple mode: Skip, Back to court, the signs, then the Motion toggle exist synchronously', () => {
+    window.history.replaceState({}, '', '/work');
+    document.documentElement.removeAttribute('data-mode');
+    prerenderShell('/work');
+    const bus = createBus();
+    const machine = createMachine({ content, mode: 'simple', path: '/work', bus });
+    const ui = mountUi({ bus, machine, content, mode: 'simple' });
+    const order = tabOrder();
+    expect(order.slice(0, 2)).toEqual(['skip-link', 'back-to-court']);
+    expect(order.indexOf('hall-btn mode-toggle')).toBe(2 + document.querySelectorAll('nav.jumbotron > a').length);
+    ui.destroy();
+  });
+});
+
 describe('motion toggle (FR-16) and fallback (FR-19)', () => {
   it('is present in both modes, with aria-pressed', async () => {
     const rig = await setup('/', 'motion');
@@ -410,3 +443,56 @@ describe('imports (spec check 12)', () => {
   });
 });
 
+
+describe('target size (WCAG 2.2 AA 2.5.8, at least 24 px; the CSS asks for 44)', () => {
+  const css = readFileSync('src/ui/hall.css', 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+  const minHeight = (selector: string): number => {
+    const block = css.split('}').find((b) => b.split('{')[0]?.split(',').some((s) => s.trim() === selector));
+    const m = /min-height:\s*(\d+)px/.exec(block ?? '');
+    return m === null ? 0 : Number(m[1]);
+  };
+  it.each(['.skip-link', '.back-to-court', '.hall-btn', '.jumbotron > a', '.skip-court'])('%s has min-height of at least 24px', (selector) => {
+    expect(minHeight(selector), selector).toBeGreaterThanOrEqual(24);
+  });
+  it('the phone sign board keeps at least 44px rows', () => {
+    const phone = css.slice(css.indexOf('@media (max-width: 640px)'));
+    const row = /\.jumbotron > a \{[^}]*min-height:\s*(\d+)px/.exec(phone);
+    expect(Number(row?.[1])).toBeGreaterThanOrEqual(44);
+  });
+});
+
+describe('one h1 on every page (accessibility tree)', () => {
+  const visibleH1s = () =>
+    [...document.querySelectorAll('h1')].filter((h) => !h.closest('[hidden]')).map((h) => h.textContent);
+
+  it('motion / has one clipped h1 "Hall of Fame" that is not display:none or focusable', async () => {
+    const rig = await setup('/', 'motion');
+    expect(visibleH1s()).toEqual(['Hall of Fame']);
+    const h1 = document.querySelector('h1.sr-only') as HTMLElement;
+    expect(h1.hidden).toBe(false);
+    expect(h1.hasAttribute('tabindex')).toBe(false);
+    rig.stop();
+  });
+
+  it('motion /work has one h1 "Locker room"', async () => {
+    const rig = await setup('/work', 'motion');
+    expect(visibleH1s()).toEqual(['Locker room']);
+    rig.stop();
+  });
+
+  it('opening a panel swaps to the panel h1, still exactly one', async () => {
+    const rig = await setup('/work', 'motion');
+    click(link('/work/bci'));
+    await flush();
+    expect(visibleH1s()).toEqual(['BCI']);
+    rig.stop();
+  });
+
+  it('simple mode has exactly one h1', async () => {
+    for (const route of ['/', '/court', '/work', '/work/bci']) {
+      const rig = await setup(route, 'simple');
+      expect(visibleH1s(), route).toHaveLength(1);
+      rig.stop();
+    }
+  });
+});

@@ -61,6 +61,27 @@ export function createPanel(main: HTMLElement, machine: HallMachine, signal?: Ab
   function syncSkipLink(): void {
     const skip = document.querySelector<HTMLElement>('.skip-link');
     if (skip !== null) skip.hidden = main.hidden;
+    syncTitle();
+  }
+
+  /**
+   * While main is hidden (motion mode: front door, court, rooms) the page would have no h1. A clipped
+   * copy of the page's own h1 stands in; it is not display:none and not focusable. When main shows, it goes.
+   */
+  let title: HTMLHeadingElement | null = null;
+  function syncTitle(): void {
+    if (!main.hidden) {
+      title?.remove();
+      title = null;
+      return;
+    }
+    const text = main.querySelector('h1')?.textContent?.trim() || 'Hall of Fame';
+    if (title === null) {
+      title = document.createElement('h1');
+      title.className = 'sr-only';
+      main.before(title);
+    }
+    title.textContent = text;
   }
 
   function render(input: PanelInput): void {
@@ -136,6 +157,8 @@ export function createPanel(main: HTMLElement, machine: HallMachine, signal?: Ab
     destroy() {
       closeBtn.remove();
       listBtn.remove();
+      title?.remove();
+      title = null;
       main.hidden = false;
       delete main.dataset['panel'];
       syncSkipLink();

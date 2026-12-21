@@ -1,12 +1,10 @@
 // The only place state transitions happen (PRD "State machine"). `transition` is pure; `createMachine`
-// adds the visited-rooms memory, the mode, subscribers and the bus events.
-import type { EventBus, HallContent, HallEvent, HallMachine, HallState, Mode, RoomId } from '../types';
+// adds the mode, subscribers and the bus events.
+import type { EventBus, HallContent, HallEvent, HallMachine, HallState, Mode } from '../types';
 import { type RouteSource, stateFor } from './router';
 
 export interface TransitionCtx {
   mode: Mode;
-  /** Rooms whose walk-in has already played in this page load (FR-12). */
-  visited: ReadonlySet<RoomId>;
   content: RouteSource;
 }
 
@@ -68,9 +66,8 @@ export function transition(state: HallState, event: HallEvent, ctx: TransitionCt
       const target = event.target;
       if (state.name === 'court') {
         if (target.kind === 'room') {
-          return ctx.mode === 'simple' || ctx.visited.has(target.room)
-            ? { name: 'room', room: target.room }
-            : { name: 'walkIn', room: target.room };
+          // FR-12: in motion mode every pick plays the walk-in; simple mode has none.
+          return ctx.mode === 'simple' ? { name: 'room', room: target.room } : { name: 'walkIn', room: target.room };
         }
         if (target.kind === 'jersey') return exhibitState(target.id, ctx) ?? state;
         if (target.kind === 'spot') return { name: 'room', room: 'personal' };
@@ -101,7 +98,6 @@ export interface MachineDeps {
 
 export function createMachine({ content, mode, path, bus }: MachineDeps): HallMachine {
   let currentMode = mode;
-  const visited = new Set<RoomId>();
   const listeners = new Set<(next: HallState, prev: HallState) => void>();
 
   // An unknown path lands on the front door (motion) or the court (simple), never on a walk-in.
@@ -130,10 +126,9 @@ export function createMachine({ content, mode, path, bus }: MachineDeps): HallMa
     state: () => current,
     send(event) {
       const prev = current;
-      const next = transition(prev, event, { mode: currentMode, visited, content });
+      const next = transition(prev, event, { mode: currentMode, content });
       if (event.type === 'SET_MODE') currentMode = event.mode;
       if (sameState(prev, next)) return;
-      if (next.name === 'walkIn') visited.add(next.room);
       current = next;
       announce(next, prev);
       for (const fn of [...listeners]) {

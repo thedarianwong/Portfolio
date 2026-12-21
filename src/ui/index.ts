@@ -117,6 +117,19 @@ export function mountUi({ bus, machine, content, mode: forced }: UiDeps): Ui {
     }
   }
 
+  /** Enhances the bar that is in the DOM now and puts the motion toggle in it. Safe to run again. */
+  function mountBar(): void {
+    enhanceChips(header);
+    jumbotron.refresh();
+    let controls = header.querySelector('.hall-controls');
+    if (controls === null) {
+      controls = document.createElement('div');
+      controls.className = 'hall-controls';
+      header.append(controls);
+    }
+    toggle.attach(controls);
+  }
+
   async function render(state: HallState, initial: boolean, moveFocus: boolean): Promise<void> {
     const mine = ++seq;
     root.dataset['phase'] = state.name === 'frontDoor' || state.name === 'reveal' ? 'intro' : 'hall';
@@ -134,15 +147,7 @@ export function mountUi({ bus, machine, content, mode: forced }: UiDeps): Ui {
       syncBar(page.bar);
       barKey = page.bar;
     }
-    enhanceChips(header);
-    jumbotron.refresh();
-    let controls = header.querySelector('.hall-controls');
-    if (controls === null) {
-      controls = document.createElement('div');
-      controls.className = 'hall-controls';
-      header.append(controls);
-    }
-    toggle.attach(controls);
+    mountBar();
 
     renderMain(main, page);
     panel.update({ state, mode, route: page.route, initial });
@@ -171,6 +176,11 @@ export function mountUi({ bus, machine, content, mode: forced }: UiDeps): Ui {
   });
 
   applyMode(root, stage, mode);
+  // Early Tab: the bar controls (Back to court, Hall menu, Motion toggle) exist before the first await.
+  mountBar();
+  const first = machine.state();
+  skip.sync(first, mode);
+  panel.update({ state: first, mode, route: routeFor(first, true), initial: true });
   void render(machine.state(), true, false);
 
   return {
