@@ -4,21 +4,23 @@ The lead updates this after every step. A new session reads it first and resumes
 Keep it short: current state, not history. Finished milestones collapse to one line.
 
 ## Now
-- Milestone: M2 Skeleton. Specs approved 2026-12-20 (1a sessionStorage, 2b "Shoot-around" label, 3a placeholder front door). M2-0 PR open.
+- Milestone: M2 Skeleton. Lanes C (#8), B (#9), A (#10) merged 2026-12-20. Wiring on feature/m2-wire.
 
 ## Next
-1. Darian merges the M2-0 PR. Then start lanes C, B and A in parallel, each from feat/portfolio.
-2. Lane C hand-off must add: `scripts/prerender.ts` mainPattern and its guard match `<main id="simple"[^>]*>`,
-   with a unit test where tabindex="-1" is present.
-3. Code-split: <=200 KB gz JS before the shot is playable (spike A was 249.5 KB).
+1. feature/m2-wire: test-runner FR walk (Navigation, Exhibits, Simple mode, all 27 routes, both modes),
+   perf-auditor Lighthouse on simple mode (a11y 100), review, PR.
+2. M2 gate: real-phone test (`npm run preview -- --host`) + a11y 100 in simple mode. STOP for Darian.
+3. Carry to M3: popstate to `/` in motion goes to frontDoor (decide); shot module emits `shot:made`.
+4. Carry to M6: 3D chunk 234.6 KB gz (lazy bloom); work room dark, tunnel legibility (look rounds).
 
 ## Tasks in this milestone
-| ID | Task | Owner | Branch | Spec | Status |
-| --- | --- | --- | --- | --- | --- |
-| M2-0 | Contracts + index.html shell + harness pages + happy-dom | lead | feature/m2-0-contracts | (in A/B/C specs) | PR open |
-| M2-C | Prerender, markdown, no-JS check | content-dev | feature/m2-c-content | docs/specs/m2-c-content.md | approved, waits on M2-0 |
-| M2-B | State, router, panels, simple mode, wiring list | ui-dev | feature/m2-b-ui | docs/specs/m2-b-ui.md | approved, waits on M2-0 |
-| M2-A | Primitive sets, tiers, rig, picking | scene-dev | feature/m2-a-scene | docs/specs/m2-a-scene.md | approved, waits on M2-0 |
+| ID | Task | Owner | Branch | Status |
+| --- | --- | --- | --- | --- |
+| M2-0 | Contracts, shell, harness pages | lead | feature/m2-0-contracts | merged #7 |
+| M2-C | Prerender, markdown, no-JS | content-dev | feature/m2-c-content | merged #8 |
+| M2-B | State, router, panels, simple mode | ui-dev | feature/m2-b-ui | merged #9 |
+| M2-A | Primitive scene, tiers, rig, picking | scene-dev | feature/m2-a-scene | merged #10 |
+| M2-W | Wire lanes in src/main.ts, tabindex, lighthouse | lead | feature/m2-wire | checking |
 
 ## Decisions
 - Stay in this repo. Integration branch is feat/portfolio (acts as main for the build).
@@ -36,9 +38,8 @@ Keep it short: current state, not history. Finished milestones collapse to one l
 - ADR-002 design direction "Lights on for one" accepted 2026-12-19 with all three proposals
   (locker violet, jersey-twill titles, chip scheme). RoomPalette type added to M1-2 contracts.
 
-- M2-0: `main#simple` ships without tabindex="-1" because the current prerender matches `<main id="simple">`
-  literally. Lane C's fillShell must accept attributes on main; the lead adds tabindex="-1" in feature/m2-wire.
-  Pinned lighthouse devDependency also lands in feature/m2-wire.
+- M2 lead decisions: `/` and `/court` have no aria-current; from the court Film is out of frame and at
+  390x844 the west/east tunnel signs too (jumbotron covers navigation; reworked in walk-ins/look rounds).
 
 ## Done
 - M1 Scaffold: scaffold, contracts, content schema, ADR-001 (WebGPU + TSL), ADR-002 (PR #1-#5). Gate approved 2026-12-20.
