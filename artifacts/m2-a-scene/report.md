@@ -31,3 +31,13 @@ Not reproduced. place=press loaded in 0.19 to 0.9 s on WebGPU and WebGL2, cold d
 
 ## Artifacts
 artifacts/m2-a-scene/contact-1280x800-{high,low}.png, contact-390x844-{high,low}.png, shots/ (28 individual captures), results.json (per-place stats), scripts/ (check scripts).
+
+## Round 2 (commit 1e1f953)
+**Summary: PASS.** typecheck PASS, test PASS (7 files, 80 tests), build PASS. Dev server on 5193 (stopped after).
+- FR-19: PASS. With navigator.gpu undefined and webgl getContext null, init rejects with HallUnsupportedError, `data-error=HallUnsupportedError`, zero pageerrors, zero unhandled rejections (listener installed), console only vite debug lines.
+- Dark floor rectangle: gone at high tier on both WebGL2 and WebGPU (shots/r2-court-high-{desk,mob}-{webgl,gpu}.png). Honest note: no visible soft shadow under the ball and the rim is out of frame at the court end frame, so shadow presence there could not be confirmed by eye; stats report shadows=true.
+- Live `setQuality('high')` then two frames and renderNow: projects reads 32 dc / 171 tris on WebGL2 and WebGPU, identical to a fresh high load (low was 14/87). Fixed.
+- All 7 places x high/low, desktop on both backends, mobile on WebGL2: all reach ready, 0 console errors or warnings (excluding the SwiftShader "GPU stall" driver message).
+- Code split: `npm run build` entry 0.38 KB gz, no WebGPURenderer in dist; scene not imported by main.ts (unchanged from round 1).
+- Contact sheets regenerated: contact-{1280x800,390x844}-{high,low}.png. Script: scripts/r2c.mjs.
+- Note: opening a high-tier page while another SwiftShader page is still open can exceed 90 s load; run sequentially (harness artefact, not an app bug).
