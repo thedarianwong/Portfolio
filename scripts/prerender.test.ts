@@ -6,8 +6,9 @@ import { fileURLToPath } from 'node:url';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { EXHIBITS } from '../src/data/exhibits';
 import { STATUSES, PLACEHOLDER } from '../src/data/schema';
-import type { Exhibit } from '../src/types';
+import type { Exhibit, PageHtml } from '../src/types';
 import { escapeHtml, fillShell, outputDir, pageTitle, renderSite } from './prerender';
+import { renderPage } from '../src/data/pages';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const shell = await readFile(join(root, 'index.html'), 'utf8');
@@ -33,6 +34,10 @@ async function listFiles(dir: string, base = dir): Promise<string[]> {
     else out.push(full.slice(base.length + 1));
   }
   return out.sort();
+}
+
+function page(over: Partial<PageHtml> = {}): PageHtml {
+  return { route: '/court', title: 'Court', room: 'court', bar: '', body: '<h1>Court</h1>', ...over };
 }
 
 function fixture(over: Partial<Exhibit> = {}): Exhibit {
@@ -81,7 +86,7 @@ describe('renderSite', () => {
     for (const route of routes) {
       const file = route === '/' ? join(outDir, 'index.html') : join(outDir, route, 'index.html');
       const html = await readFile(file, 'utf8');
-      for (const m of html.matchAll(/<span class="chip">([^<]*)<\/span>/g)) {
+      for (const m of html.matchAll(/<span class="chip"[^>]*>([^<]*)<\/span>/g)) {
         expect(STATUSES as readonly string[], route).toContain(m[1]);
       }
     }
@@ -93,7 +98,7 @@ describe('renderSite', () => {
     const html = await readFile(join(outDir, 'research', 'factor-research', 'index.html'), 'utf8');
     expect(html).toContain('<h1>Factor Research</h1>');
     expect(html).toContain('2026');
-    expect(html).toContain('<span class="chip">Live</span>');
+    expect(html).toContain('<span class="chip" data-status="Live">Live</span>');
     expect(html).not.toContain('Four-factor');
     expect(html).toContain(PLACEHOLDER);
     expect(html).toContain('href="/projects/unified-quant-system"');
@@ -129,9 +134,9 @@ describe('renderSite', () => {
   it('sets the front door title to exactly "Hall of Fame" and suffixes other pages', () => {
     expect(pageTitle('/', 'Hall of Fame')).toBe('Hall of Fame');
     expect(pageTitle('/court', 'Court')).toBe('Court | Hall of Fame');
-    const html = fillShell(shell, { route: '/', title: 'Hall of Fame', body: '<h1>Hall of Fame</h1>' });
+    const html = fillShell(shell, page({ route: '/', title: 'Hall of Fame', body: '<h1>Hall of Fame</h1>' }));
     expect(html).toContain('<title>Hall of Fame</title>');
-    const court = fillShell(shell, { route: '/court', title: 'Court', body: '<h1>Court</h1>' });
+    const court = fillShell(shell, page({ route: '/court', title: 'Court | Hall of Fame', body: '<h1>Court</h1>' }));
     expect(court).toContain('<title>Court | Hall of Fame</title>');
   });
 
@@ -141,7 +146,7 @@ describe('renderSite', () => {
   });
 
   it('keeps $ patterns in authored text literal', () => {
-    const html = fillShell(shell, { route: '/court', title: 'Cost $& test', body: '<p>$& $` $\'</p>' });
+    const html = fillShell(shell, page({ route: '/court', title: 'Cost $& test | Hall of Fame', body: '<p>$& $` $\'</p>' }));
     expect(html).toContain('<title>Cost $&amp; test | Hall of Fame</title>');
     expect(html).toContain("<p>$& $` $'</p>");
   });
@@ -224,3 +229,34 @@ async function fixtureContent(ids: string[]): Promise<string> {
   for (const id of ids) await writeFile(join(dir, `${id}.md`), '# Fixture\n\nA story.\n', 'utf8');
   return dir;
 }
+
+describe('fillShell markup', () => {
+  it('keeps attributes already on main (tabindex) and sets data-route and data-room', () => {
+    const tabbed = shell.replace('<main id="simple">', '<main id="simple" tabindex="-1">');
+    const html = fillShell(tabbed, page({ route: '/work', room: 'work', title: 'Locker room | Hall of Fame', body: '<h1>Locker room</h1>' }));
+    expect(html).toContain('<main id="simple" tabindex="-1" data-route="/work" data-room="work">');
+    expect(html.match(/<main\b/g)?.length ?? 0).toBe(1);
+  });
+
+  it('fills the hall bar and the body room attributes from the palette', () => {
+    const html = fillShell(shell, page({ route: '/research', room: 'research', bar: '<nav class="jumbotron"></nav>' }));
+    expect(html).toContain('<header id="hall-bar">\n<nav class="jumbotron"></nav>\n</header>');
+    expect(html).toMatch(/<body data-room="research" style="--room-field:#[0-9A-Fa-f]{6};--room-accent:#[0-9A-Fa-f]{6}">/);
+  });
+
+  it('throws when the hall bar or the simple-mode main is missing', () => {
+    expect(() => fillShell(shell.replace('<header id="hall-bar"></header>', ''), page())).toThrow('shell has no <header id="hall-bar">');
+    expect(() => fillShell(shell.replace(/<main id="simple"[\s\S]*?<\/main>/, ''), page())).toThrow('no <main id="simple">');
+    expect(() => fillShell(shell.replace(/<title>[\s\S]*?<\/title>/, ''), page())).toThrow('shell has no <title>');
+  });
+
+  it('renders the same page HTML the app gets from renderPage', async () => {
+    const outDir = join(tmp, 'dist');
+    await renderSite({ shell, exhibits: EXHIBITS, contentDir, outDir });
+    const built = renderPage('/research/factor-research', EXHIBITS, new Map([['factor-research', await readFile(join(contentDir, 'factor-research.md'), 'utf8')]]));
+    expect(built).not.toBeNull();
+    const html = await readFile(join(outDir, 'research', 'factor-research', 'index.html'), 'utf8');
+    expect(html).toContain(built!.body);
+    expect(html).toContain(built!.bar);
+  });
+});

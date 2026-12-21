@@ -34,8 +34,18 @@ export const ROOM_NAMES: Record<RoomId, string> = {
   work: 'Locker room',
   research: 'Film room',
   education: 'Rafters',
-  personal: 'Personal',
+  personal: 'Shoot-around',
   press: 'Press room',
+};
+
+/** Short meaning under each jumbotron sign (PRD storyboard headings). */
+export const ROOM_MEANINGS: Record<RoomId, string> = {
+  projects: 'Projects',
+  work: 'Work and leadership',
+  research: 'Research',
+  education: 'Education',
+  personal: 'Personal interests',
+  press: 'Contact',
 };
 
 /** Human names for the Walk of Fame frames. */
