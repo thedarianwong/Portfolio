@@ -33,3 +33,12 @@ Summary: PASS (N4 resolved)
 - N4 fixed: measured bounding boxes of "Back to court" vs collapsed jumbotron button in room (/work), category (/projects/data) and exhibit (/projects/munch) states at both viewports: no overlap. At 390 the jumbotron sits on its own row below Back to court / Motion toggle.
 - FR-19 captured via `?fail=1` with no patching: role=status note "3D is not available on this device..." shown, simple mode (fr19-note-d.png, fr19-note-m.png).
 - Console errors: none. Dev server on port 5183 (it served https, headless Chromium).
+
+## Round 3 (commit 67b5a37, headless Chromium, port 5183)
+Summary: PASS
+
+- typecheck pass. test 8 files, 101/101 pass.
+- Keyboard, motion mode: from /court and from /work, Tab to the jumbotron button, Enter to expand, Tab to the first non-current room link (Projects), Enter. document.activeElement is the "Hall menu" button (not body), visible and connected. aria-current moved to Walk of Fame, the button label updated, Back to court shown, all in place (URL became /projects).
+- Skip link: .skip-link hidden and .skip-court hidden in motion court and room states. In simple mode the first Tab stop is "Skip to content" (visible).
+- Re-captured exhibit panel and category gallery (real plaque markup) at 1280x800 and 390x844: the year sits inline with the status chip, small, not on its own large line (see exhibit-panel-m.png). Back to court vs jumbotron: clear in all states. Contact sheets regenerated: contact-desktop.png, contact-mobile.png.
+- Console errors: none.
