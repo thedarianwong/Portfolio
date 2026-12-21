@@ -285,6 +285,10 @@ main#simple > p > a:only-child {
   list-style: none;
 }
 .plaque {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: var(--s-2);
   padding: var(--s-3) var(--s-4);
   background: var(--ink-1);
   border: 1px solid var(--line);
@@ -294,7 +298,10 @@ main#simple > p > a:only-child {
 .plaque a {
   display: inline-flex;
   align-items: center;
+  min-width: 0;
+  max-width: 100%;
   min-height: 44px;
+  overflow-wrap: anywhere; /* long titles wrap inside the plaque and never push the chip out */
   color: var(--text-1);
   font-family: var(--font-display);
   font-weight: 600;
@@ -306,6 +313,7 @@ main#simple > p > a:only-child {
 }
 .plaque .one-line {
   display: block;
+  flex-basis: 100%;
   margin-top: var(--s-1);
   color: var(--text-2);
   font-size: 16px;
@@ -349,15 +357,39 @@ main#simple > p > a:only-child {
   border: 1px dashed var(--text-2);
 }
 
+/* Phone, simple mode: the signs are a compact 3 x 2 board so the bar stays about a quarter of the
+   first screen. The meaning and "You are here" stay in the accessibility tree (clipped, not hidden);
+   the current room shows an orange underline instead. */
 @media (max-width: 640px) {
-  .jumbotron {
-    grid-template-columns: repeat(2, 1fr);
+  html:not([data-mode='motion']) #hall-bar {
+    gap: var(--s-2);
+    padding: var(--s-2) var(--s-3);
   }
-  .jumbotron .sign {
-    font-size: 21px;
+  html:not([data-mode='motion']) .jumbotron {
+    grid-template-columns: repeat(3, 1fr);
   }
-  .jumbotron .meaning {
-    font-size: 14px;
+  html:not([data-mode='motion']) .jumbotron > a {
+    min-height: 48px;
+    padding: var(--s-1) var(--s-2) var(--s-1) var(--s-3);
+    border-bottom: 3px solid transparent;
+  }
+  html:not([data-mode='motion']) .jumbotron > a[aria-current] {
+    border-bottom-color: var(--orange);
+  }
+  html:not([data-mode='motion']) .jumbotron .sign {
+    font-size: 18px;
+    overflow-wrap: anywhere;
+  }
+  html:not([data-mode='motion']) .jumbotron .meaning,
+  html:not([data-mode='motion']) .jumbotron .here {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
   }
 }
 

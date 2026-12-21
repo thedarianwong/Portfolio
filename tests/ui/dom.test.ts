@@ -133,7 +133,7 @@ describe('link interception (FR-8)', () => {
 
   it('popstate navigates without a walk-in and without pushing history', async () => {
     const rig = await setup('/court', 'motion');
-    // Motion mode: a room link from the court becomes a PICK, which plays the walk-in once.
+    // Motion mode: a room link from the court becomes a PICK, which plays the walk-in every time.
     click(link('/work'));
     await flush();
     expect(rig.machine.state().name).toBe('walkIn');
@@ -303,6 +303,39 @@ describe('tab order in motion mode (FR-9)', () => {
       .map((el) => el.className || el.tagName);
     expect(order.slice(0, 4)).toEqual(['back-to-court', 'hall-btn jumbo-btn', 'hall-btn mode-toggle', 'hall-btn room-list-btn']);
     rig.stop();
+  });
+});
+
+describe('early Tab (no await after mountUi)', () => {
+  const tabOrder = () =>
+    [...document.querySelectorAll<HTMLElement>('a[href], button')]
+      .filter((el) => !el.hidden && !el.closest('[hidden]'))
+      .filter((el) => !(el.parentElement?.matches('nav.jumbotron') && el.tagName === 'A' && document.querySelector('nav.jumbotron:not([data-open])') !== null && document.documentElement.dataset['mode'] === 'motion'))
+      .map((el) => el.className || el.tagName);
+
+  it('motion mode: Back to court, Hall menu, Motion toggle, In this room exist synchronously, in order', () => {
+    window.history.replaceState({}, '', '/work');
+    document.documentElement.removeAttribute('data-mode');
+    prerenderShell('/work');
+    const bus = createBus();
+    const machine = createMachine({ content, mode: 'motion', path: '/work', bus });
+    const ui = mountUi({ bus, machine, content, mode: 'motion' });
+    // No await here: this is what the first Tab after load sees.
+    expect(tabOrder().slice(0, 4)).toEqual(['back-to-court', 'hall-btn jumbo-btn', 'hall-btn mode-toggle', 'hall-btn room-list-btn']);
+    ui.destroy();
+  });
+
+  it('simple mode: Skip, Back to court, the signs, then the Motion toggle exist synchronously', () => {
+    window.history.replaceState({}, '', '/work');
+    document.documentElement.removeAttribute('data-mode');
+    prerenderShell('/work');
+    const bus = createBus();
+    const machine = createMachine({ content, mode: 'simple', path: '/work', bus });
+    const ui = mountUi({ bus, machine, content, mode: 'simple' });
+    const order = tabOrder();
+    expect(order.slice(0, 2)).toEqual(['skip-link', 'back-to-court']);
+    expect(order.indexOf('hall-btn mode-toggle')).toBe(2 + document.querySelectorAll('nav.jumbotron > a').length);
+    ui.destroy();
   });
 });
 

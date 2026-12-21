@@ -37,6 +37,7 @@ export const FIXTURE_EXHIBITS: readonly Exhibit[] = [
   ex('news-digest', 'projects', 'News Digest', { category: 'data', status: 'Scoped' }),
   ex('cafe-shift-scheduler', 'projects', 'Cafe Shift Scheduler', { category: 'software', status: 'Planning' }),
   ex('software-factory', 'projects', 'Software Factory', { category: 'software', status: 'Concept' }),
+  ex('unified-quant-research-platform', 'projects', 'Unified Quantitative Research and Backtesting Platform', { category: 'data', status: 'Planning' }),
   ex('munch', 'projects', 'Munch', { category: 'real-consumers', status: 'Shipped', links: { repo: 'https://example.com/munch' } }),
   ex('moodscapist', 'projects', 'Moodscapist', { status: 'Brainstorm' }),
   ex('factor-research', 'research', 'Factor Research', { status: 'Study', seeAlso: ['unified-quant-system'] }),
@@ -46,6 +47,8 @@ export const FIXTURE_EXHIBITS: readonly Exhibit[] = [
   ex('bci', 'work', 'BCI', { wall: 'work', status: 'Current', role: 'Data Engineering Intern', org: 'BCI' }),
   ex('club', 'work', 'Student Club', { wall: 'captain', captain: true, status: 'Past', role: 'President', org: 'Club' }),
   ex('surge', 'work', 'Surge', { wall: 'captain', status: 'Past' }),
+  // Longest real titles: they must wrap inside the plaque and never clip the chip (phone, 390 px).
+  ex('sfu-msc', 'work', 'SFU Malaysia-Singaporean Club', { wall: 'captain', captain: true, status: 'Past', role: 'President', org: 'SFU' }),
   ex('university', 'education', 'University', { status: 'Graduated' }),
   ex('college', 'education', 'College', { status: 'Transferred' }),
   ex('rookie-jersey', 'education', 'Rookie jersey'),
