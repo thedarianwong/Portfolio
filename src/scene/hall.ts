@@ -1,0 +1,243 @@
+// SceneApi implementation: one renderer, one camera, one scene graph. Sets build on first attach and stay cached.
+import * as THREE from 'three/webgpu';
+import type { CameraPose, PickTarget, PlaceId, QualityTier, SceneApi, SceneDeps } from '../types';
+import { buildArena } from './arena';
+import { groupOf, PLACE_ORIGIN, type GroupId } from './layout';
+import { createPicker, type Picker } from './picking';
+import { TIER_SETTINGS } from './quality';
+import { createBloomPipeline, createRenderer, type BackendName } from './renderer';
+import { endFrame } from './rig';
+import { buildProjects } from './rooms/projects';
+import { buildPress } from './rooms/press';
+import { buildResearch } from './rooms/research';
+import { buildWork } from './rooms/work';
+import { disposeTree, type BuildContext, type BuiltSet } from './rooms/common';
+
+export interface SceneStats {
+  backend: BackendName;
+  tier: QualityTier;
+  drawCalls: number;
+  triangles: number;
+  pixelRatio: number;
+  shadows: boolean;
+  bloom: boolean;
+  built: GroupId[];
+  active: PlaceId;
+}
+
+/** SceneApi plus read-only debug state for the dev harness and test-runner. */
+export interface HallScene extends SceneApi {
+  stats(): SceneStats;
+}
+
+const BUILDERS: Record<GroupId, (ctx: BuildContext) => BuiltSet> = {
+  court: buildArena,
+  projects: buildProjects,
+  work: buildWork,
+  research: buildResearch,
+  press: buildPress,
+};
+
+export function createHallScene(deps: SceneDeps): HallScene {
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x000000);
+  const fog = new THREE.FogExp2(0x000000, deps.palettes.court.fogDensity);
+  scene.fog = fog;
+  const camera = new THREE.PerspectiveCamera(60, 16 / 10, 0.1, 160);
+
+  const built = new Map<GroupId, BuiltSet>();
+  let renderer: THREE.WebGPURenderer | null = null;
+  let pipeline: THREE.RenderPipeline | null = null;
+  let picker: Picker | null = null;
+  let resizeObserver: ResizeObserver | null = null;
+  let canvasEl: HTMLCanvasElement | null = null;
+  let backend: BackendName = 'WebGL2';
+  let tier: QualityTier = 'medium';
+  let active: PlaceId = 'court';
+  let paused = false;
+  let disposed = false;
+  const pending = new Map<GroupId, Promise<void>>();
+
+  const need = (): THREE.WebGPURenderer => {
+    if (!renderer) throw new Error('Scene is not initialised: call init() first.');
+    return renderer;
+  };
+
+  const build = (id: GroupId): void => {
+    const set = BUILDERS[id]({ exhibits: deps.exhibits, palette: deps.palettes[id], palettes: deps.palettes });
+    const o = PLACE_ORIGIN[id];
+    set.group.position.set(o.x, o.y, o.z);
+    set.group.visible = false;
+    scene.add(set.group);
+    built.set(id, set);
+    applyShadows(set);
+  };
+
+  const applyShadows = (set: BuiltSet): void => {
+    const size = TIER_SETTINGS[tier].shadowMapSize;
+    for (const light of set.shadowLights) {
+      const was = light.castShadow;
+      light.castShadow = size > 0;
+      if (size > 0 && light.shadow.mapSize.x !== size) {
+        light.shadow.mapSize.set(size, size);
+        light.shadow.map?.dispose();
+        light.shadow.map = null;
+      }
+      if (was !== light.castShadow) light.shadow.needsUpdate = true;
+    }
+  };
+
+  const applyTier = (): void => {
+    const r = need();
+    const s = TIER_SETTINGS[tier];
+    r.setPixelRatio(Math.min(window.devicePixelRatio || 1, s.dprCap));
+    r.shadowMap.enabled = s.shadowMapSize > 0;
+    built.forEach(applyShadows);
+    if (s.bloom) pipeline ??= createBloomPipeline(r, scene, camera);
+    else {
+      pipeline?.dispose();
+      pipeline = null;
+    }
+    resize();
+  };
+
+  const resize = (): void => {
+    if (!renderer || !canvasEl) return;
+    const w = canvasEl.clientWidth || window.innerWidth;
+    const h = canvasEl.clientHeight || window.innerHeight;
+    renderer.setSize(w, h, false);
+    camera.aspect = w / h;
+    camera.updateProjectionMatrix();
+  };
+
+  const activate = (place: PlaceId): void => {
+    active = place;
+    const g = groupOf(place);
+    built.forEach((set, id) => {
+      set.group.visible = id === g;
+    });
+    fog.density = deps.palettes[place].fogDensity;
+  };
+
+  const frame = (): void => {
+    if (pipeline) pipeline.render();
+    else need().render(scene, camera);
+  };
+
+  const startLoop = (): void => {
+    need().setAnimationLoop(paused ? null : frame);
+  };
+
+  const api: HallScene = {
+    async init(canvas, initialTier) {
+      canvasEl = canvas;
+      const made = await createRenderer(canvas, window.location.search);
+      if (disposed) {
+        made.renderer.dispose();
+        return;
+      }
+      renderer = made.renderer;
+      backend = made.backend;
+      tier = initialTier;
+      build('court');
+      activate('court');
+      applyTier();
+      picker = createPicker({
+        canvas,
+        camera,
+        bus: deps.bus,
+        pickables: () => [...built.values()].flatMap((s) => s.pickables),
+      });
+      resizeObserver = new ResizeObserver(resize);
+      resizeObserver.observe(canvas);
+      api.setCameraPose(endFrame('court'));
+      startLoop();
+    },
+
+    attachRoom(place) {
+      const id = groupOf(place);
+      if (!built.has(id)) {
+        let job = pending.get(id);
+        if (!job) {
+          job = Promise.resolve().then(() => {
+            if (!disposed) build(id);
+          });
+          pending.set(id, job);
+        }
+        return job.then(() => activate(place));
+      }
+      activate(place);
+      return Promise.resolve();
+    },
+
+    setQuality(next) {
+      if (next === tier) return;
+      tier = next;
+      if (renderer) applyTier();
+      deps.bus.emit('quality:changed', { tier });
+    },
+
+    setCameraPose(pose: CameraPose) {
+      camera.position.set(pose.position.x, pose.position.y, pose.position.z);
+      camera.fov = pose.fov;
+      camera.lookAt(pose.target.x, pose.target.y, pose.target.z);
+      camera.updateProjectionMatrix();
+    },
+
+    endFrame,
+
+    pick(clientX, clientY): PickTarget | null {
+      return picker ? picker.pick(clientX, clientY) : null;
+    },
+
+    async renderNow() {
+      if (!renderer) return;
+      frame();
+      await new Promise<void>((resolve) => {
+        const t = window.setTimeout(resolve, 100); // rAF does not fire in a hidden tab
+        requestAnimationFrame(() => {
+          window.clearTimeout(t);
+          resolve();
+        });
+      });
+    },
+
+    setPaused(next) {
+      paused = next;
+      if (renderer) startLoop();
+    },
+
+    stats() {
+      const info = need().info.render;
+      return {
+        backend,
+        tier,
+        drawCalls: info.drawCalls,
+        triangles: info.triangles,
+        pixelRatio: need().getPixelRatio(),
+        shadows: need().shadowMap.enabled,
+        bloom: pipeline !== null,
+        built: [...built.keys()],
+        active,
+      };
+    },
+
+    dispose() {
+      disposed = true;
+      picker?.dispose();
+      resizeObserver?.disconnect();
+      pipeline?.dispose();
+      renderer?.setAnimationLoop(null);
+      built.forEach((set) => {
+        scene.remove(set.group);
+        set.shadowLights.forEach((l) => l.shadow.map?.dispose());
+        disposeTree(set.group);
+      });
+      built.clear();
+      renderer?.dispose();
+      renderer = null;
+      pipeline = null;
+    },
+  };
+  return api;
+}

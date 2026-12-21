@@ -1,0 +1,126 @@
+// Shared builders for primitive sets. All three.js code here is reachable only through src/scene/index.
+import * as THREE from 'three/webgpu';
+import type { Exhibit, Palettes, PickTarget, RoomPalette } from '../../types';
+
+export interface BuildContext {
+  exhibits: readonly Exhibit[];
+  palette: RoomPalette;
+  palettes: Palettes;
+}
+
+export interface BuiltSet {
+  group: THREE.Group;
+  pickables: THREE.Mesh[];
+  /** Lights whose shadow map follows the quality tier. */
+  shadowLights: THREE.SpotLight[];
+}
+
+export function std(color: THREE.ColorRepresentation, roughness = 0.7, metalness = 0): THREE.MeshStandardNodeMaterial {
+  return new THREE.MeshStandardNodeMaterial({ color, roughness, metalness });
+}
+
+/** Self-lit material. `boost` above 1 pushes it over the bloom threshold on high tier. */
+export function glow(color: THREE.ColorRepresentation, boost = 2.5): THREE.MeshStandardNodeMaterial {
+  const c = new THREE.Color(color);
+  return new THREE.MeshStandardNodeMaterial({ color: c.clone().multiplyScalar(0.2), emissive: c, emissiveIntensity: boost, roughness: 0.5 });
+}
+
+export function box(
+  mat: THREE.Material,
+  w: number,
+  h: number,
+  d: number,
+  x: number,
+  y: number,
+  z: number,
+  parent?: THREE.Object3D,
+): THREE.Mesh {
+  const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+  m.position.set(x, y, z);
+  m.castShadow = true;
+  m.receiveShadow = true;
+  parent?.add(m);
+  return m;
+}
+
+export function setPick(mesh: THREE.Mesh, target: PickTarget): void {
+  mesh.userData.pick = target;
+}
+
+/** Key spot, optional rim point and a faint ambient from the palette (ADR-002). */
+export function placeLights(
+  palette: RoomPalette,
+  o: { keyAt: [number, number, number]; keyTo: [number, number, number]; keyIntensity: number; angle: number; rimAt: [number, number, number]; rimIntensity: number; ambient: number },
+): { group: THREE.Group; key: THREE.SpotLight } {
+  const group = new THREE.Group();
+  const key = new THREE.SpotLight(palette.keyLight, o.keyIntensity, 0, o.angle, 0.6, 2);
+  key.position.set(...o.keyAt);
+  key.target.position.set(...o.keyTo);
+  key.shadow.bias = -0.0003;
+  group.add(key, key.target);
+  if (palette.rimLight) {
+    const rim = new THREE.PointLight(palette.rimLight, o.rimIntensity, 0, 2);
+    rim.position.set(...o.rimAt);
+    group.add(rim);
+  }
+  group.add(new THREE.AmbientLight(palette.keyLight, o.ambient));
+  return { group, key };
+}
+
+export interface ShellOptions {
+  width: number;
+  depth: number;
+  height: number;
+  floor: THREE.ColorRepresentation;
+  wall: THREE.ColorRepresentation;
+}
+
+/** Floor, ceiling and four walls centred on x = 0, spanning z = -depth/2 .. depth/2. */
+export function shell(o: ShellOptions): THREE.Group {
+  const g = new THREE.Group();
+  const floor = std(o.floor, 0.85);
+  const wall = std(o.wall, 0.9);
+  const { width: w, depth: d, height: h } = o;
+  const floorMesh = new THREE.Mesh(new THREE.PlaneGeometry(w, d), floor);
+  floorMesh.rotation.x = -Math.PI / 2;
+  floorMesh.receiveShadow = true;
+  const ceil = new THREE.Mesh(new THREE.PlaneGeometry(w, d), wall);
+  ceil.rotation.x = Math.PI / 2;
+  ceil.position.y = h;
+  const back = new THREE.Mesh(new THREE.PlaneGeometry(w, h), wall);
+  back.position.set(0, h / 2, -d / 2);
+  back.receiveShadow = true;
+  const front = new THREE.Mesh(new THREE.PlaneGeometry(w, h), wall);
+  front.position.set(0, h / 2, d / 2);
+  front.rotation.y = Math.PI;
+  const left = new THREE.Mesh(new THREE.PlaneGeometry(d, h), wall);
+  left.position.set(-w / 2, h / 2, 0);
+  left.rotation.y = Math.PI / 2;
+  left.receiveShadow = true;
+  const right = new THREE.Mesh(new THREE.PlaneGeometry(d, h), wall);
+  right.position.set(w / 2, h / 2, 0);
+  right.rotation.y = -Math.PI / 2;
+  right.receiveShadow = true;
+  g.add(floorMesh, ceil, back, front, left, right);
+  return g;
+}
+
+/** Disposes geometries and materials (and their textures) under `root`. */
+export function disposeTree(root: THREE.Object3D): void {
+  const seen = new Set<unknown>();
+  root.traverse((o) => {
+    const mesh = o as THREE.Mesh;
+    if (!mesh.isMesh) return;
+    if (!seen.has(mesh.geometry)) {
+      seen.add(mesh.geometry);
+      mesh.geometry.dispose();
+    }
+    const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+    for (const m of mats) {
+      if (seen.has(m)) continue;
+      seen.add(m);
+      for (const v of Object.values(m)) if ((v as THREE.Texture | undefined)?.isTexture) (v as THREE.Texture).dispose();
+      m.dispose();
+    }
+  });
+}
