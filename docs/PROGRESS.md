@@ -7,9 +7,10 @@ Keep it short: current state, not history. Finished milestones collapse to one l
 - Milestone: M2 Skeleton. Specs approved 2026-12-20 (1a sessionStorage, 2b "Shoot-around" label, 3a placeholder front door). M2-0 PR open.
 
 ## Next
-1. Start M2: read the M2 section of docs/BUILD_PLAN.md, batch specs via spec-writer, STOP for approval.
-2. M2 must code-split the 3D chunk away from the front door (spike A was 249.5 KB gz; budget is
-   <=200 KB gz JS before the shot is playable).
+1. Darian merges the M2-0 PR. Then start lanes C, B and A in parallel, each from feat/portfolio.
+2. Lane C hand-off must add: `scripts/prerender.ts` mainPattern and its guard match `<main id="simple"[^>]*>`,
+   with a unit test where tabindex="-1" is present.
+3. Code-split: <=200 KB gz JS before the shot is playable (spike A was 249.5 KB).
 
 ## Tasks in this milestone
 | ID | Task | Owner | Branch | Spec | Status |
