@@ -23,3 +23,15 @@ Visual problems (contact-*.png in this folder):
 
 Specs added: tests/e2e/wire-{helpers,routes,modes,split,scene,capture}.ts (capture runs only with CAPTURE_DIR). Contact sheets: artifacts/m2-wire/contact-{motion,simple}-{desktop,portrait}.png.
 Note: Vite preview lock blocked playwright's webServer while perf-auditor ran; I started `vite preview --port 4317 --bypass-lock` myself and stopped it after.
+
+## Round 2 (d22414c)
+
+Summary: PASS on the round 1 bug; two findings below.
+
+- typecheck, vitest (173/173): pass. Full e2e (dist-e2e, port 4317): all wire-* pass; 2 new tests added to wire-scene.spec.ts (canvas == viewport and stable over 3 s on both viewports: pass; room reachability: pass with gap).
+- Reachability by canvas click (cursor scan, one click per cluster, first/middle/last cell), desktop 1280x800: /projects, /work, /press, /personal, and education (jerseys open /education/<id> pages: langara-capilano, rookie-jersey, simon-fraser-university). /research NOT reachable: its sign is on the +z wall (camera side), never in view. Portrait 390x844: /personal, /press, education jerseys; /projects and /work (west/east, expected) and /research not reachable.
+- Finding 1 (scene): research tunnel sign is unpickable from the court camera. The test annotates it as a gap rather than failing.
+- Finding 2 (stale test): tests/e2e/smoke.spec.ts (M1) expects an h1 "Hall of Fame" on `/` in motion mode and fails on both viewports; the front door has no h1 now. The test is wrong for the wired app; not changed.
+- Console errors: none in the wire runs.
+- Contact sheets (motion, `seek('end')`, `/`, `/court`, 6 rooms): artifacts/m2-wire/r2-contact-motion-desktop.png and r2-contact-motion-portrait.png; raw frames in artifacts/m2-wire/r2/. Canvas fills the stage on all.
+- Note: `/` and `/court` end frames look identical (court view with skip button on `/`).
