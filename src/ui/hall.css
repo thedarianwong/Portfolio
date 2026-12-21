@@ -50,6 +50,10 @@ a {
 }
 
 .skip-link {
+  display: inline-flex;
+  align-items: center;
+  min-width: 44px;
+  min-height: 44px;
   position: absolute;
   top: -200px;
   left: var(--s-2);

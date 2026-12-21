@@ -443,3 +443,20 @@ describe('imports (spec check 12)', () => {
   });
 });
 
+
+describe('target size (WCAG 2.2 AA 2.5.8, at least 24 px; the CSS asks for 44)', () => {
+  const css = readFileSync('src/ui/hall.css', 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+  const minHeight = (selector: string): number => {
+    const block = css.split('}').find((b) => b.split('{')[0]?.split(',').some((s) => s.trim() === selector));
+    const m = /min-height:\s*(\d+)px/.exec(block ?? '');
+    return m === null ? 0 : Number(m[1]);
+  };
+  it.each(['.skip-link', '.back-to-court', '.hall-btn', '.jumbotron > a', '.skip-court'])('%s has min-height of at least 24px', (selector) => {
+    expect(minHeight(selector), selector).toBeGreaterThanOrEqual(24);
+  });
+  it('the phone sign board keeps at least 44px rows', () => {
+    const phone = css.slice(css.indexOf('@media (max-width: 640px)'));
+    const row = /\.jumbotron > a \{[^}]*min-height:\s*(\d+)px/.exec(phone);
+    expect(Number(row?.[1])).toBeGreaterThanOrEqual(44);
+  });
+});
