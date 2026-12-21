@@ -1,0 +1,360 @@
+// @vitest-environment happy-dom
+import { readFileSync, readdirSync } from 'node:fs';
+import { beforeEach, describe, expect, it } from 'vitest';
+import { createBus } from '../../src/state/events';
+import { createMachine } from '../../src/state/machine';
+import { startRouter } from '../../src/state/router';
+import { mountUi } from '../../src/ui/index';
+import type { HallMachine, Mode } from '../../src/types';
+import { createFixtureContent, fixtureRoutes, prerenderShell } from './fixtures';
+
+const content = createFixtureContent();
+const flush = async () => {
+  for (let i = 0; i < 6; i++) await new Promise((r) => setTimeout(r, 0));
+};
+
+interface Rig {
+  machine: HallMachine;
+  ui: ReturnType<typeof mountUi>;
+  modes: Mode[];
+  stop: () => void;
+}
+let active: Rig | null = null;
+
+async function setup(route: string, mode: Mode, onShell?: () => void): Promise<Rig> {
+  window.history.replaceState({}, '', route);
+  document.documentElement.removeAttribute('data-mode');
+  document.documentElement.removeAttribute('data-phase');
+  prerenderShell(route);
+  onShell?.();
+  const bus = createBus();
+  const modes: Mode[] = [];
+  bus.on('mode:changed', ({ mode: m }) => modes.push(m));
+  const machine = createMachine({ content, mode, path: route, bus });
+  const ui = mountUi({ bus, machine, content, mode });
+  const stop = startRouter({ machine, content });
+  await flush();
+  const rig = { machine, ui, modes, stop: () => { stop(); ui.destroy(); } };
+  active = rig;
+  return rig;
+}
+
+const main = () => document.querySelector<HTMLElement>('main#simple') as HTMLElement;
+const click = (el: Element, init: MouseEventInit = {}) => {
+  const event = new MouseEvent('click', { bubbles: true, cancelable: true, button: 0, ...init });
+  let prevented = false;
+  // Last in line: records what the router decided, then stops happy-dom from really navigating.
+  const last = (e: Event) => {
+    prevented = e.defaultPrevented;
+    e.preventDefault();
+  };
+  window.addEventListener('click', last, { once: true });
+  el.dispatchEvent(event);
+  window.removeEventListener('click', last);
+  return { defaultPrevented: prevented };
+};
+const link = (href: string) => document.querySelector(`a[href="${href}"]`) as HTMLAnchorElement;
+const press = (key: string) => document.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
+
+beforeEach(() => {
+  active?.stop();
+  active = null;
+  sessionStorage.clear();
+  document.title = '';
+});
+
+describe('simple mode (no canvas, same content)', () => {
+  it('keeps the prerendered DOM when the route matches', async () => {
+    let before: Element | null = null;
+    const rig = await setup('/work', 'simple', () => {
+      before = main().firstElementChild;
+    });
+    expect(main().firstElementChild).toBe(before);
+    expect(document.documentElement.dataset['mode']).toBe('simple');
+    expect(document.querySelector<HTMLElement>('#hall-stage')?.hidden).toBe(true);
+    expect(document.body.dataset['room']).toBe('work');
+    expect(document.body.style.getPropertyValue('--room-field')).toBe('#4B2E83');
+    expect((document.querySelector('.panel-close') as HTMLElement).hidden).toBe(true);
+    rig.stop();
+  });
+
+  it('lands on the court at / without a re-render', async () => {
+    const rig = await setup('/', 'simple');
+    expect(rig.machine.state().name).toBe('court');
+    expect(main().dataset['route']).toBe('/');
+    expect(window.location.pathname).toBe('/');
+    rig.stop();
+  });
+
+  it('client navigation swaps the page, sets the title and focuses the new h1', async () => {
+    const rig = await setup('/court', 'simple');
+    click(link('/work'));
+    await flush();
+    expect(window.location.pathname).toBe('/work');
+    expect(rig.machine.state()).toEqual({ name: 'room', room: 'work' });
+    expect(document.title).toBe('Locker room | Hall of Fame');
+    expect(main().dataset['route']).toBe('/work');
+    expect(document.activeElement?.tagName).toBe('H1');
+    expect(document.body.dataset['room']).toBe('work');
+    rig.stop();
+  });
+
+  it('shows no jumbotron button and a static nav', async () => {
+    const rig = await setup('/projects', 'simple');
+    expect(document.querySelector('.jumbo-btn')).toBeNull();
+    expect(document.querySelectorAll('nav.jumbotron > a')).toHaveLength(6);
+    rig.stop();
+  });
+});
+
+describe('link interception (FR-8)', () => {
+  it('skips modifier clicks, other buttons, targets, external links and in-page anchors', async () => {
+    const rig = await setup('/court', 'simple');
+    const a = link('/work');
+    expect(click(a, { ctrlKey: true }).defaultPrevented).toBe(false);
+    expect(click(a, { metaKey: true }).defaultPrevented).toBe(false);
+    expect(click(a, { button: 1 }).defaultPrevented).toBe(false);
+    a.target = '_blank';
+    expect(click(a).defaultPrevented).toBe(false);
+    a.target = '';
+    const external = document.createElement('a');
+    external.href = 'https://example.com/work';
+    document.body.append(external);
+    expect(click(external).defaultPrevented).toBe(false);
+    const skip = document.querySelector('.skip-link') as HTMLAnchorElement;
+    expect(click(skip).defaultPrevented).toBe(false);
+    const unknown = document.createElement('a');
+    unknown.href = '/nowhere';
+    document.body.append(unknown);
+    expect(click(unknown).defaultPrevented).toBe(false);
+    expect(rig.machine.state().name).toBe('court');
+    rig.stop();
+  });
+
+  it('popstate navigates without a walk-in and without pushing history', async () => {
+    const rig = await setup('/court', 'motion');
+    // Motion mode: a room link from the court becomes a PICK, which plays the walk-in once.
+    click(link('/work'));
+    await flush();
+    expect(rig.machine.state().name).toBe('walkIn');
+    expect(window.location.pathname).toBe('/work');
+    rig.machine.send({ type: 'TIMELINE_END' });
+    const length = window.history.length;
+    window.history.replaceState({}, '', '/press');
+    window.dispatchEvent(new PopStateEvent('popstate'));
+    await flush();
+    expect(rig.machine.state()).toEqual({ name: 'room', room: 'press' });
+    expect(window.history.length).toBe(length);
+    rig.stop();
+  });
+});
+
+describe('panel (FR-13, FR-14)', () => {
+  it('opens an exhibit as the panel, shows the body unchanged and focuses its h1', async () => {
+    const rig = await setup('/work', 'motion');
+    click(link('/work/bci'));
+    await flush();
+    expect(rig.machine.state()).toEqual({ name: 'exhibit', room: 'work', id: 'bci' });
+    const page = await content.page('/work/bci');
+    // Chips gain data-group and the h1 gains tabindex; the content itself is unchanged.
+    expect(main().innerHTML.replace(/ data-group="\w+"| tabindex="-1"/g, '')).toBe(page?.body);
+    expect(main().hidden).toBe(false);
+    expect(main().dataset['panel']).toBe('open');
+    expect(document.activeElement?.tagName).toBe('H1');
+    expect(getComputedStyle(main()).userSelect).not.toBe('none');
+    rig.stop();
+  });
+
+  it('Escape sends CLOSE and focus returns to the room button', async () => {
+    const rig = await setup('/work', 'motion');
+    const listBtn = document.querySelector('.room-list-btn') as HTMLButtonElement;
+    expect(listBtn.hidden).toBe(false);
+    listBtn.focus();
+    click(listBtn);
+    await flush();
+    expect(main().dataset['panel']).toBe('open');
+    click(link('/work/bci'));
+    await flush();
+    expect(rig.machine.state().name).toBe('exhibit');
+    press('Escape');
+    await flush();
+    expect(rig.machine.state()).toEqual({ name: 'room', room: 'work' });
+    expect(main().hidden).toBe(true);
+    expect(document.activeElement).toBe(listBtn);
+    rig.stop();
+  });
+
+  it('In this room opens the list and the close button closes it without leaving the room', async () => {
+    const rig = await setup('/research', 'motion');
+    const listBtn = document.querySelector('.room-list-btn') as HTMLButtonElement;
+    expect(main().hidden).toBe(true);
+    click(listBtn);
+    await flush();
+    expect(main().hidden).toBe(false);
+    expect(main().querySelectorAll('.plaque')).toHaveLength(4);
+    click(document.querySelector('.panel-close') as HTMLElement);
+    await flush();
+    expect(main().hidden).toBe(true);
+    expect(rig.machine.state()).toEqual({ name: 'room', room: 'research' });
+    rig.stop();
+  });
+
+  it('press and category states open the panel; the close button sends CLOSE', async () => {
+    const rig = await setup('/projects/data', 'motion');
+    expect(main().dataset['panel']).toBe('open');
+    click(document.querySelector('.panel-close') as HTMLElement);
+    await flush();
+    expect(rig.machine.state()).toEqual({ name: 'room', room: 'projects' });
+    rig.stop();
+    const press$ = await setup('/press', 'motion');
+    expect(main().dataset['panel']).toBe('open');
+    press$.stop();
+  });
+});
+
+describe('jumbotron (FR-9)', () => {
+  it('collapses to a button with the current place, expands, and Escape returns focus', async () => {
+    const rig = await setup('/research', 'motion');
+    const btn = document.querySelector('.jumbo-btn') as HTMLButtonElement;
+    expect(btn.textContent).toContain('Film room');
+    expect(btn.getAttribute('aria-expanded')).toBe('false');
+    click(btn);
+    expect(btn.getAttribute('aria-expanded')).toBe('true');
+    expect(document.querySelector('nav.jumbotron')?.hasAttribute('data-open')).toBe(true);
+    expect(document.querySelector('a[aria-current="page"] .here')?.textContent).toBe('You are here');
+    expect(document.querySelectorAll('.here')).toHaveLength(1);
+    link('/work').focus();
+    press('Escape');
+    expect(btn.getAttribute('aria-expanded')).toBe('false');
+    expect(document.activeElement).toBe(btn);
+    rig.stop();
+  });
+
+  it('gives each sign its room colour from the palettes', async () => {
+    const rig = await setup('/court', 'simple');
+    expect(link('/projects').style.getPropertyValue('--room-field')).toBe('#8E1B2C');
+    rig.stop();
+  });
+
+  it('is present with Back to court in every route, and tab order follows the contract', async () => {
+    for (const route of fixtureRoutes().filter((r) => r !== '/' && r !== '/court')) {
+      const rig = await setup(route, 'simple');
+      const order = [...document.querySelectorAll('a[href], button')]
+        .filter((el) => !(el as HTMLElement).hidden)
+        .map((el) => el.className || el.tagName);
+      expect(order[0], route).toBe('skip-link');
+      expect(order[1], route).toBe('back-to-court');
+      const toggleAt = order.indexOf('hall-btn mode-toggle');
+      const navLastAt = document.querySelectorAll('nav.jumbotron > a').length + 1;
+      expect(toggleAt, route).toBeGreaterThan(navLastAt);
+      const firstContent = [...document.querySelectorAll('a[href], button')].findIndex((el) => main().contains(el));
+      expect(firstContent === -1 || firstContent > toggleAt, route).toBe(true);
+      rig.stop();
+    }
+  });
+});
+
+describe('motion toggle (FR-16) and fallback (FR-19)', () => {
+  it('is present in both modes, with aria-pressed', async () => {
+    const rig = await setup('/', 'motion');
+    const toggle = document.querySelector('.mode-toggle') as HTMLButtonElement;
+    expect(toggle.getAttribute('aria-pressed')).toBe('true');
+    expect(toggle.hidden).toBe(false);
+    rig.stop();
+    const simple = await setup('/court', 'simple');
+    expect((document.querySelector('.mode-toggle') as HTMLElement).getAttribute('aria-pressed')).toBe('false');
+    simple.stop();
+  });
+
+  it('switching off hides the stage, emits mode:changed, stores the choice and leaves the front door', async () => {
+    const rig = await setup('/', 'motion');
+    expect(rig.machine.state().name).toBe('frontDoor');
+    expect(document.querySelector<HTMLElement>('#hall-stage')?.hidden).toBe(false);
+    click(document.querySelector('.mode-toggle') as HTMLElement);
+    await flush();
+    expect(rig.modes).toEqual(['simple']);
+    expect(rig.ui.mode()).toBe('simple');
+    expect(rig.machine.state().name).toBe('court');
+    expect(document.querySelector<HTMLElement>('#hall-stage')?.hidden).toBe(true);
+    expect(sessionStorage.getItem('hall:mode')).toBe('simple');
+    expect(document.documentElement.dataset['mode']).toBe('simple');
+    click(document.querySelector('.mode-toggle') as HTMLElement);
+    await flush();
+    expect(rig.modes).toEqual(['simple', 'motion']);
+    expect(rig.machine.state().name).toBe('court');
+    rig.stop();
+  });
+
+  it('turns a walk-in into its room', async () => {
+    const rig = await setup('/court', 'motion');
+    rig.machine.send({ type: 'PICK', target: { kind: 'room', room: 'research' } });
+    expect(rig.machine.state().name).toBe('walkIn');
+    click(document.querySelector('.mode-toggle') as HTMLElement);
+    await flush();
+    expect(rig.machine.state()).toEqual({ name: 'room', room: 'research' });
+    rig.stop();
+  });
+
+  it('fallbackToSimple shows the note in a status region and switches to simple mode', async () => {
+    const rig = await setup('/', 'motion');
+    rig.ui.fallbackToSimple('3D is not available on this device, so you are seeing the simple version.');
+    await flush();
+    const note = document.querySelector('[role="status"]') as HTMLElement;
+    expect(note.textContent).toContain('simple version');
+    expect(rig.ui.mode()).toBe('simple');
+    expect(rig.machine.state().name).toBe('court');
+    expect(sessionStorage.getItem('hall:mode')).toBeNull();
+    rig.stop();
+  });
+});
+
+describe('placeholder front door', () => {
+  it('shows only Skip to the court on / in motion mode, and SKIP reaches the court', async () => {
+    const rig = await setup('/', 'motion');
+    const skip = document.querySelector('.skip-court') as HTMLButtonElement;
+    expect(skip.hidden).toBe(false);
+    expect(skip.textContent).toBe('Skip to the court');
+    expect(document.documentElement.dataset['phase']).toBe('intro');
+    click(skip);
+    await flush();
+    expect(rig.machine.state().name).toBe('court');
+    expect(window.location.pathname).toBe('/court');
+    expect(skip.hidden).toBe(true);
+    expect(document.documentElement.dataset['phase']).toBe('hall');
+    rig.stop();
+  });
+
+  it('does not show the skip button in simple mode', async () => {
+    const rig = await setup('/', 'simple');
+    expect((document.querySelector('.skip-court') as HTMLElement).hidden).toBe(true);
+    rig.stop();
+  });
+});
+
+describe('imports (spec check 12)', () => {
+  const offending = (dir: string) => {
+    const bad: string[] = [];
+    for (const file of readdirSync(dir).filter((f) => f.endsWith('.ts') && f !== 'harness.ts')) {
+      const text = readFileSync(`${dir}/${file}`, 'utf8');
+      for (const m of text.matchAll(/(?:from|import)\s+['"]([^'"]+)['"]/g)) {
+        const spec = m[1] ?? '';
+        const ok = spec.startsWith('./') || spec.endsWith('.css') || spec === '../types' || spec.startsWith('../state/') || spec.startsWith('../ui/');
+        if (!ok) bad.push(`${dir}/${file}: ${spec}`);
+      }
+    }
+    return bad;
+  };
+  it('src/state and src/ui import only src/types and each other', () => {
+    expect([...offending('src/state'), ...offending('src/ui')]).toEqual([]);
+  });
+  it('never references window.__hall or draws text in a canvas', () => {
+    for (const dir of ['src/state', 'src/ui']) {
+      for (const file of readdirSync(dir).filter((f) => f.endsWith('.ts'))) {
+        const text = readFileSync(`${dir}/${file}`, 'utf8');
+        expect(text, file).not.toContain('__hall');
+        expect(text, file).not.toMatch(/fillText|strokeText/);
+      }
+    }
+  });
+});
+
