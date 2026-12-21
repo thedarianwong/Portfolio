@@ -460,3 +460,39 @@ describe('target size (WCAG 2.2 AA 2.5.8, at least 24 px; the CSS asks for 44)',
     expect(Number(row?.[1])).toBeGreaterThanOrEqual(44);
   });
 });
+
+describe('one h1 on every page (accessibility tree)', () => {
+  const visibleH1s = () =>
+    [...document.querySelectorAll('h1')].filter((h) => !h.closest('[hidden]')).map((h) => h.textContent);
+
+  it('motion / has one clipped h1 "Hall of Fame" that is not display:none or focusable', async () => {
+    const rig = await setup('/', 'motion');
+    expect(visibleH1s()).toEqual(['Hall of Fame']);
+    const h1 = document.querySelector('h1.sr-only') as HTMLElement;
+    expect(h1.hidden).toBe(false);
+    expect(h1.hasAttribute('tabindex')).toBe(false);
+    rig.stop();
+  });
+
+  it('motion /work has one h1 "Locker room"', async () => {
+    const rig = await setup('/work', 'motion');
+    expect(visibleH1s()).toEqual(['Locker room']);
+    rig.stop();
+  });
+
+  it('opening a panel swaps to the panel h1, still exactly one', async () => {
+    const rig = await setup('/work', 'motion');
+    click(link('/work/bci'));
+    await flush();
+    expect(visibleH1s()).toEqual(['BCI']);
+    rig.stop();
+  });
+
+  it('simple mode has exactly one h1', async () => {
+    for (const route of ['/', '/court', '/work', '/work/bci']) {
+      const rig = await setup(route, 'simple');
+      expect(visibleH1s(), route).toHaveLength(1);
+      rig.stop();
+    }
+  });
+});
