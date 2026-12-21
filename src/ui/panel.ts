@@ -14,6 +14,8 @@ export interface PanelInput {
 }
 
 export interface Panel {
+  /** Removes the buttons the panel added. */
+  destroy(): void;
   update(input: PanelInput): void;
   isOpen(): boolean;
 }
@@ -55,12 +57,19 @@ export function createPanel(main: HTMLElement, machine: HallMachine, signal?: Ab
   let lastKey = '';
   let trigger: HTMLElement | null = null;
 
+  /** The skip link targets main#simple, so it hides whenever main does. */
+  function syncSkipLink(): void {
+    const skip = document.querySelector<HTMLElement>('.skip-link');
+    if (skip !== null) skip.hidden = main.hidden;
+  }
+
   function render(input: PanelInput): void {
     last = input;
     const { state, mode, route, initial } = input;
 
     if (mode === 'simple') {
       main.hidden = false;
+      syncSkipLink();
       delete main.dataset['panel'];
       closeBtn.hidden = true;
       listBtn.hidden = true;
@@ -82,6 +91,7 @@ export function createPanel(main: HTMLElement, machine: HallMachine, signal?: Ab
     }
 
     main.hidden = !open;
+    syncSkipLink();
     main.dataset['panel'] = open ? 'open' : 'closed';
     closeBtn.hidden = !open;
     listBtn.hidden = !(isBrowsable(state) && !open);
@@ -120,5 +130,15 @@ export function createPanel(main: HTMLElement, machine: HallMachine, signal?: Ab
     }
   }, { signal });
 
-  return { update: render, isOpen: () => wasOpen };
+  return {
+    update: render,
+    isOpen: () => wasOpen,
+    destroy() {
+      closeBtn.remove();
+      listBtn.remove();
+      main.hidden = false;
+      delete main.dataset['panel'];
+      syncSkipLink();
+    },
+  };
 }

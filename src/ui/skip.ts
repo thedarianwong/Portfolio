@@ -2,6 +2,7 @@
 import type { HallMachine, HallState, Mode } from '../types';
 
 export interface Skip {
+  destroy(): void;
   sync(state: HallState, mode: Mode): void;
 }
 
@@ -15,6 +16,7 @@ export function createSkip(machine: HallMachine): Skip {
   document.body.append(button);
 
   return {
+    destroy: () => button.remove(),
     sync(state, mode) {
       button.hidden = !(mode === 'motion' && (state.name === 'frontDoor' || state.name === 'reveal'));
     },

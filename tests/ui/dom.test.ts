@@ -256,15 +256,52 @@ describe('jumbotron (FR-9)', () => {
   });
 });
 
+describe('focus and skip link in motion mode', () => {
+  it('keeps focus off the body after a jumbotron link click', async () => {
+    const rig = await setup('/court', 'motion');
+    const btn = document.querySelector('.jumbo-btn') as HTMLButtonElement;
+    click(btn);
+    const target = link('/work');
+    target.focus();
+    click(target);
+    await flush();
+    expect(rig.machine.state().name).toBe('walkIn');
+    expect(document.activeElement).not.toBe(document.body);
+    expect(document.activeElement?.isConnected).toBe(true);
+    expect(document.querySelector('nav.jumbotron > a[aria-current]')?.getAttribute('data-room')).toBe('work');
+    expect(document.querySelector('.back-to-court')).not.toBeNull();
+    rig.stop();
+  });
+
+  it('hides the skip link while main is hidden and shows it when the panel opens', async () => {
+    const rig = await setup('/work', 'motion');
+    const skip = document.querySelector('.skip-link') as HTMLElement;
+    expect(main().hidden).toBe(true);
+    expect(skip.hidden).toBe(true);
+    click(link('/work/bci'));
+    await flush();
+    expect(skip.hidden).toBe(false);
+    rig.stop();
+  });
+
+  it('destroy removes the nodes mountUi added', async () => {
+    const rig = await setup('/work', 'motion');
+    rig.stop();
+    for (const sel of ['.skip-court', '.mode-toggle', '.panel-close', '.room-list-btn', '.hall-note']) {
+      expect(document.querySelector(sel), sel).toBeNull();
+    }
+  });
+});
+
 describe('tab order in motion mode (FR-9)', () => {
-  it('runs skip link, Back to court, Hall menu, Motion toggle, In this room, content', async () => {
+  it('runs Back to court, Hall menu, Motion toggle, In this room (the skip link is hidden with main)', async () => {
     const rig = await setup('/work', 'motion');
     const order = [...document.querySelectorAll<HTMLElement>('a[href], button')]
       .filter((el) => !el.hidden && !el.closest('[hidden]'))
       // Collapsed jumbotron links are display:none in CSS, so they are not in the tab order.
       .filter((el) => !(el.parentElement?.matches('nav.jumbotron') && el.tagName === 'A'))
       .map((el) => el.className || el.tagName);
-    expect(order.slice(0, 5)).toEqual(['skip-link', 'back-to-court', 'hall-btn jumbo-btn', 'hall-btn mode-toggle', 'hall-btn room-list-btn']);
+    expect(order.slice(0, 4)).toEqual(['back-to-court', 'hall-btn jumbo-btn', 'hall-btn mode-toggle', 'hall-btn room-list-btn']);
     rig.stop();
   });
 });

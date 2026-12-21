@@ -90,6 +90,33 @@ export function mountUi({ bus, machine, content, mode: forced }: UiDeps): Ui {
     return pathFor(state);
   }
 
+  /**
+   * Brings the bar to the new page's markup without replacing nodes the visitor may be focused on:
+   * Back to court is added or removed, and each sign copies its aria-current. Falls back to a full
+   * replace when the bar has no nav yet.
+   */
+  function syncBar(html: string): void {
+    const next = document.createElement('div');
+    next.innerHTML = html;
+    const nav = header.querySelector('nav.jumbotron');
+    const nextNav = next.querySelector('nav.jumbotron');
+    if (nav === null || nextNav === null) {
+      header.innerHTML = html;
+      return;
+    }
+    const back = header.querySelector('.back-to-court');
+    const nextBack = next.querySelector('.back-to-court');
+    if (nextBack === null) back?.remove();
+    else if (back === null) header.prepend(nextBack);
+    for (const link of nextNav.querySelectorAll<HTMLAnchorElement>(':scope > a')) {
+      const mine = nav.querySelector<HTMLAnchorElement>(`:scope > a[data-room="${link.dataset['room'] ?? ''}"]`);
+      if (mine === null) continue;
+      const current = link.getAttribute('aria-current');
+      if (current === null) mine.removeAttribute('aria-current');
+      else mine.setAttribute('aria-current', current);
+    }
+  }
+
   async function render(state: HallState, initial: boolean, moveFocus: boolean): Promise<void> {
     const mine = ++seq;
     root.dataset['phase'] = state.name === 'frontDoor' || state.name === 'reveal' ? 'intro' : 'hall';
@@ -104,7 +131,7 @@ export function mountUi({ bus, machine, content, mode: forced }: UiDeps): Ui {
     if (barKey === null && header.querySelector('nav.jumbotron') !== null) {
       barKey = page.bar; // prerendered by the same renderer
     } else if (barKey !== page.bar) {
-      header.innerHTML = page.bar;
+      syncBar(page.bar);
       barKey = page.bar;
     }
     enhanceChips(header);
@@ -150,6 +177,10 @@ export function mountUi({ bus, machine, content, mode: forced }: UiDeps): Ui {
     destroy() {
       life.abort();
       unsubscribe();
+      panel.destroy();
+      skip.destroy();
+      toggle.destroy();
+      note.remove();
     },
     mode: () => mode,
     fallbackToSimple(text) {

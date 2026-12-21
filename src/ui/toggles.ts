@@ -3,6 +3,7 @@ import type { Mode } from '../types';
 
 export interface Toggle {
   el: HTMLButtonElement;
+  destroy(): void;
   /** Updates aria-pressed and the visible state. */
   sync(mode: Mode): void;
   /** Puts the button into `.hall-controls`, keeping focus if it had it. */
@@ -28,6 +29,7 @@ export function createToggle(onChange: (next: Mode) => void, initial: Mode): Tog
   return {
     el,
     sync,
+    destroy: () => el.remove(),
     attach(container) {
       if (container === null || el.parentElement === container) return;
       const hadFocus = document.activeElement === el;

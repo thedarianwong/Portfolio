@@ -75,9 +75,12 @@ function chip(status: Status | undefined): string {
 
 function plaques(list: readonly Exhibit[]): string {
   if (list.length === 0) return '<p class="empty">[PLACEHOLDER]</p>';
+  // Same markup as lane C's pages.ts plaque().
   const items = list.map(
     (e) =>
-      `<li class="plaque"><a href="/${e.room}/${e.id}">${escape(e.title)}</a> <span class="year">${e.year}</span> ${chip(e.status)}<p>${escape(e.oneLine)}</p></li>`,
+      `<li class="plaque"><a href="/${e.room}/${e.id}">${escape(e.title)}</a>${e.captain ? ' <abbr title="Captain">C</abbr>' : ''}` +
+      ` <span class="year">(${e.year})</span>${chip(e.status)}` +
+      ` <span class="one-line">${escape(e.oneLine)}</span></li>`,
   );
   return `<ul class="plaques">${items.join('')}</ul>`;
 }

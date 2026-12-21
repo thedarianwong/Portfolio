@@ -71,7 +71,9 @@ export function createJumbotron(header: HTMLElement, palettes: Palettes, initial
     const label = document.createElement('span');
     label.textContent = place;
     btn.append(prefix, label);
-    setOpen(false, false);
+    // A link that was just used is about to be hidden with the collapsed list: keep focus on the button.
+    const focusWasInside = open && el.contains(document.activeElement) && document.activeElement !== btn;
+    setOpen(false, focusWasInside);
   }
 
   document.addEventListener('keydown', (event) => {
