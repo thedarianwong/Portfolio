@@ -6,3 +6,4 @@ export type * from './paths';
 export type * from './debug';
 export type * from './palette';
 export type * from './frontdoor';
+export type * from './content';

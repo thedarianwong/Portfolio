@@ -4,17 +4,21 @@ The lead updates this after every step. A new session reads it first and resumes
 Keep it short: current state, not history. Finished milestones collapse to one line.
 
 ## Now
-- Milestone: M2 Skeleton, not started. M1 gate approved by Darian 2026-12-20.
+- Milestone: M2 Skeleton. Specs approved 2026-12-20 (1a sessionStorage, 2b "Shoot-around" label, 3a placeholder front door). M2-0 PR open.
 
 ## Next
-1. Start M2: read the M2 section of docs/BUILD_PLAN.md, batch specs via spec-writer, STOP for approval.
-2. M2 must code-split the 3D chunk away from the front door (spike A was 249.5 KB gz; budget is
-   <=200 KB gz JS before the shot is playable).
+1. Darian merges the M2-0 PR. Then start lanes C, B and A in parallel, each from feat/portfolio.
+2. Lane C hand-off must add: `scripts/prerender.ts` mainPattern and its guard match `<main id="simple"[^>]*>`,
+   with a unit test where tabindex="-1" is present.
+3. Code-split: <=200 KB gz JS before the shot is playable (spike A was 249.5 KB).
 
 ## Tasks in this milestone
 | ID | Task | Owner | Branch | Spec | Status |
 | --- | --- | --- | --- | --- | --- |
-| (filled when M2 specs are written) | | | | | |
+| M2-0 | Contracts + index.html shell + harness pages + happy-dom | lead | feature/m2-0-contracts | (in A/B/C specs) | PR open |
+| M2-C | Prerender, markdown, no-JS check | content-dev | feature/m2-c-content | docs/specs/m2-c-content.md | approved, waits on M2-0 |
+| M2-B | State, router, panels, simple mode, wiring list | ui-dev | feature/m2-b-ui | docs/specs/m2-b-ui.md | approved, waits on M2-0 |
+| M2-A | Primitive sets, tiers, rig, picking | scene-dev | feature/m2-a-scene | docs/specs/m2-a-scene.md | approved, waits on M2-0 |
 
 ## Decisions
 - Stay in this repo. Integration branch is feat/portfolio (acts as main for the build).
@@ -31,6 +35,10 @@ Keep it short: current state, not history. Finished milestones collapse to one l
   Wi-Fi. No Cloudflare in M1; hosting is decided last (M7). Fold into M1-1/M1-4 specs.
 - ADR-002 design direction "Lights on for one" accepted 2026-12-19 with all three proposals
   (locker violet, jersey-twill titles, chip scheme). RoomPalette type added to M1-2 contracts.
+
+- M2-0: `main#simple` ships without tabindex="-1" because the current prerender matches `<main id="simple">`
+  literally. Lane C's fillShell must accept attributes on main; the lead adds tabindex="-1" in feature/m2-wire.
+  Pinned lighthouse devDependency also lands in feature/m2-wire.
 
 ## Done
 - M1 Scaffold: scaffold, contracts, content schema, ADR-001 (WebGPU + TSL), ADR-002 (PR #1-#5). Gate approved 2026-12-20.
