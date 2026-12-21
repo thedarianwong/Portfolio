@@ -24,3 +24,12 @@ Notes
 Sizes: entry chunk on this branch is still the M1 stub (0.38 KB gz); src/state+src/ui is not bundled until the wiring lands, so the 200 KB gz check was not applicable and not measured. No room assets in this task.
 Console errors: none (all harness pages, both viewports).
 Sheets: artifacts/m2-b-ui/contact-desktop.png, contact-mobile.png (plus individual PNGs).
+
+## Round 2 (commit f979185, headless)
+Summary: PASS (N4 resolved)
+
+- typecheck pass. test 8 files, 98/98 pass.
+- Check 13 re-captured at 1280x800 and 390x844 (all states); contact-desktop.png and contact-mobile.png regenerated.
+- N4 fixed: measured bounding boxes of "Back to court" vs collapsed jumbotron button in room (/work), category (/projects/data) and exhibit (/projects/munch) states at both viewports: no overlap. At 390 the jumbotron sits on its own row below Back to court / Motion toggle.
+- FR-19 captured via `?fail=1` with no patching: role=status note "3D is not available on this device..." shown, simple mode (fr19-note-d.png, fr19-note-m.png).
+- Console errors: none. Dev server on port 5183 (it served https, headless Chromium).
