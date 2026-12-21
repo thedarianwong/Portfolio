@@ -1,0 +1,559 @@
+/* The HTML layer of the hall (ADR-002). Without a data-mode attribute, and in data-mode="simple",
+   the page is the simple-mode building with the lights on. data-mode="motion" turns the same markup
+   into overlays on the canvas. Chips are styled by [data-status] so pages without JS look right too. */
+
+[hidden] {
+  display: none !important;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  background: var(--black);
+  color: var(--text-1);
+  font-family: var(--font-text);
+  font-size: 18px;
+  line-height: 1.6;
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  background:
+    radial-gradient(ellipse 80% 360px at 50% 0, color-mix(in srgb, var(--room-field) 12%, transparent), transparent),
+    var(--black);
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+a {
+  color: var(--blue-bright);
+}
+
+:focus-visible {
+  outline: 2px solid var(--orange);
+  outline-offset: 2px;
+}
+
+.skip-link {
+  position: absolute;
+  top: -200px;
+  left: var(--s-2);
+  z-index: 60;
+  padding: var(--s-3) var(--s-4);
+  background: var(--black);
+  color: var(--text-1);
+  border: 1px solid var(--text-2);
+  border-radius: 2px;
+}
+.skip-link:focus {
+  top: var(--s-2);
+}
+
+/* Controls */
+.hall-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--s-2);
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 var(--s-4);
+  background: var(--ink-2);
+  color: var(--text-1);
+  border: 1px solid var(--line);
+  border-radius: 2px;
+  font: 700 16px/1 var(--font-text);
+  cursor: pointer;
+  transition: background-color 120ms linear;
+}
+.hall-btn:hover {
+  background: var(--ink-1);
+  text-decoration: underline;
+}
+.hall-btn[aria-pressed='true'] .state {
+  color: var(--orange);
+}
+
+.hall-note {
+  margin: 0;
+  padding: var(--s-2) var(--s-4);
+  background: var(--ink-1);
+  color: var(--text-2);
+  font-size: 16px;
+  border-bottom: 1px solid var(--line);
+}
+.hall-note:empty {
+  height: 0;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+}
+
+/* The bar: Back to court, the jumbotron, the controls */
+#hall-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-3);
+  padding: var(--s-3) var(--s-4);
+  border-bottom: 1px solid var(--line);
+}
+.back-to-court {
+  order: 1;
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 var(--s-4);
+  background: var(--ink-2);
+  color: var(--text-1);
+  border: 1px solid var(--line);
+  border-radius: 2px;
+  font-weight: 700;
+  font-size: 16px;
+  text-decoration: none;
+}
+.back-to-court:hover {
+  text-decoration: underline;
+}
+.hall-controls {
+  order: 2;
+  display: flex;
+  gap: var(--s-2);
+  margin-left: auto;
+}
+.jumbotron {
+  order: 3;
+  flex-basis: 100%;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 1px;
+  background: var(--black);
+  background-image: radial-gradient(circle, rgb(255 255 255 / 6%) 1px, transparent 1.5px);
+  background-size: 4px 4px;
+  border: 1px solid var(--line);
+  border-radius: 0;
+}
+.jumbotron > a {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-height: 56px;
+  padding: var(--s-2) var(--s-4);
+  border-left: 4px solid var(--room-field);
+  color: var(--text-1);
+  text-decoration: none;
+}
+.jumbotron > a:hover .sign {
+  text-decoration: underline;
+}
+.jumbotron .sign {
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: 28px;
+  line-height: 1.05;
+}
+.jumbotron .meaning {
+  color: var(--text-2);
+  font-size: 16px;
+}
+.jumbotron .here {
+  color: var(--orange);
+  font-size: 16px;
+  font-weight: 700;
+}
+.jumbotron > a[aria-current] {
+  background: rgb(255 255 255 / 5%);
+}
+
+/* Simple mode (and no JS): one 68ch column, the room stripe on top */
+main#simple {
+  max-width: calc(68ch + 2 * var(--s-4));
+  margin: 0 auto;
+  padding: var(--s-6) var(--s-4) var(--s-9);
+  border-top: 3px solid var(--room-field);
+}
+main#simple:focus {
+  outline: none;
+}
+
+h1,
+h2 {
+  font-family: var(--font-display);
+  line-height: 1;
+}
+h1 {
+  margin: var(--s-2) 0 var(--s-4);
+  font-weight: 800;
+  font-size: clamp(36px, 7vw, 72px);
+  color: var(--text-1);
+}
+@supports (paint-order: stroke fill) {
+  /* Jersey twill: a solid fill over a room-coloured outline (ADR-002). */
+  h1 {
+    -webkit-text-stroke: 0.16em var(--room-field);
+    paint-order: stroke fill;
+    letter-spacing: 0.02em;
+  }
+}
+h1:focus {
+  outline: none;
+}
+h2 {
+  margin: var(--s-6) 0 var(--s-3);
+  font-weight: 600;
+  font-size: 28px;
+}
+p {
+  max-width: 68ch;
+}
+.exhibit .year {
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+  margin: 0;
+  color: var(--room-accent);
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: 24px;
+}
+.role,
+.org {
+  margin: 0;
+  color: var(--text-2);
+}
+.exhibit .one-line {
+  margin: var(--s-4) 0;
+  font-size: 21px;
+  line-height: 1.4;
+}
+.links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-3);
+  margin: var(--s-4) 0;
+  padding: 0;
+  list-style: none;
+}
+.links a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 var(--s-4);
+  border: 2px solid var(--text-2);
+  border-radius: 2px;
+  color: var(--text-1);
+  font-weight: 700;
+  text-decoration: none;
+}
+.links a:hover {
+  text-decoration: underline;
+}
+.story {
+  max-width: 68ch;
+}
+.see-also ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.see-also a,
+main#simple > p > a:only-child {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+.plaques {
+  display: grid;
+  gap: var(--s-3);
+  margin: var(--s-4) 0;
+  padding: 0;
+  list-style: none;
+}
+.plaque {
+  padding: var(--s-3) var(--s-4);
+  background: var(--ink-1);
+  border: 1px solid var(--line);
+  border-left: 4px solid var(--room-field);
+  border-radius: 2px;
+}
+.plaque a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--text-1);
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: 24px;
+}
+.plaque .year {
+  color: var(--text-2);
+  font-size: 16px;
+}
+.plaque .one-line {
+  display: block;
+  margin-top: var(--s-1);
+  color: var(--text-2);
+  font-size: 16px;
+  line-height: 1.5;
+}
+.empty {
+  color: var(--text-2);
+}
+
+/* Status chips: three groups (ADR-002). Text always names the status. */
+.chip {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
+  padding: 0 var(--s-2);
+  border: 1px solid transparent;
+  border-radius: 2px;
+  font: 700 14px/1 var(--font-text);
+  vertical-align: middle;
+}
+.chip[data-status='Live'],
+.chip[data-status='Current'] {
+  background: var(--orange);
+  color: var(--black);
+}
+.chip[data-status='Shipped'],
+.chip[data-status='Study'],
+.chip[data-status='Past'],
+.chip[data-status='Graduated'],
+.chip[data-status='Transferred'] {
+  background: var(--ink-2);
+  color: var(--text-1);
+  border-color: var(--text-3);
+}
+.chip[data-status='Concept'],
+.chip[data-status='Brainstorm'],
+.chip[data-status='Scoped'],
+.chip[data-status='Planning'] {
+  background: transparent;
+  color: var(--text-2);
+  border: 1px dashed var(--text-2);
+}
+
+@media (max-width: 640px) {
+  .jumbotron {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  .jumbotron .sign {
+    font-size: 21px;
+  }
+  .jumbotron .meaning {
+    font-size: 14px;
+  }
+}
+
+/* Motion mode: the same markup as overlays on the stage */
+html[data-mode='motion'] body {
+  background: var(--black);
+}
+html[data-mode='motion'] #hall-stage {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+}
+html[data-mode='motion'] #hall-bar {
+  position: fixed;
+  inset: 0 0 auto 0;
+  z-index: 30;
+  height: var(--bar-h);
+  align-items: flex-start;
+  padding: var(--s-2) var(--s-3);
+  border: 0;
+  pointer-events: none;
+}
+html[data-mode='motion'] #hall-bar > * {
+  pointer-events: auto;
+}
+html[data-mode='motion'] .back-to-court {
+  background: var(--ink-2);
+}
+html[data-mode='motion'] .jumbotron {
+  position: absolute;
+  top: var(--s-2);
+  left: 0;
+  right: 0;
+  width: fit-content;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+}
+html[data-mode='motion'] .jumbotron:not([data-open]) > a {
+  display: none;
+}
+html[data-mode='motion'] .jumbotron:not([data-open]) {
+  background: none;
+  border: 0;
+}
+html[data-mode='motion'] .jumbotron[data-open] {
+  width: min(640px, 94vw);
+  background-color: var(--black);
+}
+.jumbo-btn {
+  background: var(--ink-2);
+}
+.jumbo-btn::after {
+  content: '';
+  width: 6px;
+  height: 6px;
+  margin-left: var(--s-1);
+  border: solid currentColor;
+  border-width: 0 2px 2px 0;
+  transform: translateY(-2px) rotate(45deg);
+}
+.jumbotron[data-open] .jumbo-btn::after {
+  transform: translateY(2px) rotate(225deg);
+}
+html[data-phase='intro'] .jumbotron,
+html[data-phase='intro'] .back-to-court {
+  display: none;
+}
+
+html[data-mode='motion'] main#simple {
+  position: fixed;
+  z-index: 20;
+  top: calc(var(--bar-h) + var(--s-2));
+  right: 0;
+  bottom: 0;
+  width: min(560px, 44vw);
+  max-width: none;
+  overflow-y: auto;
+  padding: var(--s-8) var(--s-5) var(--s-8);
+  background: var(--ink-1);
+  border: 1px solid var(--line);
+  border-right: 0;
+  border-radius: 6px 0 0 6px;
+}
+html[data-mode='motion'] main#simple::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 3px;
+  background: var(--room-field);
+  transform-origin: left;
+}
+html[data-mode='motion'] main#simple[data-panel='open'] {
+  animation: lights-on 200ms var(--ease-settle) both;
+}
+html[data-mode='motion'] main#simple[data-panel='open']::before {
+  animation: stripe-draw 320ms var(--ease-settle) both;
+}
+html[data-mode='motion'] .panel-close {
+  position: fixed;
+  z-index: 25;
+  top: calc(var(--bar-h) + var(--s-4));
+  right: var(--s-4);
+}
+html[data-mode='motion'] .room-list-btn {
+  position: fixed;
+  z-index: 20;
+  left: var(--s-4);
+  bottom: var(--s-4);
+}
+html[data-mode='simple'] .panel-close,
+html[data-mode='simple'] .room-list-btn {
+  display: none;
+}
+.panel-close {
+  display: inline-flex;
+}
+
+.skip-court {
+  position: fixed;
+  z-index: 40;
+  right: var(--s-4);
+  bottom: var(--s-4);
+  min-height: 44px;
+  padding: 0 var(--s-4);
+  background: var(--black);
+  color: var(--text-1);
+  border: 1px solid var(--text-2);
+  border-radius: 2px;
+  font: 700 16px/1 system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  cursor: pointer;
+}
+.skip-court:hover {
+  text-decoration: underline;
+}
+
+@media (max-width: 760px), (orientation: portrait) {
+  html[data-mode='motion'] #hall-bar {
+    height: calc(var(--bar-h) + 52px);
+  }
+  html[data-mode='motion'] .jumbotron {
+    top: calc(var(--bar-h) - 2px);
+  }
+  html[data-mode='motion'] main#simple {
+    --sheet-h: 80vh;
+    top: auto;
+    left: 0;
+    width: auto;
+    height: var(--sheet-h);
+    max-height: 85vh;
+    padding-top: var(--s-8);
+    border: 1px solid var(--line);
+    border-bottom: 0;
+    border-radius: 6px 6px 0 0;
+  }
+  html[data-mode='motion'] .panel-close {
+    top: auto;
+    bottom: calc(80vh - 56px);
+  }
+  html[data-mode='motion'] .room-list-btn {
+    left: var(--s-3);
+  }
+}
+
+@keyframes lights-on {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes stripe-draw {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+/* Simple mode: no transforms, opacity changes of 120ms at most */
+html[data-mode='simple'] *,
+html[data-mode='simple'] *::before,
+html[data-mode='simple'] *::after {
+  animation: none !important;
+  transform: none !important;
+  transition-duration: 120ms !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition-duration: 0.01ms !important;
+  }
+}
