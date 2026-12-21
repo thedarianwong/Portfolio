@@ -1,0 +1,110 @@
+{
+ "d_root": {
+  "url": "/?mode=simple",
+  "profile": "desktop",
+  "perf": 100,
+  "a11y": 100,
+  "lcp_ms": 270,
+  "cls": 0.009,
+  "tbt_ms": 0
+ },
+ "m_court": {
+  "url": "/court?mode=simple",
+  "profile": "mobile",
+  "perf": 100,
+  "a11y": 100,
+  "lcp_ms": 930,
+  "cls": 0.027,
+  "tbt_ms": 0
+ },
+ "m_education": {
+  "url": "/education?mode=simple",
+  "profile": "mobile",
+  "perf": 100,
+  "a11y": 100,
+  "lcp_ms": 930,
+  "cls": 0.024,
+  "tbt_ms": 0
+ },
+ "m_personal": {
+  "url": "/personal?mode=simple",
+  "profile": "mobile",
+  "perf": 100,
+  "a11y": 100,
+  "lcp_ms": 930,
+  "cls": 0.014,
+  "tbt_ms": 0
+ },
+ "m_press": {
+  "url": "/press?mode=simple",
+  "profile": "mobile",
+  "perf": 100,
+  "a11y": 100,
+  "lcp_ms": 901,
+  "cls": 0.014,
+  "tbt_ms": 0
+ },
+ "m_projects": {
+  "url": "/projects?mode=simple",
+  "profile": "mobile",
+  "perf": 100,
+  "a11y": 100,
+  "lcp_ms": 930,
+  "cls": 0.027,
+  "tbt_ms": 0
+ },
+ "m_projects_data": {
+  "url": "/projects/data?mode=simple",
+  "profile": "mobile",
+  "perf": 100,
+  "a11y": 100,
+  "lcp_ms": 930,
+  "cls": 0.027,
+  "tbt_ms": 0
+ },
+ "m_research": {
+  "url": "/research?mode=simple",
+  "profile": "mobile",
+  "perf": 100,
+  "a11y": 100,
+  "lcp_ms": 900,
+  "cls": 0.024,
+  "tbt_ms": 0
+ },
+ "m_research_factor-research": {
+  "url": "/research/factor-research?mode=simple",
+  "profile": "mobile",
+  "perf": 100,
+  "a11y": 100,
+  "lcp_ms": 901,
+  "cls": 0.024,
+  "tbt_ms": 0
+ },
+ "m_root": {
+  "url": "/?mode=simple",
+  "profile": "mobile",
+  "perf": 100,
+  "a11y": 100,
+  "lcp_ms": 930,
+  "cls": 0,
+  "tbt_ms": 0
+ },
+ "m_work": {
+  "url": "/work?mode=simple",
+  "profile": "mobile",
+  "perf": 100,
+  "a11y": 100,
+  "lcp_ms": 901,
+  "cls": 0.027,
+  "tbt_ms": 0
+ },
+ "m_work_bci": {
+  "url": "/work/bci?mode=simple",
+  "profile": "mobile",
+  "perf": 100,
+  "a11y": 100,
+  "lcp_ms": 901,
+  "cls": 0.027,
+  "tbt_ms": 0
+ }
+}
