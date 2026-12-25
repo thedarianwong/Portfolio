@@ -7,8 +7,8 @@ Keep it short: current state, not history. Finished milestones collapse to one l
 - Milestone: M3 Front door and reveal. Not started. M2 gate approved by Darian 2026-12-24 (PR #7-#12).
 
 ## Next
-1. Skill wave 2 (BUILD_PLAN "Later waves"): lead reads each skill, Darian says yes per skill, then pin into
-   .claude/skills/ and uncomment agent lines. STOP for Darian.
+1. Skill wave 2 installed 2026-12-24 on feature/m3-0-kickoff: game-feel, camera-systems, threejs-debug-profiler,
+   threejs-qa-release (refs only). Declined: input-systems, skill-creator (use built-in), motiscope. PR open.
 2. M3 specs via spec-writer (scene-dev shot + 2D front door; camera-dev court load, net crossfade, reveal;
    ui-dev input, audio, skip, mute), folding in the carry-forwards below. STOP for approval.
 3. Carry to M3: the front door (2D canvas hoop, score one basket to unlock, dramatic reveal) replaces the
