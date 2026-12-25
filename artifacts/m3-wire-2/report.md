@@ -1,4 +1,4 @@
-# M3-W2 check at 79136b6: PASS (with findings)
+# M3-W2 check at 79136b6 (merged with feat/portfolio 2dd160b): PASS (with findings)
 
 Headless Chromium, macOS. GPU: SwiftShader (software Vulkan via ANGLE), WebGPU unavailable, so the WebGL2 path ran. Not a phone and not a hardware GPU.
 
@@ -24,3 +24,16 @@ Headless Chromium, macOS. GPU: SwiftShader (software Vulkan via ANGLE), WebGPU u
 8. Contact sheets: artifacts/m3-wire-2/contact-1280x800.png and contact-390x844.png (14 beats plus end each; raw frames in raw/).
 
 Could not test: Lighthouse, a hardware GPU or phone, a real swipe make in the intro specs (the shoot control was used; swipe is covered by wire1-door), real 3G throttling (a 9 s route delay was used).
+
+## Follow-up: hardware GPU frame times and Lighthouse (supersedes the SwiftShader numbers above)
+Setup: headless Chromium channel `chromium`, ANGLE Metal Apple M1 Pro (WebGL), WebGPU adapter apple / metal-3, 1280x800, cold context per run, headless rAF 60 Hz (17 ms = one frame). Other apps were running, so medians are listed.
+- Main app, WebGPU, 6 runs: while aiming (door mount until the court is loaded and warm) the worst frame is 67 to 100 ms (median 83), exactly one frame over 50 ms per run, at about 190 ms after load. Through the intro (reveal, from the make to the court): worst frame 17 ms, 0 frames over 50 ms in all runs.
+- Main app, `?forceWebGL=1`, 6 runs: aiming worst 133 to 150 ms (median 150; one run 1183 ms), one frame over 50 ms per run. Intro: 17 ms, 0 over 50.
+- The aiming stall is the scene chunk parse and eval plus createScene: the long task (70 to 120 ms) starts about 30 ms after the chunk download ends. No frame over 50 ms appears later in init, attachRoom or warmUp (the chunk of the work after the first stall is async). The 1183 ms outlier came with a 1142 ms long task at the same spot, once in 6 (cold shader or disk cache).
+- A separate stall of 183 to 217 ms (long task 190 to 235 ms) occurs on the first shoot click in 1 of 6 (base), 3 of 15 (this branch). It is in the shot phase, before the intro, and is not warmUp. Likely the first shot (audio or first flight); not investigated. Owner: ui-dev or scene-dev.
+- warmUp compared with 65453b5 (before warmUp, renderNow behind the door), 6 runs each: aiming worst 67 to 83 ms vs 67 to 100 ms, and the same one frame at about 190 ms; the first-click stall is the same. warmUp makes no measurable difference on this machine, and it causes no regression.
+- paths-harness (maxFrameMs resets per playIntro): `quality=low&fps=30` WebGPU 10 runs: 17 ms every run (max 17, median 17). low 5 runs, high 5 runs, low+fps30+forceWebGL 5 runs: 17 ms in all. The one-off 216 ms stall did not reproduce in 25 runs.
+- A desktop M1 Pro is not a mid-range phone; phone numbers remain untested.
+- Console: only `favicon.ico` 404 (no favicon in the repo, not from this change).
+- Lighthouse a11y in simple mode (/, /court, /work): 100 and 100 and 100, 0 failed audits.
+- `reveal:dark` showing the floor lit is the deliberate 0.1 work light, not a bug. This supersedes finding 7's second item.
