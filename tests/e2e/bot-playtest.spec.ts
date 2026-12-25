@@ -19,9 +19,15 @@ interface Session { seed: number; shots: Shot[]; cancelled: number; madeOnShot: 
 
 async function openDoor(page: Page): Promise<void> {
   // The 3D chunk is held: software GL would delay every pointer event in headless Chromium.
-  await page.route('**/assets/scene-*.js', () => {});
+  // BOT_SCENE=1 lets the scene load (it is paused behind the door) to check pointer timing.
+  if (!process.env.BOT_SCENE) await page.route('**/assets/scene-*.js', () => {});
   await page.goto('/?mode=motion&quality=low');
   await page.locator('#front-door').waitFor();
+  // BOT_SCENE=settled: also wait for the scene to finish loading, then 2 s, before the first swipe.
+  if (process.env.BOT_SCENE === 'settled') {
+    await page.locator('canvas.hall-canvas').waitFor({ timeout: 90_000 });
+    await sleep(2000);
+  }
 }
 
 test.describe.configure({ mode: 'parallel' });
