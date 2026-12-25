@@ -4,7 +4,7 @@ Dec 19, 2026 · @Darian Wong
 
 ## Summary
 
-Darian’s portfolio is a basketball Hall of Fame. The site opens on a hoop; swipe up to shoot, and a make lights up an empty arena. From center court, three tunnels lead to the Walk of Fame (projects), the locker room (work and leadership) and the film room (research). Education hangs in the rafters overhead, personal interests are played on the court floor, and a small press room holds contact details and the resume. Every room is entered through a short first-person 3D moment, and a motion toggle turns all of it into a fast, plain site with the same content.
+Darian’s portfolio is a basketball Hall of Fame. The site opens on a hoop; swipe up to shoot, alone in a dark gym, and a make lights up the arena as the stands fill (ADR-003). From center court, three tunnels lead to the Walk of Fame (projects), the locker room (work and leadership) and the film room (research). Education hangs in the rafters overhead, personal interests are played on the court floor, and a small press room holds contact details and the resume. Every room is entered through a short first-person 3D moment, and a motion toggle turns all of it into a fast, plain site with the same content.
 
 ### Goals
 
@@ -38,6 +38,7 @@ The hall is for Darian first: his identity, his vault, a place to show his work 
 - Black base, sharp blue `#1E63C7`, Hall-of-Fame gold accents, basketball orange as the pop. No green; that is Munch’s colour.
 - Each room has its own palette on the shared black base, so it reads as one building.
 - Mobile and desktop share the same navigation skeleton.
+- The arc (ADR-003): alone in the dark for the shot, a lit and full arena for the career rooms, alone again for personal interests. The crowd is stylized (silhouettes and phone lights), never a claim about an audience.
 
 ## Experience map
 
@@ -81,16 +82,16 @@ The front door is a lightweight 2D canvas with no 3D library, so it is playable 
 
 ### 2. The reveal (about 3 s)
 
-1. The arena is dark. Lights come on section by section.
+1. The arena is dark. Lights come on section by section, and the stands fill with them.
 2. The jumbotron flickers on; the rafters catch a spotlight.
 3. Tunnel signs light up one at a time: Walk of Fame, Locker Room, Film Room, Press Room.
-4. End frame: standing at center court, every destination visible.
+4. End frame: standing at center court in a full, lit arena, every destination visible.
 
 ### 3. The court (hub)
 
 - **Jumbotron (navigation).** Lists every destination; tap one to go. Also the always-available way out of any room.
 - **Rafters (Education).** Look up: jerseys hang in a row (SFU, Langara, Capilano, and a rookie jersey for the 2019 move from Brunei). Tap one and its retirement plays: spotlight, the jersey rises, its exhibit card opens.
-- **Shoot-around (Personal interests).** Tap the ball at center court: the camera drops to player eye height and the ball bounces into your hands. Glowing spots on the floor (corner three, free-throw line, the logo) each hold one interest. Tap a spot to jog there in about a second, facing the hoop, then swipe to shoot. A make lights the jumbotron with that interest: a title, a picture or short clip, and one line on why. After two misses the jumbotron shows it anyway, and a “Just show me” button skips shooting. It reuses the front-door shot code. Simple mode lists the interests. Fallback if shooting feels like a chore: courtside seats, one object per interest, tap to open.
+- **Shoot-around (Personal interests).** Tap the ball at center court: the house lights and the crowd fade to one key light, so you are alone again, shooting for fun; the camera drops to player eye height and the ball bounces into your hands. “Back to court” brings the lights and crowd back in under a second. Glowing spots on the floor (corner three, free-throw line, the logo) each hold one interest. Tap a spot to jog there in about a second, facing the hoop, then swipe to shoot. A make lights the jumbotron with that interest: a title, a picture or short clip, and one line on why. After two misses the jumbotron shows it anyway, and a “Just show me” button skips shooting. It reuses the front-door shot code. Simple mode lists the interests. Fallback if shooting feels like a chore: courtside seats, one object per interest, tap to open.
 
 ### 4. Walk of Fame (Projects)
 

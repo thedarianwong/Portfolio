@@ -4,7 +4,7 @@ The lead updates this after every step. A new session reads it first and resumes
 Keep it short: current state, not history. Finished milestones collapse to one line.
 
 ## Now
-- Milestone: M3 Front door and reveal. Not started. M2 gate approved by Darian 2026-12-24 (PR #7-#12).
+- Milestone: M3 Front door and reveal. In progress. Gate = court look round (M3-L) + type look pass + five friends play + JS budget.
 
 ## Next
 1. Skill wave 2 installed 2026-12-24 on feature/m3-0-kickoff: game-feel, camera-systems, threejs-debug-profiler,
@@ -30,13 +30,17 @@ Keep it short: current state, not history. Finished milestones collapse to one l
 ## Tasks in this milestone
 | ID | Task | Owner | Branch | Status |
 | --- | --- | --- | --- | --- |
-| M3-0 | Wave 2 skills (PR #13 merged) + contracts + harness pages | lead | feature/m3-0-contracts | contracts PR open |
+| M3-0 | Wave 2 skills + contracts + harness pages | lead | feature/m3-0-contracts | merged PR #13, #14 |
 | M3-A | Shot outcome + 2D front door | scene-dev | feature/m3-a-shot | merged PR #16 |
 | M3-C | Input, audio, skip, mute | ui-dev | feature/m3-c-input-audio | merged PR #15 |
 | M3-W1 | Wire front door + input + audio; bot playtest | lead + test-runner | feature/m3-wire-1 | wired; test-runner checking |
-| M3-B | Court load, net crossfade, reveal (opus) | camera-dev | feature/m3-b-reveal | spec approved; needs A merged |
+| M3-B | Court load, net crossfade, reveal | camera-dev (opus) | feature/m3-b-reveal | built (390 tests); test-runner checking |
+| M3-W2 | Wire playIntro, skip, full captures | lead | feature/m3-wire-2 | after B merges |
+| M3-L | (start: lead adds 'crowd' to RevealLight + camera-dev adds its channel in src/paths/track.ts LIGHT_CHANNELS, after B merges) Court look round (Darian 2026-12-24): key light + shadow and grain/vignette pulled forward from M4 for the court only; floor material and markings; reveal end-frame tuning; notes as one note, one parameter | scene-dev, camera-dev | feature/m3-l-court-look | spec via spec-writer; runs at the gate on the merged build |
 
 ## Decisions
+- ADR-003 Dark to crowd accepted (Darian 2026-12-24): dark gym shot -> lit full arena for career rooms -> alone again for personal interests (M5). Crowd: silhouettes lower bowl + phone lights upper, gentle sway, full house at end. PRD amended.
+- Wire-2 follow-ups from M3-B review: skip during hold before scene resolves fades door over an empty canvas (keep door opaque until attach, or test 'skip at hold on 3G'); harness maxFrameMs reset; recheck one-off 216 ms stall.
 - Wire step 1 todo: e2e for popstate to `/` after make stays on court (URL `/`); swipe surface = canvas only; bot needs realistic swipe timing (instant flicks cancel);
   tell camera-dev followThrough(1) ends very dark (dim 0.45, ball visible), setLightLevel while paused doesn't redraw;
   look rounds: FOLLOW_DIM_MAX brightness;
