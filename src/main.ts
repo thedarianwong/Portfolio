@@ -10,7 +10,7 @@ import { createBus } from './state/events';
 import { createMachine } from './state/machine';
 import { initialMode, readStoredMode } from './state/mode';
 import { normalizePath, startRouter } from './state/router';
-import type { FrontDoorApi, HallDebug, HallState, PathApi, PathId, PlaceId, SceneApi, ShotInputApi } from './types';
+import type { CameraPose, FrontDoorApi, HallDebug, HallState, PathApi, PathId, PlaceId, RevealLight, SceneApi, ShotInputApi } from './types';
 import { mountUi } from './ui';
 
 const UNSUPPORTED_NOTE =
@@ -47,6 +47,8 @@ let scene: SceneApi | null = null;
 let sceneLoading: Promise<void> | null = null;
 /** True once loadScene has adopted the scene and shown its first place. */
 let sceneSettled = false;
+/** The scene whose court shaders are compiled; a retried scene warms up again. */
+let warmedScene: SceneApi | null = null;
 let placeSeq = 0;
 
 // The scene renders only in motion mode, with the tab visible and no exhibit panel open (m2-a spec),
@@ -66,11 +68,14 @@ async function showPlace(state: HallState): Promise<void> {
   if (seq !== placeSeq || scene !== active) return;
   // During the reveal the camera paths own the camera.
   if (state.name !== 'reveal') active.setCameraPose(active.endFrame(place));
-  if (state.name === 'frontDoor') {
-    // Behind the opaque door: compile the court's shaders without drawing, so aiming never stalls.
+  if ((state.name === 'frontDoor' || state.name === 'reveal') && warmedScene !== active) {
+    // Behind the opaque door: compile the court's shaders before anything draws, so neither the aim
+    // nor the follow-through stalls. A make while this runs waits here; the paths hold the door.
     await active.warmUp();
+    warmedScene = active;
     if (seq !== placeSeq || scene !== active) return;
-  } else if (shouldPause(state)) {
+  }
+  if (shouldPause(state) && state.name !== 'frontDoor') {
     // Draw the room's end frame once before pausing, so an exhibit never sits on a stale frame.
     await active.renderNow();
     if (seq !== placeSeq || scene !== active) return;
@@ -116,6 +121,8 @@ function loadScene(): Promise<void> {
       canvas.style.cssText = 'display:block;width:100%;height:100%;touch-action:none';
       stage.append(canvas);
       created = createScene({ bus, exhibits: content.exhibits, palettes: content.palettes });
+      // The render loop must not start inside init: showPlace starts it once the place is ready.
+      created.setPaused(true);
       await created.init(canvas, chooseTier(readSignals(), window.location.search));
       scene = created;
       await showPlace(machine.state());
@@ -260,6 +267,21 @@ interface IntroRun {
 }
 let intro: IntroRun | null = null;
 let introCreating: Promise<IntroRun | null> | null = null;
+let disarmSkip: (() => void) | null = null;
+
+function endReveal(): void {
+  if (machine.state().name === 'reveal') machine.send({ type: 'TIMELINE_END' });
+}
+
+// Armed as the reveal starts, before the paths chunk has arrived: with no timeline yet, a skip goes
+// straight to the court.
+function armSkip(): void {
+  disarmSkip?.();
+  disarmSkip = onAnyInput(() => {
+    if (intro !== null) intro.paths.skipToEnd();
+    else endReveal();
+  });
+}
 
 function startIntro(): Promise<IntroRun | null> {
   if (intro !== null) return Promise.resolve(intro);
@@ -268,9 +290,19 @@ function startIntro(): Promise<IntroRun | null> {
     try {
       const { createPaths } = await import('./paths');
       if (machine.state().name !== 'reveal' || ui.mode() !== 'motion') return null;
+      // The paths apply their last pose when the scene arrives, which can be after a skip and a trip
+      // to a room. Once the run is over, the camera and lights are no longer theirs.
+      const owned = readyScene().then((active) => ({
+        setCameraPose: (pose: CameraPose): void => {
+          if (intro === run) active.setCameraPose(pose);
+        },
+        setLightLevel: (light: RevealLight, level: number): void => {
+          if (intro === run) active.setLightLevel(light, level);
+        },
+      }));
       const run: IntroRun = {
         paths: createPaths({
-          scene: readyScene(),
+          scene: owned,
           frontDoor: mounted?.api ?? null,
           doorLayer: mounted?.canvas ?? null,
           reducedMotion,
@@ -283,7 +315,7 @@ function startIntro(): Promise<IntroRun | null> {
     } catch (error) {
       // No paths chunk: end the reveal at once rather than leave the visitor behind the door.
       console.error(error);
-      if (machine.state().name === 'reveal') machine.send({ type: 'TIMELINE_END' });
+      endReveal();
       return null;
     } finally {
       introCreating = null;
@@ -293,29 +325,34 @@ function startIntro(): Promise<IntroRun | null> {
 }
 
 async function playIntro(run: IntroRun): Promise<void> {
-  const stopSkip = onAnyInput(() => run.paths.skipToEnd());
   try {
     await run.paths.playIntro();
-  } finally {
-    stopSkip();
+  } catch (error) {
+    console.error(error);
   }
-  if (intro !== run || run.held) return;
-  intro = null;
-  if (machine.state().name === 'reveal') machine.send({ type: 'TIMELINE_END' });
+  // Leaving the reveal stops the run (stopIntro).
+  if (intro === run && !run.held) endReveal();
 }
 
-/** Leaving the reveal any other way (skip link, simple mode): land the paths on `end` and let go. */
+/** Leaving the reveal, however it ended: land the paths on `end` while they still own the scene, then let go. */
 function stopIntro(): void {
+  disarmSkip?.();
+  disarmSkip = null;
   const run = intro;
+  if (run === null) return;
+  if (run.held) run.paths.seek('reveal', 'end');
+  else run.paths.skipToEnd();
   intro = null;
-  run?.paths.skipToEnd();
 }
 
 machine.subscribe((next) => {
   if (next.name !== 'reveal') stopIntro();
   syncFrontDoor(next);
   endTimelines(next);
-  if (next.name === 'reveal' && ui.mode() === 'motion') void startIntro();
+  if (next.name === 'reveal' && ui.mode() === 'motion') {
+    armSkip();
+    void startIntro();
+  }
   showPlace(next).catch(onSceneError);
 });
 syncFrontDoor();
@@ -383,7 +420,7 @@ if (import.meta.env.DEV || import.meta.env.VITE_HALL_DEBUG === '1') {
   void import('./paths').then(({ createPaths }) => {
     const probe = createPaths({ scene: new Promise(() => undefined), frontDoor: null, doorLayer: null, reducedMotion });
     beatLabels = { frontdoor: probe.labels('frontdoor'), reveal: probe.labels('reveal') };
-  });
+  }).catch((error: unknown) => console.error(error));
 
   const hall: HallDebug = {
     async seek(label, path = 'reveal') {
