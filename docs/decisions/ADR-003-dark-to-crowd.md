@@ -28,7 +28,7 @@ Adopt B: the hall starts alone in the dark, fills with light and a stylised crow
 
 ### The story, by place
 1. **Front door: the work nobody sees.** Alone in a dark gym, one shot. The 2D door doesn't change.
-2. **The make.** The house lights come up section by section, and the stands fill with them. Crowd v1 is in M3-L: a new `crowd` reveal level rises with the `house:*` beats inside the existing reveal length. It is not a new beat label.
+2. **The make.** The house lights come up section by section, and the stands fill with them. Crowd v1 is in M3-L: a new `crowd` reveal level rises with the `house:*` beats inside the existing reveal length. It is not a new beat label. *Amended 2026-12-25 (Darian):* the order is beams bank by bank, then the light ribbons, then the crowd, so `crowd` rises just after the `house:*` levels, still inside the existing reveal length.
 3. **The public hall.** The court, the rafters and the career rooms (projects, work, research, press) are the work shown in front of people. The crowd lives in the arena bowl. Whether rooms hint at it (sound through the tunnel, for example) is decided in their M4/M5 look rounds. By default, rooms get no crowd meshes.
 4. **Personal interests: the person behind the résumé** (shoot-around, M5). The house lights and the crowd fade back to the single key light. Alone again, shooting for fun. "Back to court" brings the crowd back fast, reversed in under a second (PRD back-to-court rule). A deep link to `/personal` arrives in the alone state. A deep link to `/court` arrives lit and full.
 
