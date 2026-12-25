@@ -45,9 +45,11 @@ let scene: SceneApi | null = null;
 let sceneLoading: Promise<void> | null = null;
 let placeSeq = 0;
 
-// The scene renders only in motion mode, with the tab visible and no exhibit panel open (m2-a spec).
+// The scene renders only in motion mode, with the tab visible and no exhibit panel open (m2-a spec),
+// and not while the opaque front door covers it: the court loads behind the door but holds still, so
+// aiming never shares the GPU or main thread with an invisible render loop.
 function shouldPause(state: HallState = machine.state()): boolean {
-  return ui.mode() === 'simple' || document.hidden || state.name === 'exhibit';
+  return ui.mode() === 'simple' || document.hidden || state.name === 'exhibit' || state.name === 'frontDoor';
 }
 
 async function showPlace(state: HallState): Promise<void> {
