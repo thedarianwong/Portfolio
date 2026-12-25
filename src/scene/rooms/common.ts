@@ -1,6 +1,7 @@
 // Shared builders for primitive sets. All three.js code here is reachable only through src/scene/index.
 import * as THREE from 'three/webgpu';
 import type { Exhibit, Palettes, PickTarget, RoomPalette } from '../../types';
+import type { RevealUniforms } from '../revealNodes';
 
 export interface BuildContext {
   exhibits: readonly Exhibit[];
@@ -13,6 +14,8 @@ export interface BuiltSet {
   pickables: THREE.Mesh[];
   /** Lights whose shadow map follows the quality tier. */
   shadowLights: THREE.SpotLight[];
+  /** Reveal light levels (court only): one uniform per RevealLight. */
+  reveal?: RevealUniforms;
 }
 
 export function std(color: THREE.ColorRepresentation, roughness = 0.7, metalness = 0): THREE.MeshStandardNodeMaterial {

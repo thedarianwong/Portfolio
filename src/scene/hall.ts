@@ -1,11 +1,12 @@
 // SceneApi implementation: one renderer, one camera, one scene graph. Sets build on first attach and stay cached.
 import * as THREE from 'three/webgpu';
-import type { CameraPose, PickTarget, PlaceId, QualityTier, SceneApi, SceneDeps } from '../types';
+import type { CameraPose, PickTarget, PlaceId, QualityTier, RevealLight, SceneApi, SceneDeps, SceneLighting } from '../types';
 import { buildArena } from './arena';
 import { groupOf, PLACE_ORIGIN, type GroupId } from './layout';
 import { createPicker, type Picker } from './picking';
 import { TIER_SETTINGS } from './quality';
 import { createBloomPipeline, createRenderer, type BackendName, type BloomPipeline } from './renderer';
+import { clampLevel, REVEAL_LIGHTS, uniformLevels } from './reveal';
 import { endFrame } from './rig';
 import { buildProjects } from './rooms/projects';
 import { buildPress } from './rooms/press';
@@ -23,10 +24,15 @@ export interface SceneStats {
   bloom: boolean;
   built: GroupId[];
   active: PlaceId;
+  /** Current reveal light levels, 0..1. */
+  lights: Record<RevealLight, number>;
 }
 
-/** SceneApi plus read-only debug state for the dev harness and test-runner. */
-export interface HallScene extends SceneApi {
+/**
+ * SceneApi plus reveal lighting (folded into SceneApi at the M3 wire step) and read-only debug
+ * state for the dev harness and test-runner.
+ */
+export interface HallScene extends SceneApi, SceneLighting {
   stats(): SceneStats;
 }
 
@@ -57,6 +63,13 @@ export function createHallScene(deps: SceneDeps): HallScene {
   let paused = false;
   let disposed = false;
   const pending = new Map<GroupId, Promise<void>>();
+  // Every light starts lit, so deep links, skips and M2 behaviour stay lit until a reveal dims them.
+  const levels = uniformLevels(1);
+
+  const applyLevels = (set: BuiltSet): void => {
+    if (!set.reveal) return;
+    for (const l of REVEAL_LIGHTS) set.reveal[l].value = levels[l];
+  };
 
   const need = (): THREE.WebGPURenderer => {
     if (!renderer) throw new Error('Scene is not initialised: call init() first.');
@@ -71,6 +84,7 @@ export function createHallScene(deps: SceneDeps): HallScene {
     scene.add(set.group);
     built.set(id, set);
     applyShadows(set);
+    applyLevels(set);
   };
 
   const applyShadows = (set: BuiltSet): void => {
@@ -108,6 +122,9 @@ export function createHallScene(deps: SceneDeps): HallScene {
     renderer.setSize(w, h, false);
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
+    // setSize clears the canvas; with the loop stopped nothing would redraw it (rotating a phone
+    // under an open exhibit showed black). Draw one frame now.
+    if (paused) frame();
   };
 
   const activate = (place: PlaceId): void => {
@@ -208,6 +225,12 @@ export function createHallScene(deps: SceneDeps): HallScene {
       });
     },
 
+    setLightLevel(light, level) {
+      if (!(light in levels)) return;
+      levels[light] = clampLevel(level);
+      built.forEach(applyLevels);
+    },
+
     setPaused(next) {
       paused = next;
       if (renderer) startLoop();
@@ -224,6 +247,7 @@ export function createHallScene(deps: SceneDeps): HallScene {
         bloom: pipeline !== null,
         built: [...built.keys()],
         active,
+        lights: { ...levels },
       };
     },
 
