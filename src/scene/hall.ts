@@ -62,6 +62,7 @@ export function createHallScene(deps: SceneDeps): HallScene {
   let active: PlaceId = 'court';
   let paused = false;
   let disposed = false;
+  let warming: Promise<void> | null = null;
   const pending = new Map<GroupId, Promise<void>>();
   // Every light starts lit, so deep links, skips and M2 behaviour stay lit until a reveal dims them.
   const levels = uniformLevels(1);
@@ -223,6 +224,20 @@ export function createHallScene(deps: SceneDeps): HallScene {
           resolve();
         });
       });
+    },
+
+    warmUp() {
+      const r = renderer;
+      if (!r || disposed) return Promise.resolve();
+      // compileAsync builds pipelines for the visible (attached) set without drawing a frame. Calls share
+      // one in-flight job; a failure only means the first frame compiles lazily, so it never rejects.
+      warming ??= r
+        .compileAsync(scene, camera)
+        .catch(() => undefined)
+        .finally(() => {
+          warming = null;
+        });
+      return warming;
     },
 
     setLightLevel(light, level) {
