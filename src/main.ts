@@ -278,9 +278,31 @@ function endReveal(): void {
 function armSkip(): void {
   disarmSkip?.();
   disarmSkip = onAnyInput(() => {
+    swallowSkipClick();
     if (intro !== null) intro.paths.skipToEnd();
     else endReveal();
   });
+}
+
+// The skip acts on the press, so the court's buttons can appear under a finger that is still down,
+// and the tap's click would open a room. Drop that one click. A new press is a new gesture and
+// keeps its click; keyboard clicks (detail 0) always pass.
+function swallowSkipClick(): void {
+  const pressedAt = performance.now();
+  const stop = (): void => {
+    window.removeEventListener('click', onClick, { capture: true });
+    window.removeEventListener('pointerdown', stop, { capture: true });
+  };
+  const onClick = (event: MouseEvent): void => {
+    if (event.detail === 0) return;
+    stop();
+    if (performance.now() - pressedAt > 1000) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+  };
+  window.addEventListener('click', onClick, { capture: true });
+  // Added while the skipping press is being dispatched, so it only hears the next one.
+  window.addEventListener('pointerdown', stop, { capture: true });
 }
 
 function startIntro(): Promise<IntroRun | null> {
