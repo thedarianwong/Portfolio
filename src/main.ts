@@ -96,7 +96,38 @@ endTimelines(machine.state());
 
 if (mode === 'motion') {
   // After first paint, so the HTML shell and front door render before three.js is fetched.
-  requestAnimationFrame(() => setTimeout(() => void loadScene(), 0));
+  afterFirstPaintAndIdle(() => void loadScene());
+}
+
+// Start the scene download only after the first contentful paint and an idle moment, so on a slow
+// phone the three.js chunk never shares bandwidth or main-thread time with the first paint.
+function afterFirstPaintAndIdle(run: () => void): void {
+  let started = false;
+  const idle = (): void => {
+    if (started) return;
+    started = true;
+    if ('requestIdleCallback' in window) window.requestIdleCallback(run, { timeout: 2000 });
+    else setTimeout(run, 200);
+  };
+  const painted = (): boolean =>
+    performance.getEntriesByType('paint').some((e) => e.name === 'first-contentful-paint');
+  if (painted() || typeof PerformanceObserver === 'undefined') {
+    requestAnimationFrame(() => setTimeout(idle, 0));
+    return;
+  }
+  try {
+    const observer = new PerformanceObserver((list) => {
+      if (list.getEntries().some((e) => e.name === 'first-contentful-paint')) {
+        observer.disconnect();
+        idle();
+      }
+    });
+    observer.observe({ type: 'paint', buffered: true });
+  } catch {
+    requestAnimationFrame(() => setTimeout(idle, 0));
+    return;
+  }
+  setTimeout(idle, 3000); // safety net if the paint entry never arrives
 }
 
 // window.__hall: dev and local preview builds only (VITE_HALL_DEBUG=1), never production.
