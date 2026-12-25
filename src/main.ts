@@ -193,6 +193,8 @@ function mountFrontDoor(): Promise<void> {
       // The door ignores releases while a shot is in flight or after the make.
       stops.push(shotInput.onRelease((g) => created.release(g)));
       door = { api: created, input: shotInput, canvas, stops };
+      // Back on `/` before the court was up: this door replaces the one still held over it.
+      dropHeldDoor();
     } catch (error) {
       // No usable front door: undo what was built and go straight to the court, never a dead page.
       console.error(error);
@@ -277,18 +279,32 @@ function endReveal(): void {
 // straight to the court.
 function armSkip(): void {
   disarmSkip?.();
-  disarmSkip = onAnyInput(() => {
-    swallowSkipClick();
+  let press: PointerEvent | null = null;
+  const notePress = (event: PointerEvent): void => {
+    press = event;
+  };
+  // Registered before onAnyInput, so a skip by pointer already knows its press.
+  window.addEventListener('pointerdown', notePress, { capture: true });
+  const disarmInput = onAnyInput(() => {
+    window.removeEventListener('pointerdown', notePress, { capture: true });
+    if (press !== null) swallowSkipClick(press);
     if (intro !== null) intro.paths.skipToEnd();
     else endReveal();
   });
+  disarmSkip = () => {
+    window.removeEventListener('pointerdown', notePress, { capture: true });
+    disarmInput();
+  };
 }
 
 // The skip acts on the press, so the court's buttons can appear under a finger that is still down,
-// and the tap's click would open a room. Drop that one click. A new press is a new gesture and
-// keeps its click; keyboard clicks (detail 0) always pass.
-function swallowSkipClick(): void {
-  const pressedAt = performance.now();
+// and the tap's click would open a room. Drop that one click, unless it lands on the control that
+// was pressed (Motion, Sound, Skip): that control also does its own job. A new press is a new
+// gesture and keeps its click; keyboard clicks (detail 0) always pass.
+const TAP_MS = 1000;
+
+function swallowSkipClick(press: PointerEvent): void {
+  const control = press.target instanceof Element ? press.target.closest('a, button') : null;
   const stop = (): void => {
     window.removeEventListener('click', onClick, { capture: true });
     window.removeEventListener('pointerdown', stop, { capture: true });
@@ -296,7 +312,9 @@ function swallowSkipClick(): void {
   const onClick = (event: MouseEvent): void => {
     if (event.detail === 0) return;
     stop();
-    if (performance.now() - pressedAt > 1000) return;
+    if (event.target instanceof Node && control?.contains(event.target) === true) return;
+    // Event times, not the clock: a busy phone can deliver the tap's click late.
+    if (event.timeStamp - press.timeStamp > TAP_MS) return;
     event.preventDefault();
     event.stopImmediatePropagation();
   };
