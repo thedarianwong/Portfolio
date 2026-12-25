@@ -7,6 +7,8 @@ model: sonnet
 effort: low
 color: green
 # threejs-qa-release and threejs-debug-profiler are called through the Skill tool when needed.
+# threejs-qa-release is installed as reference docs only: ignore its canvas inspector script and
+# __THREE_GAME_TEST_HOOKS__ contract; captures use window.__hall.seek (CLAUDE.md).
 skills:
   - playwright-cli
 hooks:
