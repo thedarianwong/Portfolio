@@ -1,9 +1,13 @@
 import type { RoomId } from './exhibit';
+import type { ShotGesture, ShotResult } from './shot';
 import type { Mode, PickTarget, QualityTier } from './state';
 
 /** Event bus payloads (FR-25). Add events here; rooms never depend on listeners. */
 export interface HallEvents {
   'shot:made': { tries: number };
+  'shot:taken': { result: ShotResult; tries: number; misses: number; source: ShotGesture['source'] };
+  /** Rim or net contact frame, for sound sync. */
+  'shot:landed': { result: ShotResult };
   'room:entered': { room: RoomId; viaWalkIn: boolean };
   'exhibit:opened': { id: string };
   'scene:picked': { target: PickTarget };

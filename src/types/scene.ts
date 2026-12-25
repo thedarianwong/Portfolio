@@ -31,6 +31,20 @@ export interface SceneDeps {
 
 export type CreateScene = (deps: SceneDeps) => SceneApi;
 
+export type RevealLight =
+  | 'house:1' | 'house:2' | 'house:3' | 'house:4'
+  | 'jumbotron' | 'rafters'
+  | 'sign:projects' | 'sign:work' | 'sign:research' | 'sign:press';
+
+/**
+ * Reveal lighting (M3). Kept separate until the M3 wire step, when SceneApi extends it; until then
+ * src/scene implements it alongside SceneApi so earlier lanes keep typechecking.
+ */
+export interface SceneLighting {
+  /** 0 dark .. 1 lit; every light is 1 after init, so deep links stay lit. */
+  setLightLevel(light: RevealLight, level: number): void;
+}
+
 export interface SceneApi {
   init(canvas: HTMLCanvasElement, tier: QualityTier): Promise<void>;
   /** Loads on first approach, then stays cached (FR-24). */

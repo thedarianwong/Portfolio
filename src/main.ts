@@ -187,6 +187,8 @@ if (import.meta.env.DEV || import.meta.env.VITE_HALL_DEBUG === '1') {
     state: () => machine.state(),
     mode: () => ui.mode(),
     labels: () => ['end'],
+    // Wired to the front door in the M3 wire step (front door live).
+    door: () => Promise.reject(new Error('front door not wired yet')),
   };
   window.__hall = hall;
 }

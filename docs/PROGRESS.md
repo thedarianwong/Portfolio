@@ -30,8 +30,18 @@ Keep it short: current state, not history. Finished milestones collapse to one l
 ## Tasks in this milestone
 | ID | Task | Owner | Branch | Status |
 | --- | --- | --- | --- | --- |
+| M3-0 | Wave 2 skills (PR #13 merged) + contracts + harness pages | lead | feature/m3-0-contracts | contracts PR open |
+| M3-A | Shot outcome + 2D front door | scene-dev | feature/m3-a-shot | spec approved; starts after M3-0 merges |
+| M3-C | Input, audio, skip, mute | ui-dev | feature/m3-c-input-audio | spec approved; parallel with A |
+| M3-B | Court load, net crossfade, reveal (opus) | camera-dev | feature/m3-b-reveal | spec approved; needs A merged |
 
 ## Decisions
+- M3 (Darian 2026-12-24): specs approved. Back to `/` after the make stays on the court; type look pass at
+  the M3 gate; forgiving shot (~75% first try, >=95% within three); jumbotron flicker >=1 s; intro ~4.6 s;
+  ghost arc + hint after five misses; synth sounds now, CC0 in M6, 0.25 volume, starts muted (stricter
+  than PRD FR-20, Darian's call).
+- M3-0 lead deviation: setLightLevel lives in `SceneLighting` (not SceneApi) so M2 scene code keeps
+  typechecking; scene-dev implements it on HallScene in M3-A; SceneApi extends it in the wire step.
 - Stay in this repo. Integration branch is feat/portfolio (acts as main for the build).
 - Task branches: feature/<milestone>-<task> (e.g. feature/m1-1-scaffold), cut from feat/portfolio,
   PRs target feat/portfolio. Darian reviews and merges per milestone in batches; agents never merge.

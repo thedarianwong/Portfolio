@@ -1,5 +1,6 @@
 import type { RoomId } from './exhibit';
-import type { CameraPose } from './scene';
+import type { FrontDoorApi } from './frontdoor';
+import type { CameraPose, SceneApi, SceneLighting } from './scene';
 
 /**
  * Camera timelines by id. 'frontdoor' is the follow-through after the shot (the front door itself is a
@@ -10,12 +11,13 @@ export type PathId = 'frontdoor' | 'reveal' | RoomId;
 
 /**
  * Camera timelines (FR-10, FR-11). Every timeline ends on the label 'end'.
- * Implementations drive the camera only through SceneApi.setCameraPose, injected by src/main.ts,
- * e.g. createPaths(scene: Pick<SceneApi, 'setCameraPose'>): PathApi.
+ * Implementations drive the camera and lights only through the injected scene (see PathDeps).
  */
 export interface PathApi {
   /** Resolves when the timeline reaches 'end'. */
   play(id: PathId): Promise<void>;
+  /** 'frontdoor' then 'reveal'; resolves at reveal 'end'. skipToEnd() during either ends both. */
+  playIntro(): Promise<void>;
   seek(id: PathId, label: string): void;
   /** Any input jumps the playing timeline to 'end'. */
   skipToEnd(): void;
@@ -24,3 +26,14 @@ export interface PathApi {
   /** Beat labels in order; the last is always 'end'. */
   labels(id: PathId): string[];
 }
+
+export interface PathDeps {
+  /** Resolves with the scene once the court is ready; rejects if it fails. */
+  scene: Promise<Pick<SceneApi, 'setCameraPose'> & SceneLighting>;
+  /** null on routes that never show the front door. */
+  frontDoor: Pick<FrontDoorApi, 'followThrough'> | null;
+  doorLayer: HTMLElement | null;
+  reducedMotion: boolean;
+}
+
+export type CreatePaths = (deps: PathDeps) => PathApi;

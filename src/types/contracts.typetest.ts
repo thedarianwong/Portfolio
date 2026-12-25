@@ -2,6 +2,8 @@
 import type { Status } from './exhibit';
 import type { HexColor, Palettes } from './palette';
 import type { PathApi } from './paths';
+import type { HallEvents } from './events';
+import type { ShotResult } from './shot';
 
 type IsFalse<T extends false> = T;
 type IsTrue<T extends true> = T;
@@ -18,3 +20,6 @@ export type NoInventedStatus = IsFalse<'Legend' extends Status ? true : false>;
 export type RejectsInventedStatus = IsTrue<'Legend' extends Status ? true : false>;
 // Timelines expose their labels for seeking.
 export type LabelsAreStrings = IsTrue<ReturnType<PathApi['labels']> extends string[] ? true : false>;
+// The shot result list is closed, and a make keeps its M2 payload.
+export type NoInventedResult = IsFalse<'airball' extends ShotResult ? true : false>;
+export type MadeKeepsTries = IsTrue<HallEvents['shot:made'] extends { tries: number } ? true : false>;
