@@ -8,6 +8,8 @@ import type { EventBus, HallContent, HallMachine, HallState, Mode } from '../typ
 import { enhanceChips } from './chips';
 import { createJumbotron } from './jumbotron';
 import { createPanel } from './panel';
+import { createMute } from './mute';
+import { createShotControls, type ShotControls } from './shotControls';
 import { createSkip } from './skip';
 import { applyMode, applyRoom, focusHeading, renderMain } from './simple';
 import { createToggle } from './toggles';
@@ -18,9 +20,13 @@ export interface UiDeps {
   content: HallContent;
   /** Overrides the detected mode. Tests and the harness use it; main.ts normally leaves it out. */
   mode?: Mode;
+  /** Receives the mute choice. Without it the choice is still remembered for the visit. */
+  audio?: { setMuted(muted: boolean): void };
 }
 
 export interface Ui {
+  /** The front-door HTML layer; the lead feeds `control` to createShotInput and calls bindInput. */
+  shotControls: ShotControls;
   /** Removes the document listeners and the machine subscription (tests, hot reload). */
   destroy(): void;
   mode(): Mode;
@@ -36,7 +42,7 @@ function required<T extends HTMLElement>(selector: string, make: () => T, place:
   return el;
 }
 
-export function mountUi({ bus, machine, content, mode: forced }: UiDeps): Ui {
+export function mountUi({ bus, machine, content, mode: forced, audio }: UiDeps): Ui {
   const root = document.documentElement;
   const body = document.body;
 
@@ -74,7 +80,9 @@ export function mountUi({ bus, machine, content, mode: forced }: UiDeps): Ui {
   const jumbotron = createJumbotron(header, content.palettes, mode, life.signal);
   const toggle = createToggle((next) => setMode(next, true), mode);
   const panel = createPanel(main, machine, life.signal);
+  const shotControls = createShotControls({ bus });
   const skip = createSkip(machine);
+  const mute = createMute({ onChange: (muted) => audio?.setMuted(muted) });
 
   let seq = 0;
   let barKey: string | null = null;
@@ -128,12 +136,14 @@ export function mountUi({ bus, machine, content, mode: forced }: UiDeps): Ui {
       header.append(controls);
     }
     toggle.attach(controls);
+    mute.attach(controls);
   }
 
   async function render(state: HallState, initial: boolean, moveFocus: boolean): Promise<void> {
     const mine = ++seq;
     root.dataset['phase'] = state.name === 'frontDoor' || state.name === 'reveal' ? 'intro' : 'hall';
     skip.sync(state, mode);
+    shotControls.sync(state, mode);
 
     const route = routeFor(state, initial);
     const page = await content.page(route);
@@ -180,15 +190,19 @@ export function mountUi({ bus, machine, content, mode: forced }: UiDeps): Ui {
   mountBar();
   const first = machine.state();
   skip.sync(first, mode);
+  shotControls.sync(first, mode);
   panel.update({ state: first, mode, route: routeFor(first, true), initial: true });
   void render(machine.state(), true, false);
 
   return {
+    shotControls,
     destroy() {
       life.abort();
       unsubscribe();
       panel.destroy();
       skip.destroy();
+      shotControls.destroy();
+      mute.destroy();
       toggle.destroy();
       note.remove();
     },

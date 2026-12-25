@@ -22,7 +22,7 @@ test('FR-16: toggle exists in simple and motion, switches mode and stores choice
 test('FR-16: toggle off from the front door leaves it', async ({ page }) => {
   await page.goto('/?mode=motion');
   expect(await stateName(page)).toBe('frontDoor');
-  await expect(page.getByRole('button', { name: 'Skip to the court' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Skip to the court' })).toBeVisible();
   await page.getByRole('button', { name: /Motion/ }).click();
   expect(await stateName(page)).toBe('court');
 });
