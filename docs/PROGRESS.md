@@ -4,14 +4,24 @@ The lead updates this after every step. A new session reads it first and resumes
 Keep it short: current state, not history. Finished milestones collapse to one line.
 
 ## Now
-- Milestone: M2 Skeleton. Lanes C (#8), B (#9), A (#10) merged 2026-12-20. Wiring on feature/m2-wire.
+- Milestone: M2 Skeleton. Lanes C (#8), B (#9), A (#10), UI fixes (#11) merged. Wiring on feature/m2-wire
+  (FR walk rounds 1-2 pass, simple-mode a11y 100; Darian checked the phone preview 2026-12-24).
 
 ## Next
-1. feature/m2-wire: test-runner FR walk (Navigation, Exhibits, Simple mode, all 27 routes, both modes),
-   perf-auditor Lighthouse on simple mode (a11y 100), review, PR.
-2. M2 gate: real-phone test (`npm run preview -- --host`) + a11y 100 in simple mode. STOP for Darian.
-3. Carry to M3: popstate to `/` in motion goes to frontDoor (decide); shot module emits `shot:made`.
+1. feature/m2-wire: perf-auditor motion Lighthouse on `/`, review, PR. STOP for merge.
+2. M2 gate: real-phone test + a11y 100 in simple mode. STOP for Darian.
+3. Carry to M3: the front door (2D canvas hoop, score one basket to unlock, dramatic reveal) replaces the
+   placeholder; popstate to `/` in motion goes to frontDoor (decide); shot module emits `shot:made`.
 4. Carry to M6: 3D chunk 234.6 KB gz (lazy bloom); work room dark, tunnel legibility (look rounds).
+5. Carry-forwards from the 3D craft research (Darian approved 2026-12-24):
+   - M3 camera-dev spec: camera damping is a hard rule (eased toward a target each frame, never set from
+     jumpy values; no `linear` easing on anything with weight).
+   - M3 type look pass with Darian (front door is the first impression; still system fonts).
+   - M3/M4 scene-dev: merged grain + vignette as a TSL node in the existing pipeline, tier-gated
+     (not pmndrs postprocessing: WebGL-only).
+   - M4 hall-director skill + treatment template: shot sheet per beat (1.5-4 s; movement, light, camera, sound).
+   - M4: banned defaults in CLAUDE.md (linear easing, flat ambient-only light, static camera, scale(0) entrances).
+   - M4-M6 look rounds: one key light per room, rest falls to shadow (fixes dark work room, tunnel legibility).
 
 ## Tasks in this milestone
 | ID | Task | Owner | Branch | Status |
@@ -20,7 +30,7 @@ Keep it short: current state, not history. Finished milestones collapse to one l
 | M2-C | Prerender, markdown, no-JS | content-dev | feature/m2-c-content | merged #8 |
 | M2-B | State, router, panels, simple mode | ui-dev | feature/m2-b-ui | merged #9 |
 | M2-A | Primitive scene, tiers, rig, picking | scene-dev | feature/m2-a-scene | merged #10 |
-| M2-U | UI fixes before gate (spec below) | ui-dev | feature/m2-ui-fixes | building |
+| M2-U | UI fixes before gate (spec below) | ui-dev | feature/m2-ui-fixes | merged #11 |
 | M2-W | Wire lanes in src/main.ts, tabindex, lighthouse | lead | feature/m2-wire | checking |
 
 ### M2-U spec (lead, Darian approved 2026-12-20)
@@ -49,6 +59,7 @@ Keep it short: current state, not history. Finished milestones collapse to one l
 
 - M2 lead decisions: `/` and `/court` have no aria-current; from the court Film is out of frame and at
   390x844 the west/east tunnel signs too (jumbotron covers navigation; reworked in walk-ins/look rounds).
+  Darian 2026-12-24: accept Film unclickable from the court for M2 (option a); improve UX later.
 
 ## Done
 - M1 Scaffold: scaffold, contracts, content schema, ADR-001 (WebGPU + TSL), ADR-002 (PR #1-#5). Gate approved 2026-12-20.
