@@ -56,6 +56,11 @@ export interface SceneApi {
   pick(clientX: number, clientY: number): PickTarget | null;
   /** Render one frame now; resolves after it is on screen (used by window.__hall.seek). */
   renderNow(): Promise<void>;
+  /**
+   * Compile the attached place's shaders and pipelines without drawing (compileAsync), so the first
+   * frame after the front door never stalls. Call after init + attachRoom; safe to call again.
+   */
+  warmUp(): Promise<void>;
   /** Stop or restart the render loop: simple mode, hidden tabs, open exhibits over a still frame. */
   setPaused(paused: boolean): void;
   dispose(): void;

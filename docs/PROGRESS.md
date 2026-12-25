@@ -28,12 +28,28 @@ Keep it short: current state, not history. Finished milestones collapse to one l
    - M4-M6 look rounds: one key light per room, rest falls to shadow (fixes dark work room, tunnel legibility).
 
 ## Resume here (2026-12-25)
-- Open PR: #18 feature/m3-wire-1 (front door live, phone fixes, swipe timestamps, ADR-003, M3-L and M3-N specs, PRD amendments). Waiting on Darian's merge.
-- After #18 merges, in parallel: (1) M3-W2 lead, branch feature/m3-wire-2: playIntro + onAnyInput skip in main.ts; follow-ups listed in Decisions (door opaque until attach, shader warm-up before aiming, harness maxFrameMs, recheck 216 ms stall, captures of the full intro). (2) M3-N ui-dev, branch feature/m3-n-court-nav, spec docs/specs/m3-n-court-nav.md (approved).
+- PR #18 (M3-W1) merged 2026-12-25. Skill wave 2 PR merged (no open PRs).
+- M3-N: PR #19 open (test PASS with notes, review PASS). Waiting on Darian's merge.
+- M3-F (ui-dev, Darian said yes 2026-12-25; five-line spec below awaiting approval): in rooms at 390 px the collapsed jumbotron button hides the Motion toggle (pre-existing since M3-C). Fold in M3-N nits (unused TAP_PX; dom.test asserts courtSwipe.ts has no imports).
+- M3-W2 spec approved (Darian 2026-12-25). Starts after PR #19 merges, branch feature/m3-wire-2. CLAUDE.md lint line (approved) rides in that PR.
 - Then M3-L: lead adds 'crowd' to RevealLight + camera-dev adds it to LIGHT_CHANNELS (src/paths/track.ts); lanes feature/m3-l-scene and feature/m3-l-camera; 2-3 look rounds with Darian.
 - Waiting on Darian: reference images for the look round; friends' test logistics (in person on his Wi-Fi vs a free host now); optional centre-court logo.
 - Phone preview for Darian: `npm run build && npx vite preview --host --port 4180 --strictPort --bypass-lock`, then https://<Mac LAN IP>:4180/ (self-signed cert).
-- Worktrees: ../Portfolio-wt-m3-{a,b,c} are merged lanes; safe to remove when convenient.
+- Worktrees: ../Portfolio-wt-m3-{a,b,c} and ../Portfolio-wt-m2-{b,u} are merged lanes; safe to remove when convenient.
+
+### M3-F spec (ui-dev, branch feature/m3-f-room-bar, files: src/ui/, tests/ui/)
+1. In rooms at 390x844, Back to court, Motion, Sound and the collapsed jumbotron button never overlap; every control is >=44 px and tappable.
+2. Fix by layout only (CSS in src/ui/hall.css, or reorder bar markup); no new controls, no label changes.
+3. Delete the unused TAP_PX export in src/input/courtSwipe.ts; tests/ui/dom.test.ts asserts courtSwipe.ts has no imports.
+4. Desktop 1280x800 room layout unchanged.
+5. Done when: lint + typecheck + tests pass; test-runner's bounding-box overlap check passes in rooms at both viewports; room contact sheets in artifacts/m3-f-room-bar/.
+
+### M3-W2 spec (lead, five lines; files: src/main.ts, tests/e2e via test-runner)
+1. After `shot:made`, main.ts plays camera-dev's playIntro timeline; any input (onAnyInput) skips it to `end`; deep links and simple mode never play it.
+2. Door stays opaque until the scene is attached and the first frame rendered (fixes skip-at-hold fading to an empty canvas).
+3. Warm shaders (compileAsync) behind the door before aiming starts, so the first renderNow doesn't stutter. If SceneApi has no warm-up call, that's a small scene-dev change plus a src/types/ addition by the lead.
+4. Harness (src/paths/harness.ts, camera-dev's folder, small hand-off): reset maxFrameMs per run; recheck the one-off 216 ms stall and record the number.
+5. Done when: typecheck + tests + build + size pass; e2e covers skip at every beat and skip-at-hold on 3G; contact sheets of the full intro at 1280x800 and 390x844.
 
 ## Tasks in this milestone
 | ID | Task | Owner | Branch | Status |
@@ -41,10 +57,10 @@ Keep it short: current state, not history. Finished milestones collapse to one l
 | M3-0 | Wave 2 skills + contracts + harness pages | lead | feature/m3-0-contracts | merged PR #13, #14 |
 | M3-A | Shot outcome + 2D front door | scene-dev | feature/m3-a-shot | merged PR #16 |
 | M3-C | Input, audio, skip, mute | ui-dev | feature/m3-c-input-audio | merged PR #15 |
-| M3-W1 | Wire front door + input + audio; bot playtest | lead + test-runner | feature/m3-wire-1 | PR #18 open (review r2 pass) |
+| M3-W1 | Wire front door + input + audio; bot playtest | lead + test-runner | feature/m3-wire-1 | merged PR #18 |
 | M3-B | Court load, net crossfade, reveal | camera-dev (opus) | feature/m3-b-reveal | merged PR #17 |
-| M3-W2 | Wire playIntro, skip, full captures | lead | feature/m3-wire-2 | after W1 merges |
-| M3-N | Court nav: on-screen destination buttons + swipe/arrows instead of the dropdown (Darian phone test 2026-12-24) | ui-dev | feature/m3-n-court-nav | spec approved (Rafters top, Press bottom row, flick); starts after W1 merges |
+| M3-W2 | Wire playIntro, skip, full captures | lead | feature/m3-wire-2 | spec approved; starts after #19 merges |
+| M3-N | Court nav: on-screen destination buttons + swipe/arrows instead of the dropdown (Darian phone test 2026-12-24) | ui-dev | feature/m3-n-court-nav | spec approved (Rafters top, Press bottom row, flick); PR #19 open (review pass) |
 | M3-L | (start: lead adds 'crowd' to RevealLight + camera-dev adds its channel in src/paths/track.ts LIGHT_CHANNELS, after B merges) Court look round (Darian 2026-12-24): key light + shadow and grain/vignette pulled forward from M4 for the court only; floor material and markings; reveal end-frame tuning; notes as one note, one parameter | scene-dev, camera-dev | feature/m3-l-court-look | spec via spec-writer; runs at the gate on the merged build |
 
 ## Decisions

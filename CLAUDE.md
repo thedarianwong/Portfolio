@@ -49,7 +49,7 @@ Two failed review rounds: rewrite the spec.
 The lead's running state is docs/PROGRESS.md; the lead's operating prompt is prompts/main-session.md.
 
 ## Checking work
-- Developers run `npm run typecheck` and `npm run test`. test-runner runs `npm run build`, size
+- Developers run `npm run lint`, `npm run typecheck` and `npm run test`. test-runner runs `npm run lint`, `npm run build`, size
   checks and browser checks. All must pass before review.
 - Visual changes: Playwright captures at every beat label via `window.__hall.seek(label)`,
   desktop 1280x800 and portrait 390x844, as contact sheets in artifacts/<task>/.
