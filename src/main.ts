@@ -45,8 +45,10 @@ function placeFor(state: HallState): PlaceId {
 
 let scene: SceneApi | null = null;
 let sceneLoading: Promise<void> | null = null;
-/** True once loadScene has adopted the scene and shown its first place. */
-let sceneSettled = false;
+/** True while the last frame on the scene canvas is the court: the only time a door may lift. */
+let courtOnCanvas = false;
+/** The latest showPlace started by a state change. */
+let showing: Promise<void> = Promise.resolve();
 /** The scene whose court shaders are compiled; a retried scene warms up again. */
 let warmedScene: SceneApi | null = null;
 let placeSeq = 0;
@@ -66,6 +68,7 @@ async function showPlace(state: HallState): Promise<void> {
   await active.attachRoom(place);
   // A later state won while the room was loading, or the scene was torn down.
   if (seq !== placeSeq || scene !== active) return;
+  if (place !== 'court') courtOnCanvas = false;
   // During the reveal the camera paths own the camera.
   if (state.name !== 'reveal') active.setCameraPose(active.endFrame(place));
   if ((state.name === 'frontDoor' || state.name === 'reveal') && warmedScene !== active) {
@@ -81,10 +84,12 @@ async function showPlace(state: HallState): Promise<void> {
     if (seq !== placeSeq || scene !== active) return;
   }
   active.setPaused(shouldPause(state));
-  if (heldDoor !== null) {
-    // A door kept over an unready court comes off only once a court frame is on screen.
+  if (state.name === 'frontDoor') return; // nothing is drawn behind the door
+  if (heldDoor !== null || (place === 'court' && !courtOnCanvas)) {
+    // A held door comes off, and the reveal may start, only once this place's frame is on screen.
     await active.renderNow();
     if (seq !== placeSeq || scene !== active) return;
+    courtOnCanvas = place === 'court';
     dropHeldDoor();
   }
 }
@@ -95,7 +100,7 @@ function onSceneError(error: unknown): void {
   const failed = scene;
   scene = null;
   sceneLoading = null;
-  sceneSettled = false;
+  courtOnCanvas = false;
   placeSeq++;
   try {
     failed?.dispose();
@@ -126,7 +131,6 @@ function loadScene(): Promise<void> {
       await created.init(canvas, chooseTier(readSignals(), window.location.search));
       scene = created;
       await showPlace(machine.state());
-      sceneSettled = scene === created;
     } catch (error) {
       if (scene === null) {
         // init failed before the scene was adopted: dispose it here.
@@ -142,12 +146,12 @@ function loadScene(): Promise<void> {
   return sceneLoading;
 }
 
-/** The court for the camera paths: resolves once the scene is adopted and the place attached. */
-function readyScene(): Promise<SceneApi> {
-  return loadScene().then(() => {
-    if (scene === null) throw new Error('the 3D scene is unavailable');
-    return scene;
-  });
+/** The scene for the camera paths: resolves once the current place, the court in a reveal, is drawn. */
+async function readyScene(): Promise<SceneApi> {
+  await loadScene();
+  await showing;
+  if (scene === null) throw new Error('the 3D scene is unavailable');
+  return scene;
 }
 
 // The front door: a full-viewport 2D canvas above #hall-stage, only on `/` in motion mode. The swipe
@@ -242,8 +246,8 @@ function teardownFrontDoor(): void {
   const mounted = door;
   door = null;
   if (mounted === null) return;
-  // Hold only while the court is not up yet; after a played reveal the door is already faded out.
-  if (ui.mode() === 'motion' && !sceneSettled) {
+  // Hold until the court is what the canvas shows; after a played reveal the door is already faded out.
+  if (ui.mode() === 'motion' && !courtOnCanvas) {
     disposeDoorParts({ input: mounted.input, stops: mounted.stops });
     mounted.canvas.style.opacity = '1';
     mounted.canvas.style.pointerEvents = 'none';
@@ -393,7 +397,7 @@ machine.subscribe((next) => {
     armSkip();
     void startIntro();
   }
-  showPlace(next).catch(onSceneError);
+  showing = showPlace(next).catch(onSceneError);
 });
 syncFrontDoor();
 
