@@ -4,12 +4,13 @@ The lead updates this after every step. A new session reads it first and resumes
 Keep it short: current state, not history. Finished milestones collapse to one line.
 
 ## Now
-- Milestone: M2 Skeleton. Lanes C (#8), B (#9), A (#10), UI fixes (#11) merged. Wiring on feature/m2-wire
-  (FR walk rounds 1-2 pass, simple-mode a11y 100; Darian checked the phone preview 2026-12-24).
+- Milestone: M3 Front door and reveal. Not started. M2 gate approved by Darian 2026-12-24 (PR #7-#12).
 
 ## Next
-1. feature/m2-wire: perf-auditor motion Lighthouse on `/`, review, PR. STOP for merge.
-2. M2 gate: real-phone test + a11y 100 in simple mode. STOP for Darian.
+1. Skill wave 2 (BUILD_PLAN "Later waves"): lead reads each skill, Darian says yes per skill, then pin into
+   .claude/skills/ and uncomment agent lines. STOP for Darian.
+2. M3 specs via spec-writer (scene-dev shot + 2D front door; camera-dev court load, net crossfade, reveal;
+   ui-dev input, audio, skip, mute), folding in the carry-forwards below. STOP for approval.
 3. Carry to M3: the front door (2D canvas hoop, score one basket to unlock, dramatic reveal) replaces the
    placeholder; popstate to `/` in motion goes to frontDoor (decide); shot module emits `shot:made`.
 4. Carry to M6: 3D chunk ~237 KB gz (lazy bloom, split three core) + a CI size ceiling on it; scene init
@@ -29,20 +30,6 @@ Keep it short: current state, not history. Finished milestones collapse to one l
 ## Tasks in this milestone
 | ID | Task | Owner | Branch | Status |
 | --- | --- | --- | --- | --- |
-| M2-0 | Contracts, shell, harness pages | lead | feature/m2-0-contracts | merged #7 |
-| M2-C | Prerender, markdown, no-JS | content-dev | feature/m2-c-content | merged #8 |
-| M2-B | State, router, panels, simple mode | ui-dev | feature/m2-b-ui | merged #9 |
-| M2-A | Primitive scene, tiers, rig, picking | scene-dev | feature/m2-a-scene | merged #10 |
-| M2-U | UI fixes before gate (spec below) | ui-dev | feature/m2-ui-fixes | merged #11 |
-| M2-W | Wire lanes in src/main.ts, tabindex, lighthouse | lead | feature/m2-wire | checking |
-
-### M2-U spec (lead, Darian approved 2026-12-20)
-1. Phone simple mode (390x844): no title clips its chip (e.g. "SFU Malaysia-Singaporean Club"); wrap instead. The
-   jumbotron takes at most ~1/4 of the first screen (compact grid or collapsed list); a11y 100 holds.
-2. Early Tab: the motion toggle and bar controls exist synchronously at mountUi, before any async page render,
-   so the first Tab after load reaches them in order. Test it.
-3. FR-12 changed: in motion mode every PICK of a room from the court goes to `walkIn` (no visited shortcut);
-   update machine + tests. Deep links and popstate still never land on walkIn. Owner ui-dev, src/state+src/ui+tests/ui.
 
 ## Decisions
 - Stay in this repo. Integration branch is feat/portfolio (acts as main for the build).
@@ -66,6 +53,8 @@ Keep it short: current state, not history. Finished milestones collapse to one l
 
 ## Done
 - M1 Scaffold: scaffold, contracts, content schema, ADR-001 (WebGPU + TSL), ADR-002 (PR #1-#5). Gate approved 2026-12-20.
+- M2 Skeleton: contracts, content/prerender, state/UI, primitive scene, UI fixes, wiring (PR #7-#12). All checks
+  green; simple + motion a11y 100; Darian's phone check. Gate approved 2026-12-24.
 
 ## Notes for the next session
 - Docs still say `main` and `<milestone>/<task>` branches; the decisions above override that.
