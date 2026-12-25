@@ -1,9 +1,11 @@
-// Dev-only harness (scene-harness.html). Fixture exhibits, a console bus, ?place=, ?quality=, ?stats=1.
+// Dev-only harness (scene-harness.html). Fixture exhibits, a console bus, ?place=, ?quality=, ?stats=1,
+// ?lights=0|house|1 (reveal light levels: all dark, house sections only, all lit).
 import { FIXTURE_EXHIBITS } from '../../tests/scene/fixtures';
 import { PALETTES } from '../data/palettes';
 import type { HallEventName, HallEvents, PlaceId } from '../types';
 import { createHallScene } from './hall';
 import { chooseTier, readSignals } from './quality';
+import { HOUSE_LIGHTS, REVEAL_LIGHTS } from './reveal';
 
 const PLACES: readonly PlaceId[] = ['court', 'projects', 'work', 'research', 'education', 'personal', 'press'];
 const params = new URLSearchParams(window.location.search);
@@ -34,6 +36,11 @@ Object.assign(window, { __harness: harness });
 
 async function start(): Promise<void> {
   await scene.init(canvas, chooseTier(readSignals(), window.location.search));
+  const lights = params.get('lights');
+  if (lights === '0' || lights === 'house') {
+    for (const l of REVEAL_LIGHTS) scene.setLightLevel(l, 0);
+    if (lights === 'house') for (const l of HOUSE_LIGHTS) scene.setLightLevel(l, 1);
+  }
   await harness.go(place);
   document.documentElement.dataset.ready = '1';
   if (params.get('stats') === '1') showStats();

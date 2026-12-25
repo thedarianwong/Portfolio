@@ -3,6 +3,8 @@ import * as THREE from 'three/webgpu';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { RoomId } from '../types';
 import { jerseySlots } from './layout';
+import { signLight } from './reveal';
+import { createRevealUniforms, tagReveal } from './revealNodes';
 import { box, glow, placeLights, setPick, std, type BuildContext, type BuiltSet } from './rooms/common';
 
 export const COURT_LENGTH = 28;
@@ -99,6 +101,7 @@ const TUNNELS: readonly TunnelDef[] = [
 export function buildArena({ exhibits, palette, palettes }: BuildContext): BuiltSet {
   const group = new THREE.Group();
   const pickables: THREE.Mesh[] = [];
+  const reveal = createRevealUniforms();
 
   // Lit court floor on a dark arena floor.
   const floor = new THREE.Mesh(new THREE.PlaneGeometry(COURT_LENGTH, COURT_WIDTH), std(0xb87a3d, 0.5));
@@ -133,15 +136,18 @@ export function buildArena({ exhibits, palette, palettes }: BuildContext): Built
     g.rotation.y = t.rotY;
     box(mouth, 4, 3.2, 0.3, 0, 1.6, 0.05, g);
     const sign = box(glow(palettes[t.fieldOf].field, 2.5), 3.2, 0.7, 0.2, 0, 3.9, 0.15, g);
+    tagReveal(sign, { kind: 'light', light: signLight(t.fieldOf) }, reveal);
     setPick(sign, { kind: 'room', room: t.room });
     pickables.push(sign);
     group.add(g);
   }
 
   // Rafters and education jerseys.
+  const rafters = new THREE.Group();
+  group.add(rafters);
   const beam = std(0x20232b, 0.6, 0.5);
-  box(beam, COURT_LENGTH - 4, 0.3, 0.3, 0, 10.1, -4.5, group);
-  box(beam, COURT_LENGTH - 4, 0.3, 0.3, 0, 10.1, -6.1, group);
+  box(beam, COURT_LENGTH - 4, 0.3, 0.3, 0, 10.1, -4.5, rafters);
+  box(beam, COURT_LENGTH - 4, 0.3, 0.3, 0, 10.1, -6.1, rafters);
   const jGeo = jerseyGeometry();
   const jMat = new THREE.MeshStandardNodeMaterial({ color: palettes.education.field, roughness: 0.7, side: THREE.DoubleSide });
   const trimMat = new THREE.MeshStandardNodeMaterial({ color: palettes.education.accent, roughness: 0.6, side: THREE.DoubleSide });
@@ -155,9 +161,10 @@ export function buildArena({ exhibits, palette, palettes }: BuildContext): Built
       m.rotation.y = s.rotY;
       setPick(m, { kind: 'jersey', id: s.id });
       pickables.push(m);
-      group.add(m);
+      rafters.add(m);
     }
   }
+  tagReveal(rafters, { kind: 'light', light: 'rafters' }, reveal);
 
   // Centre-court ball, with an invisible larger hit proxy so it is easy to tap.
   const ball = new THREE.Mesh(new THREE.SphereGeometry(0.12, 20, 14), std(0xd9631c, 0.6));
@@ -177,6 +184,7 @@ export function buildArena({ exhibits, palette, palettes }: BuildContext): Built
   // Self-lit block: it must not cast a rectangular shadow onto the court floor.
   for (const m of [box(std(0x14161b, 0.5, 0.4), 5, 2.4, 2.4, 0, 0, 0, jumbo), box(glow(palettes.court.field, 1.4), 5.02, 1.5, 2.42, 0, 0, 0, jumbo)]) m.castShadow = false;
   group.add(jumbo);
+  tagReveal(jumbo, { kind: 'light', light: 'jumbotron' }, reveal);
 
   const { group: lights, key } = placeLights(palette, {
     keyAt: [5, 14, 5],
@@ -188,5 +196,7 @@ export function buildArena({ exhibits, palette, palettes }: BuildContext): Built
     ambient: 0.35,
   });
   group.add(lights);
-  return { group, pickables, shadowLights: [key] };
+  // Everything not claimed above belongs to a house section by where it sits on the court.
+  tagReveal(group, { kind: 'house' }, reveal);
+  return { group, pickables, shadowLights: [key], reveal };
 }
