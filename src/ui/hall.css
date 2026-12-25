@@ -551,7 +551,7 @@ html[data-mode='simple'] .room-list-btn {
   display: grid;
   gap: var(--s-2);
   justify-items: start;
-  width: min(150px, 38vw);
+  width: min(110px, 28vw);
   pointer-events: none;
 }
 .door-line {
