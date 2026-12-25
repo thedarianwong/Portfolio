@@ -82,7 +82,7 @@ The front door is a lightweight 2D canvas with no 3D library, so it is playable 
 
 ### 2. The reveal (about 3 s)
 
-1. The arena is dark. Lights come on section by section, and the stands fill with them.
+1. The arena is dark. Lights come on section by section, then the stands fill.
 2. The jumbotron flickers on; the rafters catch a spotlight.
 3. Tunnel signs light up one at a time: Walk of Fame, Locker Room, Film Room, Press Room.
 4. End frame: standing at center court in a full, lit arena, every destination visible.
