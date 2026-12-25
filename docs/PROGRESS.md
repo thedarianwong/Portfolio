@@ -29,7 +29,9 @@ Keep it short: current state, not history. Finished milestones collapse to one l
 
 ## Resume here (2026-12-25)
 - Merged: #18 (M3-W1), #19 (M3-N court nav), #20 (M3-L lighting spec + folder guard fix).
-- M3-W2: built on feature/m3-wire-2 (main checkout, 79136b6). test-runner checking; then merge feat/portfolio in, reviewer, PR. The guard-paths.mjs change in this checkout is the same fix as #20: discard it before merging feat/portfolio.
+- M3-W2: on feature/m3-wire-2 (main checkout, 8dc5afd). Review failed twice; spec v2 below approved; fixes in progress. Full e2e at 8dc5afd with the Mac awake: 314 passed, 49 skipped, 3 failed (2 = Motion tap swallowed, 1 = two doors), 24 min. Run e2e with `caffeinate -is`: this Mac sleeps mid-run and stalls tests for 15 min.
+- Run the full e2e suite before every PR; CI doesn't run it. #19 merged with 2 outdated e2e tests failing (now updated).
+- Added to M3-F (Darian approved 2026-12-25): create the AudioContext only when sound is on (0.2 s hitch on the first press).
 - M3-F: built on feature/m3-f-room-bar (../Portfolio-wt-m3-f, 9fb37ce; lint, typecheck, 429 tests pass). test-runner after W2 (shared port 4317, frame timing), then reviewer, PR.
 - After W2 merges: M3-L. Lead lands 'crowd' in RevealLight together with camera-dev's LIGHT_CHANNELS entry (typecheck needs both); then lanes feature/m3-l-scene and feature/m3-l-camera. Lane C's WORK_LIGHT test needs lane S's COURT_LOOK merged first. Round 1 = lighting. Measure the vignette pass on medium/low plus beams on a phone.
 - Then: perf audit, five friends play (in person, Darian's Wi-Fi, tell them the design isn't finished), M3 gate.
@@ -43,12 +45,12 @@ Keep it short: current state, not history. Finished milestones collapse to one l
 4. Desktop 1280x800 room layout unchanged.
 5. Done when: lint + typecheck + tests pass; test-runner's bounding-box overlap check passes in rooms at both viewports; room contact sheets in artifacts/m3-f-room-bar/.
 
-### M3-W2 spec (lead, five lines; files: src/main.ts, tests/e2e via test-runner)
-1. After `shot:made`, main.ts plays camera-dev's playIntro timeline; any input (onAnyInput) skips it to `end`; deep links and simple mode never play it.
-2. Door stays opaque until the scene is attached and the first frame rendered (fixes skip-at-hold fading to an empty canvas).
-3. Warm shaders (compileAsync) behind the door before aiming starts, so the first renderNow doesn't stutter. If SceneApi has no warm-up call, that's a small scene-dev change plus a src/types/ addition by the lead.
-4. Harness (src/paths/harness.ts, camera-dev's folder, small hand-off): reset maxFrameMs per run; recheck the one-off 216 ms stall and record the number.
-5. Done when: typecheck + tests + build + size pass; e2e covers skip at every beat and skip-at-hold on 3G; contact sheets of the full intro at 1280x800 and 390x844.
+### M3-W2 spec v2 (rewritten after two failed reviews; approved by Darian 2026-12-25. Lead: src/main.ts; scene-dev: src/scene/hall.ts; test-runner: tests/e2e/)
+Built and reviewed, keep as is: the intro after the make, skip armed from the first moment of the reveal, stale runs can't move the camera, the scene paused until its place is ready, deep links and simple mode without an intro, harness reset.
+1. **One press, one meaning.** Any input during the reveal skips to the court. If the press starts on a visible control (Motion, Sound, Skip), that control also does its own job. A press anywhere else only skips, and never activates something that appeared under it. The next press always works. Holds for mouse, touch, keyboard and screen-reader taps, and on a phone slow enough to deliver the click late.
+2. **Nothing draws while shaders compile.** On every quality tier, renderNow waits for the warm-up and the render loop skips frames until it ends. The door comes off only after a real court frame is on the canvas. There is never more than one door: going back to `/` before the court has loaded replaces a held door (fails 5 of 8 runs today, wire1-door.spec.ts:253).
+3. **Tests that can fail.** Court within 1 s of a skip, for real pointer, key and wheel. Motion and Sound tapped and clicked mid-reveal both skip and toggle. Skip during warm-up at quality=high never shows an empty canvas. A unit test for item 2.
+4. **Done when:** lint, typecheck, unit tests, build and size pass; the full e2e suite passes in one run with the Mac awake (caffeinate -is), with every skipped group explained; review passes; Darian tries the intro on their phone before merging.
 
 ## Tasks in this milestone
 | ID | Task | Owner | Branch | Status |
@@ -58,7 +60,7 @@ Keep it short: current state, not history. Finished milestones collapse to one l
 | M3-C | Input, audio, skip, mute | ui-dev | feature/m3-c-input-audio | merged PR #15 |
 | M3-W1 | Wire front door + input + audio; bot playtest | lead + test-runner | feature/m3-wire-1 | merged PR #18 |
 | M3-B | Court load, net crossfade, reveal | camera-dev (opus) | feature/m3-b-reveal | merged PR #17 |
-| M3-W2 | Wire playIntro, skip, full captures | lead | feature/m3-wire-2 | built; test-runner checking |
+| M3-W2 | Wire playIntro, skip, full captures | lead | feature/m3-wire-2 | spec v2 approved; fixing |
 | M3-N | Court nav: on-screen destination buttons + swipe/arrows instead of the dropdown (Darian phone test 2026-12-24) | ui-dev | feature/m3-n-court-nav | spec approved (Rafters top, Press bottom row, flick); merged PR #19 |
 | M3-L | (start: lead adds 'crowd' to RevealLight + camera-dev adds its channel in src/paths/track.ts LIGHT_CHANNELS, after B merges) Court look round (Darian 2026-12-24): key light + shadow and grain/vignette pulled forward from M4 for the court only; floor material and markings; reveal end-frame tuning; notes as one note, one parameter | scene-dev, camera-dev | feature/m3-l-court-look | spec via spec-writer; runs at the gate on the merged build |
 
