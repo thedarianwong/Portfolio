@@ -105,7 +105,7 @@ describe('createSwipe (FR-1)', () => {
 
   it('a faster flick is more power than a slower one', () => {
     const { out } = rig();
-    flick(1, 200, 200, 400);
+    flick(1, 200, 200, 400, 20);
     flick(2, 200, 200, 90);
     expect((out.releases[1] as ShotGesture).power).toBeGreaterThan((out.releases[0] as ShotGesture).power);
   });
