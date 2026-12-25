@@ -1,4 +1,4 @@
-// The front-door skip link (ADR-002, FR-5): "Skip to the court", bottom right, visible from the
+// The front-door skip link (ADR-002, FR-5): "Skip to the court", top left, visible from the
 // first frame and during the reveal, first in the tab order. It is a real link to /court, so it
 // also works as a plain page if the script has not run.
 import type { HallMachine, HallState, Mode } from '../types';
@@ -13,7 +13,8 @@ export function createSkip(machine: HallMachine): Skip {
   const link = document.createElement('a');
   link.className = 'skip-court';
   link.href = '/court';
-  link.textContent = 'Skip to the court';
+  // Visible "Skip ›" (the arrow is CSS); the accessible name stays the full "Skip to the court".
+  link.innerHTML = 'Skip<span class="sr-only"> to the court</span>';
   link.hidden = true;
   link.addEventListener('click', (event) => {
     // The machine moves to the court and the router writes the URL; no reload.

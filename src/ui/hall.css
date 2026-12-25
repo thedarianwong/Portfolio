@@ -516,10 +516,12 @@ html[data-mode='simple'] .room-list-btn {
 .skip-court {
   position: fixed;
   z-index: 40;
-  right: var(--s-4);
-  bottom: var(--s-4);
+  left: var(--s-4);
+  top: var(--s-3);
   display: inline-flex;
   align-items: center;
+  gap: var(--s-2);
+  min-width: 44px;
   min-height: 44px;
   padding: 0 var(--s-4);
   background: var(--black);
@@ -529,6 +531,9 @@ html[data-mode='simple'] .room-list-btn {
   font: 700 16px/1 system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   text-decoration: none;
   cursor: pointer;
+}
+.skip-court::after {
+  content: '\203A' / '';
 }
 .skip-court[hidden] {
   display: none;
