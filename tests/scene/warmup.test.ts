@@ -6,15 +6,25 @@ import { FIXTURE_EXHIBITS } from './fixtures';
 const compileAsync = vi.fn(() => Promise.resolve());
 const render = vi.fn();
 const passCompile = vi.fn(() => Promise.resolve());
+const setRenderTarget = vi.fn();
+const setMRT = vi.fn();
+let lastLoop: (() => void) | null = null;
 const resizeCbs: Array<() => void> = [];
 vi.mock('../../src/scene/renderer', () => ({
   createRenderer: async () => ({
     backend: 'WebGL2',
     renderer: {
       compileAsync,
+      getRenderTarget: () => 'orig',
+      getMRT: () => 'mrt',
+      contextNode: 'ctx',
+      setRenderTarget,
+      setMRT,
       render,
       dispose: () => {},
-      setAnimationLoop: () => {},
+      setAnimationLoop: (f: (() => void) | null) => {
+        lastLoop = f;
+      },
       setPixelRatio: () => {},
       setSize: () => {},
       shadowMap: { enabled: false },
@@ -126,6 +136,139 @@ describe('warmUp tier paths', () => {
     await s.warmUp();
     expect(compileAsync).toHaveBeenCalledTimes(1);
     expect(passCompile).not.toHaveBeenCalled();
+    s.dispose();
+  });
+});
+
+
+function deferred(): { promise: Promise<void>; resolve: () => void; reject: (e: Error) => void } {
+  let resolve!: () => void;
+  let reject!: (e: Error) => void;
+  const promise = new Promise<void>((res, rej) => {
+    resolve = res;
+    reject = rej;
+  });
+  return { promise, resolve, reject };
+}
+const tick = () => new Promise<void>((r) => setTimeout(r, 5));
+
+describe('nothing draws while shaders compile', () => {
+  for (const tier of ['high', 'medium', 'low'] as const) {
+    it(`${tier}: renderNow waits for the warm-up, then draws once and resolves`, async () => {
+      const s = make();
+      s.setPaused(true);
+      await s.init(canvas, tier);
+      const d = deferred();
+      (tier === 'high' ? passCompile : compileAsync).mockImplementationOnce(() => d.promise);
+      render.mockClear();
+      const warm = s.warmUp();
+      let done = false;
+      const now = s.renderNow().then(() => (done = true));
+      await tick();
+      expect(render).not.toHaveBeenCalled();
+      expect(done).toBe(false);
+      d.resolve();
+      await warm;
+      await now;
+      expect(render).toHaveBeenCalledTimes(1);
+      s.dispose();
+    });
+  }
+
+  it('the loop skips frames while warming and carries on afterwards', async () => {
+    const s = make();
+    await s.init(canvas, 'medium');
+    const d = deferred();
+    compileAsync.mockImplementationOnce(() => d.promise);
+    render.mockClear();
+    const warm = s.warmUp();
+    lastLoop!();
+    lastLoop!();
+    expect(render).not.toHaveBeenCalled();
+    d.resolve();
+    await warm;
+    lastLoop!();
+    expect(render).toHaveBeenCalledTimes(1);
+    s.dispose();
+  });
+
+  it('a skip waiting on the warm-up resolves without drawing when disposed meanwhile', async () => {
+    const s = make();
+    s.setPaused(true);
+    await s.init(canvas, 'medium');
+    const d = deferred();
+    compileAsync.mockImplementationOnce(() => d.promise);
+    render.mockClear();
+    void s.warmUp();
+    const now = s.renderNow();
+    s.dispose();
+    d.resolve();
+    await now;
+    expect(render).not.toHaveBeenCalled();
+  });
+
+  it('a paused resize during warm-up redraws once afterwards, only if a frame was requested', async () => {
+    const s = make();
+    s.setPaused(true);
+    await s.init(canvas, 'medium');
+    await s.renderNow();
+    const d = deferred();
+    compileAsync.mockImplementationOnce(() => d.promise);
+    render.mockClear();
+    const warm = s.warmUp();
+    resizeCbs.at(-1)!();
+    resizeCbs.at(-1)!();
+    expect(render).not.toHaveBeenCalled();
+    d.resolve();
+    await warm;
+    expect(render).toHaveBeenCalledTimes(1);
+    s.dispose();
+
+    const t = make();
+    t.setPaused(true);
+    await t.init(canvas, 'medium');
+    const e = deferred();
+    compileAsync.mockImplementationOnce(() => e.promise);
+    render.mockClear();
+    const w2 = t.warmUp();
+    resizeCbs.at(-1)!();
+    e.resolve();
+    await w2;
+    expect(render).not.toHaveBeenCalled();
+    t.dispose();
+  });
+
+  it('a rejected compile restores the render target, MRT and context, and does not block drawing', async () => {
+    const s = make();
+    s.setPaused(true);
+    await s.init(canvas, 'high');
+    passCompile.mockImplementationOnce(() => Promise.reject(new Error('boom')));
+    setRenderTarget.mockClear();
+    setMRT.mockClear();
+    await s.warmUp();
+    expect(setRenderTarget).toHaveBeenLastCalledWith('orig');
+    expect(setMRT).toHaveBeenLastCalledWith('mrt');
+    render.mockClear();
+    await s.renderNow();
+    expect(render).toHaveBeenCalledTimes(1);
+    s.dispose();
+  });
+
+  it('setQuality during warm-up warms the new tier path too and draws nothing meanwhile', async () => {
+    const s = make();
+    s.setPaused(true);
+    await s.init(canvas, 'high');
+    const d = deferred();
+    passCompile.mockImplementationOnce(() => d.promise);
+    compileAsync.mockClear();
+    render.mockClear();
+    const warm = s.warmUp();
+    s.setQuality('medium');
+    expect(render).not.toHaveBeenCalled();
+    d.resolve();
+    await warm;
+    expect(compileAsync).toHaveBeenCalledTimes(1);
+    expect(render).not.toHaveBeenCalled();
     s.dispose();
   });
 });
