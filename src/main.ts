@@ -1,15 +1,192 @@
-// Entry point. The lead wires the lanes together here from M2.
-import type { HallDebug } from './types';
+// Entry point: the lead wires the lanes together here (M2 wiring, docs/specs/m2-b-ui.md).
+// Eager: bus, content index, machine, router and the HTML layer. Lazy: the 3D scene (three.js),
+// imported after first paint in motion mode only, so the front door stays inside the JS budget.
+import { createContent } from './data/content';
+import { createBus } from './state/events';
+import { createMachine } from './state/machine';
+import { initialMode, readStoredMode } from './state/mode';
+import { normalizePath, startRouter } from './state/router';
+import type { HallDebug, HallState, PlaceId, SceneApi } from './types';
+import { mountUi } from './ui';
+
+const UNSUPPORTED_NOTE =
+  "This browser can't show the 3D hall, so you're seeing the simple version. Everything is here.";
+
+const bus = createBus();
+const content = createContent();
+const mode = initialMode({
+  search: window.location.search,
+  reducedMotion: window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false,
+  stored: readStoredMode(),
+});
+
+// Register bus listeners before createMachine: it emits room:entered / exhibit:opened for the
+// initial state as it is created, so any listener for those must exist first.
+bus.on('scene:picked', ({ target }) => machine.send({ type: 'PICK', target }));
+
+const machine = createMachine({ content, mode, path: normalizePath(window.location.pathname), bus });
+const ui = mountUi({ bus, machine, content, mode });
+startRouter({ machine, content });
+
+// No timelines until M3/M4: reveal and walk-ins end at once (the motion contract's `end` label).
+function endTimelines(state: HallState): void {
+  if (state.name === 'reveal' || state.name === 'walkIn') {
+    queueMicrotask(() => machine.send({ type: 'TIMELINE_END' }));
+  }
+}
+
+function placeFor(state: HallState): PlaceId {
+  return state.name === 'walkIn' || state.name === 'room' || state.name === 'exhibit' ? state.room : 'court';
+}
+
+let scene: SceneApi | null = null;
+let sceneLoading: Promise<void> | null = null;
+let placeSeq = 0;
+
+// The scene renders only in motion mode, with the tab visible and no exhibit panel open (m2-a spec).
+function shouldPause(state: HallState = machine.state()): boolean {
+  return ui.mode() === 'simple' || document.hidden || state.name === 'exhibit';
+}
+
+async function showPlace(state: HallState): Promise<void> {
+  if (scene === null) return;
+  const active = scene;
+  const seq = ++placeSeq;
+  const place = placeFor(state);
+  await active.attachRoom(place);
+  // A later state won while the room was loading, or the scene was torn down.
+  if (seq !== placeSeq || scene !== active) return;
+  active.setCameraPose(active.endFrame(place));
+  if (shouldPause(state)) {
+    // Draw the room's end frame once before pausing, so an exhibit never sits on a stale frame.
+    await active.renderNow();
+    if (seq !== placeSeq || scene !== active) return;
+  }
+  active.setPaused(shouldPause(state));
+}
+
+// Any scene failure: free GPU resources, forget the scene so a later toggle retries, show simple mode.
+function onSceneError(error: unknown): void {
+  console.error(error);
+  const failed = scene;
+  scene = null;
+  sceneLoading = null;
+  placeSeq++;
+  try {
+    failed?.dispose();
+  } catch (disposeError) {
+    console.error(disposeError);
+  }
+  document.querySelector('#hall-stage canvas.hall-canvas')?.remove();
+  ui.fallbackToSimple(UNSUPPORTED_NOTE);
+}
+
+function loadScene(): Promise<void> {
+  sceneLoading ??= (async () => {
+    const stage = document.querySelector<HTMLElement>('#hall-stage');
+    if (stage === null) return;
+    let created: SceneApi | undefined;
+    try {
+      const { createScene, chooseTier, readSignals } = await import('./scene');
+      const canvas = document.createElement('canvas');
+      canvas.className = 'hall-canvas';
+      canvas.setAttribute('aria-hidden', 'true');
+      // Fill the fixed stage; the scene sizes its drawing buffer from the canvas's client size.
+      canvas.style.cssText = 'display:block;width:100%;height:100%;touch-action:none';
+      stage.append(canvas);
+      created = createScene({ bus, exhibits: content.exhibits, palettes: content.palettes });
+      await created.init(canvas, chooseTier(readSignals(), window.location.search));
+      scene = created;
+      await showPlace(machine.state());
+    } catch (error) {
+      if (scene === null) {
+        // init failed before the scene was adopted: dispose it here.
+        try {
+          created?.dispose();
+        } catch (disposeError) {
+          console.error(disposeError);
+        }
+      }
+      onSceneError(error);
+    }
+  })();
+  return sceneLoading;
+}
+
+machine.subscribe((next) => {
+  endTimelines(next);
+  showPlace(next).catch(onSceneError);
+});
+
+bus.on('mode:changed', ({ mode: next }) => {
+  if (next === 'motion') void loadScene();
+  scene?.setPaused(shouldPause());
+  // Showing the stage again resets the canvas; redraw once if paused behind an open exhibit.
+  if (next === 'motion' && scene !== null && shouldPause()) scene.renderNow().catch(onSceneError);
+});
+
+document.addEventListener('visibilitychange', () => {
+  scene?.setPaused(shouldPause());
+});
+
+if (mode === 'motion') {
+  // After first paint, so the HTML shell and front door render before three.js is fetched.
+  // Re-check the mode: the visitor may have switched to simple before the load starts.
+  afterFirstPaintAndIdle(() => {
+    if (ui.mode() === 'motion') void loadScene();
+  });
+}
+
+// Start the scene download only after the first contentful paint and an idle moment, so on a slow
+// phone the three.js chunk never shares bandwidth or main-thread time with the first paint.
+function afterFirstPaintAndIdle(run: () => void): void {
+  let started = false;
+  const idle = (): void => {
+    if (started) return;
+    started = true;
+    if ('requestIdleCallback' in window) window.requestIdleCallback(run, { timeout: 2000 });
+    else setTimeout(run, 200);
+  };
+  const painted = (): boolean =>
+    performance.getEntriesByType('paint').some((e) => e.name === 'first-contentful-paint');
+  if (painted() || typeof PerformanceObserver === 'undefined') {
+    requestAnimationFrame(() => setTimeout(idle, 0));
+    return;
+  }
+  try {
+    const observer = new PerformanceObserver((list) => {
+      if (list.getEntries().some((e) => e.name === 'first-contentful-paint')) {
+        observer.disconnect();
+        idle();
+      }
+    });
+    observer.observe({ type: 'paint', buffered: true });
+  } catch {
+    requestAnimationFrame(() => setTimeout(idle, 0));
+    return;
+  }
+  setTimeout(idle, 3000); // safety net if the paint entry never arrives
+}
 
 // window.__hall: dev and local preview builds only (VITE_HALL_DEBUG=1), never production.
 // The whole branch is dropped from the production bundle because both conditions are static.
 if (import.meta.env.DEV || import.meta.env.VITE_HALL_DEBUG === '1') {
-  // Stubs until M2 wires the real state machine and timelines.
   const hall: HallDebug = {
-    seek: () => Promise.resolve(),
-    state: () => ({ name: 'frontDoor' }),
-    mode: () => 'motion',
-    labels: () => [],
+    async seek(label) {
+      if (label !== 'end') throw new Error(`unknown beat label: ${label}`);
+      const state = machine.state();
+      if (state.name === 'reveal' || state.name === 'walkIn') machine.send({ type: 'TIMELINE_END' });
+      // In motion mode, wait for the scene so the promise resolves after the frame has rendered.
+      if (ui.mode() === 'motion') await loadScene();
+      const active = scene;
+      if (active !== null) {
+        await showPlace(machine.state()).catch(onSceneError);
+        if (scene === active) await active.renderNow();
+      }
+    },
+    state: () => machine.state(),
+    mode: () => ui.mode(),
+    labels: () => ['end'],
   };
   window.__hall = hall;
 }
