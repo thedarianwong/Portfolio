@@ -34,12 +34,14 @@ Keep it short: current state, not history. Finished milestones collapse to one l
 | M3-A | Shot outcome + 2D front door | scene-dev | feature/m3-a-shot | merged PR #16 |
 | M3-C | Input, audio, skip, mute | ui-dev | feature/m3-c-input-audio | merged PR #15 |
 | M3-W1 | Wire front door + input + audio; bot playtest | lead + test-runner | feature/m3-wire-1 | wired; test-runner checking |
-| M3-B | Court load, net crossfade, reveal | camera-dev (opus) | feature/m3-b-reveal | built (390 tests); test-runner checking |
-| M3-W2 | Wire playIntro, skip, full captures | lead | feature/m3-wire-2 | after B merges |
+| M3-B | Court load, net crossfade, reveal | camera-dev (opus) | feature/m3-b-reveal | merged PR #17 |
+| M3-W2 | Wire playIntro, skip, full captures | lead | feature/m3-wire-2 | after W1 merges |
+| M3-N | Court nav: on-screen destination buttons + swipe/arrows instead of the dropdown (Darian phone test 2026-12-24) | ui-dev | feature/m3-n-court-nav | spec approved (Rafters top, Press bottom row, flick); starts after W1 merges |
 | M3-L | (start: lead adds 'crowd' to RevealLight + camera-dev adds its channel in src/paths/track.ts LIGHT_CHANNELS, after B merges) Court look round (Darian 2026-12-24): key light + shadow and grain/vignette pulled forward from M4 for the court only; floor material and markings; reveal end-frame tuning; notes as one note, one parameter | scene-dev, camera-dev | feature/m3-l-court-look | spec via spec-writer; runs at the gate on the merged build |
 
 ## Decisions
 - ADR-003 Dark to crowd accepted (Darian 2026-12-24): dark gym shot -> lit full arena for career rooms -> alone again for personal interests (M5). Crowd: silhouettes lower bowl + phone lights upper, gentle sway, full house at end. PRD amended.
+- Wire-2 follow-ups from M3-W1 review: first renderNow behind the door compiles shaders (possible stutter while aiming) - compile async or warm up.
 - Wire-2 follow-ups from M3-B review: skip during hold before scene resolves fades door over an empty canvas (keep door opaque until attach, or test 'skip at hold on 3G'); harness maxFrameMs reset; recheck one-off 216 ms stall.
 - Wire step 1 todo: e2e for popstate to `/` after make stays on court (URL `/`); swipe surface = canvas only; bot needs realistic swipe timing (instant flicks cancel);
   tell camera-dev followThrough(1) ends very dark (dim 0.45, ball visible), setLightLevel while paused doesn't redraw;
