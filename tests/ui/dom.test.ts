@@ -487,13 +487,13 @@ describe('imports (spec check 12)', () => {
       const text = readFileSync(`${dir}/${file}`, 'utf8');
       for (const m of text.matchAll(/(?:from|import)\s+['"]([^'"]+)['"]/g)) {
         const spec = m[1] ?? '';
-        const ok = spec.startsWith('./') || spec.endsWith('.css') || spec === '../types' || spec.startsWith('../state/') || spec.startsWith('../ui/');
+        const ok = spec.startsWith('./') || spec.endsWith('.css') || spec === '../types' || spec.startsWith('../state/') || spec.startsWith('../ui/') || spec === '../input/courtSwipe'; // M3-N: the court nav reads swipes from src/input
         if (!ok) bad.push(`${dir}/${file}: ${spec}`);
       }
     }
     return bad;
   };
-  it('src/state and src/ui import only src/types and each other', () => {
+  it('src/state and src/ui import only src/types and each other (and the court swipe, M3-N)', () => {
     expect([...offending('src/state'), ...offending('src/ui')]).toEqual([]);
   });
   it('never references window.__hall or draws text in a canvas', () => {

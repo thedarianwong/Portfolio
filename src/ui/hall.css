@@ -651,6 +651,115 @@ html[data-mode='simple'] .room-list-btn {
   }
 }
 
+/* Court nav (M3-N): on the court the jumbotron's own links sit where the destinations really are.
+   The nav itself takes no space; its links are fixed to the screen. Room colour comes from --room-field. */
+html[data-mode='motion'] nav.jumbotron[data-layout='court'] {
+  --court-w: min(128px, calc((100vw - 2 * var(--s-3) - 2 * var(--s-2)) / 3));
+  --court-bottom: calc(var(--s-4) + env(safe-area-inset-bottom, 0px));
+  background: none;
+  border: 0;
+}
+html[data-mode='motion'] nav.jumbotron[data-layout='court'] > a {
+  position: fixed;
+  z-index: 25;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--s-1);
+  box-sizing: border-box;
+  width: var(--court-w);
+  min-width: 44px;
+  min-height: 56px;
+  padding: var(--s-2) var(--s-2) var(--s-2) var(--s-3);
+  background: var(--ink-2);
+  border: 1px solid var(--line);
+  border-left: 4px solid var(--room-field);
+  border-radius: 2px;
+  text-align: center;
+  animation: court-in 160ms var(--ease-settle) both;
+}
+html[data-mode='motion'] nav.jumbotron[data-layout='court'] > a:hover .sign {
+  text-decoration: underline;
+}
+html[data-mode='motion'] nav.jumbotron[data-layout='court'] .sign {
+  font-size: 20px;
+  overflow-wrap: anywhere;
+}
+html[data-mode='motion'] nav.jumbotron[data-layout='court'] .court-arrow {
+  color: var(--gold-light);
+  font-size: 20px;
+  line-height: 1;
+}
+html[data-mode='motion'] nav.jumbotron[data-layout='court'] .meaning,
+html[data-mode='motion'] nav.jumbotron[data-layout='court'] .here {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+html[data-mode='motion'] nav.jumbotron[data-layout='court'] > a[data-room='education'] {
+  top: calc(var(--bar-h) + var(--s-2));
+  left: 0;
+  right: 0;
+  margin-inline: auto;
+}
+html[data-mode='motion'] nav.jumbotron[data-layout='court'] > a[data-room='projects'] {
+  left: var(--s-3);
+  top: calc(50% - 28px);
+}
+html[data-mode='motion'] nav.jumbotron[data-layout='court'] > a[data-room='work'] {
+  right: var(--s-3);
+  top: calc(50% - 28px);
+}
+html[data-mode='motion'] nav.jumbotron[data-layout='court'] > a[data-room='research'] {
+  bottom: var(--court-bottom);
+  left: 0;
+  right: 0;
+  margin-inline: auto;
+}
+html[data-mode='motion'] nav.jumbotron[data-layout='court'] > a[data-room='press'] {
+  bottom: var(--court-bottom);
+  left: calc(50% - var(--court-w) * 1.5 - var(--s-2));
+}
+html[data-mode='motion'] nav.jumbotron[data-layout='court'] > a[data-room='personal'] {
+  bottom: var(--court-bottom);
+  left: calc(50% + var(--court-w) * 0.5 + var(--s-2));
+}
+/* One line of draft copy, once per page load: above the bottom row, never over a button. */
+.court-hint {
+  position: absolute;
+  z-index: 24;
+  left: 50%;
+  bottom: calc(var(--s-4) + env(safe-area-inset-bottom, 0px) + 96px);
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: calc(100vw - var(--s-4) * 2);
+  margin: 0;
+  padding: var(--s-2) var(--s-3);
+  background: rgb(0 0 0 / 0.78);
+  border: 1px solid var(--gold);
+  border-radius: 2px;
+  color: var(--gold-light);
+  font-size: 16px;
+  line-height: 1.4;
+  text-align: center;
+  pointer-events: none;
+  animation: court-in 160ms var(--ease-settle) both;
+}
+@keyframes court-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
 /* Simple mode: no transforms, opacity changes of 120ms at most */
 html[data-mode='simple'] *,
 html[data-mode='simple'] *::before,

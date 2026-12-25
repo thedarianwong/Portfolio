@@ -5,6 +5,7 @@ import { createKeyboardShot } from './keyboard';
 import { createSwipe } from './swipe';
 
 export { onAnyInput } from './anyInput';
+export { classifySwipe, createCourtSwipe, type CourtDirection } from './courtSwipe';
 
 export interface ShotInputDeps {
   /** The front-door canvas (or a layer over it) that takes the drag. */
