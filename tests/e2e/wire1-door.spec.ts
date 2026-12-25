@@ -2,6 +2,7 @@ import { test, expect, type Page } from '@playwright/test';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { gzipSync } from 'node:zlib';
+import { ALL_ROUTES } from './wire-helpers';
 import { makePointer, planSwipe, recordPointer, playSwipe, seeded, settle, doorState } from './door-helpers';
 
 // M3 wire step 1 (docs/specs/m3-a-shot.md): the front door on `/` in motion mode.
@@ -118,19 +119,43 @@ test.describe('front-door canvas lifetime', () => {
 
   test('deep links never mount the front-door canvas', async ({ page }) => {
     await holdScene(page);
-    for (const route of ['/court', '/work', '/projects', '/work/'.concat('')]) {
+    const exhibit = ALL_ROUTES.find((r) => r.split('/').length === 3)!;
+    for (const route of ['/court', '/work', '/projects', exhibit]) {
       await page.goto(`${route}?mode=motion&quality=low`);
       expect(await page.locator('#front-door').count(), route).toBe(0);
       expect(await doorState(page)).not.toBe('frontDoor');
     }
   });
 
-  test('switching to simple on the door removes the canvas', async ({ page }) => {
+  test('switching to simple in-page removes the canvas and Space does nothing', async ({ page }) => {
     await holdScene(page);
     await page.goto('/?mode=motion&quality=low');
     await expect(page.locator('#front-door')).toHaveCount(1);
-    await page.goto('/?mode=simple');
+    await page.locator('.mode-toggle').first().click();
+    await expect.poll(() => page.evaluate(() => window.__hall!.mode())).toBe('simple');
+    await expect(page.locator('#front-door')).toHaveCount(0);
+    const state = await doorState(page);
+    const live = await page.locator('.door-live').count() === 0 ? '' : ((await page.locator('.door-live').textContent()) ?? '');
+    await page.keyboard.down(' ');
+    await page.waitForTimeout(300);
+    await page.keyboard.up(' ');
+    await page.waitForTimeout(1500);
+    expect(await doorState(page)).toBe(state);
+    const after = await page.locator('.door-live').count() === 0 ? '' : ((await page.locator('.door-live').textContent()) ?? '');
+    expect(after, 'no shot announced').toBe(live);
     expect(await page.locator('#front-door').count()).toBe(0);
+  });
+
+  test('front-door chunk fails to load: / ends on the court, no canvas, no dead page', async ({ page }) => {
+    const errors: string[] = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    await holdScene(page);
+    await page.route('**/assets/shot-*.js', (r) => r.abort());
+    await page.goto('/?mode=motion&quality=low');
+    await expect.poll(() => doorState(page)).toBe('court');
+    expect(await page.locator('#front-door').count()).toBe(0);
+    await expect(page.locator('h1').first()).toBeVisible();
+    expect(errors, 'no uncaught page errors').toEqual([]);
   });
 });
 
