@@ -7,10 +7,10 @@ import type { ShotGesture } from '../../src/types';
 let surface: HTMLElement;
 let clock = 0;
 
-function ptr(type: string, id: number, x: number, y: number, extra: PointerEventInit = {}) {
-  surface.dispatchEvent(
-    new PointerEvent(type, { pointerId: id, clientX: x, clientY: y, isPrimary: true, button: 0, bubbles: true, ...extra }),
-  );
+function ptr(type: string, id: number, x: number, y: number, extra: PointerEventInit = {}, stampAt: number = clock) {
+  const e = new PointerEvent(type, { pointerId: id, clientX: x, clientY: y, isPrimary: true, button: 0, bubbles: true, ...extra });
+  Object.defineProperty(e, 'timeStamp', { value: stampAt });
+  surface.dispatchEvent(e);
 }
 
 function rig(shortSide = 400) {
@@ -179,6 +179,51 @@ describe('createSwipe (FR-1)', () => {
     swipe.dispose();
     flick(1, 200, 200, 100);
     expect(out.releases).toHaveLength(0);
+  });
+});
+
+describe('event timestamps and coalesced samples', () => {
+  /** Six moves of 25 px every 15 ms, then release; `deliver` decides when the handlers run. */
+  function run(burst: boolean): ShotGesture {
+    const { out } = rig();
+    clock = 1000;
+    ptr('pointerdown', 1, 200, 700);
+    for (let i = 1; i <= 6; i++) {
+      if (!burst) clock = 1000 + i * 15;
+      ptr('pointermove', 1, 200, 700 - i * 25, {}, 1000 + i * 15);
+    }
+    if (burst) clock = 1000 + 6 * 15 + 500; // the handlers all ran late, at the same moment
+    ptr('pointerup', 1, 200, 700 - 150, {}, 1000 + 6 * 15);
+    return out.releases[0] as ShotGesture;
+  }
+
+  it('a burst of late-delivered moves gives the same power as evenly delivered ones', () => {
+    const even = run(false);
+    surface.remove();
+    surface = document.createElement('div');
+    document.body.append(surface);
+    const burst = run(true);
+    expect(burst.power).toBeCloseTo(even.power, 6);
+    expect(burst.power).toBeGreaterThan(0.08);
+  });
+
+  it('coalesced events each contribute a sample', () => {
+    const { out } = rig();
+    clock = 1000;
+    ptr('pointerdown', 1, 200, 700);
+    const mk = (y: number, t: number) => {
+      const c = new PointerEvent('pointermove', { pointerId: 1, clientX: 200, clientY: y, isPrimary: true });
+      Object.defineProperty(c, 'timeStamp', { value: t });
+      return c;
+    };
+    const e = new PointerEvent('pointermove', { pointerId: 1, clientX: 200, clientY: 600, isPrimary: true, bubbles: true });
+    Object.defineProperty(e, 'timeStamp', { value: 1060 });
+    Object.defineProperty(e, 'getCoalescedEvents', { value: () => [mk(680, 1015), mk(650, 1030), mk(620, 1045), mk(600, 1060)] });
+    surface.dispatchEvent(e);
+    ptr('pointerup', 1, 200, 600, {}, 1060);
+    // 100 px over the 60 ms since pointerdown: about 1667 px/s, not the 0 a single late sample would give.
+    expect(out.releases).toHaveLength(1);
+    expect((out.releases[0] as ShotGesture).power).toBeCloseTo(Math.min(1, 100 / 60 * 1000 / 400 / 3), 5);
   });
 });
 
