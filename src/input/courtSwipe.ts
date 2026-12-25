@@ -11,8 +11,6 @@ export const SWIPE_AXIS_RATIO = 1.5;
 export const SWIPE_MAX_MS = 600;
 /** Starts this close to the left, right or bottom edge belong to the system's back and home gestures. */
 export const SWIPE_EDGE_PX = 24;
-/** Movement up to this is a tap, which stays with the scene picker. */
-export const TAP_PX = 8;
 
 const CONTROL = 'button, a, input, select, textarea, [role="button"], label';
 

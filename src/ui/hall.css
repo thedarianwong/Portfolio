@@ -609,6 +609,14 @@ html[data-mode='simple'] .room-list-btn {
 @media (max-width: 760px), (orientation: portrait) {
   html[data-mode='motion'] #hall-bar {
     height: calc(var(--bar-h) + 52px);
+    /* Back to court, Motion and Sound stay on the first row (the jumbotron is absolute, on the second),
+       so they must not wrap into it. Tighter padding makes the three fit in 390 px at 44 px tall. */
+    flex-wrap: nowrap;
+    gap: var(--s-2);
+  }
+  html[data-mode='motion'] #hall-bar .back-to-court,
+  html[data-mode='motion'] #hall-bar .hall-btn {
+    padding: 0 var(--s-3);
   }
   html[data-mode='motion'] .jumbotron {
     top: calc(var(--bar-h) - 2px);

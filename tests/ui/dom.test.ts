@@ -496,6 +496,11 @@ describe('imports (spec check 12)', () => {
   it('src/state and src/ui import only src/types and each other (and the court swipe, M3-N)', () => {
     expect([...offending('src/state'), ...offending('src/ui')]).toEqual([]);
   });
+  it('src/input/courtSwipe.ts has no imports (it only reports a direction)', () => {
+    const text = readFileSync('src/input/courtSwipe.ts', 'utf8');
+    expect(text).not.toMatch(/^\s*import\s/m);
+    expect(text).not.toMatch(/\bfrom\s+['"]/);
+  });
   it('never references window.__hall or draws text in a canvas', () => {
     for (const dir of ['src/state', 'src/ui']) {
       for (const file of readdirSync(dir).filter((f) => f.endsWith('.ts'))) {
