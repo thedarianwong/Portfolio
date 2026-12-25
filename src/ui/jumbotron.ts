@@ -1,11 +1,14 @@
 // The jumbotron nav (FR-9, ADR-002 "Jumbotron nav"). The prerendered `nav.jumbotron` is the truth.
 // Motion mode collapses it to a top-centre button; simple mode leaves it as a static nav.
 import type { Mode, Palettes, RoomId } from '../types';
+import { COURT_MARKS } from './courtNav';
 
 export interface Jumbotron {
   /** Re-reads the bar after it was replaced or the page changed. */
   refresh(): void;
   setMode(mode: Mode): void;
+  /** Court layout (M3-N): the links are spread around the screen and the collapsed menu button is hidden. */
+  setCourt(on: boolean): void;
   isOpen(): boolean;
   /** The collapsed button, for focus return. Null in simple mode. */
   button(): HTMLButtonElement | null;
@@ -14,6 +17,7 @@ export interface Jumbotron {
 export function createJumbotron(header: HTMLElement, palettes: Palettes, initial: Mode, signal?: AbortSignal): Jumbotron {
   let mode = initial;
   let open = false;
+  let court = false;
 
   const nav = () => header.querySelector<HTMLElement>('nav.jumbotron');
   const button = () => nav()?.querySelector<HTMLButtonElement>(':scope > .jumbo-btn') ?? null;
@@ -27,6 +31,34 @@ export function createJumbotron(header: HTMLElement, palettes: Palettes, initial
     else delete el.dataset['open'];
     btn?.setAttribute('aria-expanded', String(next));
     if (!next && returnFocus) btn?.focus();
+  }
+
+  /** Applies the court layout to the nav that is in the DOM now. Safe to run again. */
+  function applyCourt(): void {
+    const el = nav();
+    if (el === null) return;
+    const on = court && mode === 'motion';
+    const wasCourt = el.dataset['layout'] === 'court';
+    if (on) el.dataset['layout'] = 'court';
+    else delete el.dataset['layout'];
+    const btn = button();
+    if (btn !== null) btn.hidden = on;
+    // A court link that had focus is about to be hidden with the collapsed list: keep focus in the nav.
+    if (wasCourt && !on && btn !== null && el.contains(document.activeElement) && document.activeElement !== btn) btn.focus();
+    for (const link of el.querySelectorAll<HTMLAnchorElement>(':scope > a[data-room]')) {
+      link.querySelector('.court-arrow')?.remove();
+      link.removeAttribute('aria-keyshortcuts');
+      if (!on) continue;
+      const mark = COURT_MARKS[link.dataset['room'] as RoomId];
+      if (mark === undefined) continue;
+      const arrow = document.createElement('span');
+      arrow.className = 'court-arrow';
+      arrow.setAttribute('aria-hidden', 'true');
+      arrow.textContent = mark.arrow;
+      link.prepend(arrow);
+      if (mark.key !== undefined) link.setAttribute('aria-keyshortcuts', mark.key);
+    }
+    if (on) setOpen(false, false);
   }
 
   function refresh(): void {
@@ -54,6 +86,7 @@ export function createJumbotron(header: HTMLElement, palettes: Palettes, initial
       btn?.remove();
       delete el.dataset['open'];
       open = false;
+      applyCourt();
       return;
     }
     if (btn === null) {
@@ -74,6 +107,7 @@ export function createJumbotron(header: HTMLElement, palettes: Palettes, initial
     // A link that was just used is about to be hidden with the collapsed list: keep focus on the button.
     const focusWasInside = open && el.contains(document.activeElement) && document.activeElement !== btn;
     setOpen(false, focusWasInside);
+    applyCourt();
   }
 
   document.addEventListener('keydown', (event) => {
@@ -93,6 +127,10 @@ export function createJumbotron(header: HTMLElement, palettes: Palettes, initial
     setMode(next) {
       mode = next;
       refresh();
+    },
+    setCourt(on) {
+      court = on;
+      applyCourt();
     },
     isOpen: () => open,
     button,

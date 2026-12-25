@@ -6,6 +6,7 @@ import { initialMode, readStoredMode, storeMode } from '../state/mode';
 import { normalizePath, pathFor, stateFor } from '../state/router';
 import type { EventBus, HallContent, HallMachine, HallState, Mode } from '../types';
 import { enhanceChips } from './chips';
+import { createCourtNav } from './courtNav';
 import { createJumbotron } from './jumbotron';
 import { createPanel } from './panel';
 import { createMute } from './mute';
@@ -82,6 +83,7 @@ export function mountUi({ bus, machine, content, mode: forced, audio }: UiDeps):
   const panel = createPanel(main, machine, life.signal);
   const shotControls = createShotControls({ bus });
   const skip = createSkip(machine);
+  const courtNav = createCourtNav({ stage, header, setCourt: (on) => jumbotron.setCourt(on) });
   const mute = createMute({ onChange: (muted) => audio?.setMuted(muted) });
 
   let seq = 0;
@@ -144,6 +146,7 @@ export function mountUi({ bus, machine, content, mode: forced, audio }: UiDeps):
     root.dataset['phase'] = state.name === 'frontDoor' || state.name === 'reveal' ? 'intro' : 'hall';
     skip.sync(state, mode);
     shotControls.sync(state, mode);
+    courtNav.sync(state, mode);
 
     const route = routeFor(state, initial);
     const page = await content.page(route);
@@ -171,6 +174,7 @@ export function mountUi({ bus, machine, content, mode: forced, audio }: UiDeps):
     applyMode(root, stage, mode);
     toggle.sync(mode);
     jumbotron.setMode(mode);
+    courtNav.sync(machine.state(), mode);
     quiet = true;
     try {
       machine.send({ type: 'SET_MODE', mode });
@@ -191,6 +195,7 @@ export function mountUi({ bus, machine, content, mode: forced, audio }: UiDeps):
   const first = machine.state();
   skip.sync(first, mode);
   shotControls.sync(first, mode);
+  courtNav.sync(first, mode);
   panel.update({ state: first, mode, route: routeFor(first, true), initial: true });
   void render(machine.state(), true, false);
 
@@ -201,6 +206,7 @@ export function mountUi({ bus, machine, content, mode: forced, audio }: UiDeps):
       unsubscribe();
       panel.destroy();
       skip.destroy();
+      courtNav.destroy();
       shotControls.destroy();
       mute.destroy();
       toggle.destroy();
