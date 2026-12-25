@@ -36,9 +36,9 @@ for (const m of ['simple', 'motion'] as const) {
 test('FR-8: back and forward never land on a walk-in', async ({ page }) => {
   await page.goto('/court?mode=simple');
   await page.getByRole('link', { name: /Walk of Fame/ }).first().click();
-  await expect(page).toHaveURL(new RegExp('\/projects(\\?.*)?$'));
+  await expect(page).toHaveURL(new RegExp('/projects(\\?.*)?$'));
   await page.getByRole('link', { name: /Shoot-around/ }).first().click();
-  await expect(page).toHaveURL(new RegExp('\/personal(\\?.*)?$'));
+  await expect(page).toHaveURL(new RegExp('/personal(\\?.*)?$'));
   for (const [dir, url] of [['back', '/projects'], ['back', '/court'], ['forward', '/projects'], ['forward', '/personal']] as const) {
     if (dir === 'back') await page.goBack(); else await page.goForward();
     await expect.poll(() => new URL(page.url()).pathname).toBe(url);
@@ -51,12 +51,12 @@ test('FR-8: back and forward in motion mode never land on a walk-in', async ({ p
   await page.goto('/court?mode=motion');
   await page.getByRole('button', { name: /Hall menu/ }).click();
   await page.getByRole('link', { name: /Locker room/ }).first().click();
-  await expect(page).toHaveURL(new RegExp('\/work(\\?.*)?$'));
+  await expect(page).toHaveURL(new RegExp('/work(\\?.*)?$'));
   await page.goBack();
-  await expect(page).toHaveURL(new RegExp('\/court(\\?.*)?$'));
+  await expect(page).toHaveURL(new RegExp('/court(\\?.*)?$'));
   expect(await stateName(page)).toBe('court');
   await page.goForward();
-  await expect(page).toHaveURL(new RegExp('\/work(\\?.*)?$'));
+  await expect(page).toHaveURL(new RegExp('/work(\\?.*)?$'));
   expect(await stateName(page)).toBe('room');
 });
 

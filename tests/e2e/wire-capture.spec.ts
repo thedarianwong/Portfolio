@@ -16,7 +16,6 @@ for (const m of ['motion', 'simple'] as const) {
       await page.goto(`${p}?mode=${m}`);
       if (m === 'motion' && p !== '/') await page.locator('canvas.hall-canvas').waitFor({ timeout: 30_000 });
       await page.evaluate(() => window.__hall!.seek('end'));
-      await page.waitForTimeout(600);
       const name = p === '/' ? 'front' : p.slice(1);
       await page.screenshot({ path: join(out!, `${m}-${name}-${vp}.png`) });
     }

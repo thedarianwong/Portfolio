@@ -39,9 +39,18 @@ test('FR-16: toggle present in room and exhibit states', async ({ page }) => {
 test.describe('reduced motion', () => {
   test.use({ reducedMotion: 'reduce' });
   test('FR-17: starts simple, no canvas; ?mode=motion and stored choice override', async ({ page }) => {
+    const js: string[] = [];
+    page.on('request', (r) => { if (r.url().endsWith('.js')) js.push(r.url()); });
     await page.goto('/');
     expect(await mode(page)).toBe('simple');
+    // Longer than the idle scene load (up to ~3 s) so a late start would show.
+    await page.waitForTimeout(3500);
     expect(await page.locator('canvas').count()).toBe(0);
+    const entry = await page.evaluate(() => document.querySelector<HTMLScriptElement>('script[type=module]')!.src);
+    for (const u of js.filter((x) => x !== entry)) {
+      const body = await (await page.request.get(u)).text();
+      expect(body, u).not.toMatch(/WebGPURenderer/);
+    }
     await page.goto('/?mode=motion');
     expect(await mode(page)).toBe('motion');
   });

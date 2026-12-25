@@ -80,20 +80,24 @@ test('scene: every room is reachable by canvas click', async ({ page }, info) =>
   for (const cl of clusters) {
     // A cluster can span neighbouring pickables: sample first, middle and last cell.
     for (const c of [cl[0]!, cl[Math.floor(cl.length / 2)]!, cl[cl.length - 1]!]) {
-    await page.goto('/court?mode=motion');
-    await waitCanvas(page);
-    await page.mouse.move(c.x, c.y);
-    await page.mouse.down();
-    await page.mouse.up();
-    await page.waitForTimeout(500);
-    const p = new URL(page.url()).pathname;
-    if (p !== '/court') rooms.add(p);
+      await page.goto('/court?mode=motion');
+      await waitCanvas(page);
+      await page.mouse.move(c.x, c.y);
+      await page.mouse.down();
+      await page.mouse.up();
+      await page.waitForTimeout(500);
+      const p = new URL(page.url()).pathname;
+      if (p !== '/court') rooms.add(p);
     }
   }
   const found = [...rooms].sort();
   console.log(`ROOMS ${info.project.name}: ${clusters.length} clusters -> ${found.join(', ')}`);
-  if (info.project.name === 'desktop') expect(found.filter((r) => !r.startsWith('/education/')).concat(found.some((r) => r.startsWith('/education')) ? ['/education'] : [])).toEqual(expect.arrayContaining(['/projects', '/work', '/press', '/education', '/personal']));
+  if (info.project.name === 'desktop') {
+    const roomRoots = found.filter((r) => !r.startsWith('/education/')).concat(found.some((r) => r.startsWith('/education')) ? ['/education'] : []);
+    expect(roomRoots).toEqual(expect.arrayContaining(['/projects', '/work', '/press', '/education', '/personal']));
+  }
   // Known gap (round 2): the research sign sits on the camera-side wall and is never clickable at 1280x800.
+  // Film is likewise unclickable from the court for M2: accepted by Darian, see docs/PROGRESS.md (M2 lead decisions).
   if (info.project.name === 'desktop' && !found.includes('/research')) info.annotations.push({ type: 'gap', description: '/research not reachable by canvas click' });
   else expect(found.length).toBeGreaterThan(0);
 });
