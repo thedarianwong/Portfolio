@@ -37,3 +37,21 @@ Setup: headless Chromium channel `chromium`, ANGLE Metal Apple M1 Pro (WebGL), W
 - Console: only `favicon.ico` 404 (no favicon in the repo, not from this change).
 - Lighthouse a11y in simple mode (/, /court, /work): 100 and 100 and 100, 0 failed audits.
 - `reveal:dark` showing the floor lit is the deliberate 0.1 work light, not a bug. This supersedes finding 7's second item.
+
+## Round 2 (HEAD 6f8688c, includes 1d876ef)
+Checks: lint, typecheck, 438 unit tests, build pass. Full e2e (3 workers): 300 pass, 13 fail, 49 skipped (bot); see the failures below.
+New and strengthened tests: tests/e2e/wire2-intro.spec.ts (skip now asserts court within 1 s of the input; the unused sceneRendered sample is gone) and tests/e2e/wire2-round2.spec.ts.
+- Skip proof: with the skip handler in src/main.ts disabled temporarily, 12 skip tests (pointer, key, wheel at frontdoor:drop, reveal:house, reveal:jumbotron, reveal:sign-press), the 3 paths-delayed tests and the skip-lit test all went red. Source restored with git checkout; `git diff src` is empty.
+- Weak coverage: beats reveal:sign-projects, sign-work, sign-research, sign-press (natural end under 1.2 s away) are titled weak. They went red in the proof too, but they prove less.
+- Paths chunk delayed 7 s, key, tap, wheel: court within 1 s, no door, before/after diff 0 to 0.05% when the chunk arrives. Pass (both projects, run with 1 worker).
+- Scene chunk delayed 8 s, skip in hold, locker room, then the scene loads: /work matches the /work deep link (diff 0.007%). Pass.
+- FAIL (portrait): a touch tap mid-reveal at the spot of any court nav button (all 6: projects, work, education, research, press, personal) opens that room (state room, URL /projects etc.) instead of staying on /court. The tap's pointerdown skips and the synthesized click then lands on the nav that has just appeared. Desktop mouse click and the Skip link: pass. Repro: portrait, `/`, make a shot, 1.9 s later touchscreen.tap on a nav button position (positions from /court). Spec M3-N check 5 says the skipping press does nothing. Owner: ui-dev (courtNav) or lead (main.ts).
+- Court fully lit after skip (key at 2.2 s) vs /court deep link: diff 0.00% desktop, 0.05% portrait. seek(end) after a held beat: 0.00%. Pass.
+- Exhibit and room deep links render (stage mean luma 0.015 to 0.137, not black); resize with an exhibit open: not black, restores. Pass.
+- Old tests that now fail (not edited, owner lead to decide): wire-routes FR-8 motion and wire1-door back-to-/ tests click "Hall menu", which no longer exists on desktop since M3-N (stale, desktop and portrait). wire1-door "motion mode on /: ... after a make it is gone" and "Skip link removes the canvas" hold the scene chunk forever, and the door is now kept opaque until a court frame renders (W2 spec item 2), so the door never goes: stale vs the approved spec. The popstate and wire2 "back to /" tests failed once under 3 workers and pass alone (flaky under load).
+- Test infra: with the scene or paths chunk held by a route that never answers, a failing test can hang in teardown for 15 min (seen 3 times); and a real mouse.wheel hung 15 min with 2 workers in parallel but passes alone. Run those files with --workers=1.
+
+### Hardware GPU, same setup as before (6 runs each, cold, M1 Pro, WebGPU then forceWebGL=1)
+- Aiming stall (frames over 50 ms from door mount to court warm): round 1 was one frame of 67 to 100 ms (WebGPU) and 133 to 150 ms (WebGL, one 1183 ms). Now 0 frames over 50 ms in 12 of 12 runs (worst 33 ms, median 17).
+- Intro worst frame: round 1 17 ms. Now WebGPU 17 to 33 ms (median 17), 0 over 50. WebGL median 33 ms, with one run of 283 ms (a long task of 295 ms at about the second intro second), 1 of 6.
+- First-click stall (183 to 233 ms): traced with the CDP profiler in 4 fresh browsers: 145 to 198 ms self time in one function, the audio gesture handler in the entry chunk (src/audio/audio.ts: `new AudioContext()` plus `resume()` on the first trusted press). Reproduced 4 of 4 in a fresh browser; it appears only on the first click of a browser process. Owner: ui-dev (create the context off the click path or earlier).

@@ -60,8 +60,9 @@ async function makeThenSkip(page: Page, offsetMs: number, kind: Kind): Promise<n
   );
 }
 
-async function expectCourtEnd(page: Page): Promise<void> {
-  await expect.poll(() => doorState(page), { timeout: 8000 }).toBe('court');
+/** `courtWithinMs`: how soon the state must be court (a skip: about 1 s; the natural end comes at about 4.6 s). */
+async function expectCourtEnd(page: Page, courtWithinMs = 8000): Promise<void> {
+  await expect.poll(() => doorState(page), { timeout: courtWithinMs }).toBe('court');
   await expect(page.locator('#front-door')).toHaveCount(0, { timeout: 8000 });
   expect(new URL(page.url()).pathname).toBe('/court');
   await expect(page.locator('canvas.hall-canvas')).toHaveCount(1);
@@ -101,14 +102,17 @@ test.describe('the intro after the make', () => {
   ];
   for (const [beat, ms] of BEATS) {
     for (const kind of ['pointer', 'key', 'wheel'] as Kind[]) {
-      test(`skip by ${kind} at ${beat} (${Math.round(ms)} ms) lands on the court end frame`, async ({ page }) => {
+      test(`skip by ${kind} at ${beat} (${Math.round(ms)} ms${4580 - ms < 1200 ? ', weak: the intro ends by itself within 1.2 s' : ''}) lands on the court end frame`, async ({ page }) => {
         test.setTimeout(60_000);
         const errors = watchErrors(page);
         await page.goto(URL_MOTION);
         await sceneReady(page);
         const at = await makeThenSkip(page, ms, kind);
-        console.log(`${beat} ${kind}: input at ${Math.round(at)} ms after the make`);
-        await expectCourtEnd(page);
+        // The intro ends by itself about 4.6 s after the make. Where that is under 1.2 s away, a pass
+        // does not prove the skip works: the title says so (weak) and the report counts these.
+        const weak = 4580 - at < 1200;
+        console.log(`${beat} ${kind}: input at ${Math.round(at)} ms after the make, natural end in ${Math.round(4580 - at)} ms${weak ? ' WEAK' : ''}`);
+        await expectCourtEnd(page, 1000);
         expect(errors).toEqual([]);
       });
     }
@@ -157,7 +161,7 @@ test.describe('the intro after the make', () => {
     expect(r).toBe('reveal');
     await page.keyboard.press('x'); // skip
     const samples = await page.evaluate(async () => {
-      const out: Array<{ t: number; has: boolean; opacity: string; lit: number; state: string; sceneRendered: boolean }> = [];
+      const out: Array<{ t: number; has: boolean; opacity: string; lit: number; state: string}> = [];
       const t0 = performance.now();
       while (performance.now() - t0 < 16000) {
         const c = document.querySelector<HTMLCanvasElement>('#front-door');
@@ -177,7 +181,6 @@ test.describe('the intro after the make', () => {
           opacity: c === null ? '' : getComputedStyle(c).opacity,
           lit,
           state: window.__hall!.state().name,
-          sceneRendered: false,
         });
         if (c === null && window.__hall!.state().name === 'court') break;
         await new Promise((res) => setTimeout(res, 100));
