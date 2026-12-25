@@ -1,24 +1,35 @@
-// Placeholder front door (until M3): "Skip to the court", bottom right, visible from the first frame.
+// The front-door skip link (ADR-002, FR-5): "Skip to the court", bottom right, visible from the
+// first frame and during the reveal, first in the tab order. It is a real link to /court, so it
+// also works as a plain page if the script has not run.
 import type { HallMachine, HallState, Mode } from '../types';
 
 export interface Skip {
+  el: HTMLAnchorElement;
   destroy(): void;
   sync(state: HallState, mode: Mode): void;
 }
 
 export function createSkip(machine: HallMachine): Skip {
-  const button = document.createElement('button');
-  button.type = 'button';
-  button.className = 'skip-court';
-  button.textContent = 'Skip to the court';
-  button.hidden = true;
-  button.addEventListener('click', () => machine.send({ type: 'SKIP' }));
-  document.body.append(button);
+  const link = document.createElement('a');
+  link.className = 'skip-court';
+  link.href = '/court';
+  link.textContent = 'Skip to the court';
+  link.hidden = true;
+  link.addEventListener('click', (event) => {
+    // The machine moves to the court and the router writes the URL; no reload.
+    if (event.defaultPrevented || event.button !== 0) return;
+    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    machine.send({ type: 'SKIP' });
+  });
+  // First in the tab order: before the bar and the shoot control.
+  document.body.prepend(link);
 
   return {
-    destroy: () => button.remove(),
+    el: link,
+    destroy: () => link.remove(),
     sync(state, mode) {
-      button.hidden = !(mode === 'motion' && (state.name === 'frontDoor' || state.name === 'reveal'));
+      link.hidden = !(mode === 'motion' && (state.name === 'frontDoor' || state.name === 'reveal'));
     },
   };
 }

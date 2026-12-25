@@ -518,6 +518,8 @@ html[data-mode='simple'] .room-list-btn {
   z-index: 40;
   right: var(--s-4);
   bottom: var(--s-4);
+  display: inline-flex;
+  align-items: center;
   min-height: 44px;
   padding: 0 var(--s-4);
   background: var(--black);
@@ -525,10 +527,66 @@ html[data-mode='simple'] .room-list-btn {
   border: 1px solid var(--text-2);
   border-radius: 2px;
   font: 700 16px/1 system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  text-decoration: none;
   cursor: pointer;
+}
+.skip-court[hidden] {
+  display: none;
 }
 .skip-court:hover {
   text-decoration: underline;
+}
+
+/* Front door HTML layer (M3-C): sits above the skip link row, bottom left, and lets swipes through. */
+.door-panel {
+  position: fixed;
+  z-index: 30;
+  left: var(--s-4);
+  bottom: calc(var(--s-4) * 2 + 44px);
+  display: grid;
+  gap: var(--s-2);
+  justify-items: start;
+  width: min(420px, calc(100vw - var(--s-4) * 2));
+  padding: var(--s-3);
+  background: rgb(0 0 0 / 0.78);
+  border: 1px solid var(--line);
+  border-radius: 2px;
+  pointer-events: none;
+}
+.door-shoot {
+  pointer-events: auto;
+}
+.door-help {
+  margin: 0;
+  max-width: 60ch;
+  color: var(--text-2);
+  font-size: 16px;
+  line-height: 1.4;
+}
+.door-meter {
+  width: 100%;
+  height: 12px;
+  background: var(--ink-2);
+  border: 1px solid var(--text-2);
+  border-radius: 2px;
+  overflow: hidden;
+}
+.door-meter-fill {
+  display: block;
+  width: 100%;
+  height: 100%;
+  background: linear-gradient(90deg, var(--blue-bright), var(--gold-light) 70%, var(--orange));
+  transform: scaleX(0);
+  transform-origin: left center;
+}
+.door-hint {
+  margin: 0;
+  color: var(--gold-light);
+  font-size: 16px;
+  line-height: 1.4;
+}
+.door-hint:empty {
+  display: none;
 }
 
 @media (max-width: 760px), (orientation: portrait) {

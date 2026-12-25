@@ -287,21 +287,21 @@ describe('focus and skip link in motion mode', () => {
   it('destroy removes the nodes mountUi added', async () => {
     const rig = await setup('/work', 'motion');
     rig.stop();
-    for (const sel of ['.skip-court', '.mode-toggle', '.panel-close', '.room-list-btn', '.hall-note']) {
+    for (const sel of ['.skip-court', '.mode-toggle', '.mute-toggle', '.door-layer', '.panel-close', '.room-list-btn', '.hall-note']) {
       expect(document.querySelector(sel), sel).toBeNull();
     }
   });
 });
 
 describe('tab order in motion mode (FR-9)', () => {
-  it('runs Back to court, Hall menu, Motion toggle, In this room (the skip link is hidden with main)', async () => {
+  it('runs Back to court, Hall menu, Motion toggle, Sound toggle, In this room (the skip link is hidden with main)', async () => {
     const rig = await setup('/work', 'motion');
     const order = [...document.querySelectorAll<HTMLElement>('a[href], button')]
       .filter((el) => !el.hidden && !el.closest('[hidden]'))
       // Collapsed jumbotron links are display:none in CSS, so they are not in the tab order.
       .filter((el) => !(el.parentElement?.matches('nav.jumbotron') && el.tagName === 'A'))
       .map((el) => el.className || el.tagName);
-    expect(order.slice(0, 4)).toEqual(['back-to-court', 'hall-btn jumbo-btn', 'hall-btn mode-toggle', 'hall-btn room-list-btn']);
+    expect(order.slice(0, 5)).toEqual(['back-to-court', 'hall-btn jumbo-btn', 'hall-btn mode-toggle', 'hall-btn mute-toggle', 'hall-btn room-list-btn']);
     rig.stop();
   });
 });
@@ -313,7 +313,7 @@ describe('early Tab (no await after mountUi)', () => {
       .filter((el) => !(el.parentElement?.matches('nav.jumbotron') && el.tagName === 'A' && document.querySelector('nav.jumbotron:not([data-open])') !== null && document.documentElement.dataset['mode'] === 'motion'))
       .map((el) => el.className || el.tagName);
 
-  it('motion mode: Back to court, Hall menu, Motion toggle, In this room exist synchronously, in order', () => {
+  it('motion mode: Back to court, Hall menu, Motion toggle, Sound toggle, In this room exist synchronously, in order', () => {
     window.history.replaceState({}, '', '/work');
     document.documentElement.removeAttribute('data-mode');
     prerenderShell('/work');
@@ -321,7 +321,7 @@ describe('early Tab (no await after mountUi)', () => {
     const machine = createMachine({ content, mode: 'motion', path: '/work', bus });
     const ui = mountUi({ bus, machine, content, mode: 'motion' });
     // No await here: this is what the first Tab after load sees.
-    expect(tabOrder().slice(0, 4)).toEqual(['back-to-court', 'hall-btn jumbo-btn', 'hall-btn mode-toggle', 'hall-btn room-list-btn']);
+    expect(tabOrder().slice(0, 5)).toEqual(['back-to-court', 'hall-btn jumbo-btn', 'hall-btn mode-toggle', 'hall-btn mute-toggle', 'hall-btn room-list-btn']);
     ui.destroy();
   });
 
@@ -412,6 +412,70 @@ describe('placeholder front door', () => {
   it('does not show the skip button in simple mode', async () => {
     const rig = await setup('/', 'simple');
     expect((document.querySelector('.skip-court') as HTMLElement).hidden).toBe(true);
+    rig.stop();
+  });
+});
+
+describe('front door controls (M3-C)', () => {
+  const tabbable = () =>
+    [...document.querySelectorAll<HTMLElement>('a[href], button')]
+      .filter((el) => !el.hidden && !el.closest('[hidden]'))
+      .map((el) => el.className || el.tagName);
+
+  it('Tab goes skip link, shoot control, then the other controls (FR-5, FR-9)', async () => {
+    const rig = await setup('/', 'motion');
+    const order = tabbable();
+    expect(order.slice(0, 2)).toEqual(['skip-court', 'hall-btn door-shoot']);
+    expect(order).toContain('hall-btn mode-toggle');
+    expect(order).toContain('hall-btn mute-toggle');
+    expect(order.indexOf('hall-btn mute-toggle')).toBeGreaterThan(1);
+    rig.stop();
+  });
+
+  it('the sound toggle is visible in every state and in both modes, and starts muted', async () => {
+    sessionStorage.clear();
+    for (const [route, mode] of [['/', 'motion'], ['/court', 'motion'], ['/work', 'simple'], ['/court', 'simple']] as const) {
+      const rig = await setup(route, mode);
+      const mute = document.querySelector<HTMLElement>('.mute-toggle');
+      expect(mute, `${route} ${mode}`).not.toBeNull();
+      expect(mute?.hidden).toBe(false);
+      expect(mute?.getAttribute('aria-pressed')).toBe('false');
+      rig.stop();
+    }
+  });
+
+  it('the shoot panel exists only on the front door in motion mode', async () => {
+    const door = await setup('/', 'motion');
+    expect(document.querySelector('.door-shoot')).not.toBeNull();
+    door.machine.send({ type: 'SKIP' });
+    await flush();
+    expect(document.querySelector('.door-shoot')).toBeNull();
+    door.stop();
+    const simple = await setup('/', 'simple');
+    expect(document.querySelector('.door-shoot')).toBeNull();
+    expect(document.querySelector('canvas')).toBeNull();
+    simple.stop();
+  });
+
+  it('turning simple on during the front door goes to the court and removes the panel', async () => {
+    const rig = await setup('/', 'motion');
+    click(document.querySelector('.mode-toggle') as HTMLElement);
+    await flush();
+    expect(rig.machine.state().name).toBe('court');
+    expect(document.querySelector('.door-shoot')).toBeNull();
+    rig.stop();
+  });
+
+  it('Decision (a): after the skip, back to / stays on the court', async () => {
+    const rig = await setup('/', 'motion');
+    click(document.querySelector('.skip-court') as HTMLElement);
+    await flush();
+    expect(window.location.pathname).toBe('/court');
+    window.history.back();
+    window.history.replaceState({}, '', '/');
+    window.dispatchEvent(new PopStateEvent('popstate'));
+    await flush();
+    expect(rig.machine.state().name).toBe('court');
     rig.stop();
   });
 });

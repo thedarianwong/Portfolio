@@ -178,3 +178,42 @@ describe('bus events (FR-25)', () => {
     expect(fn).toHaveBeenCalledTimes(1);
   });
 });
+
+describe('one make is enough per visit (Decision a)', () => {
+  it('before any make or skip, NAVIGATE to / is the front door', () => {
+    const { machine, send } = make('/court');
+    send({ type: 'NAVIGATE', path: '/' });
+    expect(machine.state()).toEqual({ name: 'frontDoor' });
+  });
+
+  it('after a make, / resolves to the court, in the reveal and after it', () => {
+    const { machine, send } = make('/');
+    send({ type: 'SHOT_MADE' });
+    expect(machine.state().name).toBe('reveal');
+    send({ type: 'NAVIGATE', path: '/' });
+    expect(machine.state()).toEqual({ name: 'court' });
+    send({ type: 'PICK', target: { kind: 'room', room: 'work' } }, { type: 'TIMELINE_END' }, { type: 'NAVIGATE', path: '/' });
+    expect(machine.state()).toEqual({ name: 'court' });
+  });
+
+  it('after a skip, / resolves to the court; other routes are unaffected', () => {
+    const { machine, send } = make('/');
+    send({ type: 'SKIP' });
+    send({ type: 'NAVIGATE', path: '/work' });
+    expect(machine.state()).toEqual({ name: 'room', room: 'work' });
+    send({ type: 'NAVIGATE', path: '/' });
+    expect(machine.state()).toEqual({ name: 'court' });
+  });
+
+  it('a SKIP sent from the court does not count as having seen the front door', () => {
+    const { machine, send } = make('/court');
+    send({ type: 'SKIP' }, { type: 'NAVIGATE', path: '/' });
+    expect(machine.state()).toEqual({ name: 'frontDoor' });
+  });
+
+  it('simple mode is unchanged: / is the court', () => {
+    const { machine, send } = make('/court', 'simple');
+    send({ type: 'NAVIGATE', path: '/' });
+    expect(machine.state()).toEqual({ name: 'court' });
+  });
+});

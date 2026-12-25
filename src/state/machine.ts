@@ -6,6 +6,8 @@ import { type RouteSource, stateFor } from './router';
 export interface TransitionCtx {
   mode: Mode;
   content: RouteSource;
+  /** A make or skip has happened in this page load: `/` no longer leads back to the front door. */
+  introDone?: boolean;
 }
 
 const COURT: HallState = { name: 'court' };
@@ -40,8 +42,12 @@ export function transition(state: HallState, event: HallEvent, ctx: TransitionCt
     case 'SHOT_MADE':
       return state.name === 'frontDoor' ? { name: 'reveal' } : state;
 
-    case 'NAVIGATE':
-      return stateFor(event.path, ctx.mode, ctx.content) ?? state;
+    case 'NAVIGATE': {
+      const target = stateFor(event.path, ctx.mode, ctx.content);
+      // One make is enough per visit: back to `/` after the shot or the skip stays on the court.
+      if (target?.name === 'frontDoor' && ctx.introDone === true) return COURT;
+      return target ?? state;
+    }
 
     case 'BACK':
       return state.name === 'room' || state.name === 'exhibit' || state.name === 'walkIn' ? COURT : state;
@@ -98,6 +104,7 @@ export interface MachineDeps {
 
 export function createMachine({ content, mode, path, bus }: MachineDeps): HallMachine {
   let currentMode = mode;
+  let introDone = false;
   const listeners = new Set<(next: HallState, prev: HallState) => void>();
 
   // An unknown path lands on the front door (motion) or the court (simple), never on a walk-in.
@@ -126,7 +133,10 @@ export function createMachine({ content, mode, path, bus }: MachineDeps): HallMa
     state: () => current,
     send(event) {
       const prev = current;
-      const next = transition(prev, event, { mode: currentMode, content });
+      const next = transition(prev, event, { mode: currentMode, content, introDone });
+      if ((event.type === 'SHOT_MADE' || event.type === 'SKIP') && (prev.name === 'frontDoor' || prev.name === 'reveal')) {
+        introDone = true;
+      }
       if (event.type === 'SET_MODE') currentMode = event.mode;
       if (sameState(prev, next)) return;
       current = next;
