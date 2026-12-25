@@ -542,34 +542,32 @@ html[data-mode='simple'] .room-list-btn {
   position: fixed;
   z-index: 30;
   left: var(--s-4);
-  bottom: calc(var(--s-4) * 2 + 44px);
+  bottom: var(--s-4);
   display: grid;
   gap: var(--s-2);
   justify-items: start;
-  width: min(420px, calc(100vw - var(--s-4) * 2));
-  padding: var(--s-3);
-  background: rgb(0 0 0 / 0.78);
-  border: 1px solid var(--line);
-  border-radius: 2px;
+  width: min(150px, 38vw);
   pointer-events: none;
+}
+.door-line {
+  margin: 0;
+  color: var(--text-1);
+  font-size: 16px;
+  line-height: 1.2;
 }
 .door-shoot {
   pointer-events: auto;
 }
-.door-help {
-  margin: 0;
-  max-width: 60ch;
-  color: var(--text-2);
-  font-size: 16px;
-  line-height: 1.4;
-}
 .door-meter {
   width: 100%;
-  height: 12px;
+  height: 10px;
   background: var(--ink-2);
   border: 1px solid var(--text-2);
   border-radius: 2px;
   overflow: hidden;
+}
+.door-meter[hidden] {
+  display: none;
 }
 .door-meter-fill {
   display: block;
@@ -579,11 +577,25 @@ html[data-mode='simple'] .room-list-btn {
   transform: scaleX(0);
   transform-origin: left center;
 }
+/* The hint sits in a thin row above the ball's rest area, never over its centre-bottom. */
 .door-hint {
+  position: fixed;
+  z-index: 30;
+  left: 50%;
+  bottom: 30%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: min(420px, calc(100vw - var(--s-4) * 2));
   margin: 0;
+  padding: var(--s-2) var(--s-3);
+  background: rgb(0 0 0 / 0.78);
+  border: 1px solid var(--gold);
+  border-radius: 2px;
   color: var(--gold-light);
   font-size: 16px;
   line-height: 1.4;
+  text-align: center;
+  pointer-events: none;
 }
 .door-hint:empty {
   display: none;
