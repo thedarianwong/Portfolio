@@ -12,7 +12,10 @@ Keep it short: current state, not history. Finished milestones collapse to one l
 2. M2 gate: real-phone test + a11y 100 in simple mode. STOP for Darian.
 3. Carry to M3: the front door (2D canvas hoop, score one basket to unlock, dramatic reveal) replaces the
    placeholder; popstate to `/` in motion goes to frontDoor (decide); shot module emits `shot:made`.
-4. Carry to M6: 3D chunk 234.6 KB gz (lazy bloom); work room dark, tunnel legibility (look rounds).
+4. Carry to M6: 3D chunk ~237 KB gz (lazy bloom, split three core) + a CI size ceiling on it; scene init
+   TBT on phones (split init); work room dark, tunnel legibility (look rounds).
+   Carry to M3 scene-dev: resize() redraws one frame when paused (exhibit open + phone rotation shows black).
+   Known flake: wire-capture simple-mode run failed once together with the motion run; watch it.
 5. Carry-forwards from the 3D craft research (Darian approved 2026-12-24):
    - M3 camera-dev spec: camera damping is a hard rule (eased toward a target each frame, never set from
      jumpy values; no `linear` easing on anything with weight).

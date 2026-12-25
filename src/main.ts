@@ -121,6 +121,8 @@ machine.subscribe((next) => {
 bus.on('mode:changed', ({ mode: next }) => {
   if (next === 'motion') void loadScene();
   scene?.setPaused(shouldPause());
+  // Showing the stage again resets the canvas; redraw once if paused behind an open exhibit.
+  if (next === 'motion' && scene !== null && shouldPause()) scene.renderNow().catch(onSceneError);
 });
 
 document.addEventListener('visibilitychange', () => {
@@ -176,9 +178,10 @@ if (import.meta.env.DEV || import.meta.env.VITE_HALL_DEBUG === '1') {
       if (state.name === 'reveal' || state.name === 'walkIn') machine.send({ type: 'TIMELINE_END' });
       // In motion mode, wait for the scene so the promise resolves after the frame has rendered.
       if (ui.mode() === 'motion') await loadScene();
-      if (scene !== null) {
-        await showPlace(machine.state());
-        await scene.renderNow();
+      const active = scene;
+      if (active !== null) {
+        await showPlace(machine.state()).catch(onSceneError);
+        if (scene === active) await active.renderNow();
       }
     },
     state: () => machine.state(),
