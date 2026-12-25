@@ -54,3 +54,45 @@ lead
 
 content-dev
 1. No failures. Optional: the three simple-mode CLS values of 0.024 to 0.027 on room pages (all under 0.1) come from the header/nav shifting once; reserve the `.meaning` line height if it is easy.
+
+## Motion mode (round 2)
+
+Build at 7e1e000 plus later commits, `HALL_OUT_DIR=dist-perf`, `vite preview` over HTTPS (self-signed) on port 4561. Lighthouse 13.9.1, headless Chrome with SwiftShader GL, no `?mode` param, motion mode, perf and a11y categories. Mobile = Lighthouse default (simulated 4x CPU, slow 4G); desktop = desktop preset. The earlier TARGET_CRASHED is gone: all 4 runs completed, no runtime errors.
+
+| URL | Profile | Perf | A11y | FCP | LCP | CLS | TBT |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| / | desktop | 66 | 100 | 0.28 s | 0.28 s | 0 | 1957 ms |
+| / | mobile | 69 | 100 | 0.93 s | 0.93 s | 0 | 4328 ms |
+| /work | desktop | 66 | 100 | 0.25 s | 0.25 s | 0 | 1847 ms |
+| /work | mobile | 76 | 100 | 0.93 s | 0.93 s | 0 | 1203 ms |
+
+Budgets: LCP <= 2.5 s PASS, CLS <= 0.1 PASS, a11y 100 PASS (motion mode, all 4). Performance scores (66-76) are dragged down only by TBT, which comes from evaluating and initialising the 873 KB raw scene chunk on the main thread (software GL here, so TBT is inflated versus a real GPU). No budget covers TBT or the perf score.
+
+JS bytes before the scene chunk (transfer): index 7.8 KB gz + pages 20.1 KB gz = 27.8 KB. PASS (<= 200 KB). Scene chunk: 235.6 KB transferred (237 KB gz), counted separately per ADR-001. Combined 263 KB gz, which would exceed 200 KB if the shot-ready definition includes the scene.
+
+### Scene chunk timing and stability (Playwright, CDP 4x CPU, 150 ms latency, 1.6 Mbps, 412x823 @2x; desktop 1280x800 unthrottled)
+
+| URL | Profile | FCP | Scene request start | Scene done | Canvas buffer / CSS size |
+| --- | --- | --- | --- | --- | --- |
+| / | desktop | 432 ms | 74 ms | 94 ms | 1280x800 / 1280x800 |
+| / | mobile | 1656 ms | 427 ms | 1852 ms | 824x1646 / 412x823 |
+| /work | desktop | 360 ms | 39 ms | 57 ms | 1280x800 / 1280x800 |
+| /work | mobile | 2088 ms | 443 ms | 1867 ms | 824x1646 / 412x823 |
+
+- Canvas is fixed: sized to the stage, matches viewport times DPR, no runaway growth, no horizontal scroll (scrollWidth equals viewport width). No page crash in any run. Console: only "No available adapters" and "WebGPURenderer: WebGPU is not available, running under WebGL2 backend" (expected headless fallback).
+- CAVEAT, task check 3 FAILS as worded: the scene chunk is requested BEFORE first paint, not after it. Request starts 74 ms (desktop) and about 430 to 445 ms (phone) in, versus FCP at 360-432 ms desktop and 1.66-2.09 s phone. It starts right after index.js and pages.js execute, in parallel with them, so it is not render blocking, but on the phone profile the 237 KB download (about 1.4 s at 1.6 Mbps) overlaps first paint and shares bandwidth with it.
+- Round-1 Playwright had FCP 428 ms on the phone profile; round 2 shows 1.66 to 2.09 s. LCP stays inside budget in Lighthouse (0.93 s simulated), but real throttled FCP on /work is 2.09 s, close to the 2.5 s limit, so the scene download contending with first paint is the top risk.
+- fps during the shot and walk-ins was not measured here (no GPU in headless mode).
+
+### Fix list by owner (most impact first)
+
+lead
+1. In `src/main.ts` loadScene(): defer the `import('./scene')` until after first paint and idle, e.g. after `requestAnimationFrame` twice then `requestIdleCallback` (or on the `load` event plus the first aim input). Expected: phone FCP back to about 430 ms and the TBT spike moves off the load window.
+2. Add a CI check on the scene chunk gz size and a size ceiling (currently 237 KB); decide whether the 200 KB budget counts it.
+
+scene-dev
+1. Cut scene chunk under about 170 KB gz and split three core from hall code (lazy-load bloom and post effects, import `three/webgpu` and `three/tsl` by named path); also lowers TBT (1.2 to 4.3 s on mobile, 1.8 to 2.0 s desktop).
+2. Split scene init into small tasks (yield between room build, shader compile, first render) so the main thread stays unblocked.
+
+ui-dev, camera-dev, content-dev
+- No failures.

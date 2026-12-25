@@ -106,5 +106,57 @@
   "lcp_ms": 901,
   "cls": 0.027,
   "tbt_ms": 0
+ },
+ "motion_r2_desktop_root": {
+  "url": "/",
+  "mode": "motion",
+  "profile": "desktop",
+  "perf": 66,
+  "a11y": 100,
+  "fcp_ms": 281,
+  "lcp_ms": 281,
+  "cls": 0,
+  "tbt_ms": 1957,
+  "js_before_scene_gz_bytes": 27833,
+  "scene_chunk_gz_bytes": 235647
+ },
+ "motion_r2_mobile_root": {
+  "url": "/",
+  "mode": "motion",
+  "profile": "mobile",
+  "perf": 69,
+  "a11y": 100,
+  "fcp_ms": 928,
+  "lcp_ms": 928,
+  "cls": 0,
+  "tbt_ms": 4328,
+  "js_before_scene_gz_bytes": 27833,
+  "scene_chunk_gz_bytes": 235647
+ },
+ "motion_r2_desktop_work": {
+  "url": "/work",
+  "mode": "motion",
+  "profile": "desktop",
+  "perf": 66,
+  "a11y": 100,
+  "fcp_ms": 249,
+  "lcp_ms": 249,
+  "cls": 0,
+  "tbt_ms": 1847,
+  "js_before_scene_gz_bytes": 27833,
+  "scene_chunk_gz_bytes": 235647
+ },
+ "motion_r2_mobile_work": {
+  "url": "/work",
+  "mode": "motion",
+  "profile": "mobile",
+  "perf": 76,
+  "a11y": 100,
+  "fcp_ms": 926,
+  "lcp_ms": 926,
+  "cls": 0,
+  "tbt_ms": 1203,
+  "js_before_scene_gz_bytes": 27833,
+  "scene_chunk_gz_bytes": 235647
  }
 }
