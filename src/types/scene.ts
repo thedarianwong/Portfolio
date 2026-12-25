@@ -36,16 +36,13 @@ export type RevealLight =
   | 'jumbotron' | 'rafters'
   | 'sign:projects' | 'sign:work' | 'sign:research' | 'sign:press';
 
-/**
- * Reveal lighting (M3). Kept separate until the M3 wire step, when SceneApi extends it; until then
- * src/scene implements it alongside SceneApi so earlier lanes keep typechecking.
- */
+/** Reveal lighting (M3). SceneApi extends it since the M3 wire step 2. */
 export interface SceneLighting {
   /** 0 dark .. 1 lit; every light is 1 after init, so deep links stay lit. */
   setLightLevel(light: RevealLight, level: number): void;
 }
 
-export interface SceneApi {
+export interface SceneApi extends SceneLighting {
   init(canvas: HTMLCanvasElement, tier: QualityTier): Promise<void>;
   /** Loads on first approach, then stays cached (FR-24). */
   attachRoom(room: PlaceId): Promise<void>;
