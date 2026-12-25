@@ -5,6 +5,8 @@ import { FIXTURE_EXHIBITS } from './fixtures';
 
 const compileAsync = vi.fn(() => Promise.resolve());
 const render = vi.fn();
+const passCompile = vi.fn(() => Promise.resolve());
+const resizeCbs: Array<() => void> = [];
 vi.mock('../../src/scene/renderer', () => ({
   createRenderer: async () => ({
     backend: 'WebGL2',
@@ -20,11 +22,21 @@ vi.mock('../../src/scene/renderer', () => ({
       getPixelRatio: () => 1,
     },
   }),
-  createBloomPipeline: () => ({ pipeline: { render }, dispose: () => {} }),
+  createBloomPipeline: () => ({ pipeline: { render }, scenePass: { compileAsync: passCompile }, dispose: () => {} }),
 }));
 
-vi.stubGlobal('window', { location: { search: '' }, devicePixelRatio: 1, innerWidth: 100, innerHeight: 100 });
-vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} });
+vi.stubGlobal('window', { location: { search: '' }, devicePixelRatio: 1, innerWidth: 100, innerHeight: 100, setTimeout, clearTimeout });
+vi.stubGlobal('requestAnimationFrame', (cb: () => void) => setTimeout(cb, 0));
+vi.stubGlobal(
+  'ResizeObserver',
+  class {
+    constructor(cb: () => void) {
+      resizeCbs.push(cb);
+    }
+    observe() {}
+    disconnect() {}
+  },
+);
 
 const { createHallScene } = await import('../../src/scene/hall');
 const make = () => createHallScene({ bus: { emit: () => {} }, exhibits: FIXTURE_EXHIBITS, palettes: PALETTES });
@@ -60,5 +72,60 @@ describe('warmUp', () => {
     compileAsync.mockClear();
     await s.warmUp();
     expect(compileAsync).not.toHaveBeenCalled();
+  });
+});
+
+describe('paused front door', () => {
+  it('paused before init: no draw from init, applyTier or resize; renderNow then draws and resize redraws', async () => {
+    render.mockClear();
+    const s = make();
+    s.setPaused(true);
+    await s.init(canvas, 'medium');
+    await s.attachRoom('court');
+    resizeCbs.at(-1)!();
+    expect(render).not.toHaveBeenCalled();
+    await s.renderNow();
+    expect(render).toHaveBeenCalledTimes(1);
+    resizeCbs.at(-1)!();
+    expect(render).toHaveBeenCalledTimes(2);
+    s.dispose();
+  });
+
+  it('unpausing counts as a real frame request', async () => {
+    render.mockClear();
+    const s = make();
+    s.setPaused(true);
+    await s.init(canvas, 'medium');
+    s.setPaused(false);
+    resizeCbs.at(-1)!();
+    expect(render).not.toHaveBeenCalled(); // loop is live, resize is not paused
+    s.setPaused(true);
+    resizeCbs.at(-1)!();
+    expect(render).toHaveBeenCalledTimes(1);
+    s.dispose();
+  });
+});
+
+describe('warmUp tier paths', () => {
+  it('high tier warms the bloom scene pass, not the direct path', async () => {
+    const s = make();
+    await s.init(canvas, 'high');
+    compileAsync.mockClear();
+    passCompile.mockClear();
+    await s.warmUp();
+    expect(passCompile).toHaveBeenCalledTimes(1);
+    expect(compileAsync).not.toHaveBeenCalled();
+    s.dispose();
+  });
+
+  it('medium tier warms the direct path', async () => {
+    const s = make();
+    await s.init(canvas, 'medium');
+    compileAsync.mockClear();
+    passCompile.mockClear();
+    await s.warmUp();
+    expect(compileAsync).toHaveBeenCalledTimes(1);
+    expect(passCompile).not.toHaveBeenCalled();
+    s.dispose();
   });
 });
