@@ -2,16 +2,20 @@
 // gestures, and stills: ?beat=<FrontDoorBeat>, ?follow=<0..1>, ?reduced=1, ?misses=<n> (shots
 // auto-missed first, so the widened window and the ghost arc can be tried by hand).
 import type { FrontDoorBeat, HallEventName, HallEvents, ShotGesture } from '../types';
+import { buildFlight } from './arc';
 import { createFrontDoor } from './frontdoor';
+import { decideShot } from './outcome';
 
 const BEATS: readonly FrontDoorBeat[] = ['idle', 'aim', 'flight', 'rim', 'swish', 'miss', 'hint'];
 const params = new URLSearchParams(window.location.search);
 
 const events: Array<{ name: string; payload: unknown }> = [];
+const listeners: Array<(name: HallEventName) => void> = [];
 const bus = {
   emit<K extends HallEventName>(name: K, payload: HallEvents[K]): void {
     events.push({ name, payload });
     console.info(name, JSON.stringify(payload));
+    for (const fn of listeners) fn(name);
   },
 };
 
@@ -76,16 +80,27 @@ canvas.addEventListener('pointerup', (e) => {
   door.release(gesture);
 });
 
-// ?misses=n: burn n misses quickly through wide-left releases, one after another.
+// ?misses=n: burn n misses through wide-left releases. Each next release waits for the previous
+// shot:landed plus that miss's return to the hands, and retries until the door accepts it.
 const burn = Math.max(0, Math.floor(Number(params.get('misses') ?? 0)));
 if (burn > 0 && !beat && follow === null) {
+  const wide: ShotGesture = { angle: -1.2, power: 0.1, source: 'keyboard' };
+  const f = buildFlight(wide, decideShot(wide, 0));
+  const returnMs = (f.duration - f.landedAt) * 1000 + 50;
   let left = burn;
-  const next = (): void => {
-    if (left-- <= 0) return;
-    door.release({ angle: -1.2, power: 0.1, source: 'keyboard' });
-    window.setTimeout(next, 2600);
+  let taken = false;
+  const shoot = (): void => {
+    if (left <= 0) return;
+    taken = false;
+    door.release({ ...wide });
+    if (taken) left -= 1;
+    else window.setTimeout(shoot, 100); // still returning: try again shortly
   };
-  next();
+  listeners.push((name) => {
+    if (name === 'shot:taken') taken = true;
+    if (name === 'shot:landed') window.setTimeout(shoot, returnMs);
+  });
+  shoot();
 }
 
 document.documentElement.dataset.ready = '1';

@@ -11,6 +11,8 @@ import { doorCamera, followBall, followCamera } from './view';
 /** Misses before the canvas draws the ghost arc (FR-4; the HTML half is M3-C's). */
 export const HINT_AFTER = 5;
 export const DPR_CAP = 2;
+/** Darkest the follow-through gets at p=1: the ball, net and floor lines still read through it. */
+export const FOLLOW_DIM_MAX = 0.45;
 
 /** Browser hooks, swappable in tests. */
 export interface DoorEnv {
@@ -105,7 +107,7 @@ export function makeFrontDoor(deps: FrontDoorDeps, env: DoorEnv): FrontDoorApi {
       ghost: null,
       feel: { ...REST, netStretch: 0.06 * Math.sin(p * Math.PI) * (1 - p), netSway: sway },
       contactDir: FRONT,
-      dim: smooth01((p - 0.72) / 0.28) * 0.85,
+      dim: smooth01((p - 0.72) / 0.28) * FOLLOW_DIM_MAX,
     };
   };
 

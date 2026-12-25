@@ -73,7 +73,6 @@ export interface Feel {
   sample(now: number): FeelSample;
   /** True while anything is still moving at `now` (keep drawing frames). */
   busy(now: number): boolean;
-  reset(): void;
 }
 
 export function createFeel(opts: { reducedMotion: boolean }): Feel {
@@ -145,16 +144,6 @@ export function createFeel(opts: { reducedMotion: boolean }): Feel {
     },
     busy(now) {
       return traumaNow(now) > 0 || flashNow(now) > 0 || !resting(net) || !resting(sway) || !resting(rim);
-    },
-    reset() {
-      trauma = 0;
-      flashAt = Number.NEGATIVE_INFINITY;
-      clock = null;
-      acc = 0;
-      for (const s of [net, sway, rim]) {
-        s.x = 0;
-        s.v = 0;
-      }
     },
   };
 }

@@ -56,7 +56,7 @@ describe('follow-through camera', () => {
     expect(followCamera(9, 1280, 800)).toEqual(followCamera(1, 1280, 800));
   });
   it('keeps the ball in view while it falls through the net', () => {
-    for (const p of [0.3, 0.5, 0.65, 0.8]) {
+    for (const p of [0.3, 0.5, 0.65, 0.8, 0.9, 1]) {
       const cam = followCamera(p, 390, 844);
       const b = project(cam, followBall(p))!;
       expect(b).not.toBeNull();

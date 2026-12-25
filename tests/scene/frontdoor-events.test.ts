@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { makeFrontDoor, HINT_AFTER } from '../../src/shot/frontdoor';
+import { FOLLOW_DIM_MAX, makeFrontDoor, HINT_AFTER } from '../../src/shot/frontdoor';
 import { SHOT_TUNING } from '../../src/shot/outcome';
 import type { FrontDoorBeat, ShotGesture } from '../../src/types';
 import { fakeCanvas, fakeCtx, fakeEnv, recordingBus } from './shot-door-env';
@@ -182,6 +182,18 @@ describe('front door: stills, follow-through and drawing rules', () => {
       // No green: green never dominates both red and blue.
       expect(g > r && g > b, s).toBe(false);
     }
+  });
+  it('the follow-through end frame is not flat black: the ball, net and lines still draw under a light dim', () => {
+    expect(FOLLOW_DIM_MAX).toBeLessThanOrEqual(0.5);
+    const { fc, door } = setup();
+    fc.calls.clear();
+    fc.styles.clear();
+    door.followThrough(1);
+    expect(fc.calls.get('arc') ?? 0).toBeGreaterThan(0); // the ball
+    expect(fc.calls.get('stroke') ?? 0).toBeGreaterThan(2); // floor lines, net, seams
+    const blacks = [...fc.styles].filter((c) => c.startsWith('rgba(0,0,0,')).map((c) => Number(c.slice(11, -1)));
+    expect(blacks).toContain(FOLLOW_DIM_MAX); // the dim layer
+    expect(Math.max(...blacks)).toBeLessThan(0.7); // nothing near-opaque black over the frame (seams are 0.6)
   });
   it('stills and the follow-through are deterministic', () => {
     const a = setup();

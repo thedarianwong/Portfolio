@@ -80,15 +80,16 @@ const smooth = (e0: number, e1: number, x: number): number => {
 export function followBall(progress: number): Vec3 {
   const p = clamp01(progress);
   const fall = Math.max(0, (p - 0.4) / 0.6);
-  return { x: DOOR.rim.x, y: DOOR.rim.y - DOOR.netDepth * 0.7 - 2.3 * fall * fall, z: DOOR.rim.z };
+  // A little forward drift as it drops, so it stays ahead of the camera and in frame at the end.
+  return { x: DOOR.rim.x, y: DOOR.rim.y - DOOR.netDepth * 0.7 - 2.3 * fall * fall, z: DOOR.rim.z + 0.7 * fall * fall };
 }
 
 const clamp01 = (v: number): number => Math.min(1, Math.max(0, Number.isFinite(v) ? v : 0));
 
 /**
  * The follow-through camera for progress 0..1: rushes toward the hoop while rising over the rim,
- * then drops through the ring after the ball, eyes on the ball the whole way, and finally levels
- * a little toward the floor ahead. Pure in progress, so a timeline can seek it.
+ * then drops through the ring after the ball, eyes on the ball the whole way down to the floor.
+ * Pure in progress, so a timeline can seek it.
  */
 export function followCamera(progress: number, width: number, height: number): DoorCamera {
   const p = clamp01(progress);
@@ -103,8 +104,7 @@ export function followCamera(progress: number, width: number, height: number): D
   const look = Math.atan2(ball.y - pos.y, Math.max(1e-3, ball.z - pos.z));
   // Starts exactly on the door camera (no jump on the first frame), then hands over to the look.
   const settle = smooth(0, 0.3, p);
-  const follow = PITCH + (look - PITCH) * settle;
-  const pitch = follow + (-0.45 - follow) * smooth(0.85, 1, p);
+  const pitch = PITCH + (look - PITCH) * settle;
   const focal = fitFocal(width, height) * (1 + 0.2 * smooth(0, 0.45, p));
   return { pos, pitch, focal, cx: width / 2, cy: height * (CY + (0.5 - CY) * settle) };
 }
