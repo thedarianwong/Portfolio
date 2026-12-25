@@ -1,12 +1,15 @@
-// Entry point: the lead wires the lanes together here (M2 wiring, docs/specs/m2-b-ui.md).
-// Eager: bus, content index, machine, router and the HTML layer. Lazy: the 3D scene (three.js),
-// imported after first paint in motion mode only, so the front door stays inside the JS budget.
+// Entry point: the lead wires the lanes together here (M2 wiring, docs/specs/m2-b-ui.md; M3 wire step 1,
+// docs/specs/m3-a-shot.md). Eager: bus, content index, machine, router, the HTML layer, input and audio.
+// Lazy: the 2D front door (src/shot, its own small chunk) on `/` in motion mode, and the 3D scene
+// (three.js), imported after first paint in motion mode only, so the front door stays inside the JS budget.
+import { createAudio } from './audio/audio';
 import { createContent } from './data/content';
+import { createShotInput } from './input';
 import { createBus } from './state/events';
 import { createMachine } from './state/machine';
 import { initialMode, readStoredMode } from './state/mode';
 import { normalizePath, startRouter } from './state/router';
-import type { HallDebug, HallState, PlaceId, SceneApi } from './types';
+import type { FrontDoorApi, HallDebug, HallState, PlaceId, SceneApi, ShotInputApi } from './types';
 import { mountUi } from './ui';
 
 const UNSUPPORTED_NOTE =
@@ -14,18 +17,17 @@ const UNSUPPORTED_NOTE =
 
 const bus = createBus();
 const content = createContent();
-const mode = initialMode({
-  search: window.location.search,
-  reducedMotion: window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false,
-  stored: readStoredMode(),
-});
+const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
+const mode = initialMode({ search: window.location.search, reducedMotion, stored: readStoredMode() });
 
 // Register bus listeners before createMachine: it emits room:entered / exhibit:opened for the
 // initial state as it is created, so any listener for those must exist first.
 bus.on('scene:picked', ({ target }) => machine.send({ type: 'PICK', target }));
+bus.on('shot:made', () => machine.send({ type: 'SHOT_MADE' }));
 
 const machine = createMachine({ content, mode, path: normalizePath(window.location.pathname), bus });
-const ui = mountUi({ bus, machine, content, mode });
+const audio = createAudio({ bus, mode });
+const ui = mountUi({ bus, machine, content, mode, audio });
 startRouter({ machine, content });
 
 // No timelines until M3/M4: reveal and walk-ins end at once (the motion contract's `end` label).
@@ -113,12 +115,80 @@ function loadScene(): Promise<void> {
   return sceneLoading;
 }
 
+// The front door: a full-viewport 2D canvas above #hall-stage, only on `/` in motion mode. The swipe
+// surface is the canvas alone, so presses on the HTML controls never start a swipe.
+interface MountedDoor {
+  api: FrontDoorApi;
+  input: ShotInputApi;
+  canvas: HTMLCanvasElement;
+  stops: Array<() => void>;
+}
+let door: MountedDoor | null = null;
+let doorLoading: Promise<void> | null = null;
+
+function wantsDoor(state: HallState = machine.state()): boolean {
+  return state.name === 'frontDoor' && ui.mode() === 'motion';
+}
+
+function mountFrontDoor(): Promise<void> {
+  doorLoading ??= (async () => {
+    try {
+      const { createFrontDoor } = await import('./shot');
+      // The visitor may have skipped or switched to simple while the chunk loaded.
+      if (door !== null || !wantsDoor()) return;
+      const canvas = document.createElement('canvas');
+      canvas.id = 'front-door';
+      canvas.setAttribute('aria-hidden', 'true');
+      canvas.style.cssText =
+        'position:fixed;inset:0;z-index:10;display:block;width:100%;height:100%;touch-action:none';
+      document.body.append(canvas);
+      const api = createFrontDoor({ bus, reducedMotion });
+      api.mount(canvas);
+      const input = createShotInput({ surface: canvas, control: ui.shotControls.control });
+      const stops = [
+        ui.shotControls.bindInput(input),
+        input.onAim((g) => api.aim(g)),
+        input.onCancel(() => api.aim(null)),
+        // The door ignores releases while a shot is in flight or after the make.
+        input.onRelease((g) => api.release(g)),
+      ];
+      door = { api, input, canvas, stops };
+    } catch (error) {
+      // No front door (chunk failed to load): go straight to the court rather than a dead page.
+      console.error(error);
+      teardownFrontDoor();
+      if (machine.state().name === 'frontDoor') machine.send({ type: 'SKIP' });
+    } finally {
+      doorLoading = null;
+    }
+  })();
+  return doorLoading;
+}
+
+function teardownFrontDoor(): void {
+  const mounted = door;
+  door = null;
+  if (mounted === null) return;
+  for (const stop of mounted.stops) stop();
+  mounted.input.dispose();
+  mounted.api.dispose();
+  mounted.canvas.remove();
+}
+
+function syncFrontDoor(state: HallState = machine.state()): void {
+  if (wantsDoor(state)) void mountFrontDoor();
+  else teardownFrontDoor();
+}
+
 machine.subscribe((next) => {
+  syncFrontDoor(next);
   endTimelines(next);
   showPlace(next).catch(onSceneError);
 });
+syncFrontDoor();
 
 bus.on('mode:changed', ({ mode: next }) => {
+  syncFrontDoor();
   if (next === 'motion') void loadScene();
   scene?.setPaused(shouldPause());
   // Showing the stage again resets the canvas; redraw once if paused behind an open exhibit.
@@ -187,8 +257,14 @@ if (import.meta.env.DEV || import.meta.env.VITE_HALL_DEBUG === '1') {
     state: () => machine.state(),
     mode: () => ui.mode(),
     labels: () => ['end'],
-    // Wired to the front door in the M3 wire step (front door live).
-    door: () => Promise.reject(new Error('front door not wired yet')),
+    async door(beat) {
+      if (!wantsDoor()) throw new Error('the front door is only on / in motion mode');
+      await mountFrontDoor();
+      if (door === null) throw new Error('front door failed to mount');
+      door.api.stage(beat);
+      // Resolve after the staged frame is on screen.
+      await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+    },
   };
   window.__hall = hall;
 }

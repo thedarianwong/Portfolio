@@ -31,11 +31,16 @@ Keep it short: current state, not history. Finished milestones collapse to one l
 | ID | Task | Owner | Branch | Status |
 | --- | --- | --- | --- | --- |
 | M3-0 | Wave 2 skills (PR #13 merged) + contracts + harness pages | lead | feature/m3-0-contracts | contracts PR open |
-| M3-A | Shot outcome + 2D front door | scene-dev | feature/m3-a-shot | spec approved; starts after M3-0 merges |
-| M3-C | Input, audio, skip, mute | ui-dev | feature/m3-c-input-audio | spec approved; parallel with A |
+| M3-A | Shot outcome + 2D front door | scene-dev | feature/m3-a-shot | merged PR #16 |
+| M3-C | Input, audio, skip, mute | ui-dev | feature/m3-c-input-audio | merged PR #15 |
+| M3-W1 | Wire front door + input + audio; bot playtest | lead + test-runner | feature/m3-wire-1 | wired; test-runner checking |
 | M3-B | Court load, net crossfade, reveal (opus) | camera-dev | feature/m3-b-reveal | spec approved; needs A merged |
 
 ## Decisions
+- Wire step 1 todo: e2e for popstate to `/` after make stays on court (URL `/`); swipe surface = canvas only; bot needs realistic swipe timing (instant flicks cancel);
+  tell camera-dev followThrough(1) ends very dark (dim 0.45, ball visible), setLightLevel while paused doesn't redraw;
+  look rounds: FOLLOW_DIM_MAX brightness;
+  quick shot (Enter/click, power 0.65) kept as an a11y path, likely a one-click make (tell Darian).
 - M3 (Darian 2026-12-24): specs approved. Back to `/` after the make stays on the court; type look pass at
   the M3 gate; forgiving shot (~75% first try, >=95% within three); jumbotron flicker >=1 s; intro ~4.6 s;
   ghost arc + hint after five misses; synth sounds now, CC0 in M6, 0.25 volume, starts muted (stricter
