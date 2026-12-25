@@ -130,7 +130,7 @@ test.describe('the intro after the make', () => {
       if (kind === 'mouse') await p.mouse.click(200, 300);
       else if (kind === 'key') await p.keyboard.press('x');
       else await p.mouse.wheel(0, 50);
-      await expectCourtEnd(p);
+      await expectCourtEnd(p, 1000);
       await ctx.close();
     }
   });
@@ -271,8 +271,6 @@ test.describe('the intro after the make', () => {
     await sceneReady(page);
     await makeByClick(page);
     await expectCourtEnd(page);
-    const menu = page.getByRole('button', { name: /Hall menu/ });
-    if ((await menu.count()) > 0) await menu.click();
     await page.getByRole('link', { name: /Locker room/ }).first().click();
     await expect(page).toHaveURL(/\/work(\?.*)?$/);
     for (let i = 0; i < 6 && new URL(page.url()).pathname !== '/'; i++) {

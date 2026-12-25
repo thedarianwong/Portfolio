@@ -105,8 +105,6 @@ test('scene chunk delayed: skip in the hold, go to the locker room, then the cou
   await page.waitForTimeout(1500);
   await page.keyboard.press('x');
   await expect.poll(() => state(page), { timeout: 1000 }).toBe('court');
-  const menu = page.getByRole('button', { name: /Hall menu/ });
-  if ((await menu.count()) > 0) await menu.click();
   await page.locator('nav.jumbotron a[data-room="work"]').first().click();
   await expect(page).toHaveURL(/\/work/);
   await expect(page.locator('#front-door')).toHaveCount(0, { timeout: 30_000 });

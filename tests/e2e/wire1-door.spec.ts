@@ -200,9 +200,7 @@ async function backToRoot(page: Page): Promise<void> {
 }
 
 async function leaveAndReturn(page: Page): Promise<void> {
-  // The visible control for this viewport: the court's own nav on desktop (M3-N), Hall menu on a phone.
-  const menu = page.getByRole('button', { name: /Hall menu/ });
-  if ((await menu.count()) > 0 && (await menu.isVisible())) await menu.click();
+  // M3-N: the court nav is the way out at every size (Hall menu is hidden on the court).
   await page.locator('nav.jumbotron a[data-room="work"]').first().click();
   await expect(page).toHaveURL(/\/work(\?.*)?$/);
   await backToRoot(page);

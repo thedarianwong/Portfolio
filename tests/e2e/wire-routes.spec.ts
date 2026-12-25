@@ -49,9 +49,7 @@ test('FR-8: back and forward never land on a walk-in', async ({ page }) => {
 
 test('FR-8: back and forward in motion mode never land on a walk-in', async ({ page }) => {
   await page.goto('/court?mode=motion');
-  // The visible control for this viewport: the court's own nav on desktop (M3-N), Hall menu on a phone.
-  const menu = page.getByRole('button', { name: /Hall menu/ });
-  if ((await menu.count()) > 0 && (await menu.isVisible())) await menu.click();
+  // M3-N: the court nav is the way out at every size (Hall menu is hidden on the court).
   await page.locator('nav.jumbotron a[data-room="work"]').first().click();
   await expect(page).toHaveURL(new RegExp('/work(\\?.*)?$'));
   await page.goBack();
