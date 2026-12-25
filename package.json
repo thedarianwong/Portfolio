@@ -11,6 +11,8 @@
     "lint": "eslint .",
     "test": "vitest run",
     "e2e": "playwright test --pass-with-no-tests",
+    "e2e:bot": "BOT=1 playwright test tests/e2e/bot-playtest.spec.ts --workers=8 && tsx tests/e2e/bot-aggregate.ts",
+    "capture:door": "CAPTURE_DIR=artifacts/m3-wire-1/raw playwright test tests/e2e/wire1-capture.spec.ts",
     "build": "vite build && tsx scripts/prerender.ts",
     "preview": "vite preview"
   },

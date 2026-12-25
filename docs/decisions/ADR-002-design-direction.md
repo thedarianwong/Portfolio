@@ -133,6 +133,7 @@ No room uses hues from 70 to 190 degrees (green through teal).
 - **Skip link (front door):** visible from the first frame, bottom-right, reading "Skip to the
   court". System font 16px/700, text-1 on black, 1px text-2 border, 2px radius, underline on hover,
   orange focus ring. Simple mode also has a standard "Skip to content" link, hidden until focused.
+  *Amended 2026-12-24 (Darian's phone test):* the link sits top-left, clear of the throwing area, and visibly reads "Skip ›". Its accessible name is still "Skip to the court".
 - **Persistent controls:** "Back to court" top left; motion and sound toggles top right; ink-2 buttons.
 
 ### 3D art direction (scene-dev)

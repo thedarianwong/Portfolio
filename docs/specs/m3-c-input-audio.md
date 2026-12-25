@@ -44,7 +44,7 @@ FR-5, FR-16, FR-17, FR-20, FR-21; ADR-002 "Skip link", "Persistent controls".
   - The hint (`role="status"`) when `shot:taken.misses >= 5`.
   - All copy is draft until the type look pass.
 - `src/ui/skip.ts`: replaces the M2 placeholder with the ADR-002 skip link, "Skip to the court".
-  - It is styled as a link, bottom right, and sends `SKIP`.
+  - It is styled as a link, bottom right, and sends `SKIP`. *Amended 2026-12-24 (Darian's phone test): it sits top-left, clear of the throwing area, and visibly reads "Skip ›". Its accessible name is still "Skip to the court" (ADR-002 amendment).*
   - It is visible in the same frame as the front-door canvas's first draw, and during `reveal`.
   - It is first in the tab order on the front door.
 - `src/ui/mute.ts`: a "Sound" toggle with `aria-pressed`, top right next to the motion toggle.

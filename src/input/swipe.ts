@@ -92,11 +92,24 @@ export function createSwipe({ surface, onAim, onRelease, onCancel, now = () => p
     return { angle: angleOf(dx, dy), power: powerOf(samples, side()), source: 'pointer' };
   }
 
+  /** The event's own time, so a busy main thread that delivers events late or in a burst still reads right. */
+  const stamp = (e: Event): number => (e.timeStamp > 0 ? e.timeStamp : now());
+
   function push(e: PointerEvent): void {
-    const t = now();
-    samples.push({ x: e.clientX, y: e.clientY, t });
+    // Coalesced events carry the samples the browser merged into this one; each has its own time.
+    const coalesced = e.type === 'pointermove' ? (e.getCoalescedEvents?.() ?? []) : [];
+    for (const c of coalesced) add(c);
+    if (coalesced.length === 0 || (coalesced[coalesced.length - 1] as PointerEvent).timeStamp !== e.timeStamp) add(e);
+    const t = (samples[samples.length - 1] as Sample).t;
     // Keep the buffer small: only the averaging window matters.
     while (samples.length > 2 && t - (samples[1] as Sample).t > POWER_WINDOW_MS) samples.shift();
+  }
+
+  function add(e: PointerEvent): void {
+    const last = samples[samples.length - 1];
+    // Never let time run backwards, whatever order the events arrive in.
+    const t = Math.max(stamp(e), last?.t ?? 0);
+    samples.push({ x: e.clientX, y: e.clientY, t });
   }
 
   function cancel(): void {
@@ -111,7 +124,7 @@ export function createSwipe({ surface, onAim, onRelease, onCancel, now = () => p
     if (e.target instanceof Element && e.target.closest(INTERACTIVE) !== null) return;
     if (e.pointerType === 'mouse' && e.button !== 0) return;
     pointer = e.pointerId;
-    start = { x: e.clientX, y: e.clientY, t: now() };
+    start = { x: e.clientX, y: e.clientY, t: stamp(e) };
     samples = [start];
     try {
       surface.setPointerCapture(e.pointerId);

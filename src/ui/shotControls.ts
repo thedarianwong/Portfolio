@@ -11,6 +11,8 @@ const ANNOUNCE: Record<ShotResult, string> = {
   miss: 'Missed, try again',
 };
 
+/** The one visible line; the full keyboard instructions are the shoot control's description. */
+const LINE = 'Swipe up to shoot';
 const HELP_SWIPE = 'Swipe up toward the hoop to shoot.';
 const HELP_KEYS = 'Hold Space to shoot, arrows to aim. Enter takes a quick shot.';
 const HINT = 'Not quite. Aim at the hoop and let go with a smooth, medium push.';
@@ -34,9 +36,10 @@ export function createShotControls({ bus }: { bus: Pick<EventBus, 'on'> }): Shot
   el.innerHTML = `
     <div class="door-live sr-only" aria-live="polite" aria-atomic="true"></div>
     <div class="door-panel">
+      <p class="door-line" aria-hidden="true">${LINE}</p>
       <button type="button" class="hall-btn door-shoot" aria-describedby="door-help">Shoot</button>
-      <p class="door-help" id="door-help">${HELP_SWIPE} ${HELP_KEYS}</p>
-      <div class="door-meter" role="meter" aria-label="Shot power" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-valuetext="0 percent"><span class="door-meter-fill"></span></div>
+      <p class="door-help sr-only" id="door-help">${HELP_SWIPE} ${HELP_KEYS}</p>
+      <div class="door-meter" hidden role="meter" aria-label="Shot power" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-valuetext="0 percent"><span class="door-meter-fill"></span></div>
       <p class="door-hint" role="status"></p>
     </div>`;
   const live = el.querySelector<HTMLElement>('.door-live') as HTMLElement;
@@ -60,6 +63,8 @@ export function createShotControls({ bus }: { bus: Pick<EventBus, 'on'> }): Shot
   function setPower(power: number | null): void {
     const p = power === null ? 0 : Math.min(1, Math.max(0, power));
     const pct = Math.round(p * 100);
+    // The meter shows only while Space is held.
+    meter.hidden = p === 0;
     fill.style.transform = `scaleX(${p})`;
     meter.setAttribute('aria-valuenow', String(pct));
     meter.setAttribute('aria-valuetext', `${pct} percent`);
