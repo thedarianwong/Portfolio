@@ -20,7 +20,8 @@ const mode = initialMode({
   stored: readStoredMode(),
 });
 
-// Listeners first: the machine announces the initial room or exhibit when it is created.
+// Register bus listeners before createMachine: it emits room:entered / exhibit:opened for the
+// initial state as it is created, so any listener for those must exist first.
 bus.on('scene:picked', ({ target }) => machine.send({ type: 'PICK', target }));
 
 const machine = createMachine({ content, mode, path: normalizePath(window.location.pathname), bus });
@@ -42,20 +43,49 @@ let scene: SceneApi | null = null;
 let sceneLoading: Promise<void> | null = null;
 let placeSeq = 0;
 
+// The scene renders only in motion mode, with the tab visible and no exhibit panel open (m2-a spec).
+function shouldPause(state: HallState = machine.state()): boolean {
+  return ui.mode() === 'simple' || document.hidden || state.name === 'exhibit';
+}
+
 async function showPlace(state: HallState): Promise<void> {
   if (scene === null) return;
+  const active = scene;
   const seq = ++placeSeq;
   const place = placeFor(state);
-  await scene.attachRoom(place);
-  // A later state won while the room was loading.
-  if (seq !== placeSeq) return;
-  scene.setCameraPose(scene.endFrame(place));
+  await active.attachRoom(place);
+  // A later state won while the room was loading, or the scene was torn down.
+  if (seq !== placeSeq || scene !== active) return;
+  active.setCameraPose(active.endFrame(place));
+  if (shouldPause(state)) {
+    // Draw the room's end frame once before pausing, so an exhibit never sits on a stale frame.
+    await active.renderNow();
+    if (seq !== placeSeq || scene !== active) return;
+  }
+  active.setPaused(shouldPause(state));
+}
+
+// Any scene failure: free GPU resources, forget the scene so a later toggle retries, show simple mode.
+function onSceneError(error: unknown): void {
+  console.error(error);
+  const failed = scene;
+  scene = null;
+  sceneLoading = null;
+  placeSeq++;
+  try {
+    failed?.dispose();
+  } catch (disposeError) {
+    console.error(disposeError);
+  }
+  document.querySelector('#hall-stage canvas.hall-canvas')?.remove();
+  ui.fallbackToSimple(UNSUPPORTED_NOTE);
 }
 
 function loadScene(): Promise<void> {
   sceneLoading ??= (async () => {
     const stage = document.querySelector<HTMLElement>('#hall-stage');
     if (stage === null) return;
+    let created: SceneApi | undefined;
     try {
       const { createScene, chooseTier, readSignals } = await import('./scene');
       const canvas = document.createElement('canvas');
@@ -64,15 +94,20 @@ function loadScene(): Promise<void> {
       // Fill the fixed stage; the scene sizes its drawing buffer from the canvas's client size.
       canvas.style.cssText = 'display:block;width:100%;height:100%;touch-action:none';
       stage.append(canvas);
-      const created = createScene({ bus, exhibits: content.exhibits, palettes: content.palettes });
+      created = createScene({ bus, exhibits: content.exhibits, palettes: content.palettes });
       await created.init(canvas, chooseTier(readSignals(), window.location.search));
       scene = created;
-      scene.setPaused(ui.mode() === 'simple' || document.hidden);
       await showPlace(machine.state());
     } catch (error) {
-      console.error(error);
-      stage.querySelector('canvas.hall-canvas')?.remove();
-      ui.fallbackToSimple(UNSUPPORTED_NOTE);
+      if (scene === null) {
+        // init failed before the scene was adopted: dispose it here.
+        try {
+          created?.dispose();
+        } catch (disposeError) {
+          console.error(disposeError);
+        }
+      }
+      onSceneError(error);
     }
   })();
   return sceneLoading;
@@ -80,23 +115,24 @@ function loadScene(): Promise<void> {
 
 machine.subscribe((next) => {
   endTimelines(next);
-  void showPlace(next);
+  showPlace(next).catch(onSceneError);
 });
 
 bus.on('mode:changed', ({ mode: next }) => {
   if (next === 'motion') void loadScene();
-  scene?.setPaused(next === 'simple' || document.hidden);
+  scene?.setPaused(shouldPause());
 });
 
 document.addEventListener('visibilitychange', () => {
-  scene?.setPaused(ui.mode() === 'simple' || document.hidden);
+  scene?.setPaused(shouldPause());
 });
-
-endTimelines(machine.state());
 
 if (mode === 'motion') {
   // After first paint, so the HTML shell and front door render before three.js is fetched.
-  afterFirstPaintAndIdle(() => void loadScene());
+  // Re-check the mode: the visitor may have switched to simple before the load starts.
+  afterFirstPaintAndIdle(() => {
+    if (ui.mode() === 'motion') void loadScene();
+  });
 }
 
 // Start the scene download only after the first contentful paint and an idle moment, so on a slow
@@ -138,6 +174,8 @@ if (import.meta.env.DEV || import.meta.env.VITE_HALL_DEBUG === '1') {
       if (label !== 'end') throw new Error(`unknown beat label: ${label}`);
       const state = machine.state();
       if (state.name === 'reveal' || state.name === 'walkIn') machine.send({ type: 'TIMELINE_END' });
+      // In motion mode, wait for the scene so the promise resolves after the frame has rendered.
+      if (ui.mode() === 'motion') await loadScene();
       if (scene !== null) {
         await showPlace(machine.state());
         await scene.renderNow();

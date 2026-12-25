@@ -22,3 +22,5 @@ jobs:
       - run: npm run lint
       - run: npm run test
       - run: npm run build
+      - name: No debug hook in the production build
+        run: "! grep -rl '__hall' dist/assets"
