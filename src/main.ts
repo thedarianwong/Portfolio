@@ -134,31 +134,36 @@ function wantsDoor(state: HallState = machine.state()): boolean {
 
 function mountFrontDoor(): Promise<void> {
   doorLoading ??= (async () => {
+    // Built step by step so a failure at any step undoes exactly what already exists.
+    let canvas: HTMLCanvasElement | undefined;
+    let api: FrontDoorApi | undefined;
+    let input: ShotInputApi | undefined;
+    const stops: Array<() => void> = [];
     try {
       const { createFrontDoor } = await import('./shot');
       // The visitor may have skipped or switched to simple while the chunk loaded.
       if (door !== null || !wantsDoor()) return;
-      const canvas = document.createElement('canvas');
+      canvas = document.createElement('canvas');
       canvas.id = 'front-door';
       canvas.setAttribute('aria-hidden', 'true');
       canvas.style.cssText =
         'position:fixed;inset:0;z-index:10;display:block;width:100%;height:100%;touch-action:none';
       document.body.append(canvas);
-      const api = createFrontDoor({ bus, reducedMotion });
-      api.mount(canvas);
-      const input = createShotInput({ surface: canvas, control: ui.shotControls.control });
-      const stops = [
-        ui.shotControls.bindInput(input),
-        input.onAim((g) => api.aim(g)),
-        input.onCancel(() => api.aim(null)),
-        // The door ignores releases while a shot is in flight or after the make.
-        input.onRelease((g) => api.release(g)),
-      ];
-      door = { api, input, canvas, stops };
+      const created = createFrontDoor({ bus, reducedMotion });
+      api = created;
+      created.mount(canvas);
+      const shotInput = createShotInput({ surface: canvas, control: ui.shotControls.control });
+      input = shotInput;
+      stops.push(ui.shotControls.bindInput(shotInput));
+      stops.push(shotInput.onAim((g) => created.aim(g)));
+      stops.push(shotInput.onCancel(() => created.aim(null)));
+      // The door ignores releases while a shot is in flight or after the make.
+      stops.push(shotInput.onRelease((g) => created.release(g)));
+      door = { api: created, input: shotInput, canvas, stops };
     } catch (error) {
-      // No front door (chunk failed to load): go straight to the court rather than a dead page.
+      // No usable front door: undo what was built and go straight to the court, never a dead page.
       console.error(error);
-      teardownFrontDoor();
+      disposeDoorParts({ canvas, api, input, stops });
       if (machine.state().name === 'frontDoor') machine.send({ type: 'SKIP' });
     } finally {
       doorLoading = null;
@@ -167,14 +172,26 @@ function mountFrontDoor(): Promise<void> {
   return doorLoading;
 }
 
+function disposeDoorParts(parts: Partial<Omit<MountedDoor, 'stops'>> & { stops: Array<() => void> }): void {
+  const steps: Array<() => void> = [
+    ...parts.stops,
+    () => parts.input?.dispose(),
+    () => parts.api?.dispose(),
+    () => parts.canvas?.remove(),
+  ];
+  for (const step of steps) {
+    try {
+      step();
+    } catch (error) {
+      console.error(error);
+    }
+  }
+}
+
 function teardownFrontDoor(): void {
   const mounted = door;
   door = null;
-  if (mounted === null) return;
-  for (const stop of mounted.stops) stop();
-  mounted.input.dispose();
-  mounted.api.dispose();
-  mounted.canvas.remove();
+  if (mounted !== null) disposeDoorParts(mounted);
 }
 
 function syncFrontDoor(state: HallState = machine.state()): void {
