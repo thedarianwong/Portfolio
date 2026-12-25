@@ -3,7 +3,7 @@
 import type { EventBus, Mode } from '../types';
 import { playLanded, playWhoosh } from './sounds';
 
-import { readMuted, storeMuted } from '../state/mute';
+import { readMuted } from '../state/mute';
 
 export const MASTER_VOLUME = 0.25;
 export const MUTE_RAMP_SECONDS = 0.05;
@@ -18,7 +18,7 @@ export interface AudioDeps {
 
 export interface HallAudio {
   muted(): boolean;
-  /** Remembers the choice for the visit and ramps the gain to the new level. */
+  /** Ramps the gain to the new level. The sound toggle (src/ui/mute.ts) is the one writer of the stored choice. */
   setMuted(muted: boolean): void;
   /** True once a gesture has created the context. */
   started(): boolean;
@@ -92,7 +92,6 @@ export function createAudio({ bus, mode = 'motion', createContext }: AudioDeps):
     muted: () => muted,
     setMuted(next) {
       muted = next;
-      storeMuted(next);
       ramp();
     },
     started: () => ctx !== null,

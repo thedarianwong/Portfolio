@@ -182,6 +182,39 @@ describe('createSwipe (FR-1)', () => {
   });
 });
 
+describe('release and controls', () => {
+  it('a drag that stops before the finger lifts is a cancel, not a release', () => {
+    const { out } = rig();
+    ptr('pointerdown', 1, 200, 700);
+    clock += 40;
+    ptr('pointermove', 1, 200, 500);
+    clock += 200;
+    ptr('pointerup', 1, 200, 500);
+    expect(out.releases).toHaveLength(0);
+    expect(out.cancels).toBe(1);
+  });
+
+  it('a press on a control inside the surface is not a swipe: one quick shot, no cancel', () => {
+    const control = document.createElement('button');
+    surface.append(control);
+    document.body.append(surface);
+    const input = createShotInput({ surface, control });
+    const releases: ShotGesture[] = [];
+    let cancels = 0;
+    input.onRelease((g) => releases.push(g));
+    input.onCancel(() => cancels++);
+    const fire = (type: string, init: PointerEventInit = {}) =>
+      control.dispatchEvent(new PointerEvent(type, { pointerId: 1, isPrimary: true, button: 0, bubbles: true, clientX: 50, clientY: 50, ...init }));
+    fire('pointerdown');
+    fire('pointerup');
+    control.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }));
+    expect(releases).toHaveLength(1);
+    expect(releases[0]?.source).toBe('pointer');
+    expect(cancels).toBe(0);
+    input.dispose();
+  });
+});
+
 describe('createShotInput', () => {
   it('fans a gesture out to every subscriber, skips a thrower, and unsubscribes', () => {
     const control = document.createElement('button');

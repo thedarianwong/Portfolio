@@ -6,6 +6,9 @@ import type { ShotGesture } from '../types';
 export const MIN_DRAG_PX = 24;
 /** Release speed is averaged over this long, not over the last two events. */
 export const POWER_WINDOW_MS = 80;
+/** A release slower than this means the drag stopped before the finger lifted: no shot. */
+export const MIN_RELEASE_POWER = 0.08;
+const INTERACTIVE = 'button, a, input, select, textarea, [role="button"]';
 /** Flick speed, in viewport short sides per second, that counts as full power. */
 export const FULL_POWER_SPEED = 3;
 /** Two samples closer in time than this are not trusted to give a speed. */
@@ -104,6 +107,8 @@ export function createSwipe({ surface, onAim, onRelease, onCancel, now = () => p
 
   const down = (e: PointerEvent): void => {
     if (!enabled || pointer !== null || !e.isPrimary) return;
+    // A press on a control inside the surface is that control's, not a swipe.
+    if (e.target instanceof Element && e.target.closest(INTERACTIVE) !== null) return;
     if (e.pointerType === 'mouse' && e.button !== 0) return;
     pointer = e.pointerId;
     start = { x: e.clientX, y: e.clientY, t: now() };
@@ -127,7 +132,7 @@ export function createSwipe({ surface, onAim, onRelease, onCancel, now = () => p
     push(e);
     const g = gesture();
     reset();
-    if (g === null) onCancel();
+    if (g === null || g.power < MIN_RELEASE_POWER) onCancel();
     else onRelease(g);
   };
 

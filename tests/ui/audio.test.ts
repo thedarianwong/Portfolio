@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MASTER_VOLUME, MUTE_RAMP_SECONDS, createAudio, type HallAudio } from '../../src/audio/audio';
 import { MAX_SOUND_SECONDS, playLanded, playWhoosh } from '../../src/audio/sounds';
 import { createBus } from '../../src/state/events';
-import { MUTE_KEY, readMuted } from '../../src/state/mute';
+import { MUTE_KEY } from '../../src/state/mute';
 import { FakeContext, asContext } from './audioFake';
 
 let audio: HallAudio | null = null;
@@ -65,7 +65,7 @@ describe('createAudio (FR-20)', () => {
     expect(master().gain.ramps.at(-1)?.to).toBe(MASTER_VOLUME);
   });
 
-  it('mute ramps the gain to 0 within 50 ms and is remembered for the visit', () => {
+  it('mute ramps the gain to 0 within 50 ms and does not write storage', () => {
     make();
     gesture('pointerdown');
     audio?.setMuted(false);
@@ -73,10 +73,9 @@ describe('createAudio (FR-20)', () => {
     const ramp = master().gain.ramps.at(-1);
     expect(ramp?.to).toBe(0);
     expect(ramp?.at).toBeLessThanOrEqual(MUTE_RAMP_SECONDS + 1e-9);
-    expect(sessionStorage.getItem(MUTE_KEY)).toBe('1');
-    audio?.setMuted(false);
-    expect(sessionStorage.getItem(MUTE_KEY)).toBe('0');
-    expect(readMuted()).toBe(false);
+    // Storing the choice is the sound toggle's job (one writer), not the audio's.
+    expect(sessionStorage.getItem(MUTE_KEY)).toBeNull();
+    expect(audio?.muted()).toBe(true);
   });
 
   it('a new tab (empty storage) starts muted; a stored unmute survives a reload', () => {

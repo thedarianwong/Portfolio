@@ -115,9 +115,10 @@ export function createKeyboardShot({
   // Focus moving away mid-charge abandons the shot instead of firing it unseen.
   const blur = (): void => cancel();
   // Enter, a click or a screen reader's activate on the control takes the quick shot.
-  const click = (): void => {
+  const click = (e: MouseEvent): void => {
     if (!enabled || heldFrom !== null) return;
-    onRelease({ angle, power: QUICK_POWER, source: 'keyboard' });
+    // detail is 0 for Enter and screen readers, above 0 for a mouse or touch click.
+    onRelease({ angle, power: QUICK_POWER, source: e.detail > 0 ? 'pointer' : 'keyboard' });
   };
 
   document.addEventListener('keydown', down);

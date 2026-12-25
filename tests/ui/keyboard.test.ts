@@ -161,6 +161,12 @@ describe('createKeyboardShot (FR-1)', () => {
     expect(out.releases).toEqual([{ angle: ANGLE_STEP, power: QUICK_POWER, source: 'keyboard' }]);
   });
 
+  it('a mouse or touch click on the control reports source pointer', () => {
+    const { out } = rig();
+    control.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }));
+    expect(out.releases[0]?.source).toBe('pointer');
+  });
+
   it('setEnabled(false) cancels a charge and ignores keys until enabled again', () => {
     const { kb, out } = rig();
     key('keydown', ' ');
