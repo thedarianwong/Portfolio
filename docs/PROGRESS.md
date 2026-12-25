@@ -27,13 +27,21 @@ Keep it short: current state, not history. Finished milestones collapse to one l
    - M4: banned defaults in CLAUDE.md (linear easing, flat ambient-only light, static camera, scale(0) entrances).
    - M4-M6 look rounds: one key light per room, rest falls to shadow (fixes dark work room, tunnel legibility).
 
+## Resume here (2026-12-25)
+- Open PR: #18 feature/m3-wire-1 (front door live, phone fixes, swipe timestamps, ADR-003, M3-L and M3-N specs, PRD amendments). Waiting on Darian's merge.
+- After #18 merges, in parallel: (1) M3-W2 lead, branch feature/m3-wire-2: playIntro + onAnyInput skip in main.ts; follow-ups listed in Decisions (door opaque until attach, shader warm-up before aiming, harness maxFrameMs, recheck 216 ms stall, captures of the full intro). (2) M3-N ui-dev, branch feature/m3-n-court-nav, spec docs/specs/m3-n-court-nav.md (approved).
+- Then M3-L: lead adds 'crowd' to RevealLight + camera-dev adds it to LIGHT_CHANNELS (src/paths/track.ts); lanes feature/m3-l-scene and feature/m3-l-camera; 2-3 look rounds with Darian.
+- Waiting on Darian: reference images for the look round; friends' test logistics (in person on his Wi-Fi vs a free host now); optional centre-court logo.
+- Phone preview for Darian: `npm run build && npx vite preview --host --port 4180 --strictPort --bypass-lock`, then https://<Mac LAN IP>:4180/ (self-signed cert).
+- Worktrees: ../Portfolio-wt-m3-{a,b,c} are merged lanes; safe to remove when convenient.
+
 ## Tasks in this milestone
 | ID | Task | Owner | Branch | Status |
 | --- | --- | --- | --- | --- |
 | M3-0 | Wave 2 skills + contracts + harness pages | lead | feature/m3-0-contracts | merged PR #13, #14 |
 | M3-A | Shot outcome + 2D front door | scene-dev | feature/m3-a-shot | merged PR #16 |
 | M3-C | Input, audio, skip, mute | ui-dev | feature/m3-c-input-audio | merged PR #15 |
-| M3-W1 | Wire front door + input + audio; bot playtest | lead + test-runner | feature/m3-wire-1 | wired; test-runner checking |
+| M3-W1 | Wire front door + input + audio; bot playtest | lead + test-runner | feature/m3-wire-1 | PR #18 open (review r2 pass) |
 | M3-B | Court load, net crossfade, reveal | camera-dev (opus) | feature/m3-b-reveal | merged PR #17 |
 | M3-W2 | Wire playIntro, skip, full captures | lead | feature/m3-wire-2 | after W1 merges |
 | M3-N | Court nav: on-screen destination buttons + swipe/arrows instead of the dropdown (Darian phone test 2026-12-24) | ui-dev | feature/m3-n-court-nav | spec approved (Rafters top, Press bottom row, flick); starts after W1 merges |
