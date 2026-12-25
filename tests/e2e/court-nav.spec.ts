@@ -6,17 +6,11 @@ import { stateName, watchErrors } from './wire-helpers';
 // M3-N court nav: layout and overlap checks (always run) plus captures (only with CAPTURE_DIR set).
 const out = process.env.CAPTURE_DIR;
 const ROOMS = ['projects', 'work', 'research', 'education', 'press', 'personal'];
-const ROUTE: Record<string, string> = { projects: '/projects', work: '/work', research: '/research', education: '/education' };
 
 interface Box { name: string; x: number; y: number; w: number; h: number }
 
 async function boxes(page: Page): Promise<Box[]> {
   return page.evaluate(() => {
-    const sel: Array<[string, string]> = [
-      ...Array.from(document.querySelectorAll('nav.jumbotron a[data-room]')).map(
-        (e) => [`nav:${(e as HTMLElement).dataset['room']}`, ''] as [string, string]),
-    ];
-    void sel;
     const out: Array<{ name: string; x: number; y: number; w: number; h: number }> = [];
     const add = (name: string, el: Element | null) => {
       if (!el) return;
