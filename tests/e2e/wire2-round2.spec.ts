@@ -167,6 +167,56 @@ test.describe('input over the court nav during the reveal', () => {
   });
 });
 
+test.describe('the click swallowed after a skip is only the one', () => {
+  async function workSpot(browser: import('@playwright/test').Browser, info: import('@playwright/test').TestInfo): Promise<[number, number]> {
+    const ctx = await browser.newContext({ ...info.project.use, ignoreHTTPSErrors: true });
+    const ref = await ctx.newPage();
+    await ref.goto('/court?mode=motion&quality=low');
+    await ref.locator('nav.jumbotron a[data-room="work"]').first().waitFor();
+    await ref.waitForTimeout(1500);
+    const box = await ref.locator('nav.jumbotron a[data-room="work"]').first().boundingBox();
+    await ctx.close();
+    return [box!.x + box!.width / 2, box!.y + box!.height / 2];
+  }
+  async function toMidReveal(page: Page): Promise<void> {
+    await page.goto(MOTION);
+    await sceneReady(page);
+    await make(page);
+    await page.waitForTimeout(1900);
+    expect(await state(page)).toBe('reveal');
+  }
+  async function tapAt(page: Page, portrait: boolean, x: number, y: number): Promise<void> {
+    if (portrait) await page.touchscreen.tap(x, y);
+    else await page.mouse.click(x, y);
+  }
+
+  test('a tap that skips, then a second deliberate tap on a nav button opens that room', async ({ page, browser }, info) => {
+    test.setTimeout(90_000);
+    const portrait = info.project.name === 'portrait';
+    const [x, y] = await workSpot(browser, info);
+    await toMidReveal(page);
+    await tapAt(page, portrait, x, y); // skips; its click is swallowed
+    await page.waitForTimeout(500);
+    expect(await state(page)).toBe('court');
+    expect(new URL(page.url()).pathname).toBe('/court');
+    await tapAt(page, portrait, x, y); // a new gesture: must work
+    await expect.poll(() => new URL(page.url()).pathname, { timeout: 3000 }).toBe('/work');
+    expect(['room', 'walkIn']).toContain(await state(page));
+  });
+
+  test('after a keyboard skip the first tap on a nav button works', async ({ page, browser }, info) => {
+    test.setTimeout(90_000);
+    const portrait = info.project.name === 'portrait';
+    const [x, y] = await workSpot(browser, info);
+    await toMidReveal(page);
+    await page.keyboard.press('x');
+    await expect.poll(() => state(page), { timeout: 1000 }).toBe('court');
+    await page.waitForTimeout(400);
+    await tapAt(page, portrait, x, y);
+    await expect.poll(() => new URL(page.url()).pathname, { timeout: 3000 }).toBe('/work');
+  });
+});
+
 test.describe('the court is fully lit after a skip', () => {
   async function refCourt(browser: import('@playwright/test').Browser, info: import('@playwright/test').TestInfo): Promise<Buffer> {
     const ctx = await browser.newContext({ ...info.project.use, ignoreHTTPSErrors: true });
