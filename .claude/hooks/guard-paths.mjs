@@ -37,9 +37,11 @@ function realish(p) {
 }
 
 const { real, existing } = realish(abs);
+// git -C needs a folder: for a file that already exists, ask from its parent.
+const from = fs.statSync(existing).isDirectory() ? existing : path.dirname(existing);
 let root;
 try {
-  root = execFileSync('git', ['-C', existing, 'rev-parse', '--show-toplevel'], { encoding: 'utf8' }).trim();
+  root = execFileSync('git', ['-C', from, 'rev-parse', '--show-toplevel'], { encoding: 'utf8' }).trim();
   root = fs.realpathSync(root);
 } catch {
   root = fs.realpathSync(cwd);
