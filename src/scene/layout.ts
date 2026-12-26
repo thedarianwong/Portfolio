@@ -21,6 +21,14 @@ export function groupOf(place: PlaceId): GroupId {
 
 export const ROOM_SIZE = { width: 10, depth: 16, height: 4.2 } as const;
 
+/** The Walk of Fame hall (M4 spec): z runs 18 to -18, so the far wall is at z = -18. */
+export const HALL_SIZE = { width: 14, depth: 36, height: 12 } as const;
+/** Five column pairs at x = +-5, three banner pairs at x = +-3.6 (hanging y 9.5 to 5.5), a carpet 3.2 wide. */
+export const HALL_COLUMN_X = 5;
+export const HALL_COLUMN_Z: readonly number[] = [12, 6, 0, -6, -12];
+export const HALL_BANNER = { x: 3.6, z: [6, -3, -12] as readonly number[], width: 1.8, top: 9.5, bottom: 5.5 } as const;
+export const HALL_CARPET_WIDTH = 3.2;
+
 export interface Slot {
   id: string;
   x: number;
@@ -31,10 +39,6 @@ export interface Slot {
 }
 
 export const FRAME_CATEGORIES: readonly Category[] = ['real-consumers', 'data', 'software'];
-
-export interface FrameSlot extends Slot {
-  category: Category;
-}
 
 /** Education jerseys hang from the court rafters, staggered in depth. */
 export function jerseySlots(exhibits: readonly Exhibit[]): Slot[] {
@@ -85,14 +89,39 @@ export function tapeSlots(exhibits: readonly Exhibit[]): Slot[] {
     }));
 }
 
-/** The three Walk of Fame frames on the far wall. */
+/** Frame sizes in metres: the centre frame is the biggest. */
+export const FRAME_SIZE = { side: { width: 2.4, height: 3.4 }, centre: { width: 2.8, height: 4.0 } } as const;
+/** Frames sit on the far wall, 3.3 m apart, centred at the camera's end target height. */
+export const FRAME_Z = -17.4;
+export const FRAME_Y = 3.4;
+export const FRAME_GAP = 3.3;
+
+/** Left, right, then the centre frame: room:spot:1, :2 and :3. */
+export type FrameSpot = 1 | 2 | 3;
+
+export interface FrameSlot extends Slot {
+  category: Category;
+  width: number;
+  height: number;
+  /** Which room:spot level lights this frame. */
+  spot: FrameSpot;
+}
+
+/** The three Walk of Fame frames on the far wall, left to right: Real Consumers, Data (centre), Software. */
 export function frameSlots(): FrameSlot[] {
-  return FRAME_CATEGORIES.map((category, i) => ({
-    id: category,
-    category,
-    x: (i - 1) * 3.3,
-    y: 2.2,
-    z: -7.7,
-    rotY: 0,
-  }));
+  return FRAME_CATEGORIES.map((category, i) => {
+    const centre = i === 1;
+    const size = centre ? FRAME_SIZE.centre : FRAME_SIZE.side;
+    return {
+      id: category,
+      category,
+      x: (i - 1) * FRAME_GAP,
+      y: FRAME_Y,
+      z: FRAME_Z,
+      rotY: 0,
+      width: size.width,
+      height: size.height,
+      spot: centre ? 3 : i === 0 ? 1 : 2,
+    };
+  });
 }

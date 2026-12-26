@@ -1,6 +1,6 @@
 // Shared builders for primitive sets. All three.js code here is reachable only through src/scene/index.
 import * as THREE from 'three/webgpu';
-import type { Exhibit, Palettes, PickTarget, QualityTier, RoomPalette } from '../../types';
+import type { Exhibit, Palettes, PickTarget, QualityTier, RoomPalette, WalkLight } from '../../types';
 import type { RevealUniforms } from '../revealNodes';
 
 export interface BuildContext {
@@ -18,6 +18,8 @@ export interface BuiltSet {
   reveal?: RevealUniforms;
   /** Called with the quality tier on build and whenever it changes (caps, contact shadows). */
   onTier?: (tier: QualityTier) => void;
+  /** Walk-in light level, 0..1. Called for every WalkLight on build and on each change; a set ignores the ones it does not use. */
+  setWalkLevel?: (light: WalkLight, level: number) => void;
 }
 
 export function std(color: THREE.ColorRepresentation, roughness = 0.7, metalness = 0): THREE.MeshStandardNodeMaterial {
@@ -119,6 +121,7 @@ export function disposeTree(root: THREE.Object3D): void {
   root.traverse((o) => {
     const mesh = o as THREE.Mesh;
     if (!mesh.isMesh) return;
+    if ((mesh as THREE.InstancedMesh).isInstancedMesh) (mesh as THREE.InstancedMesh).dispose();
     if (!seen.has(mesh.geometry)) {
       seen.add(mesh.geometry);
       mesh.geometry.dispose();
