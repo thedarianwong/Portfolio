@@ -1,0 +1,638 @@
+{
+  "label": "base",
+  "base": "https://localhost:4461",
+  "load": [
+    1.34228515625,
+    1.8271484375,
+    3.0615234375
+  ],
+  "cores": 8,
+  "configs": {
+    "high-webgpu": {
+      "runs": 6,
+      "aim": {
+        "p95_of_runs": 16.8,
+        "worst": 16.8,
+        "runsWithOver50": 0
+      },
+      "intro": {
+        "p95_of_runs": 16.8,
+        "worst": 33.4,
+        "runsWithOver50": 0
+      },
+      "end10s": {
+        "p95_of_runs": 16.8,
+        "worst": 16.8,
+        "runsWithOver50": 0
+      },
+      "errors": [],
+      "perRun": [
+        {
+          "aimSpikes": [],
+          "sceneStart": 89,
+          "sceneEnd": 107,
+          "canvasAt": 120,
+          "aim": {
+            "n": 521,
+            "p95": 16.8,
+            "worst": 16.8,
+            "over50": 0
+          },
+          "shot": {
+            "n": 62,
+            "p95": 16.8,
+            "worst": 16.8,
+            "over50": 0
+          },
+          "intro": {
+            "n": 276,
+            "p95": 16.8,
+            "worst": 33.3,
+            "over50": 0
+          },
+          "end10s": {
+            "n": 601,
+            "p95": 16.7,
+            "worst": 16.8,
+            "over50": 0
+          },
+          "errs": []
+        },
+        {
+          "aimSpikes": [],
+          "sceneStart": 76,
+          "sceneEnd": 95,
+          "canvasAt": 107,
+          "aim": {
+            "n": 519,
+            "p95": 16.7,
+            "worst": 16.8,
+            "over50": 0
+          },
+          "shot": {
+            "n": 62,
+            "p95": 16.7,
+            "worst": 16.8,
+            "over50": 0
+          },
+          "intro": {
+            "n": 277,
+            "p95": 16.7,
+            "worst": 33.3,
+            "over50": 0
+          },
+          "end10s": {
+            "n": 601,
+            "p95": 16.7,
+            "worst": 16.8,
+            "over50": 0
+          },
+          "errs": []
+        },
+        {
+          "aimSpikes": [],
+          "sceneStart": 70,
+          "sceneEnd": 88,
+          "canvasAt": 101,
+          "aim": {
+            "n": 519,
+            "p95": 16.7,
+            "worst": 16.8,
+            "over50": 0
+          },
+          "shot": {
+            "n": 62,
+            "p95": 16.7,
+            "worst": 16.8,
+            "over50": 0
+          },
+          "intro": {
+            "n": 277,
+            "p95": 16.7,
+            "worst": 33.3,
+            "over50": 0
+          },
+          "end10s": {
+            "n": 601,
+            "p95": 16.8,
+            "worst": 16.8,
+            "over50": 0
+          },
+          "errs": []
+        },
+        {
+          "aimSpikes": [],
+          "sceneStart": 79,
+          "sceneEnd": 97,
+          "canvasAt": 110,
+          "aim": {
+            "n": 519,
+            "p95": 16.7,
+            "worst": 16.8,
+            "over50": 0
+          },
+          "shot": {
+            "n": 62,
+            "p95": 16.8,
+            "worst": 16.8,
+            "over50": 0
+          },
+          "intro": {
+            "n": 276,
+            "p95": 16.8,
+            "worst": 33.4,
+            "over50": 0
+          },
+          "end10s": {
+            "n": 601,
+            "p95": 16.7,
+            "worst": 16.8,
+            "over50": 0
+          },
+          "errs": []
+        },
+        {
+          "aimSpikes": [],
+          "sceneStart": 81,
+          "sceneEnd": 99,
+          "canvasAt": 112,
+          "aim": {
+            "n": 519,
+            "p95": 16.7,
+            "worst": 16.8,
+            "over50": 0
+          },
+          "shot": {
+            "n": 63,
+            "p95": 16.7,
+            "worst": 16.8,
+            "over50": 0
+          },
+          "intro": {
+            "n": 277,
+            "p95": 16.8,
+            "worst": 33.4,
+            "over50": 0
+          },
+          "end10s": {
+            "n": 601,
+            "p95": 16.7,
+            "worst": 16.8,
+            "over50": 0
+          },
+          "errs": []
+        },
+        {
+          "aimSpikes": [],
+          "sceneStart": 64,
+          "sceneEnd": 82,
+          "canvasAt": 95,
+          "aim": {
+            "n": 519,
+            "p95": 16.8,
+            "worst": 16.8,
+            "over50": 0
+          },
+          "shot": {
+            "n": 62,
+            "p95": 16.7,
+            "worst": 16.8,
+            "over50": 0
+          },
+          "intro": {
+            "n": 277,
+            "p95": 16.7,
+            "worst": 33.4,
+            "over50": 0
+          },
+          "end10s": {
+            "n": 601,
+            "p95": 16.8,
+            "worst": 16.8,
+            "over50": 0
+          },
+          "errs": []
+        }
+      ]
+    },
+    "medium-webgpu-throttled": {
+      "runs": 6,
+      "aim": {
+        "p95_of_runs": 16.8,
+        "worst": 16.8,
+        "runsWithOver50": 0
+      },
+      "intro": {
+        "p95_of_runs": 16.8,
+        "worst": 50,
+        "runsWithOver50": 0
+      },
+      "end10s": {
+        "p95_of_runs": 16.8,
+        "worst": 16.8,
+        "runsWithOver50": 0
+      },
+      "errors": [],
+      "perRun": [
+        {
+          "aimSpikes": [],
+          "sceneStart": 168,
+          "sceneEnd": 187,
+          "canvasAt": 222,
+          "aim": {
+            "n": 1185,
+            "p95": 16.8,
+            "worst": 16.8,
+            "over50": 0
+          },
+          "shot": {
+            "n": 62,
+            "p95": 16.7,
+            "worst": 16.8,
+            "over50": 0
+          },
+          "intro": {
+            "n": 277,
+            "p95": 16.8,
+            "worst": 50,
+            "over50": 0
+          },
+          "end10s": {
+            "n": 601,
+            "p95": 16.8,
+            "worst": 16.8,
+            "over50": 0
+          },
+          "errs": []
+        },
+        {
+          "aimSpikes": [],
+          "sceneStart": 172,
+          "sceneEnd": 192,
+          "canvasAt": 228,
+          "aim": {
+            "n": 1185,
+            "p95": 16.8,
+            "worst": 16.8,
+            "over50": 0
+          },
+          "shot": {
+            "n": 63,
+            "p95": 16.8,
+            "worst": 16.8,
+            "over50": 0
+          },
+          "intro": {
+            "n": 276,
+            "p95": 16.7,
+            "worst": 33.3,
+            "over50": 0
+          },
+          "end10s": {
+            "n": 601,
+            "p95": 16.7,
+            "worst": 16.8,
+            "over50": 0
+          },
+          "errs": []
+        },
+        {
+          "aimSpikes": [],
+          "sceneStart": 182,
+          "sceneEnd": 202,
+          "canvasAt": 240,
+          "aim": {
+            "n": 1185,
+            "p95": 16.8,
+            "worst": 16.8,
+            "over50": 0
+          },
+          "shot": {
+            "n": 63,
+            "p95": 16.7,
+            "worst": 16.8,
+            "over50": 0
+          },
+          "intro": {
+            "n": 277,
+            "p95": 16.8,
+            "worst": 33.3,
+            "over50": 0
+          },
+          "end10s": {
+            "n": 601,
+            "p95": 16.7,
+            "worst": 16.8,
+            "over50": 0
+          },
+          "errs": []
+        },
+        {
+          "aimSpikes": [],
+          "sceneStart": 166,
+          "sceneEnd": 186,
+          "canvasAt": 223,
+          "aim": {
+            "n": 1185,
+            "p95": 16.7,
+            "worst": 16.8,
+            "over50": 0
+          },
+          "shot": {
+            "n": 63,
+            "p95": 16.8,
+            "worst": 16.8,
+            "over50": 0
+          },
+          "intro": {
+            "n": 277,
+            "p95": 16.8,
+            "worst": 33.3,
+            "over50": 0
+          },
+          "end10s": {
+            "n": 601,
+            "p95": 16.7,
+            "worst": 16.8,
+            "over50": 0
+          },
+          "errs": []
+        },
+        {
+          "aimSpikes": [],
+          "sceneStart": 171,
+          "sceneEnd": 190,
+          "canvasAt": 228,
+          "aim": {
+            "n": 1186,
+            "p95": 16.7,
+            "worst": 16.8,
+            "over50": 0
+          },
+          "shot": {
+            "n": 62,
+            "p95": 16.7,
+            "worst": 16.8,
+            "over50": 0
+          },
+          "intro": {
+            "n": 277,
+            "p95": 16.7,
+            "worst": 33.2,
+            "over50": 0
+          },
+          "end10s": {
+            "n": 601,
+            "p95": 16.7,
+            "worst": 16.8,
+            "over50": 0
+          },
+          "errs": []
+        },
+        {
+          "aimSpikes": [],
+          "sceneStart": 177,
+          "sceneEnd": 201,
+          "canvasAt": 248,
+          "aim": {
+            "n": 1185,
+            "p95": 16.8,
+            "worst": 16.8,
+            "over50": 0
+          },
+          "shot": {
+            "n": 63,
+            "p95": 16.7,
+            "worst": 16.8,
+            "over50": 0
+          },
+          "intro": {
+            "n": 277,
+            "p95": 16.7,
+            "worst": 33.4,
+            "over50": 0
+          },
+          "end10s": {
+            "n": 601,
+            "p95": 16.7,
+            "worst": 16.8,
+            "over50": 0
+          },
+          "errs": []
+        }
+      ]
+    },
+    "low-webgpu-throttled": {
+      "runs": 6,
+      "aim": {
+        "p95_of_runs": 16.8,
+        "worst": 16.8,
+        "runsWithOver50": 0
+      },
+      "intro": {
+        "p95_of_runs": 16.8,
+        "worst": 33.4,
+        "runsWithOver50": 0
+      },
+      "end10s": {
+        "p95_of_runs": 16.7,
+        "worst": 16.8,
+        "runsWithOver50": 0
+      },
+      "errors": [],
+      "perRun": [
+        {
+          "aimSpikes": [],
+          "sceneStart": 166,
+          "sceneEnd": 203,
+          "canvasAt": 243,
+          "aim": {
+            "n": 1185,
+            "p95": 16.8,
+            "worst": 16.8,
+            "over50": 0
+          },
+          "shot": {
+            "n": 63,
+            "p95": 16.7,
+            "worst": 16.8,
+            "over50": 0
+          },
+          "intro": {
+            "n": 277,
+            "p95": 16.7,
+            "worst": 33.4,
+            "over50": 0
+          },
+          "end10s": {
+            "n": 601,
+            "p95": 16.7,
+            "worst": 16.8,
+            "over50": 0
+          },
+          "errs": []
+        },
+        {
+          "aimSpikes": [],
+          "sceneStart": 167,
+          "sceneEnd": 189,
+          "canvasAt": 228,
+          "aim": {
+            "n": 1185,
+            "p95": 16.7,
+            "worst": 16.8,
+            "over50": 0
+          },
+          "shot": {
+            "n": 63,
+            "p95": 16.7,
+            "worst": 16.8,
+            "over50": 0
+          },
+          "intro": {
+            "n": 277,
+            "p95": 16.7,
+            "worst": 16.8,
+            "over50": 0
+          },
+          "end10s": {
+            "n": 601,
+            "p95": 16.7,
+            "worst": 16.8,
+            "over50": 0
+          },
+          "errs": []
+        },
+        {
+          "aimSpikes": [],
+          "sceneStart": 168,
+          "sceneEnd": 187,
+          "canvasAt": 227,
+          "aim": {
+            "n": 1185,
+            "p95": 16.7,
+            "worst": 16.8,
+            "over50": 0
+          },
+          "shot": {
+            "n": 63,
+            "p95": 16.7,
+            "worst": 16.8,
+            "over50": 0
+          },
+          "intro": {
+            "n": 277,
+            "p95": 16.8,
+            "worst": 33.3,
+            "over50": 0
+          },
+          "end10s": {
+            "n": 601,
+            "p95": 16.7,
+            "worst": 16.8,
+            "over50": 0
+          },
+          "errs": []
+        },
+        {
+          "aimSpikes": [],
+          "sceneStart": 169,
+          "sceneEnd": 189,
+          "canvasAt": 225,
+          "aim": {
+            "n": 1186,
+            "p95": 16.8,
+            "worst": 16.8,
+            "over50": 0
+          },
+          "shot": {
+            "n": 62,
+            "p95": 16.7,
+            "worst": 16.8,
+            "over50": 0
+          },
+          "intro": {
+            "n": 277,
+            "p95": 16.7,
+            "worst": 16.8,
+            "over50": 0
+          },
+          "end10s": {
+            "n": 601,
+            "p95": 16.7,
+            "worst": 16.8,
+            "over50": 0
+          },
+          "errs": []
+        },
+        {
+          "aimSpikes": [],
+          "sceneStart": 170,
+          "sceneEnd": 190,
+          "canvasAt": 227,
+          "aim": {
+            "n": 1185,
+            "p95": 16.7,
+            "worst": 16.8,
+            "over50": 0
+          },
+          "shot": {
+            "n": 63,
+            "p95": 16.7,
+            "worst": 16.8,
+            "over50": 0
+          },
+          "intro": {
+            "n": 277,
+            "p95": 16.8,
+            "worst": 33.4,
+            "over50": 0
+          },
+          "end10s": {
+            "n": 601,
+            "p95": 16.7,
+            "worst": 16.8,
+            "over50": 0
+          },
+          "errs": []
+        },
+        {
+          "aimSpikes": [],
+          "sceneStart": 170,
+          "sceneEnd": 189,
+          "canvasAt": 227,
+          "aim": {
+            "n": 1185,
+            "p95": 16.8,
+            "worst": 16.8,
+            "over50": 0
+          },
+          "shot": {
+            "n": 62,
+            "p95": 16.7,
+            "worst": 16.8,
+            "over50": 0
+          },
+          "intro": {
+            "n": 277,
+            "p95": 16.8,
+            "worst": 16.8,
+            "over50": 0
+          },
+          "end10s": {
+            "n": 601,
+            "p95": 16.7,
+            "worst": 16.8,
+            "over50": 0
+          },
+          "errs": []
+        }
+      ]
+    }
+  },
+  "loadAfter": [
+    1.25830078125,
+    1.85107421875,
+    2.62060546875
+  ]
+}

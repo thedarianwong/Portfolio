@@ -1,0 +1,42 @@
+{
+  "round": "final",
+  "root": "/Users/thedarianwong/Developer/Portfolio-wt-m3-l-scene",
+  "tierInfo": {
+    "high": {
+      "ratio": 2,
+      "canvasPx": "2560x1600",
+      "calls": 66,
+      "tris": 24519,
+      "backend": "webgpu-capable"
+    },
+    "low": {
+      "ratio": 1.5,
+      "canvasPx": "1920x1200",
+      "calls": 50,
+      "tris": 4135,
+      "backend": "webgpu-capable"
+    }
+  },
+  "sizes": {
+    "entry": [
+      "index-C9eTCRo3.js 14139 B"
+    ],
+    "3d (scene)": [
+      "scene-BUznLGNd.js 241746 B"
+    ],
+    "paths": [
+      "paths-BZ1Uj_5b.js 30545 B"
+    ]
+  },
+  "frames": [],
+  "errors": [
+    "error: Failed to load resource: the server responded with a status of 404 ()"
+  ],
+  "log": [
+    "sheets: contact-1280x800-high.png, contact-1280x800-low.png, contact-390x844-high.png, contact-390x844-low.png",
+    "tier high: canvas 2560x1600 (pixel ratio 2), draw calls/frame 66, triangles/frame 24519",
+    "tier low: canvas 1920x1200 (pixel ratio 1.5), draw calls/frame 50, triangles/frame 4135",
+    "sizes gz: {\"entry\":[\"index-C9eTCRo3.js 14139 B\"],\"3d (scene)\":[\"scene-BUznLGNd.js 241746 B\"],\"paths\":[\"paths-BZ1Uj_5b.js 30545 B\"]}",
+    "console errors or deprecation warnings: 1 [\"error: Failed to load resource: the server responded with a status of 404 ()\"]"
+  ]
+}

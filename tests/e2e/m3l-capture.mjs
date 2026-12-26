@@ -7,7 +7,7 @@
 //   node tests/e2e/m3l-capture.mjs --round 1 --root ../Portfolio-wt-m3-l-scene --out .   # another worktree's build,
 //                                                                  # sheets written into this checkout's artifacts/
 //   flags: --root <worktree, default cwd>  --out <checkout whose artifacts/ gets the round, default cwd>
-//          --port 4451  --no-build  --skip-frames  --runs 3 (frame-time runs)
+//          --port 4451  --url <running server>  --no-build  --skip-frames  --runs 3 (frame-time runs)
 //
 // Builds into dist-e2e (never dist/), serves on its own port, headless Chromium (channel chromium = hardware GPU),
 // stops the server when done. Captures: frontdoor crossfade/drop/end, reveal dark..end, the /court deep link and
@@ -44,11 +44,12 @@ const say = (s) => { console.log(s); log.push(s); };
 if (!flag('no-build')) {
   execSync('npm run build', { cwd: root, stdio: 'ignore', env: { ...process.env, VITE_HALL_DEBUG: '1', HALL_OUT_DIR: 'dist-e2e' } });
 }
-const server = spawn('npx', ['vite', 'preview', '--port', String(port), '--strictPort'], { cwd: root, stdio: 'ignore', env: { ...process.env, HALL_OUT_DIR: 'dist-e2e' } });
+const existing = opt('url', null); // --url https://localhost:4462 uses a server that already runs (vite allows one preview per checkout)
+const server = existing ? { kill() {} } : spawn('npx', ['vite', 'preview', '--port', String(port), '--strictPort', '--bypass-lock'], { cwd: root, stdio: 'ignore', env: { ...process.env, HALL_OUT_DIR: 'dist-e2e' } });
 const stop = () => { try { server.kill(); } catch { /* gone */ } };
 process.on('exit', stop);
-await new Promise((r) => setTimeout(r, 3500));
-const base = `https://localhost:${port}`;
+await new Promise((r) => setTimeout(r, existing ? 0 : 3500));
+const base = existing ?? `https://localhost:${port}`;
 const browser = await chromium.launch({ channel: 'chromium' });
 const errors = [];
 
@@ -181,3 +182,4 @@ say(`console errors or deprecation warnings: ${errors.length}${errors.length ? '
 writeFileSync(join(OUT, 'numbers.json'), JSON.stringify({ round, root, tierInfo, sizes, frames, errors, log }, null, 2));
 await browser.close();
 stop();
+process.exit(0);
