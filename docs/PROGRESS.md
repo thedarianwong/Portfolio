@@ -4,7 +4,13 @@ The lead updates this after every step. A new session reads it first and resumes
 Keep it short: current state, not history. Finished milestones collapse to one line.
 
 ## Now
-- Milestone: M3 done (Darian signed off 2026-12-26). Next: Darian picks a style from the mockups (ADR), then M4 Walk of Fame.
+- Milestone: M4 Walk of Fame. M3 done (Darian signed off 2026-12-26). Step now: M4 spec + ADR-004 by spec-writer (branch feature/m4-spec, worktree ../Portfolio-wt-m3-gate), then Darian approves.
+- Style decision (Darian 2026-12-26, mockups in artifacts/style-mockups/, not in git):
+  - Walk of Fame = mockup A, Royal (red, gold), but brighter, more welcoming, better lit, and it must suit the walk-in animation.
+  - Every room gets its own colours and theme. Red and gold stay out of the court.
+  - The court keeps its current look for now. On desktop, its buttons take mockup B's layout: one row along the bottom.
+  - Not decided: the phone button layout, the court's lettering, "Hall of Fame" and "Darian Wong" lettering on the court. Leave all as they are.
+  - `hall-director` skill: write it once the Walk of Fame pattern is approved, so it records what worked.
 
 ## Next
 1. Skill wave 2 installed 2026-12-24 on feature/m3-0-kickoff: game-feel, camera-systems, threejs-debug-profiler,

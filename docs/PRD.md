@@ -62,7 +62,7 @@ Education and personal interests never leave the court: look up for the rafters,
 
 ## Storyboard
 
-The visit is one continuous camera: shoot, wake the arena, then walk. Every timing below is a target for the greybox, not a promise; each walk-in stays under 4 seconds and can be skipped at any frame.
+The visit is one continuous camera: shoot, wake the arena, then walk. Every timing below is a target for the greybox, not a promise; each walk-in stays under 4 seconds and can be skipped at any frame. Exception (Darian 2026-12-26): the Walk of Fame walk-in may run up to 9 seconds, to be cut later.
 
 ### Point of view and the shape of every room
 
