@@ -4,7 +4,7 @@ The lead updates this after every step. A new session reads it first and resumes
 Keep it short: current state, not history. Finished milestones collapse to one line.
 
 ## Now
-- Milestone: M3 Front door and reveal. In progress. Gate = court look round (M3-L) + perf audit + five friends play + JS budget. (Type look pass moved to M6.)
+- Milestone: M3 Front door and reveal. In progress. Gate = court look round (M3-L) + perf audit + JS budget. (Type look pass moved to M6.)
 
 ## Next
 1. Skill wave 2 installed 2026-12-24 on feature/m3-0-kickoff: game-feel, camera-systems, threejs-debug-profiler,
@@ -28,12 +28,10 @@ Keep it short: current state, not history. Finished milestones collapse to one l
    - M4-M6 look rounds: one key light per room, rest falls to shadow (fixes dark work room, tunnel legibility).
 
 ## Resume here (2026-12-25)
-- Merged: #18 (M3-W1), #19 (M3-N court nav), #20 (M3-L lighting spec + folder guard fix), #21 (M3-W2 intro).
+- Merged: #18 (M3-W1), #19 (M3-N court nav), #20 (M3-L lighting spec + folder guard fix), #21 (M3-W2 intro), #22 (M3-F).
 - Run the full e2e suite before every PR; CI doesn't run it. #19 merged with 2 outdated e2e tests failing (now updated).
-- Added to M3-F (Darian approved 2026-12-25): create the AudioContext only when sound is on (0.2 s hitch on the first press).
-- M3-F: PR open from feature/m3-f-room-bar (../Portfolio-wt-m3-f). Full e2e clean at ca2c6dc (382 passed, 0 failed, 70 gated or single-size skips). Waiting for Darian's iPhone sound check and merge: on the older build Darian had to switch Sound off and on again (2026-12-25). Check both: tap Sound on then shoot; reload with Sound still on then shoot. Run full e2e with `caffeinate -is` and `--workers=1` (the Mac sleeps mid-run otherwise).
-- After M3-F: M3-L. Lead lands 'crowd' in RevealLight together with camera-dev's LIGHT_CHANNELS entry (typecheck needs both); then lanes feature/m3-l-scene and feature/m3-l-camera. Lane C's WORK_LIGHT test needs lane S's COURT_LOOK merged first. Round 1 = lighting. Measure the vignette pass on medium/low plus beams on a phone.
-- Then: perf audit, five friends play (in person, Darian's Wi-Fi, tell them the design isn't finished), M3 gate.
+- M3-L court look, round 1 = lighting, spec docs/specs/m3-l-court-look.md: lanes feature/m3-l-scene (scene-dev) and feature/m3-l-camera (camera-dev), worktrees ../Portfolio-wt-m3-l-{scene,camera}. Both start from the lead's `'crowd'` commit; camera-dev's first commit adds the channel in src/paths/track.ts and scene-dev merges it. test-runner captures round 0 on feat/portfolio. Measure the vignette pass on medium/low plus beams on a phone. Run full e2e before every PR with `caffeinate -is` and `--workers=1`.
+- Then: perf audit, M3 gate. The five-friends test moved to M6 (Darian 2026-12-26). Darian's own verdict in a friend's voice, not a real test: "nothing here at all yet, good concept, but looks like low budget 2d game". So M3-L and M4 must add depth: light, shadow, materials, real detail. Until M6, ask Darian to judge looks only for M3-L, the style mockups and M4.
 - Style decision before M4 (Darian approved 2026-12-25): after the M3 gate and before any M4 spec or build, show Darian 2-3 mockups of one room plus the court buttons, at phone and desktop size. Darian picks the direction for fonts, colours, button style and lettering on objects; record it as an ADR. M4 and M5 build to it. The full UI/UX revamp stays in M6.
   - References from Darian (2026-12-25, NBA 2K; likes the vibe, direction not decided; also likes how dramatic the current look is). Local only in the main checkout's artifacts/style-refs/ (not ours to commit): locker room (warm wood lockers, name plates, hung numbered jerseys, neon lettering), night plaza (lit signs per destination, big screens, floor plaques in a ring), press conference (table with mics, repeating logo backdrop, answer choices as a menu). Take the mood, not the logos, players or brand marks.
 - For M5 (Darian 2026-12-25, after trying #21): the Press room and Shoot-around buttons open an info panel right away (`PANEL_ROOMS` in src/ui/panel.ts) instead of showing the place. M5 press room and shoot-around must show the place first.
@@ -65,7 +63,7 @@ Built and reviewed, keep as is: the intro after the make, skip armed from the fi
 | M3-B | Court load, net crossfade, reveal | camera-dev (opus) | feature/m3-b-reveal | merged PR #17 |
 | M3-W2 | Wire playIntro, skip, full captures | lead | feature/m3-wire-2 | merged PR #21 |
 | M3-N | Court nav: on-screen destination buttons + swipe/arrows instead of the dropdown (Darian phone test 2026-12-24) | ui-dev | feature/m3-n-court-nav | spec approved (Rafters top, Press bottom row, flick); merged PR #19 |
-| M3-L | (start: lead adds 'crowd' to RevealLight + camera-dev adds its channel in src/paths/track.ts LIGHT_CHANNELS, after B merges) Court look round (Darian 2026-12-24): key light + shadow and grain/vignette pulled forward from M4 for the court only; floor material and markings; reveal end-frame tuning; notes as one note, one parameter | scene-dev, camera-dev | feature/m3-l-court-look | spec via spec-writer; runs at the gate on the merged build |
+| M3-L | (start: lead adds 'crowd' to RevealLight + camera-dev adds its channel in src/paths/track.ts LIGHT_CHANNELS, after B merges) Court look round (Darian 2026-12-24): key light + shadow and grain/vignette pulled forward from M4 for the court only; floor material and markings; reveal end-frame tuning; notes as one note, one parameter | scene-dev, camera-dev | feature/m3-l-court-look | round 1 building |
 
 ## Decisions
 - Features first, polish in M6 (Darian 2026-12-25). Until then fix only what blocks people; looks-rough items go on the M6 list below.

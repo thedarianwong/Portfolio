@@ -34,7 +34,9 @@ export type CreateScene = (deps: SceneDeps) => SceneApi;
 export type RevealLight =
   | 'house:1' | 'house:2' | 'house:3' | 'house:4'
   | 'jumbotron' | 'rafters'
-  | 'sign:projects' | 'sign:work' | 'sign:research' | 'sign:press';
+  | 'sign:projects' | 'sign:work' | 'sign:research' | 'sign:press'
+  /** 0 empty stands .. 1 full house (ADR-003); 1 after init like every level. */
+  | 'crowd';
 
 /** Reveal lighting (M3). SceneApi extends it since the M3 wire step 2. */
 export interface SceneLighting {
