@@ -1,6 +1,6 @@
 // The court hub: floor, lines, hoops, tunnels with sign blocks, rafter jerseys, ball, jumbotron block.
 import * as THREE from 'three/webgpu';
-import { length, smoothstep, uv, vec3 } from 'three/tsl';
+import { abs, float, fract, length, max, min, positionLocal, smoothstep, uv, vec2, vec3 } from 'three/tsl';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { QualityTier, RoomId } from '../types';
 import { TIER_SETTINGS } from './quality';
@@ -54,18 +54,54 @@ function courtLines(): THREE.Mesh {
   return mesh;
 }
 
+/** One box as geometry (rotated about z by `rz`, then moved), for merging. */
+function bx(w: number, h: number, d: number, x: number, y: number, z: number, rz = 0): THREE.BufferGeometry {
+  return new THREE.BoxGeometry(w, h, d).rotateZ(rz).translate(x, y, z);
+}
+
+/** Pole, arm, brace, base pad, board frame and bracket as one dark mesh; the board, painted square, rim and net on top. Matches the door hoop (src/shot/arc.ts DOOR). */
 function hoop(side: 1 | -1): THREE.Group {
   const g = new THREE.Group();
-  const metal = std(0x3a3f48, 0.4, 0.7);
   const baseline = COURT_LENGTH / 2 + 0.6;
   const boardX = COURT_LENGTH / 2 - 1.2;
-  box(metal, 0.2, 3.6, 0.2, baseline, 1.8, 0, g);
-  box(metal, baseline - boardX, 0.12, 0.12, (baseline + boardX) / 2, 3.4, 0, g);
-  box(new THREE.MeshStandardNodeMaterial({ color: 0xdfe6ee, roughness: 0.3, transparent: true, opacity: 0.85 }), 0.05, 1.05, 1.8, boardX, RIM_HEIGHT + 0.3, 0, g);
+  const bY = RIM_HEIGHT + 0.3;
+  const faceX = boardX - 0.04;
+  const rimX = boardX - 0.38;
+  const brace = Math.atan2(3.3 - 2.2, boardX + 0.4 - baseline);
+  const parts = [
+    bx(0.2, 3.6, 0.2, baseline, 1.8, 0),
+    bx(baseline - boardX, 0.12, 0.12, (baseline + boardX) / 2, 3.4, 0),
+    bx(Math.hypot(baseline - boardX - 0.4, 1.1), 0.07, 0.09, (baseline + boardX + 0.4) / 2, 2.75, 0, brace),
+    bx(0.5, 1.2, 0.8, baseline, 0.6, 0),
+    bx(0.1, 0.06, 1.86, boardX, bY - 0.54, 0),
+    bx(0.1, 0.06, 1.86, boardX, bY + 0.54, 0),
+    bx(0.1, 1.14, 0.06, boardX, bY, -0.93),
+    bx(0.1, 1.14, 0.06, boardX, bY, 0.93),
+    bx(0.3, 0.05, 0.05, rimX + 0.23, RIM_HEIGHT - 0.02, 0),
+  ];
+  const metal = new THREE.Mesh(mergeGeometries(parts), std(0x3a3f48, 0.4, 0.7));
+  metal.castShadow = metal.receiveShadow = true;
+  const board = new THREE.Mesh(new THREE.BoxGeometry(0.05, 1.05, 1.8), new THREE.MeshStandardNodeMaterial({ color: 0xdfe6ee, roughness: 0.3, transparent: true, opacity: 0.8 }));
+  board.position.set(boardX, bY, 0);
+  // Painted inner square, 0.59 x 0.45 above the rim, as in the door.
+  const sq = (w: number, h: number, z: number, y: number): THREE.BufferGeometry => bx(0.01, h, w, faceX, y, z);
+  const yc = RIM_HEIGHT + 0.375;
+  const square = new THREE.Mesh(
+    mergeGeometries([sq(0.59, 0.03, 0, yc - 0.225), sq(0.59, 0.03, 0, yc + 0.225), sq(0.03, 0.45, -0.295, yc), sq(0.03, 0.45, 0.295, yc)]),
+    glow(0xf2f4f8, 1.2),
+  );
   const rim = new THREE.Mesh(new THREE.TorusGeometry(0.23, 0.02, 10, 24), glow(0xff7a1a, 3));
   rim.rotation.x = Math.PI / 2;
-  rim.position.set(boardX - 0.38, RIM_HEIGHT, 0);
-  g.add(rim);
+  rim.position.set(rimX, RIM_HEIGHT, 0);
+  // Net: an open tapered tube drawn as white diamond strings, 0.42 deep like the door's.
+  const netMat = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide });
+  const k = uv().mul(vec2(12, 3));
+  const strings = min(abs(fract(k.x.add(k.y)).sub(0.5)), abs(fract(k.x.sub(k.y)).sub(0.5)));
+  netMat.colorNode = vec3(0.9, 0.92, 0.95) as never;
+  netMat.opacityNode = float(1).sub(smoothstep(0.02, 0.09, strings)).mul(0.85) as never;
+  const net = new THREE.Mesh(new THREE.CylinderGeometry(0.23, 0.13, 0.42, 12, 3, true), netMat);
+  net.position.set(rimX, RIM_HEIGHT - 0.21, 0);
+  g.add(metal, board, square, rim, net);
   g.scale.x = side;
   return g;
 }
@@ -105,6 +141,7 @@ const TUNNELS: readonly TunnelDef[] = [
 /** Dark radial blobs under the ball and the hoop bases (shown only where shadow maps are off). */
 function contactShadows(): THREE.Group {
   const g = new THREE.Group();
+  g.name = 'contact-shadows';
   const mat = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false });
   mat.colorNode = vec3(0, 0, 0) as never;
   mat.opacityNode = smoothstep(0.5, 0.05, length(uv().sub(0.5))).mul(0.7) as never;
@@ -147,14 +184,40 @@ export function buildArena({ exhibits, palette, palettes }: BuildContext): Built
     group.add(m);
   }
 
-  // Tunnels: a dark mouth and an emissive sign block in the room's field colour.
-  const mouth = std(0x000000, 1);
+  // Tunnels: a portal frame with depth, a glowing mouth, a trim of light and a spill on the floor, all in
+  // the room's field colour and driven by its sign level. No lights, no lettering.
+  const frameMat = std(0x14171d, 0.6, 0.3);
+  const frame = mergeGeometries([bx(0.4, 3.55, 0.8, -2.2, 1.775, 0.4), bx(0.4, 3.55, 0.8, 2.2, 1.775, 0.4), bx(4.8, 0.4, 0.8, 0, 3.4, 0.4), bx(4.8, 0.12, 0.9, 0, 0.06, 0.45)]);
+  const trim = mergeGeometries([bx(0.05, 3.2, 0.1, -1.98, 1.6, 0.8), bx(0.05, 3.2, 0.1, 1.98, 1.6, 0.8), bx(3.9, 0.05, 0.1, 0, 3.18, 0.8)]);
+  const SPILL = { w: 6, d: 6.5 };
+  const spillGeo = new THREE.PlaneGeometry(SPILL.w, SPILL.d).rotateX(-Math.PI / 2).translate(0, 0.02, SPILL.d / 2);
   for (const t of TUNNELS) {
     const g = new THREE.Group();
     g.position.set(t.x, 0, t.z);
     g.rotation.y = t.rotY;
-    box(mouth, 4, 3.2, 0.3, 0, 1.6, 0.05, g);
+    const c = new THREE.Color(palettes[t.fieldOf].field);
+    const col3 = vec3(c.r, c.g, c.b);
+    g.add(new THREE.Mesh(frame, frameMat));
+    const lit = new THREE.Group();
+    // Mouth: dark, with light from deeper in at the bottom centre.
+    const mouthMat = new THREE.MeshBasicNodeMaterial();
+    // Receding rectangular ribs sell the depth up close: bright toward the far end, thin and dark at the frame.
+    const centred = uv().sub(0.5).abs();
+    const r = max(centred.x, centred.y.mul(1.25));
+    const ribs = float(1).sub(smoothstep(0.03, 0.16, abs(fract(r.mul(7).add(0.5)).sub(0.5)))).mul(float(0.5).sub(r).clamp(0, 0.5)).mul(0.9);
+    mouthMat.colorNode = col3.mul(smoothstep(0.8, 0, length(uv().sub(vec2(0.5, 0.2)).mul(vec2(1, 1.3)))).mul(0.45).add(0.03).add(ribs.mul(0.5))) as never;
+    const mouth = new THREE.Mesh(new THREE.PlaneGeometry(4, 3.2), mouthMat);
+    mouth.position.set(0, 1.6, 0.06);
+    const spillMat = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
+    spillMat.fog = false;
+    const dist = positionLocal.z.div(SPILL.d);
+    const across = float(1).sub(smoothstep(0.25, 1, abs(positionLocal.x).div(float(2.1).add(positionLocal.z.mul(0.35)))));
+    spillMat.colorNode = col3 as never;
+    spillMat.opacityNode = float(1).sub(dist).clamp(0, 1).pow(1.7).mul(across).mul(0.55) as never;
+    lit.add(mouth, new THREE.Mesh(spillGeo, spillMat), new THREE.Mesh(trim, glow(palettes[t.fieldOf].field, 2.2)));
+    g.add(lit);
     const sign = box(glow(palettes[t.fieldOf].field, 2.5), 3.2, 0.7, 0.2, 0, 3.9, 0.15, g);
+    tagReveal(lit, { kind: 'light', light: signLight(t.fieldOf) }, reveal);
     tagReveal(sign, { kind: 'light', light: signLight(t.fieldOf) }, reveal);
     setPick(sign, { kind: 'room', room: t.room });
     pickables.push(sign);
@@ -202,7 +265,7 @@ export function buildArena({ exhibits, palette, palettes }: BuildContext): Built
   const jumbo = new THREE.Group();
   jumbo.position.set(0, 6, -7.5); // behind the rafter jerseys, above the north tunnel sign
   // A solid, slightly lit body with a faint blue edge glow, so beams passing it never erase it.
-  const jumboBody = new THREE.MeshStandardNodeMaterial({ color: 0x3a4351, roughness: 0.6, emissive: 0x0b1424, emissiveIntensity: 1 });
+  const jumboBody = new THREE.MeshStandardNodeMaterial({ color: 0x5b6678, roughness: 0.55, emissive: 0x111c30, emissiveIntensity: 1 });
   // Self-lit block: it must not cast a rectangular shadow onto the court floor.
   for (const m of [box(jumboBody, 5, 2.4, 2.4, 0, 0, 0, jumbo), box(glow(palettes.court.field, 1.4), 5.02, 1.5, 2.42, 0, 0, 0, jumbo)]) m.castShadow = false;
   group.add(jumbo);

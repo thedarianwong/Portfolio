@@ -204,19 +204,23 @@ describe('court lights and contact shadows', () => {
 
   it('low draws blob shadows under the ball and hoop bases; the others do not', () => {
     const set = buildArena(ctx);
-    const blobs = (): number => {
-      let n = 0;
-      set.group.traverse((o) => {
-        const m = o as THREE.Mesh;
-        if (m.isMesh && m.parent?.children.length === 3 && !m.parent.visible) n++;
-      });
-      return n;
-    };
-    set.onTier!('high');
-    expect(set.group.children.some((c) => c.type === 'Group' && c.children.length === 3 && c.visible)).toBe(false);
-    set.onTier!('low');
-    expect(set.group.children.some((c) => c.type === 'Group' && c.children.length === 3 && c.visible)).toBe(true);
-    expect(blobs()).toBe(0);
+    const blobs = set.group.getObjectByName('contact-shadows')!;
+    expect(blobs.children).toHaveLength(3);
+    for (const [tier, shown] of [['high', false], ['medium', false], ['low', true]] as const) {
+      set.onTier!(tier);
+      expect(blobs.visible, tier).toBe(shown);
+    }
+  });
+
+  it('every tunnel has a portal, a mouth, a floor spill and a trim, all on its sign level', () => {
+    const set = buildArena(ctx);
+    const out: string[] = [];
+    set.group.traverse((o) => {
+      const m = (o as THREE.Mesh).material as { userData?: { revealPart?: { kind: string; light?: string } } } | undefined;
+      const part = m?.userData?.revealPart;
+      if (part?.kind === 'light' && part.light?.startsWith('sign:')) out.push(part.light);
+    });
+    for (const room of ['projects', 'work', 'research', 'press']) expect(out.filter((l) => l === `sign:${room}`).length).toBeGreaterThanOrEqual(4);
   });
 
   it('low-tier court stays under ADR-002: 60 draw calls and 100k triangles', () => {

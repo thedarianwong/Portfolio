@@ -3,7 +3,7 @@
 import * as THREE from 'three/webgpu';
 import {
   abs, cameraPosition, clamp, dot, exp, float, floor, fract, instancedBufferAttribute, instanceIndex, max, min,
-  mix, normalize, normalView, output, positionLocal, positionWorld, sin, smoothstep, uniform, vec2, vec3, vec4,
+  mix, normalize, normalView, normalWorld, output, positionLocal, positionWorld, sin, smoothstep, uniform, vec2, vec3, vec4,
 } from 'three/tsl';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { QualityTier } from '../types';
@@ -77,7 +77,7 @@ function crowdSpots(): Array<{ x: number; z: number; y: number; rotY: number }> 
     const inset = firstInset + r * rowStep;
     const y = (rows - r) * rowRise;
     const run = (from: number, to: number, f: (t: number) => void): void => {
-      for (let t = from + spacing / 2; t < to; t += spacing) if (rnd(t * 5.3 + r * 2.1) > 0.12) f(t + (rnd(t * 9.1 + r) - 0.5) * 0.12);
+      for (let t = from + spacing / 2; t < to; t += spacing) if (rnd(t * 5.3 + r * 2.1) > 0.2) f(t + (rnd(t * 9.1 + r) - 0.5) * 0.12);
     };
     for (const sx of [-1, 1]) {
       run(GAP_X, 13.6, (t) => out.push({ x: sx * t, z: -WALL_Z + inset, y, rotY: 0 }));
@@ -231,8 +231,9 @@ function buildCrowd(u: RevealUniforms): Crowd {
   const c = L.crowd;
   const spots = shuffled(crowdSpots());
   const nFig = Math.min(spots.length, L.tiers.high.figures);
-  const head = new THREE.OctahedronGeometry(0.5, 0).scale(0.2, 0.26, 0.2).translate(0, c.figure.h * 0.9, 0);
-  const body = new THREE.IcosahedronGeometry(0.5, 0).scale(c.figure.w, c.figure.h * 0.62, c.figure.w * 0.6).translate(0, c.figure.h * 0.31, 0);
+  // Head and shoulders: a wide flat shoulder ellipsoid under a small head, base at the seat.
+  const head = new THREE.OctahedronGeometry(0.5, 0).scale(0.17, 0.23, 0.17).translate(0, c.figure.h * 0.8, 0);
+  const body = new THREE.IcosahedronGeometry(0.5, 0).scale(c.figure.w * 1.15, c.figure.h * 0.42, c.figure.w * 0.62).translate(0, c.figure.h * 0.4, 0);
   const geo = merged([head, body]);
   const fillA = new Float32Array(nFig);
   const secA = new Float32Array(nFig);
@@ -240,8 +241,10 @@ function buildCrowd(u: RevealUniforms): Crowd {
   const fm = new THREE.MeshBasicNodeMaterial();
   const figures = new THREE.InstancedMesh(geo, fm, nFig);
   spots.slice(0, nFig).forEach((s, i) => {
-    const sc = 0.88 + rnd(i * 1.3) * 0.3;
-    mat4.compose(new THREE.Vector3(s.x, s.y, s.z), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), s.rotY), new THREE.Vector3(sc, sc, sc));
+    // Height, lean and a slight turn vary per person.
+    const sc = 0.8 + rnd(i * 1.3) * 0.45;
+    const q = new THREE.Quaternion().setFromEuler(new THREE.Euler((rnd(i * 2.1) - 0.5) * 0.14, s.rotY + (rnd(i * 3.7) - 0.5) * 0.5, (rnd(i * 5.9) - 0.5) * 0.2));
+    mat4.compose(new THREE.Vector3(s.x, s.y, s.z), q, new THREE.Vector3(sc * (0.9 + rnd(i * 7.7) * 0.2), sc, sc));
     figures.setMatrixAt(i, mat4);
     const sec = section(s.x, s.z);
     secA[i] = sec;
@@ -252,7 +255,7 @@ function buildCrowd(u: RevealUniforms): Crowd {
   const fill = smoothstep(fillN, fillN.add(0.1), u.crowd) as unknown as N;
   const lit = bankByIndex(u, secN);
   const top = clamp(positionLocal.y.div(c.figure.h), 0, 1);
-  fm.colorNode = mix(col(c.empty), col(c.silhouette).add(col([0.16, 0.22, 0.34]).mul(lit).mul(top.mul(0.8).add(0.2)).mul(0.06)), fill) as never;
+  fm.colorNode = mix(col(c.empty), col(c.silhouette).add(col([0.16, 0.22, 0.34]).mul(lit).mul(clamp(normalWorld.y, 0, 1).pow(2)).mul(top.mul(0.6).add(0.4)).mul(0.4)), fill) as never;
   fm.positionNode = positionLocal.add(vec3(sin(lookTime.mul(c.swaySpeed).add(fillN.mul(40))).mul(c.sway).mul(top), 0, 0)) as never;
   own(fm);
   figures.frustumCulled = false;
