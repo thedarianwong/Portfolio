@@ -124,10 +124,35 @@ describe('warmUp', () => {
       render.mockReset();
       expect(n).toBeGreaterThan(1);
       expect(parts.map((o) => [o.visible, o.frustumCulled])).toEqual(before);
-      if (action === 'dispose') expect(n).toBe(2); // no slice is drawn after a dispose
+      if (action !== 'room change') expect(n).toBe(2); // no slice is drawn after a dispose or a setQuality
       else s.dispose();
     });
   }
+
+  it('setQuality to high after a warm-up compiles only: it never renders with parts hidden', async () => {
+    const s = make();
+    await s.init(canvas, 'low');
+    await s.attachRoom('court');
+    await s.warmUp();
+    const parts: THREE.Object3D[] = [];
+    sceneSeen?.traverse((o) => {
+      if ((o as THREE.Mesh).isMesh) parts.push(o);
+    });
+    const visible = parts.filter((o) => o.visible).length;
+    expect(visible).toBeGreaterThan(10);
+    const shown: number[] = [];
+    render.mockImplementation(() => {
+      shown.push(parts.filter((o) => o.visible).length);
+    });
+    passCompile.mockClear();
+    s.setQuality('high');
+    await tick();
+    await tick();
+    render.mockReset();
+    expect(passCompile).toHaveBeenCalled();
+    expect(shown.every((n) => n === visible)).toBe(true);
+    s.dispose();
+  });
 
   it('setQuality after a warm-up warms the new pipeline again', async () => {
     const s = make();

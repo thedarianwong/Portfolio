@@ -68,6 +68,8 @@ export function createHallScene(deps: SceneDeps): HallScene {
   let disposed = false;
   let warming: Promise<void> | null = null;
   let warmedEver = false;
+  // Bumped by setQuality: a sliced warm draw must not start or continue once the canvas may be visible.
+  let drawEpoch = 0;
   const reduceMotion = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
   // Set once a real frame is requested (renderNow or an unpaused loop). Until then resize() never draws,
   // so a paused scene behind the front door does no synchronous GPU work.
@@ -207,7 +209,7 @@ export function createHallScene(deps: SceneDeps): HallScene {
   // only happen on a real draw. On the high tier that draw cost 60 to 80 ms at the reveal's first frame, so
   // draw the court here behind the door instead: a few renderables per frame, frustum culling off, so no
   // single warm frame is long. Visibility and culling are restored on every path.
-  const warmDraw = async (): Promise<void> => {
+  const warmDraw = async (epoch: number): Promise<void> => {
     const parts: THREE.Object3D[] = [];
     scene.traverseVisible((o) => {
       const r = o as THREE.Mesh;
@@ -218,7 +220,7 @@ export function createHallScene(deps: SceneDeps): HallScene {
     culled.forEach((o) => (o.frustumCulled = false));
     const target = renderer?.getRenderTarget() ?? null;
     try {
-      for (let i = 0; i < parts.length && !disposed; i += WARM_SLICE) {
+      for (let i = 0; i < parts.length && !disposed && epoch === drawEpoch; i += WARM_SLICE) {
         for (let j = i; j < Math.min(i + WARM_SLICE, parts.length); j++) (parts[j] as THREE.Object3D).visible = true;
         frame();
         await new Promise<void>((resolve) => window.setTimeout(resolve, 0));
@@ -231,6 +233,31 @@ export function createHallScene(deps: SceneDeps): HallScene {
       if (!disposed && renderer) renderer.setRenderTarget(target);
     }
   };
+
+  // The warm-up job. `draw` is false for the setQuality path: the canvas may be on screen there, so it only
+  // compiles (a short first-frame cost is accepted) and never draws a partly visible court.
+  const warmJob = (r: THREE.WebGPURenderer, draw: boolean): Promise<void> =>
+    (async () => {
+      const epoch = drawEpoch;
+      try {
+        // A setQuality during the warm-up swaps the pipeline: warm the new one too (bounded).
+        for (let i = 0; i < 3 && !disposed; i++) {
+          const used = pipeline;
+          await warmOnce(r);
+          if (pipeline === used) break;
+        }
+        if (draw && tier === 'high' && !disposed) {
+          await warmDraw(epoch);
+          // A setQuality stopped the slices: the new pipeline still needs its compile.
+          if (epoch !== drawEpoch && !disposed) await warmOnce(r);
+        }
+        warmedEver = true;
+      } finally {
+        warming = null;
+        if (redrawAfterWarm && paused && framed && renderer && !disposed) frame();
+        redrawAfterWarm = false;
+      }
+    })();
 
   const startLoop = (): void => {
     if (!paused) framed = true;
@@ -284,7 +311,10 @@ export function createHallScene(deps: SceneDeps): HallScene {
       tier = next;
       if (renderer) applyTier();
       // A new tier can need a new pipeline and shadow states: warm them again if the court was warmed before.
-      if (renderer && warmedEver && !warming) void api.warmUp();
+      // Compile only: the canvas may be visible, so the sliced draw never runs here, and one already
+      // running stops at its next slice (drawEpoch).
+      drawEpoch++;
+      if (renderer && warmedEver && !warming) warming = warmJob(renderer, false);
       deps.bus.emit('quality:changed', { tier });
     },
 
@@ -326,22 +356,7 @@ export function createHallScene(deps: SceneDeps): HallScene {
       // tier render through the bloom pass's own render target, so warm that pass; other tiers draw
       // straight to the canvas and build the shadow and post states on their first frame (measured
       // under 50 ms there).
-      warming ??= (async () => {
-        try {
-          // A setQuality during the warm-up swaps the pipeline: warm the new one too (bounded).
-          for (let i = 0; i < 3 && !disposed; i++) {
-            const used = pipeline;
-            await warmOnce(r);
-            if (pipeline === used) break;
-          }
-          if (tier === 'high' && !disposed) await warmDraw();
-          warmedEver = true;
-        } finally {
-          warming = null;
-          if (redrawAfterWarm && paused && framed && renderer && !disposed) frame();
-          redrawAfterWarm = false;
-        }
-      })();
+      warming ??= warmJob(r, true);
       return warming;
     },
 
