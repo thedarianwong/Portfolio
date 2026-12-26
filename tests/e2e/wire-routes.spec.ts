@@ -49,8 +49,8 @@ test('FR-8: back and forward never land on a walk-in', async ({ page }) => {
 
 test('FR-8: back and forward in motion mode never land on a walk-in', async ({ page }) => {
   await page.goto('/court?mode=motion');
-  await page.getByRole('button', { name: /Hall menu/ }).click();
-  await page.getByRole('link', { name: /Locker room/ }).first().click();
+  // M3-N: the court nav is the way out at every size (Hall menu is hidden on the court).
+  await page.locator('nav.jumbotron a[data-room="work"]').first().click();
   await expect(page).toHaveURL(new RegExp('/work(\\?.*)?$'));
   await page.goBack();
   await expect(page).toHaveURL(new RegExp('/court(\\?.*)?$'));

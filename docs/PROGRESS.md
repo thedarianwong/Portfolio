@@ -4,7 +4,7 @@ The lead updates this after every step. A new session reads it first and resumes
 Keep it short: current state, not history. Finished milestones collapse to one line.
 
 ## Now
-- Milestone: M3 Front door and reveal. In progress. Gate = court look round (M3-L) + type look pass + five friends play + JS budget.
+- Milestone: M3 Front door and reveal. In progress. Gate = court look round (M3-L) + perf audit + five friends play + JS budget. (Type look pass moved to M6.)
 
 ## Next
 1. Skill wave 2 installed 2026-12-24 on feature/m3-0-kickoff: game-feel, camera-systems, threejs-debug-profiler,
@@ -28,12 +28,29 @@ Keep it short: current state, not history. Finished milestones collapse to one l
    - M4-M6 look rounds: one key light per room, rest falls to shadow (fixes dark work room, tunnel legibility).
 
 ## Resume here (2026-12-25)
-- Open PR: #18 feature/m3-wire-1 (front door live, phone fixes, swipe timestamps, ADR-003, M3-L and M3-N specs, PRD amendments). Waiting on Darian's merge.
-- After #18 merges, in parallel: (1) M3-W2 lead, branch feature/m3-wire-2: playIntro + onAnyInput skip in main.ts; follow-ups listed in Decisions (door opaque until attach, shader warm-up before aiming, harness maxFrameMs, recheck 216 ms stall, captures of the full intro). (2) M3-N ui-dev, branch feature/m3-n-court-nav, spec docs/specs/m3-n-court-nav.md (approved).
-- Then M3-L: lead adds 'crowd' to RevealLight + camera-dev adds it to LIGHT_CHANNELS (src/paths/track.ts); lanes feature/m3-l-scene and feature/m3-l-camera; 2-3 look rounds with Darian.
-- Waiting on Darian: reference images for the look round; friends' test logistics (in person on his Wi-Fi vs a free host now); optional centre-court logo.
+- Merged: #18 (M3-W1), #19 (M3-N court nav), #20 (M3-L lighting spec + folder guard fix).
+- M3-W2: on feature/m3-wire-2 (main checkout). Review passed at c4eb7b1 (src last changed in ea927dc). Full e2e: 328 passed, 0 failed, 52 skipped (gated captures, bot playtest, desktop-only hardware test). test-runner is re-capturing the contact sheets and tightening wire2-hardware.spec.ts; then push, PR, Darian tries it on a phone and merges. Run full e2e before every PR with `caffeinate -is` and `--workers=1`.
+- Run the full e2e suite before every PR; CI doesn't run it. #19 merged with 2 outdated e2e tests failing (now updated).
+- Added to M3-F (Darian approved 2026-12-25): create the AudioContext only when sound is on (0.2 s hitch on the first press).
+- M3-F: built on feature/m3-f-room-bar (../Portfolio-wt-m3-f, 213a497, includes the sound fix; lint, typecheck, 432 tests pass). test-runner after W2 (shared port 4317, frame timing), then reviewer, PR.
+- After W2 merges: M3-L. Lead lands 'crowd' in RevealLight together with camera-dev's LIGHT_CHANNELS entry (typecheck needs both); then lanes feature/m3-l-scene and feature/m3-l-camera. Lane C's WORK_LIGHT test needs lane S's COURT_LOOK merged first. Round 1 = lighting. Measure the vignette pass on medium/low plus beams on a phone.
+- Then: perf audit, five friends play (in person, Darian's Wi-Fi, tell them the design isn't finished), M3 gate.
 - Phone preview for Darian: `npm run build && npx vite preview --host --port 4180 --strictPort --bypass-lock`, then https://<Mac LAN IP>:4180/ (self-signed cert).
-- Worktrees: ../Portfolio-wt-m3-{a,b,c} are merged lanes; safe to remove when convenient.
+- Worktrees safe to remove when convenient: ../Portfolio-wt-m3-{a,b,c,n,l-spec,w2-scene,w2-camera}, ../Portfolio-wt-m2-{b,u}.
+
+### M3-F spec (ui-dev, branch feature/m3-f-room-bar, files: src/ui/, tests/ui/)
+1. In rooms at 390x844, Back to court, Motion, Sound and the collapsed jumbotron button never overlap; every control is >=44 px and tappable.
+2. Fix by layout only (CSS in src/ui/hall.css, or reorder bar markup); no new controls, no label changes.
+3. Delete the unused TAP_PX export in src/input/courtSwipe.ts; tests/ui/dom.test.ts asserts courtSwipe.ts has no imports.
+4. Desktop 1280x800 room layout unchanged.
+5. Done when: lint + typecheck + tests pass; test-runner's bounding-box overlap check passes in rooms at both viewports; room contact sheets in artifacts/m3-f-room-bar/.
+
+### M3-W2 spec v2 (rewritten after two failed reviews; approved by Darian 2026-12-25. Lead: src/main.ts; scene-dev: src/scene/hall.ts; test-runner: tests/e2e/)
+Built and reviewed, keep as is: the intro after the make, skip armed from the first moment of the reveal, stale runs can't move the camera, the scene paused until its place is ready, deep links and simple mode without an intro, harness reset.
+1. **One press, one meaning.** Any input during the reveal skips to the court. If the press starts on a visible control (Motion, Sound, Skip), that control also does its own job. A press anywhere else only skips, and never activates something that appeared under it. The next press always works. Holds for mouse, touch, keyboard and screen-reader taps, and on a phone slow enough to deliver the click late.
+2. **Nothing draws while shaders compile.** On every quality tier, renderNow waits for the warm-up and the render loop skips frames until it ends. The door comes off only after a real court frame is on the canvas. There is never more than one door: going back to `/` before the court has loaded replaces a held door (fails 5 of 8 runs today, wire1-door.spec.ts:253).
+3. **Tests that can fail.** Court within 1 s of a skip, for real pointer, key and wheel. Motion and Sound tapped and clicked mid-reveal both skip and toggle. Skip during warm-up at quality=high never shows an empty canvas. A unit test for item 2.
+4. **Done when:** lint, typecheck, unit tests, build and size pass; the full e2e suite passes in one run with the Mac awake (caffeinate -is), with every skipped group explained; review passes; Darian tries the intro on their phone before merging.
 
 ## Tasks in this milestone
 | ID | Task | Owner | Branch | Status |
@@ -41,13 +58,22 @@ Keep it short: current state, not history. Finished milestones collapse to one l
 | M3-0 | Wave 2 skills + contracts + harness pages | lead | feature/m3-0-contracts | merged PR #13, #14 |
 | M3-A | Shot outcome + 2D front door | scene-dev | feature/m3-a-shot | merged PR #16 |
 | M3-C | Input, audio, skip, mute | ui-dev | feature/m3-c-input-audio | merged PR #15 |
-| M3-W1 | Wire front door + input + audio; bot playtest | lead + test-runner | feature/m3-wire-1 | PR #18 open (review r2 pass) |
+| M3-W1 | Wire front door + input + audio; bot playtest | lead + test-runner | feature/m3-wire-1 | merged PR #18 |
 | M3-B | Court load, net crossfade, reveal | camera-dev (opus) | feature/m3-b-reveal | merged PR #17 |
-| M3-W2 | Wire playIntro, skip, full captures | lead | feature/m3-wire-2 | after W1 merges |
-| M3-N | Court nav: on-screen destination buttons + swipe/arrows instead of the dropdown (Darian phone test 2026-12-24) | ui-dev | feature/m3-n-court-nav | spec approved (Rafters top, Press bottom row, flick); starts after W1 merges |
+| M3-W2 | Wire playIntro, skip, full captures | lead | feature/m3-wire-2 | review passed; sheets, then PR |
+| M3-N | Court nav: on-screen destination buttons + swipe/arrows instead of the dropdown (Darian phone test 2026-12-24) | ui-dev | feature/m3-n-court-nav | spec approved (Rafters top, Press bottom row, flick); merged PR #19 |
 | M3-L | (start: lead adds 'crowd' to RevealLight + camera-dev adds its channel in src/paths/track.ts LIGHT_CHANNELS, after B merges) Court look round (Darian 2026-12-24): key light + shadow and grain/vignette pulled forward from M4 for the court only; floor material and markings; reveal end-frame tuning; notes as one note, one parameter | scene-dev, camera-dev | feature/m3-l-court-look | spec via spec-writer; runs at the gate on the merged build |
 
 ## Decisions
+- Features first, polish in M6 (Darian 2026-12-25). Until then fix only what blocks people; looks-rough items go on the M6 list below.
+- Hosting waits until M7 (Darian 2026-12-25). Cloudflare recommended; Darian plans his own domain.
+- M3-L lighting additions approved, merged in #20 (Darian 2026-12-25). No more reference images coming.
+
+### M6 list: UI/UX revamp session (Darian 2026-12-25; start M6 with it, research and mockups before code)
+- Fonts and text sizes (still system fonts); phone layout, spacing and button placement as one pass.
+- Buttons around the court look unpleasant and aren't intuitive enough: rethink the whole set (court nav, Back, Motion, Sound, Skip, jumbotron).
+- Objects carry no lettering, e.g. the rafters jerseys. Needs a decision: short prop lettering vs the CLAUDE.md rule that exhibit text is never drawn in the canvas.
+- 320 px wide rooms: the open jumbotron overlaps Back to court.
 - ADR-003 Dark to crowd accepted (Darian 2026-12-24): dark gym shot -> lit full arena for career rooms -> alone again for personal interests (M5). Crowd: silhouettes lower bowl + phone lights upper, gentle sway, full house at end. PRD amended.
 - Wire-2 follow-ups from M3-W1 review: first renderNow behind the door compiles shaders (possible stutter while aiming) - compile async or warm up.
 - Wire-2 follow-ups from M3-B review: skip during hold before scene resolves fades door over an empty canvas (keep door opaque until attach, or test 'skip at hold on 3G'); harness maxFrameMs reset; recheck one-off 216 ms stall.

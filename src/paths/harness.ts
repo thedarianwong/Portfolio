@@ -9,6 +9,7 @@ import { PALETTES } from '../data/palettes';
 import { chooseTier, createHallScene, readSignals } from '../scene';
 import { createFrontDoor } from '../shot';
 import type { FrontDoorApi, HallDebug, PathId, QualityTier, SceneApi, SceneLighting } from '../types';
+import { createFrameMonitor, withIntroReset } from './frameMonitor';
 import { createPaths } from './index';
 
 export type HarnessScene = Pick<SceneApi, 'init' | 'setCameraPose' | 'renderNow'> & SceneLighting;
@@ -41,23 +42,25 @@ export function mountPathsHarness({ scene, frontDoor, tier }: { scene: HarnessSc
 
   // The court "loads" during aim: init, then the simulated slow network.
   const ready = scene.init(canvas, tier).then(() => new Promise<void>((r) => setTimeout(r, holdMs)));
-  const paths = createPaths({
-    scene: ready.then(() => scene),
-    frontDoor,
-    doorLayer,
-    reducedMotion,
-  });
+  // Frame monitor: the longest frame since the intro started. Every playIntro() resets it, from the
+  // button or from window.__harness.paths, so page-load frames never count.
+  const monitor = createFrameMonitor();
+  const paths = withIntroReset(
+    createPaths({
+      scene: ready.then(() => scene),
+      frontDoor,
+      doorLayer,
+      reducedMotion,
+    }),
+    monitor,
+  );
   ready.then(
     () => (document.documentElement.dataset.ready = '1'),
     (err: unknown) => (document.documentElement.dataset.error = err instanceof Error ? err.name : 'Error'),
   );
 
-  // Frame monitor: the longest frame since the intro started.
-  let maxFrame = 0;
-  let last = 0;
   const tick = (now: number): void => {
-    if (last > 0) maxFrame = Math.max(maxFrame, now - last);
-    last = now;
+    monitor.sample(now);
     requestAnimationFrame(tick);
   };
   requestAnimationFrame(tick);
@@ -75,12 +78,10 @@ export function mountPathsHarness({ scene, frontDoor, tier }: { scene: HarnessSc
     panel.append(b);
   };
   const report = (text: string): void => {
-    out.textContent = `${text}\nmax frame ${maxFrame.toFixed(1)} ms  hold ${holdMs} ms  fps ${fps || 'native'}  reduced ${reducedMotion}`;
+    out.textContent = `${text}\nmax frame ${monitor.max().toFixed(1)} ms  hold ${holdMs} ms  fps ${fps || 'native'}  reduced ${reducedMotion}`;
   };
 
   button('play intro', () => {
-    maxFrame = 0;
-    last = 0;
     doorLayer.style.opacity = '1';
     report('playing');
     void paths.playIntro().then(() => report('intro ended'));
@@ -111,8 +112,8 @@ export function mountPathsHarness({ scene, frontDoor, tier }: { scene: HarnessSc
     },
   };
   window.__hall = debug;
-  Object.assign(window, { __harness: { paths, scene, frontDoor, maxFrameMs: () => maxFrame } });
-  return { maxFrameMs: () => maxFrame, ready };
+  Object.assign(window, { __harness: { paths, scene, frontDoor, maxFrameMs: monitor.max } });
+  return { maxFrameMs: monitor.max, ready };
 }
 
 const bus = { emit: (name: string, payload: unknown) => console.info(name, JSON.stringify(payload)) };
