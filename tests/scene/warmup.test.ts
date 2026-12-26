@@ -190,10 +190,35 @@ describe('nothing draws while shaders compile', () => {
       d.resolve();
       await warm;
       await now;
-      expect(render).toHaveBeenCalledTimes(1);
+      // High also draws the court in slices after the compile (behind the door); the others only draw once.
+      if (tier === 'high') expect(render.mock.calls.length).toBeGreaterThan(1);
+      else expect(render).toHaveBeenCalledTimes(1);
       s.dispose();
     });
   }
+
+  it('high: the sliced warm draw hides then restores every renderable and the culling flags', async () => {
+    const s = make();
+    await s.init(canvas, 'high');
+    await s.attachRoom('court');
+    const parts: THREE.Object3D[] = [];
+    sceneSeen?.traverse((o) => {
+      if ((o as THREE.Mesh).isMesh) parts.push(o);
+    });
+    const before = parts.map((o) => [o.visible, o.frustumCulled]);
+    const seenVisible: number[] = [];
+    render.mockImplementation(() => {
+      seenVisible.push(parts.filter((o) => o.visible).length);
+    });
+    await s.warmUp();
+    render.mockReset();
+    expect(seenVisible.length).toBeGreaterThan(1);
+    // The first slice shows few renderables; the last shows all that were visible.
+    expect(seenVisible[0]).toBeLessThan(parts.length / 2);
+    expect(Math.max(...seenVisible)).toBeLessThanOrEqual(before.filter((b) => b[0]).length);
+    expect(parts.map((o) => [o.visible, o.frustumCulled])).toEqual(before);
+    s.dispose();
+  });
 
   it('the loop skips frames while warming and carries on afterwards', async () => {
     const s = make();
