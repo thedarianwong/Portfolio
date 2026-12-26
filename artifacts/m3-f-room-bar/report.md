@@ -1,4 +1,4 @@
-# M3-F room bar and lazy AudioContext: check report (branch feature/m3-f-room-bar @ 8705a26)
+# M3-F room bar and lazy AudioContext: check report (branch feature/m3-f-room-bar; round 1 @ 8705a26, retest @ ca2c6dc)
 
 Summary: PASS. Layout, sound, first-press hitch, lint, typecheck, unit tests, build and the full e2e run all pass.
 One weakness is noted under item 3 (the hitch reproduced in only 1 of 6 baseline runs).
@@ -68,3 +68,32 @@ What I see:
 - Test infra: a symlinked node_modules breaks Playwright (two copies); the worktree needs a real copy of node_modules.
 - Two bugs in my own first drafts of the tests (a link press navigating away before the check; the shoot button gone after a make)
   were fixed in the tests, not in src/.
+
+---
+# Retest at ca2c6dc (one-line Back to court, tighter bar at <= 400 px, gain cap in tests/ui/audio.test.ts)
+
+Summary: PASS.
+
+1. Narrow widths. m3f-room-bar.spec.ts now also runs motion mode at 344, 360 and 375 px (6 rooms each, portrait project) with the
+   same checks plus an on-screen check (left >= 0, right <= viewport width). Portrait project: 30/30 pass at ca2c6dc.
+   Red proof: the same spec against 05e8dbf's CSS (temporary worktree, removed): 9 of the 18 new tests fail
+   (projects/work at 360 and 375, research/press/personal at 375, personal at 344, personal at 360; e.g. "back overlaps jumbotron in
+   projects" with Back 101.8 x 53.2, i.e. wrapped to two lines, and the jumbotron at y 58). The reviewer's 375 and 360 case is caught.
+   Note: at 344 only personal fails on the old CSS (label wrap depends on room name width); other 344 cases happened to fit before.
+2. Front door and court at 344, 360, 375, 390 px vs feat/portfolio (bounding boxes of all visible links/buttons/hint, overlap and
+   off-screen test): no overlaps and nothing off-screen at any of the 4 widths on the branch, on the door and on /court.
+   feat/portfolio had one: at 344 px "Skip to the court" overlapped Motion (fixed by the branch). Sound ends at 336 px on a 344 px
+   screen on the branch (8 px margin), 352/360, 367/375, 382/390: it is not clipped (screenshot checked).
+   Pre-existing, unchanged: the "Swipe up to shoot" text sits partly behind the ball at 344 px on the door (same on feat/portfolio).
+3. 1280x800 rooms: exact rects of bar controls, nav, #hall-bar and main in 12 room/mode combinations match feat/portfolio. 0 differences.
+4. lint, typecheck, unit (39 files, 450 tests), build: pass. Entry JS gz 13,813 B (feat/portfolio 13,797 B).
+   Full e2e (`caffeinate -is`, `--workers=1`): 452 tests, 382 passed, 0 failed, 70 skipped = the earlier 52 (bot-playtest 42,
+   capture 6, court-nav desktop 1, wire2-hardware portrait 3) plus 18 new narrow-width tests skipped on the desktop project by design.
+5. Contact sheets re-captured: contact-motion-390x844.png, contact-simple-390x844.png, contact-motion-375x812.png (new),
+   and the 1280x800 sheets. At 375 and 390 every room shows one row (Back to court, Motion, Sound) with the room button centred below,
+   no overlap, nothing clipped at the right edge. No console errors.
+
+Hitch evidence, worded as the reviewer asks: the 6-run hardware comparison supports "this cause is removed" (the first press no
+longer creates an AudioContext, and the one long frame/task of 267/287 ms seen in 1 of 6 baseline runs did not appear in 6 branch
+runs). It does not support "the first press never hitches": other first-press costs are not ruled out, and the baseline hitch was
+rare in this sample.

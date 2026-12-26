@@ -51,10 +51,17 @@ async function tapCentre(page: Page, sel: string, touch: boolean): Promise<{ hit
   });
 }
 
+const WIDTHS: Array<number | null> = [null, 344, 360, 375];
+
+for (const width of WIDTHS) {
 for (const mode of ['motion', 'simple'] as const) {
+  if (width !== null && mode === 'simple') continue;
   for (const room of ROOMS) {
-    test(`${room} (${mode}): bar controls are >= 44 px, never overlap, and receive a tap at their centre`, async ({ page }, info) => {
+    const label = width === null ? '' : ` at ${width} px`;
+    test(`${room} (${mode})${label}: bar controls are >= 44 px, on screen, never overlap, and receive a tap at their centre`, async ({ page }, info) => {
+      test.skip(width !== null && info.project.name !== 'portrait', 'narrow-phone widths run on the portrait project');
       test.setTimeout(60_000);
+      if (width !== null) await page.setViewportSize({ width, height: 844 });
       const touch = info.project.name === 'portrait';
       // The court chunk is held back (never answered) so software GL does not slow the pointer events;
       // what is held is aborted at the end, pass or fail.
@@ -63,7 +70,10 @@ for (const mode of ['motion', 'simple'] as const) {
       try {
         await page.goto(`/${room}?mode=${mode}&quality=low`);
         const list = await boxes(page, mode);
+        const vw = page.viewportSize()!.width;
         for (const b of list) {
+          expect(b.x, `${b.name} left edge on screen in ${room}`).toBeGreaterThanOrEqual(0);
+          expect(b.x + b.w, `${b.name} right edge on screen in ${room} (${vw} px wide)`).toBeLessThanOrEqual(vw);
           expect(b.w, `${b.name} width in ${room}`).toBeGreaterThanOrEqual(44);
           expect(b.h, `${b.name} height in ${room}`).toBeGreaterThanOrEqual(44);
         }
@@ -89,4 +99,5 @@ for (const mode of ['motion', 'simple'] as const) {
       }
     });
   }
+}
 }
