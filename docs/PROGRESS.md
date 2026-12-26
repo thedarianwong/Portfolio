@@ -35,6 +35,10 @@ Keep it short: current state, not history. Finished milestones collapse to one l
   - Check 10 decided (Darian 2026-12-26): the Film room tunnel stays behind the camera at `end`; its button is the way in. Side signs out of frame at 390x844 too.
   - Look frozen at 63648c7 on feature/m3-l-scene (both lanes merged): hoops with nets, real tunnel corridors, crowd as people, jumbotron frame, less grain. Darian 2026-12-26: "Ready to move on". 3D chunk +6.6 KB of 8. In test, then review, then one PR for both lanes from feature/m3-l-scene.
   - Don't merge or push feature/m3-l-tests: it holds 240 MB of raw captures. Only the script and compressed contact sheets go in the PR.
+  - Review (2026-12-26): round 1 failed on streaking grain and missing court lines, round 2 passed at d0832b3. Intro stall fixed by warming everything behind the door. Next: one full e2e, the PR, Darian merges, then the perf + accessibility audit and the M3 gate.
+  - 3D chunk is +7.06 KB of 8, so M4 needs its own budget. Low tier: 50 of 60 draw calls.
+  - Before anything calls `setQuality` (scene-dev): a switch on a visible court goes blank while it compiles, and a /court deep link never warms.
+  - Small, later: `forceWebGL` read from the live URL (hall.ts); stale numbers in src/paths comments; "Seconds" comment in lighting.ts:22; warmup.test.ts needs an afterEach reset, and its re-warm test must not call warmUp itself; e2e for /court, then `/`, then Skip during warm-up; unit test for the court lines.
   - Later look ideas (M6): corridor texture, dimmer press corridor, crowd rim light, rounder hoop pole, phone view shows no side tunnels.
   - Darian tried the frozen look on the phone preview (2026-12-26): "Better, look good to me", move on. No stutter or heat reported, but not measured.
 - Court to room, every room (Darian 2026-12-26): the camera always turns and moves into that room's tunnel as one smooth move, also when the tunnel is out of frame at `end` (Film room behind the camera; side tunnels on phones). M4 builds the pattern on the Walk of Fame, M5 applies it to the others.
