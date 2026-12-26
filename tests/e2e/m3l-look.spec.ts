@@ -64,6 +64,39 @@ async function meanDiff(page: Page, a: Buffer, b: Buffer): Promise<number> {
   }, [a.toString('base64'), b.toString('base64')] as const);
 }
 
+
+/** In a blank page: mean |p(x) - p(x+1)| over each row (grain texture), and the share of near-black pixels in the lower half. */
+async function pixelStats(page: Page, png: Buffer): Promise<{ rowDiff: number; darkLower: number }> {
+  return page.evaluate(async (b64) => {
+    const img = new Image();
+    await new Promise<void>((res, rej) => { img.onload = () => res(); img.onerror = () => rej(new Error('decode')); img.src = `data:image/png;base64,${b64}`; });
+    const c = document.createElement('canvas');
+    c.width = img.width; c.height = img.height;
+    const g = c.getContext('2d')!;
+    g.drawImage(img, 0, 0);
+    const d = g.getImageData(0, 0, c.width, c.height).data;
+    let sum = 0, n = 0, dark = 0, lower = 0;
+    for (let y = 0; y < c.height; y++) {
+      for (let x = 0; x < c.width - 1; x++) {
+        const i = (y * c.width + x) * 4;
+        const j = i + 4;
+        sum += Math.abs(d[i]! - d[j]!) + Math.abs(d[i + 1]! - d[j + 1]!) + Math.abs(d[i + 2]! - d[j + 2]!);
+        n += 3;
+        if (y >= c.height / 2) { lower++; if (d[i]! + d[i + 1]! + d[i + 2]! < 24) dark++; }
+      }
+    }
+    return { rowDiff: sum / n, darkLower: dark / lower };
+  }, png.toString('base64'));
+}
+
+/** The page clock shifted by one hour: the render clock (lookTime) starts large, as on a tab left open. */
+async function shiftClock(page: Page, ms: number): Promise<void> {
+  await page.addInitScript((shift) => {
+    const real = performance.now.bind(performance);
+    performance.now = () => real() + shift;
+  }, ms);
+}
+
 async function enterCourt(page: Page, url: string): Promise<void> {
   await page.goto(url);
   await page.locator('.door-shoot').waitFor();
@@ -126,15 +159,11 @@ test.describe('M3-L court look', () => {
     expect(await meanDiff(page, reveal, deep), 'mean abs diff, deep link vs reveal end (0..255)').toBeLessThan(6);
   });
 
-  // Spec checks 7 and 16: "when seeking or paused the grain seed is fixed", haze fixed too, so two captures match.
-  // Today a held label (state `reveal`) is not paused, so lookTime keeps running: measured on this build, two captures
-  // 1.7 s apart differ by 3.3 (high), 1.0 (medium) and 0.01 (low, no grain and no haze) of 255. Low passes; high and medium
-  // are marked test.fail so the suite is green and turns red the moment the held clock is fixed (remove the mark then).
+  // Spec checks 7 and 16: when seeking or paused the grain seed and haze are fixed, so two captures of a label match.
   for (const tier of ['low', 'medium', 'high'] as const) {
     for (const label of ['sign-press', 'end'] as const) {
       test(`checks 7 and 16: two captures of ${label} match (${tier})`, async ({ page }) => {
         test.setTimeout(120_000);
-        if (tier !== 'low') test.fail(true, 'known: grain seed and haze keep running at a held label (see comment above)');
         await enterCourt(page, `/?mode=motion&quality=${tier}`);
         await page.waitForTimeout(4000);
         await page.evaluate((l) => window.__hall!.seek(l === 'end' ? 'dark' : l, 'reveal'), label);
@@ -146,6 +175,81 @@ test.describe('M3-L court look', () => {
         expect(await meanDiff(page, one, two), 'mean abs diff between two captures (0..255)').toBeLessThan(0.5);
       });
     }
+  }
+
+
+  for (const backend of ['', '&forceWebGL=1'] as const) {
+    test(`grain keeps its texture on a page that has run for an hour (high${backend ? ', WebGL' : ''})`, async ({ page, browser }) => {
+      test.setTimeout(150_000);
+      const fresh = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+      await fresh.goto(`/court?mode=motion&quality=high${backend}`);
+      await fresh.locator('canvas.hall-canvas').waitFor({ state: 'attached', timeout: 60_000 });
+      await fresh.waitForTimeout(5000);
+      const a = await pixelStats(fresh, await fresh.screenshot());
+      await fresh.close();
+      await shiftClock(page, 3_600_000);
+      await page.goto(`/court?mode=motion&quality=high${backend}`);
+      await page.locator('canvas.hall-canvas').waitFor({ state: 'attached', timeout: 60_000 });
+      await page.waitForTimeout(5000);
+      const b = await pixelStats(page, await page.screenshot());
+      // An old-formula seed loses precision at a large clock: the noise freezes into stripes and the neighbour difference moves.
+      expect(Math.abs(b.rowDiff - a.rowDiff) / a.rowDiff, `neighbour difference ${b.rowDiff.toFixed(3)} (clock +1 h) vs ${a.rowDiff.toFixed(3)} (fresh)`).toBeLessThan(0.15);
+    });
+  }
+
+  for (const backend of ['', '&forceWebGL=1'] as const) {
+    test(`the door never lifts on a partly drawn court: /court, back to /, shoot at once, same draws as a fresh page (high${backend ? ', WebGL' : ''})`, async ({ browser }) => {
+      test.setTimeout(240_000);
+      // Draws per rendered frame (WebGPU passes and WebGL 2 draws) for the first frames after the door starts to lift.
+      // The same camera is on screen in both flows, so a court that is only partly drawn (the warm-up slices draw 6 objects
+      // at a time) shows fewer draws than a fresh page whose warm-up has finished.
+      const flow = async (viaCourt: boolean): Promise<number[]> => {
+        const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+        await page.addInitScript(() => {
+          const w = window as unknown as { __draws: number; __frames: Array<[number, number]>; __lift: number; __live: boolean };
+          w.__draws = 0; w.__frames = []; w.__lift = -1; w.__live = false;
+          const gpu = (globalThis as unknown as { GPURenderPassEncoder?: { prototype: Record<string, unknown> } }).GPURenderPassEncoder;
+          if (gpu) for (const n of ['draw', 'drawIndexed']) { const o = gpu.prototype[n] as (...a: unknown[]) => unknown; gpu.prototype[n] = function (this: unknown, ...a: unknown[]) { w.__draws++; return o.apply(this, a); }; }
+          const gl = WebGL2RenderingContext.prototype as unknown as Record<string, (...a: unknown[]) => unknown>;
+          for (const n of ['drawElements', 'drawArrays', 'drawElementsInstanced', 'drawArraysInstanced']) { const o = gl[n]!; gl[n] = function (this: unknown, ...a: unknown[]) { w.__draws++; return o.apply(this, a); }; }
+          const tick = (now: number): void => {
+            const d = document.querySelector('#front-door');
+            if (w.__live && w.__lift < 0 && (!d || Number(getComputedStyle(d).opacity) < 1)) w.__lift = now;
+            if (w.__live && w.__lift >= 0 && w.__draws > 0) w.__frames.push([now, w.__draws]);
+            w.__draws = 0;
+            requestAnimationFrame(tick);
+          };
+          requestAnimationFrame(tick);
+        });
+        if (viaCourt) {
+          await page.goto(`/court?mode=motion&quality=high${backend}`);
+          await page.locator('canvas.hall-canvas').waitFor({ state: 'attached', timeout: 60_000 });
+          await page.waitForTimeout(3000);
+          await page.evaluate(() => {
+            window.history.pushState({}, '', '/');
+            window.dispatchEvent(new PopStateEvent('popstate'));
+          });
+          await page.locator('.door-shoot').waitFor({ timeout: 30_000 });
+        } else {
+          await page.goto(`/?mode=motion&quality=high${backend}`);
+          await page.locator('.door-shoot').waitFor({ timeout: 30_000 });
+          await page.locator('canvas.hall-canvas').waitFor({ state: 'attached', timeout: 60_000 });
+          await page.waitForTimeout(8000); // the warm-up has finished
+        }
+        await page.evaluate(() => { (window as unknown as { __live: boolean }).__live = true; });
+        await makeShot(page);
+        for (let j = 0; j < 150 && (await state(page)) !== 'court'; j++) await page.waitForTimeout(100);
+        const frames = await page.evaluate(() => (window as unknown as { __frames: Array<[number, number]> }).__frames);
+        await page.close();
+        return frames.slice(0, 6).map((f) => f[1]);
+      };
+      const fresh = await flow(false);
+      const back = await flow(true);
+      expect(fresh.length, 'frames after the lift (fresh)').toBeGreaterThanOrEqual(3);
+      expect(back.length, 'frames after the lift (back to /)').toBeGreaterThanOrEqual(3);
+      const med = (v: number[]): number => [...v].sort((x, y) => x - y)[Math.floor(v.length / 2)]!;
+      expect(med(back), `draws in the first frames after the lift: back-to-/ ${JSON.stringify(back)} vs fresh ${JSON.stringify(fresh)}`).toBeGreaterThanOrEqual(med(fresh) * 0.9);
+    });
   }
 
   test('reduced motion: the court is still (grain static, haze and crowd sway stopped)', async ({ page }) => {
