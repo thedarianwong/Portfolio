@@ -1,4 +1,4 @@
-// warmUp compiles the attached set through renderer.compileAsync, never draws, and is safe to repeat.
+// warmUp compiles the attached set through renderer.compileAsync (nothing draws while that runs); on high it then draws the court in slices behind the door. Safe to repeat.
 import type * as THREE from 'three/webgpu';
 import { describe, expect, it, vi } from 'vitest';
 import { PALETTES } from '../../src/data/palettes';
@@ -103,6 +103,43 @@ describe('warmUp', () => {
     s.dispose();
   });
 
+  for (const action of ['room change', 'setQuality', 'dispose'] as const) {
+    it(`high: a ${action} during the sliced warm draw leaves visibility and culling restored`, async () => {
+      const s = make();
+      await s.init(canvas, 'high');
+      await s.attachRoom('court');
+      const parts: THREE.Object3D[] = [];
+      sceneSeen?.traverse((o) => {
+        if ((o as THREE.Mesh).isMesh) parts.push(o);
+      });
+      const before = parts.map((o) => [o.visible, o.frustumCulled]);
+      let n = 0;
+      render.mockImplementation(() => {
+        if (++n !== 2) return;
+        if (action === 'room change') void s.attachRoom('press');
+        else if (action === 'setQuality') s.setQuality('medium');
+        else s.dispose();
+      });
+      await expect(s.warmUp()).resolves.toBeUndefined();
+      render.mockReset();
+      expect(n).toBeGreaterThan(1);
+      expect(parts.map((o) => [o.visible, o.frustumCulled])).toEqual(before);
+      if (action === 'dispose') expect(n).toBe(2); // no slice is drawn after a dispose
+      else s.dispose();
+    });
+  }
+
+  it('setQuality after a warm-up warms the new pipeline again', async () => {
+    const s = make();
+    await s.init(canvas, 'low');
+    await s.warmUp();
+    passCompile.mockClear();
+    s.setQuality('medium');
+    await s.warmUp();
+    expect(passCompile).toHaveBeenCalled();
+    s.dispose();
+  });
+
   it('is a no-op after dispose and swallows compile failures', async () => {
     const s = make();
     await s.init(canvas, 'low');
@@ -174,7 +211,7 @@ const tick = () => new Promise<void>((r) => setTimeout(r, 5));
 
 describe('nothing draws while shaders compile', () => {
   for (const tier of ['high', 'medium', 'low'] as const) {
-    it(`${tier}: renderNow waits for the warm-up, then draws once and resolves`, async () => {
+    it(`${tier}: renderNow waits for the compile, then draws ${tier === 'high' ? 'after the sliced warm draw' : 'once'} and resolves`, async () => {
       const s = make();
       s.setPaused(true);
       await s.init(canvas, tier);
@@ -215,7 +252,8 @@ describe('nothing draws while shaders compile', () => {
     expect(seenVisible.length).toBeGreaterThan(1);
     // The first slice shows few renderables; the last shows all that were visible.
     expect(seenVisible[0]).toBeLessThan(parts.length / 2);
-    expect(Math.max(...seenVisible)).toBeLessThanOrEqual(before.filter((b) => b[0]).length);
+    // The last warm draw shows every part that was visible.
+    expect(seenVisible[seenVisible.length - 1]).toBe(before.filter((b) => b[0]).length);
     expect(parts.map((o) => [o.visible, o.frustumCulled])).toEqual(before);
     s.dispose();
   });
