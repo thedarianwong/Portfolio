@@ -78,6 +78,8 @@ async function showPlace(state: HallState): Promise<void> {
   if ((state.name === 'frontDoor' || state.name === 'reveal') && warmedScene !== active) {
     // Behind the opaque door: compile the court's shaders before anything draws, so neither the aim
     // nor the follow-through stalls. A make while this runs waits here; the paths hold the door.
+    // On high the warm-up draws the court in parts, so the canvas no longer holds a whole court.
+    courtOnCanvas = false;
     await active.warmUp();
     warmedScene = active;
     if (seq !== placeSeq || scene !== active) return;

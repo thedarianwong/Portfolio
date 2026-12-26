@@ -56,8 +56,9 @@ export interface SceneApi extends SceneLighting {
   /** Render one frame now; resolves after it is on screen (used by window.__hall.seek). */
   renderNow(): Promise<void>;
   /**
-   * Compile the attached place's shaders and pipelines without drawing (compileAsync), so the first
-   * frame after the front door never stalls. Call after init + attachRoom; safe to call again.
+   * Compile the attached place's shaders and pipelines so the first frame after the front door never
+   * stalls. The high tier also draws the place in parts, so call it only while the canvas is covered,
+   * and draw a whole frame before uncovering it. Call after init + attachRoom; safe to call again.
    */
   warmUp(): Promise<void>;
   /** Stop or restart the render loop: simple mode, hidden tabs, open exhibits over a still frame. */
