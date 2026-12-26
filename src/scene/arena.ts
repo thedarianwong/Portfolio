@@ -1,6 +1,6 @@
 // The court hub: floor, lines, hoops, tunnels with sign blocks, rafter jerseys, ball, jumbotron block.
 import * as THREE from 'three/webgpu';
-import { abs, float, fract, length, max, min, positionLocal, smoothstep, uv, vec2, vec3 } from 'three/tsl';
+import { abs, float, fract, length, min, positionLocal, smoothstep, uv, vec2, vec3 } from 'three/tsl';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { QualityTier, RoomId } from '../types';
 import { TIER_SETTINGS } from './quality';
@@ -160,7 +160,8 @@ export function buildArena({ exhibits, palette, palettes }: BuildContext): Built
   const reveal = createRevealUniforms();
 
   // Lit court floor on a dark arena floor.
-  const floor = new THREE.Mesh(new THREE.PlaneGeometry(COURT_LENGTH, COURT_WIDTH), floorMaterial(reveal));
+  const floorMat = floorMaterial(reveal);
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(COURT_LENGTH, COURT_WIDTH), floorMat);
   floor.rotation.x = -Math.PI / 2;
   floor.receiveShadow = true;
   const surround = new THREE.Mesh(new THREE.PlaneGeometry(WALL_X * 2, WALL_Z * 2), std(0x15171d, 0.9));
@@ -172,23 +173,37 @@ export function buildArena({ exhibits, palette, palettes }: BuildContext): Built
   // Arena walls.
   const wall = std(0x0e1015, 0.95);
   const wallH = 12;
-  for (const [w, x, z, ry] of [
-    [WALL_X * 2, 0, -WALL_Z, 0],
-    [WALL_X * 2, 0, WALL_Z, Math.PI],
-    [WALL_Z * 2, -WALL_X, 0, Math.PI / 2],
-    [WALL_Z * 2, WALL_X, 0, -Math.PI / 2],
+  // Each wall has one opening (4 x 3.2 at the floor) where its tunnel's corridor begins; `at` is its centre along the wall.
+  for (const [w, x, z, ry, at] of [
+    [WALL_X * 2, 0, -WALL_Z, 0, 0],
+    [WALL_X * 2, 0, WALL_Z, Math.PI, 0],
+    [WALL_Z * 2, -WALL_X, 0, Math.PI / 2, 6],
+    [WALL_Z * 2, WALL_X, 0, -Math.PI / 2, -6],
   ] as const) {
-    const m = new THREE.Mesh(new THREE.PlaneGeometry(w, wallH), wall);
+    const sh = new THREE.Shape();
+    sh.moveTo(-w / 2, -wallH / 2);
+    for (const [px, py] of [[at - 2, 0], [at - 2, 3.2], [at + 2, 3.2], [at + 2, 0], [w / 2, 0], [w / 2, wallH], [-w / 2, wallH]] as const) sh.lineTo(px, py - wallH / 2);
+    const m = new THREE.Mesh(new THREE.ShapeGeometry(sh), wall);
     m.position.set(x, wallH / 2, z);
     m.rotation.y = ry;
     group.add(m);
   }
 
-  // Tunnels: a portal frame with depth, a glowing mouth, a trim of light and a spill on the floor, all in
-  // the room's field colour and driven by its sign level. No lights, no lettering.
+  // Tunnels: a real corridor behind the wall (floor, walls, ceiling, rib frames, light strips), a portal
+  // frame, a floor spill and a walkway of court planks to the mouth. Geometry is shared by all four; the
+  // materials differ only by room colour and sign level. No lights, no lettering.
   const frameMat = std(0x14171d, 0.6, 0.3);
-  const frame = mergeGeometries([bx(0.4, 3.55, 0.8, -2.2, 1.775, 0.4), bx(0.4, 3.55, 0.8, 2.2, 1.775, 0.4), bx(4.8, 0.4, 0.8, 0, 3.4, 0.4), bx(4.8, 0.12, 0.9, 0, 0.06, 0.45)]);
-  const trim = mergeGeometries([bx(0.05, 3.2, 0.1, -1.98, 1.6, 0.8), bx(0.05, 3.2, 0.1, 1.98, 1.6, 0.8), bx(3.9, 0.05, 0.1, 0, 3.18, 0.8)]);
+  const DEPTH = 8;
+  const ribs: THREE.BufferGeometry[] = [];
+  for (const z of [-1.6, -3.6, -5.6, -7.6]) ribs.push(bx(4, 0.14, 0.14, 0, 3.13, z), bx(0.14, 3.2, 0.14, -1.93, 1.6, z), bx(0.14, 3.2, 0.14, 1.93, 1.6, z));
+  const frame = mergeGeometries([bx(0.4, 3.55, 0.8, -2.2, 1.775, 0.4), bx(0.4, 3.55, 0.8, 2.2, 1.775, 0.4), bx(4.8, 0.4, 0.8, 0, 3.4, 0.4), ...ribs]);
+  const trim = mergeGeometries([
+    bx(0.05, 3.2, 0.1, -1.98, 1.6, 0.8), bx(0.05, 3.2, 0.1, 1.98, 1.6, 0.8), bx(3.9, 0.05, 0.1, 0, 3.18, 0.8),
+    bx(0.08, 0.06, DEPTH - 0.4, -1.2, 3.15, -DEPTH / 2), bx(0.08, 0.06, DEPTH - 0.4, 1.2, 3.15, -DEPTH / 2),
+    bx(0.08, 0.05, DEPTH - 0.4, -1.9, 0.03, -DEPTH / 2), bx(0.08, 0.05, DEPTH - 0.4, 1.9, 0.03, -DEPTH / 2),
+  ]);
+  const shell = new THREE.BoxGeometry(4, 3.2, DEPTH).translate(0, 1.6, -DEPTH / 2);
+  const walkway = new THREE.PlaneGeometry(4.8, 2.6).rotateX(-Math.PI / 2).translate(0, 0.003, 1.3);
   const SPILL = { w: 6, d: 6.5 };
   const spillGeo = new THREE.PlaneGeometry(SPILL.w, SPILL.d).rotateX(-Math.PI / 2).translate(0, 0.02, SPILL.d / 2);
   for (const t of TUNNELS) {
@@ -197,24 +212,19 @@ export function buildArena({ exhibits, palette, palettes }: BuildContext): Built
     g.rotation.y = t.rotY;
     const c = new THREE.Color(palettes[t.fieldOf].field);
     const col3 = vec3(c.r, c.g, c.b);
-    g.add(new THREE.Mesh(frame, frameMat));
+    g.add(new THREE.Mesh(frame, frameMat), new THREE.Mesh(walkway, floorMat));
     const lit = new THREE.Group();
-    // Mouth: dark, with light from deeper in at the bottom centre.
-    const mouthMat = new THREE.MeshBasicNodeMaterial();
-    // Receding rectangular ribs sell the depth up close: bright toward the far end, thin and dark at the frame.
-    const centred = uv().sub(0.5).abs();
-    const r = max(centred.x, centred.y.mul(1.25));
-    const ribs = float(1).sub(smoothstep(0.03, 0.16, abs(fract(r.mul(7).add(0.5)).sub(0.5)))).mul(float(0.5).sub(r).clamp(0, 0.5)).mul(0.9);
-    mouthMat.colorNode = col3.mul(smoothstep(0.8, 0, length(uv().sub(vec2(0.5, 0.2)).mul(vec2(1, 1.3)))).mul(0.45).add(0.03).add(ribs.mul(0.5))) as never;
-    const mouth = new THREE.Mesh(new THREE.PlaneGeometry(4, 3.2), mouthMat);
-    mouth.position.set(0, 1.6, 0.06);
+    // Corridor shell, seen from inside: dark at the mouth, the room's colour glowing from the far end and along the floor.
+    const shellMat = new THREE.MeshBasicNodeMaterial({ side: THREE.BackSide });
+    const far = positionLocal.z.negate().div(DEPTH).clamp(0, 1);
+    shellMat.colorNode = col3.mul(smoothstep(0.4, 1, far).mul(0.7).add(smoothstep(0.7, 0, positionLocal.y).mul(far).mul(0.3)).add(0.012)) as never;
     const spillMat = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
     spillMat.fog = false;
     const dist = positionLocal.z.div(SPILL.d);
     const across = float(1).sub(smoothstep(0.25, 1, abs(positionLocal.x).div(float(2.1).add(positionLocal.z.mul(0.35)))));
     spillMat.colorNode = col3 as never;
     spillMat.opacityNode = float(1).sub(dist).clamp(0, 1).pow(1.7).mul(across).mul(0.55) as never;
-    lit.add(mouth, new THREE.Mesh(spillGeo, spillMat), new THREE.Mesh(trim, glow(palettes[t.fieldOf].field, 2.2)));
+    lit.add(new THREE.Mesh(shell, shellMat), new THREE.Mesh(spillGeo, spillMat), new THREE.Mesh(trim, glow(palettes[t.fieldOf].field, 2.2)));
     g.add(lit);
     const sign = box(glow(palettes[t.fieldOf].field, 2.5), 3.2, 0.7, 0.2, 0, 3.9, 0.15, g);
     tagReveal(lit, { kind: 'light', light: signLight(t.fieldOf) }, reveal);

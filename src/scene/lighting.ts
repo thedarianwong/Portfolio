@@ -66,8 +66,8 @@ function own<T extends THREE.Material>(m: T): T {
 
 // --- Trusses, lamp housings and the crowd's terraces: one dark merged mesh ---------------------------
 
-const GAP_X = 2.9; // tunnel mouths in the north and south walls
-const GAP_Z = [-8.6, -3.4] as const; // east and west tunnel mouths (z = -6, mouth 4 wide)
+const GAP_X = 3.4; // tunnel portals (2.4 wide each side, plus 1 m clear) in the north and south walls
+const GAP_Z = -2.7; // east and west: the portal at z = -6 ends at -3.6; stands start here
 
 /** Standing spots along the four walls for every terrace row, outside the tunnel mouths. */
 function crowdSpots(): Array<{ x: number; z: number; y: number; rotY: number }> {
@@ -84,10 +84,8 @@ function crowdSpots(): Array<{ x: number; z: number; y: number; rotY: number }> 
       run(GAP_X, 13.6, (t) => out.push({ x: sx * t, z: WALL_Z - inset, y, rotY: Math.PI }));
     }
     // West and east walls: z from the far tunnel to the south corner.
-    run(-8.9, GAP_Z[0], (t) => out.push({ x: -WALL_X + inset, z: t, y, rotY: Math.PI / 2 }));
-    run(GAP_Z[1], 8.9, (t) => out.push({ x: -WALL_X + inset, z: t, y, rotY: Math.PI / 2 }));
-    run(-8.9, GAP_Z[0], (t) => out.push({ x: WALL_X - inset, z: t, y, rotY: -Math.PI / 2 }));
-    run(GAP_Z[1], 8.9, (t) => out.push({ x: WALL_X - inset, z: t, y, rotY: -Math.PI / 2 }));
+    run(GAP_Z, 8.9, (t) => out.push({ x: -WALL_X + inset, z: t, y, rotY: Math.PI / 2 }));
+    run(GAP_Z, 8.9, (t) => out.push({ x: WALL_X - inset, z: t, y, rotY: -Math.PI / 2 }));
   }
   return out;
 }
@@ -110,9 +108,7 @@ function structureGeometry(): THREE.BufferGeometry {
       const mid = (GAP_X + 13.6) / 2 + 1;
       const len = 13.6 - GAP_X + 2;
       parts.push(boxGeo(len, h, rowStep, sx * mid, c, -WALL_Z + inset), boxGeo(len, h, rowStep, sx * mid, c, WALL_Z - inset));
-      const a = [-8.9, GAP_Z[0]] as const;
-      const b = [GAP_Z[1], 8.9] as const;
-      for (const [from, to] of [a, b]) parts.push(boxGeo(rowStep, h, to - from, sx * (WALL_X - inset), c, (from + to) / 2));
+      parts.push(boxGeo(rowStep, h, 8.9 - GAP_Z, sx * (WALL_X - inset), c, (GAP_Z + 8.9) / 2));
     }
   }
   return merged(parts);
