@@ -1,5 +1,6 @@
 // Plain Web Audio (FR-20, FR-21). Nothing exists before the first trusted gesture: the AudioContext
-// is created or resumed inside that handler, which is what iOS needs. The site starts muted.
+// is created or resumed inside that handler, which is what iOS needs. The site starts muted, and
+// while muted nothing is created: turning sound on (or a gesture with sound stored on) starts it.
 import type { EventBus, Mode } from '../types';
 import { playLanded, playWhoosh } from './sounds';
 
@@ -44,9 +45,9 @@ export function createAudio({ bus, mode = 'motion', createContext }: AudioDeps):
     master.gain.linearRampToValueAtTime(level(), now + MUTE_RAMP_SECONDS);
   }
 
-  function unlock(event: Event): void {
-    // Only a real gesture may start audio; script-made events cannot.
-    if (!event.isTrusted || !allowed()) return;
+  /** Creates (once) and resumes the context. Callers must be inside a trusted gesture. */
+  function start(): void {
+    if (!allowed()) return;
     if (ctx === null) {
       try {
         ctx = createContext?.() ?? new AudioContext();
@@ -58,6 +59,13 @@ export function createAudio({ bus, mode = 'motion', createContext }: AudioDeps):
       master.connect(ctx.destination);
     }
     if (ctx.state !== 'running') void ctx.resume().catch(() => undefined);
+  }
+
+  function unlock(event: Event): void {
+    // Only a real gesture may start audio; script-made events cannot. While muted (the default) no
+    // gesture creates the context: building it blocks the main thread for ~150 ms. Unmuting does it.
+    if (!event.isTrusted || muted) return;
+    start();
   }
 
   function playable(): boolean {
@@ -92,6 +100,8 @@ export function createAudio({ bus, mode = 'motion', createContext }: AudioDeps):
     muted: () => muted,
     setMuted(next) {
       muted = next;
+      // setMuted runs inside the toggle's click or key handler, which is the trusted gesture iOS needs.
+      if (!muted) start();
       ramp();
     },
     started: () => ctx !== null,

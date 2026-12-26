@@ -609,6 +609,17 @@ html[data-mode='simple'] .room-list-btn {
 @media (max-width: 760px), (orientation: portrait) {
   html[data-mode='motion'] #hall-bar {
     height: calc(var(--bar-h) + 52px);
+    /* Back to court, Motion and Sound stay on the first row (the jumbotron is absolute, on the second),
+       so they must not wrap into it. Tighter padding makes the three fit in 390 px at 44 px tall. */
+    flex-wrap: nowrap;
+    gap: var(--s-2);
+  }
+  html[data-mode='motion'] #hall-bar .back-to-court,
+  html[data-mode='motion'] #hall-bar .hall-btn {
+    padding: 0 var(--s-3);
+  }
+  html[data-mode='motion'] #hall-bar .back-to-court {
+    white-space: nowrap;
   }
   html[data-mode='motion'] .jumbotron {
     top: calc(var(--bar-h) - 2px);
@@ -631,6 +642,18 @@ html[data-mode='simple'] .room-list-btn {
   }
   html[data-mode='motion'] .room-list-btn {
     left: var(--s-3);
+  }
+}
+
+/* Narrow phones (344 to 400 px): a little less padding so Back, Motion and Sound still share one row. */
+@media (max-width: 400px) {
+  html[data-mode='motion'] #hall-bar {
+    gap: var(--s-1);
+    padding-inline: var(--s-2);
+  }
+  html[data-mode='motion'] #hall-bar .back-to-court,
+  html[data-mode='motion'] #hall-bar .hall-btn {
+    padding-inline: var(--s-2);
   }
 }
 

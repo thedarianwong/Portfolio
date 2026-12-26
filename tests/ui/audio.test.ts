@@ -14,7 +14,8 @@ function gesture(type: 'pointerdown' | 'touchend' | 'keydown', trusted = true) {
   window.dispatchEvent(e);
 }
 
-function make(mode: 'motion' | 'simple' = 'motion') {
+function make(mode: 'motion' | 'simple' = 'motion', soundStoredOn = false) {
+  if (soundStoredOn) sessionStorage.setItem(MUTE_KEY, '0');
   const bus = createBus();
   const create = vi.fn(() => asContext(new FakeContext()));
   audio = createAudio({ bus, mode, createContext: create });
@@ -42,10 +43,10 @@ describe('createAudio (FR-20)', () => {
     expect(audio?.started()).toBe(false);
   });
 
-  it('creates and resumes the context inside the first trusted pointerdown, touchend or keydown', () => {
+  it('with sound stored on, creates and resumes the context inside the first trusted pointerdown, touchend or keydown', () => {
     for (const type of ['pointerdown', 'touchend', 'keydown'] as const) {
       FakeContext.made = [];
-      const { create } = make();
+      const { create } = make('motion', true);
       gesture(type);
       expect(create, type).toHaveBeenCalledTimes(1);
       expect(ctxOf().resumes).toBe(1);
@@ -55,19 +56,41 @@ describe('createAudio (FR-20)', () => {
     }
   });
 
-  it('starts muted, with the master gain at 0 and never above 0.25 once unmuted', () => {
-    make();
-    gesture('pointerdown');
+  it('while muted (the default) no gesture creates or resumes a context', () => {
+    const { create } = make();
+    for (const type of ['pointerdown', 'touchend', 'keydown'] as const) gesture(type);
     expect(audio?.muted()).toBe(true);
-    expect(master().gain.value).toBe(0);
+    expect(create).not.toHaveBeenCalled();
+    expect(audio?.started()).toBe(false);
+  });
+
+  it('setMuted(false) creates and resumes the context, gain never above 0.25', () => {
+    const { create } = make();
     audio?.setMuted(false);
+    expect(create).toHaveBeenCalledTimes(1);
+    expect(ctxOf().resumes).toBe(1);
     expect(master().gain.ramps.at(-1)?.to).toBeLessThanOrEqual(0.25);
     expect(master().gain.ramps.at(-1)?.to).toBe(MASTER_VOLUME);
+    audio?.setMuted(false);
+    expect(create).toHaveBeenCalledTimes(1);
+  });
+
+  it('setMuted(false) does not start audio in simple mode', () => {
+    const { create } = make('simple');
+    audio?.setMuted(false);
+    expect(create).not.toHaveBeenCalled();
+  });
+
+  it('a context created before muting again stays, and the mute ramps it to 0', () => {
+    make('motion', true);
+    gesture('pointerdown');
+    audio?.setMuted(true);
+    expect(master().gain.ramps.at(-1)?.to).toBe(0);
+    expect(audio?.started()).toBe(true);
   });
 
   it('mute ramps the gain to 0 within 50 ms and does not write storage', () => {
     make();
-    gesture('pointerdown');
     audio?.setMuted(false);
     audio?.setMuted(true);
     const ramp = master().gain.ramps.at(-1);
@@ -89,13 +112,13 @@ describe('createAudio (FR-20)', () => {
   });
 
   it('plays nothing while muted, then a whoosh on shot:taken and sound on shot:landed once unmuted', () => {
-    const { bus } = make();
+    const { bus, create } = make();
     gesture('pointerdown');
-    const before = ctxOf().nodes.length;
     bus.emit('shot:taken', { result: 'swish', tries: 1, misses: 0, source: 'pointer' });
     bus.emit('shot:landed', { result: 'swish' });
-    expect(ctxOf().nodes.length).toBe(before);
+    expect(create).not.toHaveBeenCalled();
     audio?.setMuted(false);
+    const before = ctxOf().nodes.length;
     bus.emit('shot:taken', { result: 'swish', tries: 1, misses: 0, source: 'pointer' });
     const afterTaken = ctxOf().nodes.length;
     expect(afterTaken).toBeGreaterThan(before);
@@ -109,7 +132,7 @@ describe('createAudio (FR-20)', () => {
     expect(simple.create).not.toHaveBeenCalled();
     audio?.dispose();
 
-    const { bus } = make('motion');
+    const { bus } = make('motion', true);
     gesture('pointerdown');
     const c = ctxOf();
     bus.emit('mode:changed', { mode: 'simple' });
@@ -123,7 +146,7 @@ describe('createAudio (FR-20)', () => {
   });
 
   it('suspends when the tab is hidden and resumes when it returns', () => {
-    make();
+    make('motion', true);
     gesture('pointerdown');
     const c = ctxOf();
     Object.defineProperty(document, 'hidden', { configurable: true, value: true });
@@ -142,7 +165,7 @@ describe('createAudio (FR-20)', () => {
         throw new Error('no audio');
       },
     });
-    expect(() => gesture('pointerdown')).not.toThrow();
+    expect(() => audio?.setMuted(false)).not.toThrow();
     expect(audio.started()).toBe(false);
   });
 });
