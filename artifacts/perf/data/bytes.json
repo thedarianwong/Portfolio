@@ -1,0 +1,206 @@
+{
+ "desktop": {
+  "root": {
+   "path": "/?mode=motion",
+   "mark": 89,
+   "before": [
+    {
+     "url": "/?mode=motion",
+     "enc": 844
+    },
+    {
+     "url": "/assets/index-CYN_QTs6.js",
+     "enc": 14036
+    },
+    {
+     "url": "/assets/index-DlT0ZXs8.css",
+     "enc": 3725
+    },
+    {
+     "url": "/assets/pages-VoOn3zIn.js",
+     "enc": 20195
+    },
+    {
+     "url": "/assets/shot-D_nF_D1a.js",
+     "enc": 6214
+    },
+    {
+     "url": "/favicon.ico",
+     "enc": 183
+    }
+   ],
+   "all": [
+    {
+     "url": "/?mode=motion",
+     "enc": 844
+    },
+    {
+     "url": "/assets/index-CYN_QTs6.js",
+     "enc": 14036
+    },
+    {
+     "url": "/assets/index-DlT0ZXs8.css",
+     "enc": 3725
+    },
+    {
+     "url": "/assets/pages-VoOn3zIn.js",
+     "enc": 20195
+    },
+    {
+     "url": "/assets/shot-D_nF_D1a.js",
+     "enc": 6214
+    },
+    {
+     "url": "/favicon.ico",
+     "enc": 183
+    },
+    {
+     "url": "/assets/scene-CDdbWH2k.js",
+     "enc": 242277
+    },
+    {
+     "url": "/assets/paths-BZ1Uj_5b.js",
+     "enc": 30778
+    }
+   ]
+  },
+  "court": {
+   "path": "/court?mode=motion",
+   "mark": null,
+   "before": [
+    {
+     "url": "/court?mode=motion",
+     "enc": 853
+    },
+    {
+     "url": "/assets/index-CYN_QTs6.js",
+     "enc": 14036
+    },
+    {
+     "url": "/assets/index-DlT0ZXs8.css",
+     "enc": 3725
+    }
+   ],
+   "all": [
+    {
+     "url": "/court?mode=motion",
+     "enc": 853
+    },
+    {
+     "url": "/assets/index-CYN_QTs6.js",
+     "enc": 14036
+    },
+    {
+     "url": "/assets/index-DlT0ZXs8.css",
+     "enc": 3725
+    },
+    {
+     "url": "/assets/pages-VoOn3zIn.js",
+     "enc": 20195
+    },
+    {
+     "url": "/assets/scene-CDdbWH2k.js",
+     "enc": 242277
+    }
+   ]
+  }
+ },
+ "phone": {
+  "root": {
+   "path": "/?mode=motion",
+   "mark": 56,
+   "before": [
+    {
+     "url": "/?mode=motion",
+     "enc": 844
+    },
+    {
+     "url": "/assets/index-CYN_QTs6.js",
+     "enc": 14036
+    },
+    {
+     "url": "/assets/index-DlT0ZXs8.css",
+     "enc": 3725
+    },
+    {
+     "url": "/assets/pages-VoOn3zIn.js",
+     "enc": 20195
+    },
+    {
+     "url": "/assets/shot-D_nF_D1a.js",
+     "enc": 6214
+    }
+   ],
+   "all": [
+    {
+     "url": "/?mode=motion",
+     "enc": 844
+    },
+    {
+     "url": "/assets/index-CYN_QTs6.js",
+     "enc": 14036
+    },
+    {
+     "url": "/assets/index-DlT0ZXs8.css",
+     "enc": 3725
+    },
+    {
+     "url": "/assets/pages-VoOn3zIn.js",
+     "enc": 20195
+    },
+    {
+     "url": "/assets/shot-D_nF_D1a.js",
+     "enc": 6214
+    },
+    {
+     "url": "/assets/scene-CDdbWH2k.js",
+     "enc": 242277
+    },
+    {
+     "url": "/assets/paths-BZ1Uj_5b.js",
+     "enc": 30778
+    }
+   ]
+  },
+  "court": {
+   "path": "/court?mode=motion",
+   "mark": null,
+   "before": [
+    {
+     "url": "/court?mode=motion",
+     "enc": 853
+    },
+    {
+     "url": "/assets/index-CYN_QTs6.js",
+     "enc": 14036
+    },
+    {
+     "url": "/assets/index-DlT0ZXs8.css",
+     "enc": 3725
+    }
+   ],
+   "all": [
+    {
+     "url": "/court?mode=motion",
+     "enc": 853
+    },
+    {
+     "url": "/assets/index-CYN_QTs6.js",
+     "enc": 14036
+    },
+    {
+     "url": "/assets/index-DlT0ZXs8.css",
+     "enc": 3725
+    },
+    {
+     "url": "/assets/pages-VoOn3zIn.js",
+     "enc": 20195
+    },
+    {
+     "url": "/assets/scene-CDdbWH2k.js",
+     "enc": 242277
+    }
+   ]
+  }
+ }
+}

@@ -1,0 +1,488 @@
+[
+ {
+  "prof": "desktop",
+  "route": "/",
+  "i": 0,
+  "url": "http://127.0.0.1:4711/?mode=simple",
+  "err": null,
+  "a11y": 1,
+  "fails": []
+ },
+ {
+  "prof": "desktop",
+  "route": "/court",
+  "i": 0,
+  "url": "http://127.0.0.1:4711/court?mode=simple",
+  "err": null,
+  "a11y": 1,
+  "fails": []
+ },
+ {
+  "prof": "desktop",
+  "route": "/education",
+  "i": 0,
+  "url": "http://127.0.0.1:4711/education?mode=simple",
+  "err": null,
+  "a11y": 1,
+  "fails": []
+ },
+ {
+  "prof": "desktop",
+  "route": "/education/langara-capilano",
+  "i": 0,
+  "url": "http://127.0.0.1:4711/education/langara-capilano?mode=simple",
+  "err": null,
+  "a11y": 1,
+  "fails": []
+ },
+ {
+  "prof": "desktop",
+  "route": "/education/rookie-jersey",
+  "i": 0,
+  "url": "http://127.0.0.1:4711/education/rookie-jersey?mode=simple",
+  "err": null,
+  "a11y": 1,
+  "fails": []
+ },
+ {
+  "prof": "desktop",
+  "route": "/education/simon-fraser-university",
+  "i": 0,
+  "url": "http://127.0.0.1:4711/education/simon-fraser-university?mode=simple",
+  "err": null,
+  "a11y": 1,
+  "fails": []
+ },
+ {
+  "prof": "desktop",
+  "route": "/personal",
+  "i": 0,
+  "url": "http://127.0.0.1:4711/personal?mode=simple",
+  "err": null,
+  "a11y": 1,
+  "fails": []
+ },
+ {
+  "prof": "desktop",
+  "route": "/press",
+  "i": 0,
+  "url": "http://127.0.0.1:4711/press?mode=simple",
+  "err": null,
+  "a11y": 1,
+  "fails": []
+ },
+ {
+  "prof": "desktop",
+  "route": "/projects",
+  "i": 0,
+  "url": "http://127.0.0.1:4711/projects?mode=simple",
+  "err": null,
+  "a11y": 1,
+  "fails": []
+ },
+ {
+  "prof": "desktop",
+  "route": "/projects/cafe-shift-scheduler",
+  "i": 0,
+  "url": "http://127.0.0.1:4711/projects/cafe-shift-scheduler?mode=simple",
+  "err": null,
+  "a11y": 1,
+  "fails": []
+ },
+ {
+  "prof": "desktop",
+  "route": "/projects/data",
+  "i": 0,
+  "url": "http://127.0.0.1:4711/projects/data?mode=simple",
+  "err": null,
+  "a11y": 1,
+  "fails": []
+ },
+ {
+  "prof": "desktop",
+  "route": "/projects/moodscapist",
+  "i": 0,
+  "url": "http://127.0.0.1:4711/projects/moodscapist?mode=simple",
+  "err": null,
+  "a11y": 1,
+  "fails": []
+ },
+ {
+  "prof": "desktop",
+  "route": "/projects/munch",
+  "i": 0,
+  "url": "http://127.0.0.1:4711/projects/munch?mode=simple",
+  "err": null,
+  "a11y": 1,
+  "fails": []
+ },
+ {
+  "prof": "desktop",
+  "route": "/projects/news-digest",
+  "i": 0,
+  "url": "http://127.0.0.1:4711/projects/news-digest?mode=simple",
+  "err": null,
+  "a11y": 1,
+  "fails": []
+ },
+ {
+  "prof": "desktop",
+  "route": "/projects/real-consumers",
+  "i": 0,
+  "url": "http://127.0.0.1:4711/projects/real-consumers?mode=simple",
+  "err": null,
+  "a11y": 1,
+  "fails": []
+ },
+ {
+  "prof": "desktop",
+  "route": "/projects/software",
+  "i": 0,
+  "url": "http://127.0.0.1:4711/projects/software?mode=simple",
+  "err": null,
+  "a11y": 1,
+  "fails": []
+ },
+ {
+  "prof": "desktop",
+  "route": "/projects/software-factory",
+  "i": 0,
+  "url": "http://127.0.0.1:4711/projects/software-factory?mode=simple",
+  "err": null,
+  "a11y": 1,
+  "fails": []
+ },
+ {
+  "prof": "desktop",
+  "route": "/projects/unified-quant-system",
+  "i": 0,
+  "url": "http://127.0.0.1:4711/projects/unified-quant-system?mode=simple",
+  "err": null,
+  "a11y": 1,
+  "fails": []
+ },
+ {
+  "prof": "desktop",
+  "route": "/research",
+  "i": 0,
+  "url": "http://127.0.0.1:4711/research?mode=simple",
+  "err": null,
+  "a11y": 1,
+  "fails": []
+ },
+ {
+  "prof": "desktop",
+  "route": "/research/confidence-scored-nutrition",
+  "i": 0,
+  "url": "http://127.0.0.1:4711/research/confidence-scored-nutrition?mode=simple",
+  "err": null,
+  "a11y": 1,
+  "fails": []
+ },
+ {
+  "prof": "desktop",
+  "route": "/research/factor-research",
+  "i": 0,
+  "url": "http://127.0.0.1:4711/research/factor-research?mode=simple",
+  "err": null,
+  "a11y": 1,
+  "fails": []
+ },
+ {
+  "prof": "desktop",
+  "route": "/research/sentiment-vs-prediction-markets",
+  "i": 0,
+  "url": "http://127.0.0.1:4711/research/sentiment-vs-prediction-markets?mode=simple",
+  "err": null,
+  "a11y": 1,
+  "fails": []
+ },
+ {
+  "prof": "desktop",
+  "route": "/research/the-agent-company-question",
+  "i": 0,
+  "url": "http://127.0.0.1:4711/research/the-agent-company-question?mode=simple",
+  "err": null,
+  "a11y": 1,
+  "fails": []
+ },
+ {
+  "prof": "desktop",
+  "route": "/work",
+  "i": 0,
+  "url": "http://127.0.0.1:4711/work?mode=simple",
+  "err": null,
+  "a11y": 1,
+  "fails": []
+ },
+ {
+  "prof": "desktop",
+  "route": "/work/bci",
+  "i": 0,
+  "url": "http://127.0.0.1:4711/work/bci?mode=simple",
+  "err": null,
+  "a11y": 1,
+  "fails": []
+ },
+ {
+  "prof": "desktop",
+  "route": "/work/malaysia-singaporean-club",
+  "i": 0,
+  "url": "http://127.0.0.1:4711/work/malaysia-singaporean-club?mode=simple",
+  "err": null,
+  "a11y": 1,
+  "fails": []
+ },
+ {
+  "prof": "desktop",
+  "route": "/work/sfu-surge",
+  "i": 0,
+  "url": "http://127.0.0.1:4711/work/sfu-surge?mode=simple",
+  "err": null,
+  "a11y": 1,
+  "fails": []
+ },
+ {
+  "prof": "phone",
+  "route": "/",
+  "i": 0,
+  "url": "http://127.0.0.1:4711/?mode=simple",
+  "err": null,
+  "a11y": 1,
+  "fails": []
+ },
+ {
+  "prof": "phone",
+  "route": "/court",
+  "i": 0,
+  "url": "http://127.0.0.1:4711/court?mode=simple",
+  "err": null,
+  "a11y": 1,
+  "fails": []
+ },
+ {
+  "prof": "phone",
+  "route": "/education",
+  "i": 0,
+  "url": "http://127.0.0.1:4711/education?mode=simple",
+  "err": null,
+  "a11y": 1,
+  "fails": []
+ },
+ {
+  "prof": "phone",
+  "route": "/education/langara-capilano",
+  "i": 0,
+  "url": "http://127.0.0.1:4711/education/langara-capilano?mode=simple",
+  "err": null,
+  "a11y": 1,
+  "fails": []
+ },
+ {
+  "prof": "phone",
+  "route": "/education/rookie-jersey",
+  "i": 0,
+  "url": "http://127.0.0.1:4711/education/rookie-jersey?mode=simple",
+  "err": null,
+  "a11y": 1,
+  "fails": []
+ },
+ {
+  "prof": "phone",
+  "route": "/education/simon-fraser-university",
+  "i": 0,
+  "url": "http://127.0.0.1:4711/education/simon-fraser-university?mode=simple",
+  "err": null,
+  "a11y": 1,
+  "fails": []
+ },
+ {
+  "prof": "phone",
+  "route": "/personal",
+  "i": 0,
+  "url": "http://127.0.0.1:4711/personal?mode=simple",
+  "err": null,
+  "a11y": 1,
+  "fails": []
+ },
+ {
+  "prof": "phone",
+  "route": "/press",
+  "i": 0,
+  "url": "http://127.0.0.1:4711/press?mode=simple",
+  "err": null,
+  "a11y": 1,
+  "fails": []
+ },
+ {
+  "prof": "phone",
+  "route": "/projects",
+  "i": 0,
+  "url": "http://127.0.0.1:4711/projects?mode=simple",
+  "err": null,
+  "a11y": 1,
+  "fails": []
+ },
+ {
+  "prof": "phone",
+  "route": "/projects/cafe-shift-scheduler",
+  "i": 0,
+  "url": "http://127.0.0.1:4711/projects/cafe-shift-scheduler?mode=simple",
+  "err": null,
+  "a11y": 1,
+  "fails": []
+ },
+ {
+  "prof": "phone",
+  "route": "/projects/data",
+  "i": 0,
+  "url": "http://127.0.0.1:4711/projects/data?mode=simple",
+  "err": null,
+  "a11y": 1,
+  "fails": []
+ },
+ {
+  "prof": "phone",
+  "route": "/projects/moodscapist",
+  "i": 0,
+  "url": "http://127.0.0.1:4711/projects/moodscapist?mode=simple",
+  "err": null,
+  "a11y": 1,
+  "fails": []
+ },
+ {
+  "prof": "phone",
+  "route": "/projects/munch",
+  "i": 0,
+  "url": "http://127.0.0.1:4711/projects/munch?mode=simple",
+  "err": null,
+  "a11y": 1,
+  "fails": []
+ },
+ {
+  "prof": "phone",
+  "route": "/projects/news-digest",
+  "i": 0,
+  "url": "http://127.0.0.1:4711/projects/news-digest?mode=simple",
+  "err": null,
+  "a11y": 1,
+  "fails": []
+ },
+ {
+  "prof": "phone",
+  "route": "/projects/real-consumers",
+  "i": 0,
+  "url": "http://127.0.0.1:4711/projects/real-consumers?mode=simple",
+  "err": null,
+  "a11y": 1,
+  "fails": []
+ },
+ {
+  "prof": "phone",
+  "route": "/projects/software",
+  "i": 0,
+  "url": "http://127.0.0.1:4711/projects/software?mode=simple",
+  "err": null,
+  "a11y": 1,
+  "fails": []
+ },
+ {
+  "prof": "phone",
+  "route": "/projects/software-factory",
+  "i": 0,
+  "url": "http://127.0.0.1:4711/projects/software-factory?mode=simple",
+  "err": null,
+  "a11y": 1,
+  "fails": []
+ },
+ {
+  "prof": "phone",
+  "route": "/projects/unified-quant-system",
+  "i": 0,
+  "url": "http://127.0.0.1:4711/projects/unified-quant-system?mode=simple",
+  "err": null,
+  "a11y": 1,
+  "fails": []
+ },
+ {
+  "prof": "phone",
+  "route": "/research",
+  "i": 0,
+  "url": "http://127.0.0.1:4711/research?mode=simple",
+  "err": null,
+  "a11y": 1,
+  "fails": []
+ },
+ {
+  "prof": "phone",
+  "route": "/research/confidence-scored-nutrition",
+  "i": 0,
+  "url": "http://127.0.0.1:4711/research/confidence-scored-nutrition?mode=simple",
+  "err": null,
+  "a11y": 1,
+  "fails": []
+ },
+ {
+  "prof": "phone",
+  "route": "/research/factor-research",
+  "i": 0,
+  "url": "http://127.0.0.1:4711/research/factor-research?mode=simple",
+  "err": null,
+  "a11y": 1,
+  "fails": []
+ },
+ {
+  "prof": "phone",
+  "route": "/research/sentiment-vs-prediction-markets",
+  "i": 0,
+  "url": "http://127.0.0.1:4711/research/sentiment-vs-prediction-markets?mode=simple",
+  "err": null,
+  "a11y": 1,
+  "fails": []
+ },
+ {
+  "prof": "phone",
+  "route": "/research/the-agent-company-question",
+  "i": 0,
+  "url": "http://127.0.0.1:4711/research/the-agent-company-question?mode=simple",
+  "err": null,
+  "a11y": 1,
+  "fails": []
+ },
+ {
+  "prof": "phone",
+  "route": "/work",
+  "i": 0,
+  "url": "http://127.0.0.1:4711/work?mode=simple",
+  "err": null,
+  "a11y": 1,
+  "fails": []
+ },
+ {
+  "prof": "phone",
+  "route": "/work/bci",
+  "i": 0,
+  "url": "http://127.0.0.1:4711/work/bci?mode=simple",
+  "err": null,
+  "a11y": 1,
+  "fails": []
+ },
+ {
+  "prof": "phone",
+  "route": "/work/malaysia-singaporean-club",
+  "i": 0,
+  "url": "http://127.0.0.1:4711/work/malaysia-singaporean-club?mode=simple",
+  "err": null,
+  "a11y": 1,
+  "fails": []
+ },
+ {
+  "prof": "phone",
+  "route": "/work/sfu-surge",
+  "i": 0,
+  "url": "http://127.0.0.1:4711/work/sfu-surge?mode=simple",
+  "err": null,
+  "a11y": 1,
+  "fails": []
+ }
+]

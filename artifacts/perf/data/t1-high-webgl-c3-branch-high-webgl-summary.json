@@ -1,0 +1,158 @@
+{
+ "label": "branch",
+ "cfg": "high-webgl",
+ "base": "http://127.0.0.1:4712",
+ "trace": true,
+ "runs": 10,
+ "runsWithHitch": 0,
+ "rows": [
+  {
+   "run": 0,
+   "spikes": [],
+   "worst": {
+    "aim": 16.8,
+    "shot": 16.8,
+    "intro": 16.8
+   },
+   "canvasAt": 103,
+   "sceneStart": 73,
+   "sceneEnd": 76,
+   "load": "3.6",
+   "traceBytes": 41818969
+  },
+  {
+   "run": 1,
+   "spikes": [],
+   "worst": {
+    "aim": 16.8,
+    "shot": 16.8,
+    "intro": 16.8
+   },
+   "canvasAt": 95,
+   "sceneStart": 65,
+   "sceneEnd": 69,
+   "load": "3.2",
+   "traceBytes": 42079834
+  },
+  {
+   "run": 2,
+   "spikes": [],
+   "worst": {
+    "aim": 16.8,
+    "shot": 16.8,
+    "intro": 16.8
+   },
+   "canvasAt": 103,
+   "sceneStart": 74,
+   "sceneEnd": 78,
+   "load": "3.7",
+   "traceBytes": 42225793
+  },
+  {
+   "run": 3,
+   "spikes": [],
+   "worst": {
+    "aim": 16.8,
+    "shot": 16.8,
+    "intro": 16.8
+   },
+   "canvasAt": 111,
+   "sceneStart": 83,
+   "sceneEnd": 86,
+   "load": "4.2",
+   "traceBytes": 41850209
+  },
+  {
+   "run": 4,
+   "spikes": [],
+   "worst": {
+    "aim": 16.8,
+    "shot": 16.8,
+    "intro": 16.8
+   },
+   "canvasAt": 104,
+   "sceneStart": 76,
+   "sceneEnd": 80,
+   "load": "3.5",
+   "traceBytes": 41906644
+  },
+  {
+   "run": 5,
+   "spikes": [],
+   "worst": {
+    "aim": 16.8,
+    "shot": 16.8,
+    "intro": 16.8
+   },
+   "canvasAt": 101,
+   "sceneStart": 72,
+   "sceneEnd": 75,
+   "load": "4.3",
+   "traceBytes": 41905909
+  },
+  {
+   "run": 6,
+   "spikes": [],
+   "worst": {
+    "aim": 16.8,
+    "shot": 16.8,
+    "intro": 16.8
+   },
+   "canvasAt": 112,
+   "sceneStart": 83,
+   "sceneEnd": 86,
+   "load": "3.6",
+   "traceBytes": 41897439
+  },
+  {
+   "run": 7,
+   "spikes": [],
+   "worst": {
+    "aim": 16.8,
+    "shot": 16.8,
+    "intro": 16.8
+   },
+   "canvasAt": 107,
+   "sceneStart": 78,
+   "sceneEnd": 81,
+   "load": "3.4",
+   "traceBytes": 41880798
+  },
+  {
+   "run": 8,
+   "spikes": [],
+   "worst": {
+    "aim": 16.8,
+    "shot": 16.8,
+    "intro": 16.8
+   },
+   "canvasAt": 95,
+   "sceneStart": 67,
+   "sceneEnd": 70,
+   "load": "3.5",
+   "traceBytes": 41876934
+  },
+  {
+   "run": 9,
+   "spikes": [],
+   "worst": {
+    "aim": 16.8,
+    "shot": 16.8,
+    "intro": 16.8
+   },
+   "canvasAt": 101,
+   "sceneStart": 73,
+   "sceneEnd": 76,
+   "load": "3.5",
+   "traceBytes": 41986825
+  }
+ ],
+ "host": {
+  "load": [
+   3.51806640625,
+   4.02490234375,
+   5.1923828125
+  ],
+  "cores": 8
+ }
+}
