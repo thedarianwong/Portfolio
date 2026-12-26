@@ -2,7 +2,7 @@
 import * as THREE from 'three/webgpu';
 import { float, floor, hash, length, pass, screenCoordinate, screenUV, smoothstep } from 'three/tsl';
 import { bloom } from 'three/addons/tsl/display/BloomNode.js';
-import { lookTime } from './lighting';
+import { grainFrameNode } from './lighting';
 import { COURT_LOOK } from './look';
 import { browserEnv, probeSupport } from './support';
 
@@ -60,7 +60,7 @@ export interface BloomPipeline {
 
 /**
  * Scene pass, then optional bloom (emissives only: HDR values above the threshold), vignette and grain
- * as one merged node. The grain seed is `lookTime`, which holds still when paused, seeking or under
+ * as one merged node. The grain seed is the look clock, which holds still when paused, seeking or under
  * reduced motion, so captures repeat.
  */
 export function createBloomPipeline(
@@ -80,7 +80,8 @@ export function createBloomPipeline(
   }
   if (o.grain > 0) {
     // PCG integer hash of the pixel index plus a frame seed: white noise, no diagonal weave from sin().
-    const px = floor(screenCoordinate.x).add(floor(screenCoordinate.y).mul(4099)).add(floor(lookTime.mul(24)).mul(7919));
+    // Integer math on purpose (see grainIndex in look.ts): a float32 sum loses neighbours after minutes.
+    const px = floor(screenCoordinate.x).toUint().add(floor(screenCoordinate.y).toUint().mul(4099)).add(grainFrameNode.toUint().mul(7919));
     out = out.add(hash(px as never).sub(0.5).mul(o.grain));
   }
   pipeline.outputNode = out;

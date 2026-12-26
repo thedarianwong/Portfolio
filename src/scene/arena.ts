@@ -45,10 +45,32 @@ function courtLines(): THREE.Mesh {
   const ring = new THREE.RingGeometry(1.8 - LINE_W / 2, 1.8 + LINE_W / 2, 48);
   ring.rotateX(-Math.PI / 2);
   ring.translate(0, LINE_Y, 0);
+  // Free-throw circles (r 1.8 on the free-throw line, the key's inner edge) and three-point lines (FIBA:
+  // r 6.75 about the basket, 1.575 m from the end line, corner lines 0.9 m in from the sideline and 2.99 m
+  // long), at both ends, as lines of the same width in this one mesh.
+  const endX = COURT_LENGTH / 2;
+  const basketX = endX - 1.575;
+  const cornerZ = COURT_WIDTH / 2 - 0.9;
+  const R3 = 6.75;
+  const reach = Math.sqrt(R3 * R3 - cornerZ * cornerZ); // x distance from the basket to where the arc meets the corner lines
+  const phi = Math.atan2(cornerZ, -reach); // arc spans phi..2 pi - phi, through the direction facing the court
+  const extra: THREE.BufferGeometry[] = [];
+  for (const side of [1, -1]) {
+    const ft = new THREE.RingGeometry(1.8 - LINE_W / 2, 1.8 + LINE_W / 2, 48).rotateX(-Math.PI / 2).translate(endX - 0.2 - 5.8, LINE_Y, 0);
+    const arc = new THREE.RingGeometry(R3 - LINE_W / 2, R3 + LINE_W / 2, 64, 1, -(2 * Math.PI - phi), 2 * Math.PI - 2 * phi)
+      .rotateX(-Math.PI / 2)
+      .translate(basketX, LINE_Y, 0);
+    const corners = [-1, 1].map((cz) => plane(2.99 - 0.2, LINE_W, endX - 0.2 - (2.99 - 0.2) / 2, cz * cornerZ));
+    for (const g of [ft, arc, ...corners]) {
+      if (side < 0) g.rotateY(Math.PI);
+      extra.push(g);
+    }
+  }
   // mergeGeometries needs matching index state and attributes.
-  const merged = mergeGeometries([...parts, ring].map((g) => g.toNonIndexed()));
+  const merged = mergeGeometries([...parts, ring, ...extra].map((g) => g.toNonIndexed()));
   parts.forEach((g) => g.dispose());
   ring.dispose();
+  extra.forEach((g) => g.dispose());
   const mesh = new THREE.Mesh(merged, std(0xf2f4f8, 0.6));
   mesh.receiveShadow = true;
   return mesh;

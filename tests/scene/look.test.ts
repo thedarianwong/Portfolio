@@ -1,6 +1,6 @@
 // M3-L pure look logic: levels, layouts, haze, post per tier.
 import { describe, expect, it } from 'vitest';
-import { bankLevel, clusterLayout, COURT_LOOK, hazeFactor, lampOffsets, MAX_CLUSTERS, postFor, ribbonLevel } from '../../src/scene/look';
+import { bankLevel, clusterLayout, COURT_LOOK, grainFrame, grainIndex, hazeFactor, lampOffsets, MAX_CLUSTERS, phaseOf, postFor, ribbonLevel } from '../../src/scene/look';
 
 describe('bank and ribbon levels', () => {
   it('a bank is off at the work light and full at 1', () => {
@@ -102,5 +102,54 @@ describe('grain and vignette per tier', () => {
     expect(m.grain).toBeGreaterThan(0);
     expect(l.grain).toBe(0);
     for (const p of [h, m, l]) expect(p.vignette).toBeGreaterThan(0);
+  });
+});
+
+describe('grain seed over a long session', () => {
+  const pcg = (v: number): number => {
+    const state = (Math.imul(v >>> 0, 747796405) + 2891336453) >>> 0;
+    const word = Math.imul((state >>> ((state >>> 28) + 4)) ^ state, 277803737) >>> 0;
+    return ((word >>> 22) ^ word) >>> 0;
+  };
+  // The previous formula: summed in float32 (the shader's float math), then hashed.
+  const oldIndex = (x: number, y: number, t: number): number => Math.fround(Math.fround(x + Math.fround(y * 4099)) + Math.fround(Math.floor(Math.fround(t * 24)) * 7919));
+  const ages = [0, 600, 3600, 86400];
+  const sample = (idx: (x: number, y: number) => number): number => {
+    let same = 0;
+    let n = 0;
+    for (const y of [0, 1, 400, 2047, 4093, 4096]) {
+      for (let x = 100; x < 160; x++) {
+        n++;
+        if (pcg(idx(x, y)) === pcg(idx(x + 1, y))) same++;
+      }
+    }
+    return same / n;
+  };
+  for (const age of ages) {
+    it(`neighbouring pixels get different hashes at ${age} s`, () => {
+      expect(sample((x, y) => grainIndex(x, y, grainFrame(age)))).toBe(0);
+      // vertical neighbours too
+      for (let x = 0; x < 50; x++) expect(pcg(grainIndex(x, 4093, grainFrame(age)))).not.toBe(pcg(grainIndex(x, 4094, grainFrame(age))));
+    });
+  }
+  it('the old float32 formula collapsed neighbours (so this test would have failed on it)', () => {
+    expect(sample((x, y) => oldIndex(x, y, 600))).toBeGreaterThan(0.3);
+    expect(sample((x, y) => oldIndex(x, y, 86400))).toBeGreaterThan(0.9);
+  });
+  it('frame counter stays an exact integer and wraps', () => {
+    expect(grainFrame(0)).toBe(0);
+    expect(grainFrame(1)).toBe(24);
+    expect(grainFrame(86400 * 365)).toBeLessThan(1 << 20);
+    expect(Number.isInteger(grainFrame(123456.789))).toBe(true);
+  });
+  it('is unchanged in the first seconds: same index as the approved formula', () => {
+    for (const t of [3, 9.5, 120]) expect(grainIndex(640, 400, grainFrame(t))).toBe(640 + 400 * 4099 + Math.floor(t * 24) * 7919);
+  });
+  it('periodic phases are exact for any age and continuous with the plain sine', () => {
+    for (const t of [0.5, 100, 3600.25, 86400 * 3]) {
+      expect(Math.sin(phaseOf(t, 0.35) + 1.7)).toBeCloseTo(Math.sin(t * 0.35 + 1.7), 6);
+      expect(phaseOf(t, 1.1)).toBeGreaterThanOrEqual(0);
+      expect(phaseOf(t, 1.1)).toBeLessThan(Math.PI * 2);
+    }
   });
 });
