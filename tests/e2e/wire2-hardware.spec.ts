@@ -1,4 +1,7 @@
 import { test, expect, type Page, type Browser, type TestInfo } from '@playwright/test';
+import { spawnSync } from 'node:child_process';
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 
 // M3 wire step 2, spec v2: the door lifts only when the court is on the canvas. Deterministic: on the
 // hardware GPU (headless Chromium, channel `chromium`: ANGLE Metal, WebGPU) at quality=high, an init
@@ -31,7 +34,7 @@ async function installHold(page: Page): Promise<void> {
       };
     }
     // Every animation frame: is the door in the DOM, and what is on the court canvas (a 64x40 mean colour).
-    const frames: Array<{ door: number; rgb: [number, number, number] | null; t: number; state: string }> = [];
+    const frames: Array<{ door: number; opacity: number; rgb: [number, number, number] | null; t: number; state: string }> = [];
     w['__frames'] = frames;
     const probe = document.createElement('canvas');
     probe.width = 64;
@@ -58,7 +61,8 @@ async function installHold(page: Page): Promise<void> {
           rgb = null;
         }
       }
-      frames.push({ door: document.querySelectorAll('#front-door').length, rgb, t: performance.now(), state: window.__hall?.state().name ?? '' });
+      const doorEl = document.querySelector<HTMLElement>('#front-door');
+      frames.push({ door: document.querySelectorAll('#front-door').length, opacity: doorEl === null ? -1 : Number(getComputedStyle(doorEl).opacity), rgb, t: performance.now(), state: window.__hall?.state().name ?? '' });
       requestAnimationFrame(tick);
     };
     requestAnimationFrame(tick);
@@ -66,7 +70,7 @@ async function installHold(page: Page): Promise<void> {
 }
 const held = (page: Page): Promise<number> => page.evaluate(() => (window as unknown as { __held: number }).__held);
 const release = (page: Page): Promise<void> => page.evaluate(() => (window as unknown as { __release: () => void }).__release());
-interface Frame { door: number; rgb: Rgb | null; t: number; state: string }
+interface Frame { door: number; opacity: number; rgb: Rgb | null; t: number; state: string }
 const frames = (page: Page): Promise<Frame[]> => page.evaluate(() => (window as unknown as { __frames: Frame[] }).__frames);
 
 async function hasHardwareWebGpu(browser: Browser): Promise<boolean> {
@@ -81,8 +85,25 @@ async function hasHardwareWebGpu(browser: Browser): Promise<boolean> {
   return ok;
 }
 
-/** Mean canvas colour of a reference page: the court deep link, the work deep link, the dark reveal beat. */
-async function reference(browser: Browser, info: TestInfo, how: 'court' | 'work' | 'dark'): Promise<Rgb> {
+/**
+ * Mean colour of what is on screen, by screenshot with the HTML hidden (the door stays, the court nav
+ * does not). A paused room cannot be read by drawImage once its frame has expired, so rooms are compared
+ * by screenshot; the court renders every frame and can be read per frame.
+ */
+const shotDir = join(process.cwd(), 'artifacts/playwright/round5');
+mkdirSync(shotDir, { recursive: true });
+async function stageMean(page: Page, tag: string): Promise<Rgb> {
+  await page.addStyleTag({ content: 'body > *:not(#hall-stage):not(#front-door){visibility:hidden !important}' });
+  const f = join(shotDir, `${tag}.png`);
+  writeFileSync(f, await page.screenshot());
+  const r = spawnSync('magick', [f, '-resize', '1x1!', '-format', '%[fx:255*r],%[fx:255*g],%[fx:255*b]', 'info:'], { encoding: 'utf8' });
+  const v = `${r.stdout}`.split(',').map(Number);
+  if (v.length !== 3 || v.some(Number.isNaN)) throw new Error(`magick: ${r.stderr}`);
+  return [v[0]!, v[1]!, v[2]!];
+}
+
+/** Reference colours: 'court' and 'dark' by frame (drawImage), 'courtShot' and 'work' by screenshot. */
+async function reference(browser: Browser, info: TestInfo, how: 'court' | 'courtShot' | 'work' | 'dark'): Promise<Rgb> {
   const ctx = await browser.newContext({ ...info.project.use, ignoreHTTPSErrors: true });
   const p = await ctx.newPage();
   await installHold(p);
@@ -94,14 +115,19 @@ async function reference(browser: Browser, info: TestInfo, how: 'court' | 'work'
     await p.waitForTimeout(2500);
     await p.evaluate(() => window.__hall!.seek('dark', 'reveal'));
   } else {
-    await p.goto(`${how === 'court' ? '/court' : '/work'}?mode=motion&quality=high`);
+    await p.goto(`${how === 'work' ? '/work' : '/court'}?mode=motion&quality=high`);
     await p.locator('canvas.hall-canvas').waitFor({ state: 'attached', timeout: 30_000 });
     await p.waitForTimeout(4000);
   }
   await p.waitForTimeout(500);
-  const f = (await frames(p)).filter((x) => x.rgb !== null);
+  let rgb: Rgb;
+  if (how === 'work' || how === 'courtShot') rgb = await stageMean(p, `ref-${how}`);
+  else rgb = (await frames(p)).filter((x) => x.rgb !== null).at(-1)!.rgb!;
   await ctx.close();
-  return f[f.length - 1]!.rgb!;
+  console.log(`reference ${how}: ${rgb.map((x) => x.toFixed(1)).join(',')}`);
+  // A black reference would make every comparison meaningless: fail here, clearly.
+  expect(rgb[0] + rgb[1] + rgb[2], `the ${how} reference is black: the reference page did not draw`).toBeGreaterThan(how === 'dark' ? 1 : 10);
+  return rgb;
 }
 
 async function makeShot(page: Page): Promise<void> {
@@ -146,7 +172,7 @@ test.describe('the door lifts only when the court is on the canvas (compile held
     test.skip(info.project.name !== 'desktop', 'hardware GPU run: desktop viewport only');
     test.setTimeout(180_000);
     const courtRef = await reference(browser, info, 'court');
-    const workRef = await reference(browser, info, 'work');
+    const courtShot = await reference(browser, info, 'courtShot');
     await installHold(page);
     const errors: string[] = [];
     page.on('console', (m) => m.type() === 'error' && !/404/.test(m.text()) && errors.push(m.text()));
@@ -166,11 +192,11 @@ test.describe('the door lifts only when the court is on the canvas (compile held
     expect(first, 'a frame without the door').toBeDefined();
     expect(first!.rgb, 'canvas readable in the first door-less frame').not.toBeNull();
     const toCourt = dist(first!.rgb!, courtRef);
-    const toWork = dist(first!.rgb!, workRef);
     console.log(`first door-less frame rgb ${first!.rgb!.map((x) => x.toFixed(1)).join(',')} court ${courtRef.map((x) => x.toFixed(1)).join(',')} dist ${toCourt.toFixed(1)}`);
     expect(first!.rgb![0] + first!.rgb![1] + first!.rgb![2], 'not an empty canvas').toBeGreaterThan(20);
-    expect(toCourt, 'the first door-less frame is the court').toBeLessThan(toWork);
-    expect(toCourt).toBeLessThan(25);
+    expect(toCourt, 'the first door-less frame is the court').toBeLessThan(25);
+    // By screenshot too (the per-frame read cannot tell a lit court from a stale frame): the door-less page is the court.
+    expect(dist(await stageMean(page, 'skip-after'), courtShot), 'the door-less screenshot is the /court deep link').toBeLessThan(8);
     expect(errors).toEqual([]);
   });
 
@@ -178,8 +204,8 @@ test.describe('the door lifts only when the court is on the canvas (compile held
     test(`locker room drawn, Back to /, then ${how} while the compile is held: the locker room never shows`, async ({ page, browser }, info) => {
       test.skip(info.project.name !== 'desktop', 'hardware GPU run: desktop viewport only');
       test.setTimeout(240_000);
-      const courtRef = await reference(browser, info, 'court');
-      const workRef = await reference(browser, info, 'work');
+      const courtShot = await reference(browser, info, 'courtShot');
+      const workShot = await reference(browser, info, 'work');
       const darkRef = await reference(browser, info, 'dark');
       await installHold(page);
       const errors: string[] = [];
@@ -217,16 +243,30 @@ test.describe('the door lifts only when the court is on the canvas (compile held
       const all = (await frames(page)).slice(mark - 1);
       const bare = all.filter((f) => f.door === 0 && f.rgb !== null);
       expect(bare.length).toBeGreaterThan(5);
-      // The locker room must never be what is on screen without the door (under the court nav too).
-      const refs: Array<[string, Rgb]> = [['court', courtRef], ['work', workRef], ['dark', darkRef]];
-      const nearest = (rgb: Rgb): string => refs.reduce((best, r) => (dist(rgb, r[1]) < dist(rgb, best[1]) ? r : best))[0];
-      const names = bare.map((f) => nearest(f.rgb!));
-      console.log(`${how}: door-less frames ${bare.length}, nearest refs ${[...new Set(names)].join(',')}, first ${names[0]}`);
-      expect(names.includes('work'), 'a door-less frame looked like the locker room').toBe(false);
-      expect(names[0], 'the first door-less frame').not.toBe('work');
+      // Steady state without the door: what is on screen is the court, never the locker room (under the
+      // court nav too). Screenshots, because a paused room cannot be read per frame.
+      for (let i = 0; i < 4; i++) {
+        const m = await stageMean(page, `${how}-after-${i}`);
+        expect(dist(m, courtShot), `door-less screenshot ${i} is the court`).toBeLessThan(dist(m, workShot));
+        await page.waitForTimeout(150);
+      }
+      // The first door-less frame (per-frame read: the court renders every frame) is not an empty canvas.
+      const sum = (c: Rgb): number => c[0] + c[1] + c[2];
+      expect(sum(bare[0]!.rgb!), 'the first door-less frame is not black').toBeGreaterThan(1);
+      // The crossfade: frames where the door is still in the page but faded (opacity below 1) show the
+      // canvas through it. After a make they must show the dark court, not an empty or black canvas.
+      if (how === 'make') {
+        const fading = all.filter((f) => f.door === 1 && f.opacity >= 0 && f.opacity < 1 && f.rgb !== null);
+        expect(fading.length, 'the crossfade was sampled (door opacity below 1)').toBeGreaterThan(5);
+        const dimmest = Math.min(...fading.map((f) => sum(f.rgb!)));
+        console.log(`make: crossfade frames ${fading.length}, opacity ${Math.max(...fading.map((f) => f.opacity)).toFixed(2)} to ${Math.min(...fading.map((f) => f.opacity)).toFixed(2)}, dimmest canvas sum ${dimmest.toFixed(1)}, dark ref sum ${sum(darkRef).toFixed(1)}`);
+        expect(dimmest, 'a crossfade frame showed an empty canvas under the fading door').toBeGreaterThan(1);
+        for (const f of fading) expect(dist(f.rgb!, darkRef), 'a crossfade frame is not the court').toBeLessThan(60);
+      }
       const end = await state(page);
       expect(end, 'ends on the court').toBe('court');
-      // After a make the intro plays over the court: door-less frames exist in the reveal state, then the court.
+      // After a make the door stays in the page through the reveal and leaves at the court state: the intro
+      // played out when the court state comes long after the release.
       if (how === 'make') {
         const courtAt = all.find((f) => f.state === 'court');
         expect(courtAt, 'the state reached court').toBeDefined();
