@@ -5,10 +5,11 @@ import type { CameraPose } from '../types';
 
 /** The court's standing visitor pose. scene-dev copies it to END_FRAMES.court (src/scene/rig.ts). */
 const END: CameraPose = {
-  // M2 court frame: on the south sideline, eyes at 1.6 m, looking across at the north tunnel.
-  position: { x: 0, y: 1.6, z: 8.5 },
-  target: { x: 0, y: 8.1, z: -11.5 },
-  // 15.6 mm.
+  // On the south sideline in front of the research tunnel mouth, eyes at 1.6 m.
+  position: { x: 0, y: 1.6, z: 8.8 },
+  // Pitch +19.9 deg: the roof, the banks and the rafters over the jumbotron, the floor below.
+  target: { x: 0, y: 8.4, z: -10 },
+  // 15.6 mm. The narrowest lens that still holds the west and east tunnel signs at 1280x800.
   fov: 75,
 };
 
