@@ -6,6 +6,7 @@ export const REVEAL_LIGHTS: readonly RevealLight[] = [
   'house:1', 'house:2', 'house:3', 'house:4',
   'jumbotron', 'rafters',
   'sign:projects', 'sign:work', 'sign:research', 'sign:press',
+  'crowd',
 ];
 
 export const HOUSE_LIGHTS = ['house:1', 'house:2', 'house:3', 'house:4'] as const;
@@ -14,7 +15,8 @@ export const HOUSE_LIGHTS = ['house:1', 'house:2', 'house:3', 'house:4'] as cons
 export const HOUSE_BLEND = 1.5;
 
 /** What a material on the court belongs to: a house section by position, or one named light. */
-export type RevealPart = { kind: 'house' } | { kind: 'light'; light: Exclude<RevealLight, `house:${string}`> };
+/** `own`: the effect shader reads the level uniforms itself (beams, lamps, ribbons, crowd), so no mask. */
+export type RevealPart = { kind: 'house' } | { kind: 'own' } | { kind: 'light'; light: Exclude<RevealLight, `house:${string}`> };
 
 export type RevealLevels = Record<RevealLight, number>;
 
@@ -52,6 +54,7 @@ export function houseWeights(x: number, z: number): [number, number, number, num
 /** Brightness multiplier for a part at a court position: the CPU mirror of the shader mask. */
 export function partLevel(part: RevealPart, levels: RevealLevels, x: number, z: number): number {
   if (part.kind === 'light') return levels[part.light];
+  if (part.kind === 'own') return 1;
   const w = houseWeights(x, z);
   return HOUSE_LIGHTS.reduce((sum, l, i) => sum + (w[i] as number) * levels[l], 0);
 }

@@ -6,10 +6,10 @@ const quadrant = { 'house:1': [-8, -5], 'house:2': [8, -5], 'house:3': [8, 5], '
 
 describe('reveal lights: levels', () => {
   it('lists every RevealLight once', () => {
-    expect(new Set(REVEAL_LIGHTS).size).toBe(10);
+    expect(new Set(REVEAL_LIGHTS).size).toBe(11);
   });
   it('defaults every light to 1 (lit)', () => {
-    expect(Object.values(uniformLevels())).toEqual(Array(10).fill(1));
+    expect(Object.values(uniformLevels())).toEqual(Array(11).fill(1));
   });
   it('clamps levels and reads NaN as dark', () => {
     expect([clampLevel(-1), clampLevel(0.4), clampLevel(3), clampLevel(Number.NaN)]).toEqual([0, 0.4, 1, 0]);

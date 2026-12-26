@@ -1,0 +1,131 @@
+// The court's look: every tunable value in one object, plus the pure layouts built from it (no three
+// import, so tests and the shader side share one source). M3-L: key light, lamp banks, beams, ribbons,
+// floor streaks, crowd, grain and vignette. A note changes one value here.
+import type { QualityTier } from '../types';
+
+type V3 = readonly [number, number, number];
+
+export const COURT_LOOK = {
+  /** House level at which a bank's lamps, beams and streaks are fully off (the dark work light). */
+  workLight: 0.1,
+  ambient: 0.04,
+  key: { at: [2, 15, 4] as V3, to: [0, 0, -1.5] as V3, intensity: 1700, angle: 0.5, penumbra: 0.9 },
+  rim: { at: [0, 7, -8] as V3, intensity: 220 },
+  /** Honey maple (ADR-002 #C68A4E, warmed). */
+  floor: { color: 0xc98a4a, roughness: 0.3, plank: 0.19, board: 2.6, seam: 0.05, grain: 0.06 },
+  /** Banks 1 NW, 2 NE, 3 SE, 4 SW: truss height and the z of each truss (3 and 4 hang just south of centre). */
+  truss: { y: 10.9, zFar: -5.2, zNear: 1.4, x0: 5.2, step: 3.4, thick: 0.28 },
+  lamp: { size: 0.24, gap: 0.34, intensity: 5, color: [0.78, 0.88, 1] as V3 },
+  beam: {
+    length: 11.5,
+    radius: 2.1,
+    /** Peak brightness before tone mapping (spec: <= 0.25). */
+    peak: 0.24,
+    color: [0.55, 0.74, 1] as V3,
+    /** World y at which a beam is gone (3 m above the floor) and where it is fully there. */
+    fadeY: [3, 6.5] as const,
+    /** How far out and across each cluster's beam aims: [x, z] in metres from the cluster. */
+    aim: [
+      [7.2, 1.2],
+      [8.4, 3.4],
+      [9.6, 5.6],
+    ] as ReadonlyArray<readonly [number, number]>,
+    aimY: 3.2,
+    /** Haze drift: peak-to-peak brightness (<= 0.1), period in seconds. */
+    haze: 0.1,
+    hazeSpeed: 0.35,
+  },
+  ribbon: { yLower: 4.75, yUpper: 7.7, height: 0.22, inset: 0.12, intensity: 2.6, color: [0.62, 0.8, 1] as V3 },
+  floorStreak: { strength: 1.1, width: 0.55, length: 5.5, color: [0.7, 0.84, 1] as V3 },
+  crowd: {
+    rows: 4,
+    rowStep: 0.46,
+    rowRise: 0.42,
+    firstInset: 0.32,
+    spacing: 0.52,
+    figure: { w: 0.4, h: 0.82 },
+    silhouette: [0.012, 0.014, 0.022] as V3,
+    empty: [0.055, 0.06, 0.075] as V3,
+    phone: { size: 0.1, intensity: 4, color: [0.85, 0.93, 1] as V3, y0: 5.4, y1: 9.2, rows: 5, spacing: 0.7 },
+    sway: 0.012,
+    swaySpeed: 1.1,
+  },
+  post: { vignette: 0.55, vignetteRadius: [0.42, 0.95] as const, grain: 0.035 },
+  /** Per-tier caps (spec table). Beams equal lamp clusters; clusters reflected in the floor equal them too. */
+  tiers: {
+    high: { clusters: 12, lamps: 8, haze: true, figures: 2000, phones: 700, grain: 1, vignette: 1 },
+    medium: { clusters: 8, lamps: 6, haze: true, figures: 1000, phones: 400, grain: 0.5, vignette: 1 },
+    low: { clusters: 4, lamps: 4, haze: false, figures: 0, phones: 300, grain: 0, vignette: 1 },
+  } satisfies Record<QualityTier, TierLook>,
+} as const;
+
+export interface TierLook {
+  clusters: number;
+  lamps: number;
+  haze: boolean;
+  figures: number;
+  phones: number;
+  grain: number;
+  vignette: number;
+}
+
+export const MAX_CLUSTERS = 12;
+
+/** A bank's lamps, beams and streaks: 0 at the work light, 1 at full house level. */
+export function bankLevel(level: number): number {
+  return Math.min(1, Math.max(0, (level - COURT_LOOK.workLight) / (1 - COURT_LOOK.workLight)));
+}
+
+/** Ribbons switch on after the last bank: smoothstep(0.9, 1, lowest house level). */
+export function ribbonLevel(houseLevels: readonly number[]): number {
+  const t = Math.min(1, Math.max(0, (Math.min(...houseLevels) - 0.9) / 0.1));
+  return t * t * (3 - 2 * t);
+}
+
+export interface Cluster {
+  /** 1..4, the house section whose level drives it. */
+  bank: 1 | 2 | 3 | 4;
+  pos: V3;
+  /** Unit direction of its beam. */
+  dir: V3;
+}
+
+const SIGNS: Record<1 | 2 | 3 | 4, readonly [number, number]> = { 1: [-1, -1], 2: [1, -1], 3: [1, 1], 4: [-1, 1] };
+
+/**
+ * Clusters in tier order: index i is bank (i % 4) + 1, so the first 4 are one per bank, the first 8 two
+ * per bank and all 12 three per bank. A smaller tier is a prefix of a bigger one.
+ */
+export function clusterLayout(count = MAX_CLUSTERS): Cluster[] {
+  const { truss, beam } = COURT_LOOK;
+  return Array.from({ length: count }, (_, i) => {
+    const bank = ((i % 4) + 1) as 1 | 2 | 3 | 4;
+    const j = Math.floor(i / 4);
+    const [sx, sz] = SIGNS[bank];
+    const x = sx * (truss.x0 + truss.step * j);
+    const z = sz < 0 ? truss.zFar : truss.zNear;
+    const a = beam.aim[j % beam.aim.length] as readonly [number, number];
+    const d: [number, number, number] = [sx * a[0], beam.aimY - truss.y, sz * a[1]];
+    const len = Math.hypot(...d);
+    return { bank, pos: [x, truss.y, z], dir: [d[0] / len, d[1] / len, d[2] / len] };
+  });
+}
+
+/** Lamp offsets inside a cluster (x along the truss, y, z across), `n` of a 4 x 2 grid. */
+export function lampOffsets(n: number): V3[] {
+  const { gap } = COURT_LOOK.lamp;
+  return Array.from({ length: n }, (_, k) => [((k % 4) - 1.5) * gap, -0.22, (Math.floor(k / 4) - 0.5) * gap] as const);
+}
+
+/** Haze multiplier (0.9..1 at the default): a slow sine per beam, never more than `haze` below 1. */
+export function hazeFactor(time: number, index: number, on: boolean): number {
+  if (!on) return 1;
+  const { haze, hazeSpeed } = COURT_LOOK.beam;
+  return 1 - haze * (0.5 + 0.5 * Math.sin(time * hazeSpeed + index * 1.7));
+}
+
+/** Grain strength and vignette strength for a tier (renderer.ts reads these). */
+export function postFor(tier: QualityTier): { grain: number; vignette: number } {
+  const t = COURT_LOOK.tiers[tier];
+  return { grain: COURT_LOOK.post.grain * t.grain, vignette: COURT_LOOK.post.vignette * t.vignette };
+}
