@@ -29,10 +29,10 @@ Keep it short: current state, not history. Finished milestones collapse to one l
 
 ## Resume here (2026-12-25)
 - Merged: #18 (M3-W1), #19 (M3-N court nav), #20 (M3-L lighting spec + folder guard fix).
-- M3-W2: on feature/m3-wire-2 (main checkout, 8dc5afd). Review failed twice; spec v2 below approved; fixes in progress. Full e2e at 8dc5afd with the Mac awake: 314 passed, 49 skipped, 3 failed (2 = Motion tap swallowed, 1 = two doors), 24 min. Run e2e with `caffeinate -is`: this Mac sleeps mid-run and stalls tests for 15 min.
+- M3-W2: on feature/m3-wire-2 (main checkout). Review passed at c4eb7b1 (src last changed in ea927dc). Full e2e: 328 passed, 0 failed, 52 skipped (gated captures, bot playtest, desktop-only hardware test). test-runner is re-capturing the contact sheets and tightening wire2-hardware.spec.ts; then push, PR, Darian tries it on a phone and merges. Run full e2e before every PR with `caffeinate -is` and `--workers=1`.
 - Run the full e2e suite before every PR; CI doesn't run it. #19 merged with 2 outdated e2e tests failing (now updated).
 - Added to M3-F (Darian approved 2026-12-25): create the AudioContext only when sound is on (0.2 s hitch on the first press).
-- M3-F: built on feature/m3-f-room-bar (../Portfolio-wt-m3-f, 9fb37ce; lint, typecheck, 429 tests pass). test-runner after W2 (shared port 4317, frame timing), then reviewer, PR.
+- M3-F: built on feature/m3-f-room-bar (../Portfolio-wt-m3-f, 213a497, includes the sound fix; lint, typecheck, 432 tests pass). test-runner after W2 (shared port 4317, frame timing), then reviewer, PR.
 - After W2 merges: M3-L. Lead lands 'crowd' in RevealLight together with camera-dev's LIGHT_CHANNELS entry (typecheck needs both); then lanes feature/m3-l-scene and feature/m3-l-camera. Lane C's WORK_LIGHT test needs lane S's COURT_LOOK merged first. Round 1 = lighting. Measure the vignette pass on medium/low plus beams on a phone.
 - Then: perf audit, five friends play (in person, Darian's Wi-Fi, tell them the design isn't finished), M3 gate.
 - Phone preview for Darian: `npm run build && npx vite preview --host --port 4180 --strictPort --bypass-lock`, then https://<Mac LAN IP>:4180/ (self-signed cert).
@@ -60,7 +60,7 @@ Built and reviewed, keep as is: the intro after the make, skip armed from the fi
 | M3-C | Input, audio, skip, mute | ui-dev | feature/m3-c-input-audio | merged PR #15 |
 | M3-W1 | Wire front door + input + audio; bot playtest | lead + test-runner | feature/m3-wire-1 | merged PR #18 |
 | M3-B | Court load, net crossfade, reveal | camera-dev (opus) | feature/m3-b-reveal | merged PR #17 |
-| M3-W2 | Wire playIntro, skip, full captures | lead | feature/m3-wire-2 | spec v2 approved; fixing |
+| M3-W2 | Wire playIntro, skip, full captures | lead | feature/m3-wire-2 | review passed; sheets, then PR |
 | M3-N | Court nav: on-screen destination buttons + swipe/arrows instead of the dropdown (Darian phone test 2026-12-24) | ui-dev | feature/m3-n-court-nav | spec approved (Rafters top, Press bottom row, flick); merged PR #19 |
 | M3-L | (start: lead adds 'crowd' to RevealLight + camera-dev adds its channel in src/paths/track.ts LIGHT_CHANNELS, after B merges) Court look round (Darian 2026-12-24): key light + shadow and grain/vignette pulled forward from M4 for the court only; floor material and markings; reveal end-frame tuning; notes as one note, one parameter | scene-dev, camera-dev | feature/m3-l-court-look | spec via spec-writer; runs at the gate on the merged build |
 
