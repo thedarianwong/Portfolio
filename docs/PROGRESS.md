@@ -28,7 +28,8 @@ Keep it short: current state, not history. Finished milestones collapse to one l
    - M4-M6 look rounds: one key light per room, rest falls to shadow (fixes dark work room, tunnel legibility).
 
 ## Resume here (2026-12-25)
-- Merged: #18 (M3-W1), #19 (M3-N court nav), #20 (M3-L lighting spec + folder guard fix), #21 (M3-W2 intro), #22 (M3-F).
+- Merged: #18 (M3-W1), #19 (M3-N court nav), #20 (M3-L lighting spec + folder guard fix), #21 (M3-W2 intro), #22 (M3-F), #23 (M3-L court look, 2026-12-26).
+- Now: M3 gate audit (perf-auditor, worktree ../Portfolio-wt-m3-gate, branch feature/m3-gate). It must also explain the rare one-frame hitches listed in PR #23. Then: fixes, Darian's M3 sign-off, 2-3 style mockups, M4.
 - Run the full e2e suite before every PR; CI doesn't run it. #19 merged with 2 outdated e2e tests failing (now updated).
 - M3-L court look, round 1 = lighting, spec docs/specs/m3-l-court-look.md: lanes feature/m3-l-scene (scene-dev) and feature/m3-l-camera (camera-dev), worktrees ../Portfolio-wt-m3-l-{scene,camera}. Both start from the lead's `'crowd'` commit; camera-dev's first commit adds the channel in src/paths/track.ts and scene-dev merges it. test-runner captures round 0 on feat/portfolio. Measure the vignette pass on medium/low plus beams on a phone. Run full e2e before every PR with `caffeinate -is` and `--workers=1`.
   - Round 1 (da2c269) shown to Darian 2026-12-26: "way better", lighting is heading the right way. Captures: feature/m3-l-tests, artifacts/m3-l-court-look/round-1/. 3D chunk +6.1 KB of 8.
