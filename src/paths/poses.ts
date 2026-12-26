@@ -2,10 +2,9 @@
 // M2 end frames (src/scene/rig.ts) are copied here; tests/paths/poses.test.ts keeps them in step.
 // Lens: vertical FOV in degrees; mm is the full-frame equivalent (24 mm sensor height).
 import type { CameraPose, PlaceId, Vec3 } from '../types';
+import { REVEAL_TUNING } from './tuning';
 
 export const EYE_HEIGHT = 1.6;
-/** The 3D rim is 3.05 m up; the drop starts just under it. */
-export const DROP_TOP_Y = 2.9;
 /** The centre-court ball (src/scene/arena.ts): the 3D frame centres on it, as the door's last frame does. */
 export const BALL: Vec3 = { x: 0, y: 0.12, z: 0 };
 
@@ -27,9 +26,14 @@ function pose(origin: [number, number], pos: [number, number], target: Vec3, fov
   };
 }
 
-/** M2 standing poses (copy of src/scene/rig.ts END_FRAMES, origins from src/scene/layout.ts). */
+const copy = (p: CameraPose): CameraPose => ({ position: { ...p.position }, target: { ...p.target }, fov: p.fov });
+
+/**
+ * Standing poses (copy of src/scene/rig.ts END_FRAMES, origins from src/scene/layout.ts). The court
+ * is camera-dev's REVEAL_TUNING.end (M3-L); the rooms are the M2 frames.
+ */
 export const PLACE_POSES: Record<PlaceId, CameraPose> = {
-  court: pose([0, 0], [0, 8.5], { x: 0, y: 8.1, z: -11.5 }, 75),
+  court: copy(REVEAL_TUNING.end),
   projects: pose([-80, 0], [0, 7.2], { x: 0, y: 1.9, z: -7.5 }, 70),
   work: pose([80, 0], [0, 7.6], { x: 0, y: 1.4, z: -4 }, 72),
   research: pose([0, 80], [0, 3.5], { x: 0, y: 1.5, z: -7.2 }, 55),
@@ -38,23 +42,40 @@ export const PLACE_POSES: Record<PlaceId, CameraPose> = {
   press: pose([0, -80], [0, 5], { x: 0, y: 1.6, z: -4.5 }, 52),
 };
 
-/** Reveal end: standing at centre court, every destination in view (FR-26). 75 deg = 15.6 mm. */
+/** Reveal end: the court's standing visitor pose (FR-26). */
 export const COURT_POSE: CameraPose = PLACE_POSES.court;
 
+const D = REVEAL_TUNING.drop;
+const toRad = Math.PI / 180;
+/** Millimetre grid, so a seek back to the first frame gives back exactly these numbers. */
+const mm = (v: number): number => Math.round(v * 1000) / 1000;
+const mmVec = (v: Vec3): Vec3 => ({ x: mm(v.x), y: mm(v.y), z: mm(v.z) });
+
+/** A point `dist` metres from `from` along yaw (0 = north, +right) and pitch (+up), in degrees. */
+export function along(from: Vec3, yawDeg: number, pitchDeg: number, dist: number): Vec3 {
+  const y = yawDeg * toRad;
+  const p = pitchDeg * toRad;
+  return { x: from.x + dist * Math.sin(y) * Math.cos(p), y: from.y + dist * Math.sin(p), z: from.z - dist * Math.cos(y) * Math.cos(p) };
+}
+
+/** Facing the ball from the drop's azimuth. */
+const FACING = -D.azimuthDeg;
+const TOP_POS = mmVec(along(BALL, FACING + 180, -D.pitchDeg, D.ballDistance));
+const LAND_POS: Vec3 = { ...TOP_POS, y: EYE_HEIGHT };
+
 /**
- * First 3D frame, under the crossfade: just under rim height, eyes on the ball (pitch -37.7 deg).
- * 50 deg (25.7 mm) matches the door's last frame (its focal is 1.2x fitFocal, about 50 deg at any
- * aspect). The drop is a pure crane down to DROP_LAND.
+ * First 3D frame, under the crossfade: the door's last frame copied (REVEAL_TUNING.drop): the
+ * ball dead centre from 1.98 m, 68.7 deg above the floor, south-south-west of it. 50 deg = 25.7 mm.
  */
 export const DROP_TOP: CameraPose = {
-  position: { x: 0, y: DROP_TOP_Y, z: 3.6 },
-  target: { ...BALL },
-  fov: 50,
+  position: TOP_POS,
+  target: mmVec(along(TOP_POS, FACING, D.pitchDeg, D.lookDistance)),
+  fov: D.fov,
 };
 
-/** Landed at eye height 1.6 m, still on the ball (pitch -22.3 deg). 58 deg = 21.7 mm. */
+/** Landed at eye height 1.6 m, eyes lifting off the ball to 40 deg below level. 58 deg = 21.7 mm. */
 export const DROP_LAND: CameraPose = {
-  position: { x: 0, y: EYE_HEIGHT, z: 3.6 },
-  target: { ...BALL },
-  fov: 58,
+  position: LAND_POS,
+  target: mmVec(along(LAND_POS, FACING, D.landPitchDeg, D.lookDistance)),
+  fov: D.landFov,
 };
