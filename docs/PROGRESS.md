@@ -4,7 +4,7 @@ The lead updates this after every step. A new session reads it first and resumes
 Keep it short: current state, not history. Finished milestones collapse to one line.
 
 ## Now
-- Milestone: M3 Front door and reveal. In progress. Gate = court look round (M3-L) + perf audit + JS budget. (Type look pass moved to M6.)
+- Milestone: M3 done (Darian signed off 2026-12-26). Next: Darian picks a style from the mockups (ADR), then M4 Walk of Fame.
 
 ## Next
 1. Skill wave 2 installed 2026-12-24 on feature/m3-0-kickoff: game-feel, camera-systems, threejs-debug-profiler,
@@ -34,7 +34,7 @@ Keep it short: current state, not history. Finished milestones collapse to one l
   - Each task: lint, typecheck, unit tests, build, only the browser tests for what changed, one look at captures, one review. No perf loops.
   - Full e2e once per milestone, before its gate. Not before every PR.
   - Deferred to M6: the one-frame hitch hunt (PR #23), frame rates, desktop Lighthouse, real-phone measurements.
-- M3 gate audit done (short form, artifacts/perf/2026-12-26-report.md): all measured budgets pass, accessibility 100 on all 27 routes in simple mode, nothing blocks the gate. Full e2e was clean at c4c72c4, the code merged in #23. Waiting for Darian's M3 sign-off.
+- M3 gate audit done (short form, artifacts/perf/2026-12-26-report.md): all measured budgets pass, accessibility 100 on all 27 routes in simple mode, nothing blocks the gate. Full e2e was clean at c4c72c4, the code merged in #23. Darian signed off M3 on 2026-12-26.
   - Fix with the style build: exhibit titles too faint in motion mode on 12 pages (contrast 1.8 to 2.1, needs 3); desktop /work layout shift 0.081 of 0.1 (reserve the nav width); favicon.
   - M6, scene-dev: build the bloom pipeline before the first warmDraw slice (one traced 900 ms frame while aiming). Intro hitches of similar size also occur on fa928e4, so they predate the court look.
   - Open: does the 200 KB JS budget cover a /court deep link (276 KB)? It is written for the shot, so treated as not covered.
