@@ -177,11 +177,21 @@ export function createHallScene(deps: SceneDeps): HallScene {
     const target = r.getRenderTarget();
     const mrt = r.getMRT();
     const contextNode = r.contextNode;
+    // compile builds only what the camera frustum sees; unculled, it also builds the corridors, hoops and
+    // stands that sit out of view now but are the first thing a later camera pose draws.
+    const culled: THREE.Object3D[] = [];
+    scene.traverse((o) => {
+      if (o.frustumCulled) {
+        o.frustumCulled = false;
+        culled.push(o);
+      }
+    });
     try {
       await (pipeline ? pipeline.scenePass.compileAsync(r) : r.compileAsync(scene, camera));
     } catch {
       // the first frame compiles lazily instead
     } finally {
+      for (const o of culled) o.frustumCulled = true;
       if (!disposed) {
         r.setRenderTarget(target);
         r.setMRT(mrt);
