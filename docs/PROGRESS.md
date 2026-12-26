@@ -12,6 +12,9 @@ Keep it short: current state, not history. Finished milestones collapse to one l
   - Every room gets its own colours and theme. Red and gold stay out of the court.
   - The court keeps its current look for now. On desktop, its buttons take mockup B's layout: one row along the bottom.
   - Not decided: the phone button layout, the court's lettering, "Hall of Fame" and "Darian Wong" lettering on the court. Leave all as they are.
+  - Clarity is a goal (Darian 2026-12-26): what the site shows must be clear, and clickable things must look clickable. Darian wants the frames to glow a little, and asked if the side banners should be clickable and how many projects to show, "the biggest things". Fine polish in M6.
+    - Lead's proposal, waiting for Darian: glow on the frames in M4-2; banners that open a project are clickable, at most four, the ones in view at `end`; start with Unified Quant System (Live) and Cafe Shift Scheduler (Shipped). This changes the approved spec (plain banners), so amend it only after Darian says yes.
+    - Munch and moodscapist have no category, so no frame leads to them. Decide where they appear.
   - `hall-director` skill: write it once the Walk of Fame pattern is approved, so it records what worked.
 
 ## Next
