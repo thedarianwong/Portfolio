@@ -34,6 +34,10 @@ Keep it short: current state, not history. Finished milestones collapse to one l
   - Each task: lint, typecheck, unit tests, build, only the browser tests for what changed, one look at captures, one review. No perf loops.
   - Full e2e once per milestone, before its gate. Not before every PR.
   - Deferred to M6: the one-frame hitch hunt (PR #23), frame rates, desktop Lighthouse, real-phone measurements.
+- M3 gate audit done (short form, artifacts/perf/2026-12-26-report.md): all measured budgets pass, accessibility 100 on all 27 routes in simple mode, nothing blocks the gate. Full e2e was clean at c4c72c4, the code merged in #23. Waiting for Darian's M3 sign-off.
+  - Fix with the style build: exhibit titles too faint in motion mode on 12 pages (contrast 1.8 to 2.1, needs 3); desktop /work layout shift 0.081 of 0.1 (reserve the nav width); favicon.
+  - M6, scene-dev: build the bloom pipeline before the first warmDraw slice (one traced 900 ms frame while aiming). Intro hitches of similar size also occur on fa928e4, so they predate the court look.
+  - Open: does the 200 KB JS budget cover a /court deep link (276 KB)? It is written for the shot, so treated as not covered.
 - Style mockups started 2026-12-26 alongside the short M3 audit: artifacts/style-mockups/ in ../Portfolio-wt-m3-gate.
 - Older rule, replaced by Pace above: full e2e before every PR; CI doesn't run it. #19 merged with 2 outdated e2e tests failing (now updated).
 - M3-L court look, round 1 = lighting, spec docs/specs/m3-l-court-look.md: lanes feature/m3-l-scene (scene-dev) and feature/m3-l-camera (camera-dev), worktrees ../Portfolio-wt-m3-l-{scene,camera}. Both start from the lead's `'crowd'` commit; camera-dev's first commit adds the channel in src/paths/track.ts and scene-dev merges it. test-runner captures round 0 on feat/portfolio. Measure the vignette pass on medium/low plus beams on a phone. Run full e2e before every PR with `caffeinate -is` and `--workers=1`.
