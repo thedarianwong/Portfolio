@@ -227,3 +227,27 @@ describe('court lights and contact shadows', () => {
     expect(meshes.reduce((n, m) => n + tris(m), 0)).toBeLessThanOrEqual(100_000);
   });
 });
+
+describe('no rebuilds on a light sweep (check 4)', () => {
+  it('a 0-to-1 sweep of every RevealLight, crowd included, leaves every material version and node untouched', () => {
+    const set = buildArena({ exhibits: FIXTURE_EXHIBITS, palette: PALETTES.court, palettes: PALETTES });
+    const mats = new Map<THREE.Material, { version: number; out: unknown; color: unknown }>();
+    set.group.traverse((o) => {
+      const m = (o as THREE.Mesh).material as THREE.Material | THREE.Material[] | undefined;
+      for (const x of m === undefined ? [] : Array.isArray(m) ? m : [m]) {
+        const n = x as THREE.Material & { outputNode?: unknown; colorNode?: unknown };
+        mats.set(x, { version: x.version, out: n.outputNode, color: n.colorNode });
+      }
+    });
+    expect(mats.size).toBeGreaterThan(15);
+    for (const light of Object.keys(set.reveal!) as Array<keyof NonNullable<typeof set.reveal>>)
+      for (const v of [0, 0.1, 0.35, 0.7, 1]) set.reveal![light].value = v;
+    for (const [m, before] of mats) {
+      const n = m as THREE.Material & { outputNode?: unknown; colorNode?: unknown };
+      expect(m.version).toBe(before.version);
+      expect(n.outputNode).toBe(before.out);
+      expect(n.colorNode).toBe(before.color);
+    }
+    expect(Object.keys(set.reveal!)).toContain('crowd');
+  });
+});

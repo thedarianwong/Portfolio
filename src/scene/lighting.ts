@@ -196,7 +196,8 @@ export function floorMaterial(u: RevealUniforms): THREE.MeshStandardNodeMaterial
     streaks = streaks.add(across.mul(along).mul(bankOf(u, c.bank)).mul(clamp(clusterCount.sub(i), 0, 1))) as unknown as N;
   });
   const broken = h2.mul(0.5).add(0.6).mul(float(1).sub(seam.mul(0.5)));
-  m.emissiveNode = col(s.color).mul(streaks).mul(broken).mul(s.strength) as never;
+  // A faint warm self-glow keeps the dark floor corners brown: cool light on near-black reads teal after tone mapping.
+  m.emissiveNode = col(s.color).mul(streaks).mul(broken).mul(s.strength).add(col([0.97, 0.52, 0.15]).mul(f.warmGlow).mul(tone)) as never;
   return m;
 }
 
@@ -230,8 +231,8 @@ function buildCrowd(u: RevealUniforms): Crowd {
   const c = L.crowd;
   const spots = shuffled(crowdSpots());
   const nFig = Math.min(spots.length, L.tiers.high.figures);
-  const head = new THREE.OctahedronGeometry(0.5, 0).scale(0.17, 0.2, 0.17).translate(0, c.figure.h * 0.88, 0);
-  const body = new THREE.IcosahedronGeometry(0.5, 0).scale(c.figure.w, c.figure.h * 0.78, c.figure.w * 0.6).translate(0, c.figure.h * 0.39, 0);
+  const head = new THREE.OctahedronGeometry(0.5, 0).scale(0.2, 0.26, 0.2).translate(0, c.figure.h * 0.9, 0);
+  const body = new THREE.IcosahedronGeometry(0.5, 0).scale(c.figure.w, c.figure.h * 0.62, c.figure.w * 0.6).translate(0, c.figure.h * 0.31, 0);
   const geo = merged([head, body]);
   const fillA = new Float32Array(nFig);
   const secA = new Float32Array(nFig);
@@ -315,8 +316,8 @@ export function buildEffects(u: RevealUniforms): Effects {
   const group = new THREE.Group();
   const clusters = clusterLayout();
 
-  const structure = new THREE.Mesh(structureGeometry(), new THREE.MeshStandardNodeMaterial({ color: 0x252b36, roughness: 0.8 }));
-  structure.receiveShadow = true;
+  // Unlit dark: a lit truss under the key spot read as a stray pale bar.
+  const structure = new THREE.Mesh(structureGeometry(), new THREE.MeshBasicNodeMaterial({ color: 0x0b0d12 }));
 
   const lampMat = new THREE.MeshBasicNodeMaterial();
   const lampCap = MAX_CLUSTERS * L.tiers.high.lamps;

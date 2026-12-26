@@ -1,6 +1,6 @@
 // Renderer setup ported from M1-4 spike lane A (ADR-001): WebGPURenderer with automatic WebGL 2 fallback.
 import * as THREE from 'three/webgpu';
-import { dot, float, floor, fract, length, pass, screenSize, screenUV, sin, smoothstep, vec2 } from 'three/tsl';
+import { float, floor, hash, length, pass, screenCoordinate, screenUV, smoothstep } from 'three/tsl';
 import { bloom } from 'three/addons/tsl/display/BloomNode.js';
 import { lookTime } from './lighting';
 import { COURT_LOOK } from './look';
@@ -79,9 +79,9 @@ export function createBloomPipeline(
     out = out.mul(float(1).sub(smoothstep(r0, r1, length(screenUV.sub(0.5))).mul(o.vignette)));
   }
   if (o.grain > 0) {
-    const seed = floor(lookTime.mul(24));
-    const n = fract(sin(dot(screenUV.mul(screenSize).add(seed.mul(17.3)), vec2(12.9898, 78.233))).mul(43758.5453)).sub(0.5);
-    out = out.add(n.mul(o.grain));
+    // PCG integer hash of the pixel index plus a frame seed: white noise, no diagonal weave from sin().
+    const px = floor(screenCoordinate.x).add(floor(screenCoordinate.y).mul(4099)).add(floor(lookTime.mul(24)).mul(7919));
+    out = out.add(hash(px as never).sub(0.5).mul(o.grain));
   }
   pipeline.outputNode = out;
   return {

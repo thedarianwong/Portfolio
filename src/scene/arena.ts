@@ -164,12 +164,13 @@ export function buildArena({ exhibits, palette, palettes }: BuildContext): Built
   // Rafters and education jerseys.
   const rafters = new THREE.Group();
   group.add(rafters);
-  const beam = std(0x20232b, 0.6, 0.5);
+  const beam = std(0x15181e, 0.85);
   box(beam, COURT_LENGTH - 4, 0.3, 0.3, 0, 10.1, -4.5, rafters);
   box(beam, COURT_LENGTH - 4, 0.3, 0.3, 0, 10.1, -6.1, rafters);
   const jGeo = jerseyGeometry();
-  const jMat = new THREE.MeshStandardNodeMaterial({ color: palettes.education.field, roughness: 0.7, side: THREE.DoubleSide });
-  const trimMat = new THREE.MeshStandardNodeMaterial({ color: palettes.education.accent, roughness: 0.6, side: THREE.DoubleSide });
+  // Jerseys are far from the key pool: they carry their own pale glow so the rafters level lights them.
+  const jMat = new THREE.MeshStandardNodeMaterial({ color: palettes.education.field, roughness: 0.7, side: THREE.DoubleSide, emissive: palettes.education.field, emissiveIntensity: 0.55 });
+  const trimMat = new THREE.MeshStandardNodeMaterial({ color: palettes.education.accent, roughness: 0.6, side: THREE.DoubleSide, emissive: palettes.education.accent, emissiveIntensity: 0.4 });
   for (const s of jerseySlots(exhibits)) {
     const trim = new THREE.Mesh(jGeo, trimMat);
     trim.scale.setScalar(1.09);
@@ -200,8 +201,10 @@ export function buildArena({ exhibits, palette, palettes }: BuildContext): Built
   // Jumbotron block: no text, no pick.
   const jumbo = new THREE.Group();
   jumbo.position.set(0, 6, -7.5); // behind the rafter jerseys, above the north tunnel sign
+  // A solid, slightly lit body with a faint blue edge glow, so beams passing it never erase it.
+  const jumboBody = new THREE.MeshStandardNodeMaterial({ color: 0x3a4351, roughness: 0.6, emissive: 0x0b1424, emissiveIntensity: 1 });
   // Self-lit block: it must not cast a rectangular shadow onto the court floor.
-  for (const m of [box(std(0x14161b, 0.5, 0.4), 5, 2.4, 2.4, 0, 0, 0, jumbo), box(glow(palettes.court.field, 1.4), 5.02, 1.5, 2.42, 0, 0, 0, jumbo)]) m.castShadow = false;
+  for (const m of [box(jumboBody, 5, 2.4, 2.4, 0, 0, 0, jumbo), box(glow(palettes.court.field, 1.4), 5.02, 1.5, 2.42, 0, 0, 0, jumbo)]) m.castShadow = false;
   group.add(jumbo);
   tagReveal(jumbo, { kind: 'light', light: 'jumbotron' }, reveal);
 

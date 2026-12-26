@@ -12,30 +12,30 @@ export const COURT_LOOK = {
   key: { at: [2, 15, 4] as V3, to: [0, 0, -1.5] as V3, intensity: 700, angle: 0.5, penumbra: 0.9 },
   rim: { at: [0, 7, -8] as V3, intensity: 220 },
   /** Honey maple (ADR-002 #C68A4E, warmed). */
-  floor: { color: 0xc98a4a, roughness: 0.3, plank: 0.19, board: 2.6, seam: 0.05, grain: 0.06, edgeFade: 3, edgeDark: 0.3 },
+  floor: { color: 0xc98a4a, roughness: 0.3, plank: 0.19, board: 2.6, seam: 0.05, grain: 0.06, edgeFade: 3, edgeDark: 0.3, warmGlow: 0.012 },
   /** Banks 1 NW, 2 NE, 3 SE, 4 SW: truss height and the z of each truss (3 and 4 hang just south of centre). */
   truss: { y: 10.6, zFar: -5.2, zNear: 1.4, x0: 2.7, step: 2.9, thick: 0.28 },
-  lamp: { size: 0.24, gap: 0.34, intensity: 2.6, color: [0.78, 0.88, 1] as V3 },
+  lamp: { size: 0.24, gap: 0.34, intensity: 2.6, color: [0.82, 0.88, 1] as V3 },
   beam: {
     length: 11.5,
     radius: 2.1,
     /** Peak brightness before tone mapping (spec: <= 0.25). */
     peak: 0.24,
-    color: [0.55, 0.74, 1] as V3,
+    color: [0.58, 0.68, 1] as V3,
     /** World y at which a beam is gone (3 m above the floor) and where it is fully there. */
     fadeY: [3, 6.5] as const,
     /** Where each cluster's beam aims, [x out from centre, z signed] metres from the cluster. Far banks (1, 2) fan out to the stands; near banks (3, 4) cross the court. */
     aim: {
       far: [[7, -1.8], [6, -3], [5, -3.8]],
-      near: [[-1, -6.5], [-2.5, -7], [-3.5, -8]],
+      near: [[2, -4.5], [3, -5.5], [3.5, -6]],
     } as { far: ReadonlyArray<readonly [number, number]>; near: ReadonlyArray<readonly [number, number]> },
     aimY: 3.2,
     /** Haze drift: peak-to-peak brightness (<= 0.1), period in seconds. */
     haze: 0.1,
     hazeSpeed: 0.35,
   },
-  ribbon: { yLower: 4.75, yUpper: 7.7, height: 0.12, inset: 0.12, intensity: 1.3, color: [0.4, 0.66, 1] as V3 },
-  floorStreak: { strength: 0.7, width: 0.55, length: 5.5, color: [0.6, 0.76, 1] as V3 },
+  ribbon: { yLower: 4.75, yUpper: 7.7, height: 0.12, inset: 0.12, intensity: 1.3, color: [0.5, 0.62, 1] as V3 },
+  floorStreak: { strength: 0.55, width: 0.55, length: 5.5, color: [0.62, 0.72, 1] as V3 },
   crowd: {
     rows: 4,
     rowStep: 0.46,
