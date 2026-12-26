@@ -127,6 +127,29 @@ export function hazeFactor(time: number, index: number, on: boolean): number {
   return 1 - haze * (0.5 + 0.5 * Math.sin(time * hazeSpeed + index * 1.7));
 }
 
+/** Grain frames per second, and the frame counter wraps here so every value stays an exact float32 integer. */
+export const GRAIN_FPS = 24;
+export const GRAIN_FRAME_WRAP = 1 << 20;
+
+/** Grain frame number for a clock in seconds (exact integer below 2^20, whatever the tab's age). */
+export function grainFrame(time: number): number {
+  return Math.floor(time * GRAIN_FPS) % GRAIN_FRAME_WRAP;
+}
+
+/**
+ * The grain's hash input for a pixel: x + 4099 y + 7919 frame in 32-bit unsigned integer math, the same
+ * wrap the shader's uint arithmetic does. (Summed in float32 this passed 2^24 and neighbours collided.)
+ */
+export function grainIndex(x: number, y: number, frame: number): number {
+  return (x + Math.imul(y, 4099) + Math.imul(frame, 7919)) >>> 0;
+}
+
+/** A clock in seconds reduced to a sine phase in [0, 2 pi): computed in doubles, so it never loses precision with age and never jumps. */
+export function phaseOf(time: number, speed: number): number {
+  const tau = Math.PI * 2;
+  return (((time * speed) % tau) + tau) % tau;
+}
+
 /** Grain strength and vignette strength for a tier (renderer.ts reads these). */
 export function postFor(tier: QualityTier): { grain: number; vignette: number } {
   const t = COURT_LOOK.tiers[tier];

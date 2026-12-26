@@ -8,6 +8,8 @@ import {
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { QualityTier } from '../types';
 import {
+  grainFrame,
+  phaseOf,
   clusterLayout, COURT_LOOK as L, lampOffsets, MAX_CLUSTERS, type Cluster,
 } from './look';
 import type { RevealUniforms } from './revealNodes';
@@ -18,7 +20,23 @@ const WALL_Z = 9.5;
 const COURT_HALF = [14, 7.5] as const;
 
 /** Seconds, advanced by the render loop only while it runs and motion is allowed: paused, seeking and reduced motion hold it. */
-export const lookTime = uniform(0);
+const lookFrame = uniform(0);
+const hazePhase = uniform(0);
+const swayPhase = uniform(0);
+const twinklePhase = uniform(0);
+const TWINKLE_SPEED = 0.9;
+/** Grain frame, an exact integer: renderer.ts hashes it with the pixel index in integer math. */
+export const grainFrameNode = lookFrame;
+/**
+ * Advance the look clock to `seconds`. Everything periodic reads a phase reduced in doubles here, so
+ * hours of uptime lose no float32 precision (and the sine never jumps: the phase is the same angle).
+ */
+export function setLookTime(seconds: number): void {
+  lookFrame.value = grainFrame(seconds);
+  hazePhase.value = phaseOf(seconds, L.beam.hazeSpeed);
+  swayPhase.value = phaseOf(seconds, L.crowd.swaySpeed);
+  twinklePhase.value = phaseOf(seconds, TWINKLE_SPEED);
+}
 /** 1 on tiers with haze drift. */
 const hazeOn = uniform(1);
 /** Clusters on this tier (a prefix of the 12). */
@@ -143,7 +161,7 @@ function beamMaterial(u: RevealUniforms): THREE.MeshBasicNodeMaterial {
   const bank = bankByIndex(u, idx.mod(4) as unknown as N);
   const along = positionLocal.y.negate().div(beam.length).add(0.5);
   const edge = abs(normalView.z).pow(1.1);
-  const haze = float(1).sub(hazeOn.mul(beam.haze).mul(sin(lookTime.mul(beam.hazeSpeed).add(idx.mul(1.7))).mul(0.5).add(0.5)));
+  const haze = float(1).sub(hazeOn.mul(beam.haze).mul(sin(hazePhase.add(idx.mul(1.7))).mul(0.5).add(0.5)));
   const live = float(1).sub(smoothstep(clusterCount.sub(0.5), clusterCount.add(0.5), idx));
   m.colorNode = col(beam.color);
   m.opacityNode = bank
@@ -253,7 +271,7 @@ function buildCrowd(u: RevealUniforms): Crowd {
   const lit = bankByIndex(u, secN);
   const top = clamp(positionLocal.y.div(0.7), 0, 1);
   fm.colorNode = mix(col(c.empty), col(c.silhouette).add(col([0.16, 0.22, 0.34]).mul(lit).mul(clamp(normalWorld.y, 0, 1).pow(2)).mul(top.mul(0.6).add(0.4)).mul(0.2)), fill) as never;
-  fm.positionNode = positionLocal.add(vec3(sin(lookTime.mul(c.swaySpeed).add(fillN.mul(40))).mul(c.sway).mul(top), 0, 0)) as never;
+  fm.positionNode = positionLocal.add(vec3(sin(swayPhase.add(fillN.mul(40))).mul(c.sway).mul(top), 0, 0)) as never;
   own(fm);
   figures.frustumCulled = false;
 
@@ -287,7 +305,7 @@ function buildCrowd(u: RevealUniforms): Crowd {
     pf[i] = fillAt(section(s.x, s.z), i + 900);
   });
   const pfN = instancedBufferAttribute(new THREE.InstancedBufferAttribute(pf, 1)) as unknown as N;
-  const twinkle = sin(lookTime.mul(0.9).add(pfN.mul(97))).mul(0.15).add(0.85);
+  const twinkle = sin(twinklePhase.add(pfN.mul(97))).mul(0.15).add(0.85);
   pm.colorNode = col(c.phone.color).mul(c.phone.intensity).mul(smoothstep(pfN, pfN.add(0.1), u.crowd)).mul(twinkle) as never;
   own(pm);
   phones.frustumCulled = false;
