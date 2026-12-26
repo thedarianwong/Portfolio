@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { frameSlots, groupOf, jerseySlots, lockerSlots, tapeSlots } from '../../src/scene/layout';
+import { frameSlots, groupOf, HALL_SIZE, jerseySlots, lockerSlots, ROOM_SIZE, tapeSlots } from '../../src/scene/layout';
 import { FIXTURE_EXHIBITS } from './fixtures';
 
 describe('layout', () => {
@@ -41,6 +41,18 @@ describe('layout', () => {
   });
   it('always three frames, one per category', () =>
     expect(frameSlots().map((f) => f.category)).toEqual(['real-consumers', 'data', 'software']));
+  it('puts Data in the centre frame, 3.3 m apart on the hall wall, with the spots 1 left, 2 right, 3 centre', () => {
+    const f = frameSlots();
+    expect(f.map((x) => x.x)).toEqual([-3.3, 0, 3.3]);
+    expect(f.map((x) => [x.width, x.height])).toEqual([[2.4, 3.4], [2.8, 4], [2.4, 3.4]]);
+    expect(f.map((x) => x.spot)).toEqual([1, 3, 2]);
+    for (const x of f) expect(x.z).toBe(-17.4);
+    expect(-17.4 - 0.1).toBeGreaterThan(-HALL_SIZE.depth / 2);
+  });
+  it('the hall has its own size and ROOM_SIZE stays for the other rooms', () => {
+    expect(HALL_SIZE).toEqual({ width: 14, depth: 36, height: 12 });
+    expect(ROOM_SIZE).toEqual({ width: 10, depth: 16, height: 4.2 });
+  });
   it('empty exhibits give empty slots', () => {
     expect(jerseySlots([])).toEqual([]);
     expect(tapeSlots([])).toEqual([]);

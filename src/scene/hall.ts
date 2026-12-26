@@ -1,6 +1,6 @@
 // SceneApi implementation: one renderer, one camera, one scene graph. Sets build on first attach and stay cached.
 import * as THREE from 'three/webgpu';
-import type { CameraPose, PickTarget, PlaceId, QualityTier, RevealLight, SceneApi, SceneDeps, SceneLighting } from '../types';
+import type { CameraPose, PickTarget, PlaceId, QualityTier, RevealLight, SceneApi, SceneDeps, SceneLighting, ScreenRect } from '../types';
 import { buildArena } from './arena';
 import { groupOf, PLACE_ORIGIN, type GroupId } from './layout';
 import { createPicker, type Picker } from './picking';
@@ -10,11 +10,12 @@ import { TIER_SETTINGS } from './quality';
 import { createBloomPipeline, createRenderer, type BackendName, type BloomPipeline } from './renderer';
 import { clampLevel, REVEAL_LIGHTS, uniformLevels } from './reveal';
 import { endFrame } from './rig';
-import { buildProjects } from './rooms/projects';
 import { buildPress } from './rooms/press';
 import { buildResearch } from './rooms/research';
 import { buildWork } from './rooms/work';
 import { disposeTree, type BuildContext, type BuiltSet } from './rooms/common';
+import { pickKey, screenRectOf, type ProjectedPoint } from './screenRect';
+import { isWalkLight, uniformWalkLevels, WALK_LIGHTS, type WalkLevels } from './walk';
 
 export interface SceneStats {
   backend: BackendName;
@@ -28,6 +29,8 @@ export interface SceneStats {
   active: PlaceId;
   /** Current reveal light levels, 0..1. */
   lights: Record<RevealLight, number>;
+  /** Current walk-in light levels (tunnel and room), 0..1. */
+  walk: WalkLevels;
 }
 
 /**
@@ -38,12 +41,16 @@ export interface HallScene extends SceneApi, SceneLighting {
   stats(): SceneStats;
 }
 
-const BUILDERS: Record<GroupId, (ctx: BuildContext) => BuiltSet> = {
-  court: buildArena,
-  projects: buildProjects,
-  work: buildWork,
-  research: buildResearch,
-  press: buildPress,
+type Builder = (ctx: BuildContext) => BuiltSet;
+
+// A room's code is loaded on first request. The Walk of Fame is its own chunk; the other rooms follow
+// when they are dressed.
+const LOADERS: Record<GroupId, () => Promise<Builder>> = {
+  court: () => Promise.resolve(buildArena),
+  projects: () => import('./rooms/projects').then((m) => m.buildProjects),
+  work: () => Promise.resolve(buildWork),
+  research: () => Promise.resolve(buildResearch),
+  press: () => Promise.resolve(buildPress),
 };
 
 const WARM_SLICE = 6; // renderables drawn per warm-up frame
@@ -78,6 +85,11 @@ export function createHallScene(deps: SceneDeps): HallScene {
   const pending = new Map<GroupId, Promise<void>>();
   // Every light starts lit, so deep links, skips and M2 behaviour stay lit until a reveal dims them.
   const levels = uniformLevels(1);
+  const walk = uniformWalkLevels(1);
+  // The tier each set's shaders were last compiled for; a set shown for the first time, or after a tier change, compiles first.
+  const compiledTier = new Map<GroupId, QualityTier>();
+  // showPlace calls run one after another, so the last request is the one that stays shown.
+  let swapChain: Promise<void> = Promise.resolve();
 
   const applyLevels = (set: BuiltSet): void => {
     if (!set.reveal) return;
@@ -89,8 +101,13 @@ export function createHallScene(deps: SceneDeps): HallScene {
     return renderer;
   };
 
-  const build = (id: GroupId): void => {
-    const set = BUILDERS[id]({ exhibits: deps.exhibits, palette: deps.palettes[id], palettes: deps.palettes });
+  const applyWalk = (set: BuiltSet): void => {
+    if (!set.setWalkLevel) return;
+    for (const l of WALK_LIGHTS) set.setWalkLevel(l, walk[l]);
+  };
+
+  const build = (id: GroupId, builder: Builder): void => {
+    const set = builder({ exhibits: deps.exhibits, palette: deps.palettes[id], palettes: deps.palettes });
     const o = PLACE_ORIGIN[id];
     set.group.position.set(o.x, o.y, o.z);
     set.group.visible = false;
@@ -98,6 +115,25 @@ export function createHallScene(deps: SceneDeps): HallScene {
     built.set(id, set);
     applyShadows(set);
     applyLevels(set);
+    applyWalk(set);
+  };
+
+  // Loads the set's code and builds it hidden. A request while one is loading shares it; a failure is not
+  // kept, so the next request tries again; a scene disposed meanwhile builds nothing.
+  const ensureBuilt = (id: GroupId): Promise<void> => {
+    if (built.has(id)) return Promise.resolve();
+    let job = pending.get(id);
+    if (!job) {
+      job = LOADERS[id]()
+        .then((builder) => {
+          if (!disposed && !built.has(id)) build(id, builder);
+        })
+        .finally(() => {
+          pending.delete(id);
+        });
+      pending.set(id, job);
+    }
+    return job;
   };
 
   const applyShadows = (set: BuiltSet): void => {
@@ -252,6 +288,7 @@ export function createHallScene(deps: SceneDeps): HallScene {
           if (epoch !== drawEpoch && !disposed) await warmOnce(r);
         }
         warmedEver = true;
+        compiledTier.set(groupOf(active), tier);
       } finally {
         warming = null;
         if (redrawAfterWarm && paused && framed && renderer && !disposed) frame();
@@ -262,6 +299,26 @@ export function createHallScene(deps: SceneDeps): HallScene {
   const startLoop = (): void => {
     if (!paused) framed = true;
     need().setAnimationLoop(paused ? null : tick);
+  };
+
+  // Builds the place if needed, then swaps to it and compiles it before anything draws: `warming` stops the loop,
+  // resize and renderNow until the compile ends, so no frame shows a half-built room. A set whose shaders are
+  // already compiled for this tier swaps at once.
+  const show = async (place: PlaceId): Promise<void> => {
+    const id = groupOf(place);
+    await ensureBuilt(id);
+    if (disposed) return;
+    const r = renderer;
+    if (!r) {
+      activate(place);
+      return;
+    }
+    while (warming) await warming;
+    if (disposed || !renderer) return;
+    activate(place);
+    if (compiledTier.get(id) === tier) return;
+    warming = warmJob(r, true);
+    await warming;
   };
 
   const api: HallScene = {
@@ -275,8 +332,8 @@ export function createHallScene(deps: SceneDeps): HallScene {
       renderer = made.renderer;
       backend = made.backend;
       tier = initialTier;
-      build('court');
-      activate('court');
+      if (!built.has('court')) build('court', buildArena);
+      activate(active); // a showPlace that ran before init keeps its place
       applyTier();
       picker = createPicker({
         canvas,
@@ -292,18 +349,23 @@ export function createHallScene(deps: SceneDeps): HallScene {
 
     attachRoom(place) {
       const id = groupOf(place);
-      if (!built.has(id)) {
-        let job = pending.get(id);
-        if (!job) {
-          job = Promise.resolve().then(() => {
-            if (!disposed) build(id);
-          });
-          pending.set(id, job);
-        }
-        return job.then(() => activate(place));
+      if (built.has(id)) {
+        activate(place);
+        return Promise.resolve();
       }
-      activate(place);
-      return Promise.resolve();
+      return ensureBuilt(id).then(() => {
+        if (!disposed) activate(place);
+      });
+    },
+
+    prepareRoom(place) {
+      return ensureBuilt(groupOf(place));
+    },
+
+    showPlace(place) {
+      const result = swapChain.then(() => show(place));
+      swapChain = result.catch(() => {});
+      return result;
     },
 
     setQuality(next) {
@@ -361,9 +423,43 @@ export function createHallScene(deps: SceneDeps): HallScene {
     },
 
     setLightLevel(light, level) {
-      if (!(light in levels)) return;
-      levels[light] = clampLevel(level);
-      built.forEach(applyLevels);
+      if (light in levels) {
+        levels[light as RevealLight] = clampLevel(level);
+        built.forEach(applyLevels);
+      } else if (isWalkLight(light)) {
+        walk[light] = clampLevel(level);
+        built.forEach((set) => set.setWalkLevel?.(light, walk[light]));
+      }
+    },
+
+    screenRect(target: PickTarget): ScreenRect | null {
+      const set = built.get(groupOf(active));
+      if (!renderer || !canvasEl || !set) return null;
+      const key = pickKey(target);
+      const meshes = set.pickables.filter((m) => {
+        const t = m.userData.pick as PickTarget | undefined;
+        return t !== undefined && pickKey(t) === key && !(m.userData.pickProxy as boolean | undefined);
+      });
+      if (meshes.length === 0) return null;
+      set.group.updateWorldMatrix(true, true);
+      camera.updateMatrixWorld();
+      const box = new THREE.Box3();
+      for (const m of meshes) box.union(new THREE.Box3().setFromObject(m));
+      const points: ProjectedPoint[] = [];
+      const p = new THREE.Vector3();
+      for (const x of [box.min.x, box.max.x])
+        for (const y of [box.min.y, box.max.y])
+          for (const z of [box.min.z, box.max.z]) {
+            p.set(x, y, z);
+            const behind = p.clone().applyMatrix4(camera.matrixWorldInverse).z >= -camera.near;
+            p.project(camera);
+            points.push({ x: p.x, y: p.y, behind });
+          }
+      const bounds = canvasEl.getBoundingClientRect?.();
+      const view = bounds
+        ? { left: bounds.left, top: bounds.top, width: bounds.width, height: bounds.height }
+        : { left: 0, top: 0, width: canvasEl.clientWidth, height: canvasEl.clientHeight };
+      return screenRectOf(points, view);
     },
 
     setPaused(next) {
@@ -383,6 +479,7 @@ export function createHallScene(deps: SceneDeps): HallScene {
         built: [...built.keys()],
         active,
         lights: { ...levels },
+        walk: { ...walk },
       };
     },
 
