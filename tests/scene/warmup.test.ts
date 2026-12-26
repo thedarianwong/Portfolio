@@ -54,34 +54,34 @@ const canvas = { clientWidth: 100, clientHeight: 100, style: {}, addEventListene
 
 describe('warmUp', () => {
   it('resolves as a no-op before init', async () => {
-    compileAsync.mockClear();
+    passCompile.mockClear();
     await make().warmUp();
-    expect(compileAsync).not.toHaveBeenCalled();
+    expect(passCompile).not.toHaveBeenCalled();
   });
 
   it('compiles once for concurrent calls, never draws, and works while paused', async () => {
     const s = make();
     await s.init(canvas, 'low');
     s.setPaused(true);
-    compileAsync.mockClear();
+    passCompile.mockClear();
     render.mockClear();
     await Promise.all([s.warmUp(), s.warmUp()]);
-    expect(compileAsync).toHaveBeenCalledTimes(1);
+    expect(passCompile).toHaveBeenCalledTimes(1);
     expect(render).not.toHaveBeenCalled();
     await s.warmUp();
-    expect(compileAsync).toHaveBeenCalledTimes(2);
+    expect(passCompile).toHaveBeenCalledTimes(2);
     s.dispose();
   });
 
   it('is a no-op after dispose and swallows compile failures', async () => {
     const s = make();
     await s.init(canvas, 'low');
-    compileAsync.mockRejectedValueOnce(new Error('boom'));
+    passCompile.mockRejectedValueOnce(new Error('boom'));
     await expect(s.warmUp()).resolves.toBeUndefined();
     s.dispose();
-    compileAsync.mockClear();
+    passCompile.mockClear();
     await s.warmUp();
-    expect(compileAsync).not.toHaveBeenCalled();
+    expect(passCompile).not.toHaveBeenCalled();
   });
 });
 
@@ -117,29 +117,19 @@ describe('paused front door', () => {
 });
 
 describe('warmUp tier paths', () => {
-  it('high tier warms the bloom scene pass, not the direct path', async () => {
-    const s = make();
-    await s.init(canvas, 'high');
-    compileAsync.mockClear();
-    passCompile.mockClear();
-    await s.warmUp();
-    expect(passCompile).toHaveBeenCalledTimes(1);
-    expect(compileAsync).not.toHaveBeenCalled();
-    s.dispose();
-  });
-
-  it('medium tier warms the direct path', async () => {
-    const s = make();
-    await s.init(canvas, 'medium');
-    compileAsync.mockClear();
-    passCompile.mockClear();
-    await s.warmUp();
-    expect(compileAsync).toHaveBeenCalledTimes(1);
-    expect(passCompile).not.toHaveBeenCalled();
-    s.dispose();
-  });
+  for (const tier of ['high', 'medium', 'low'] as const) {
+    it(`${tier}: warms the scene pass its frames render through, not the direct path`, async () => {
+      const s = make();
+      await s.init(canvas, tier);
+      compileAsync.mockClear();
+      passCompile.mockClear();
+      await s.warmUp();
+      expect(passCompile).toHaveBeenCalledTimes(1);
+      expect(compileAsync).not.toHaveBeenCalled();
+      s.dispose();
+    });
+  }
 });
-
 
 function deferred(): { promise: Promise<void>; resolve: () => void; reject: (e: Error) => void } {
   let resolve!: () => void;
@@ -159,7 +149,7 @@ describe('nothing draws while shaders compile', () => {
       s.setPaused(true);
       await s.init(canvas, tier);
       const d = deferred();
-      (tier === 'high' ? passCompile : compileAsync).mockImplementationOnce(() => d.promise);
+      passCompile.mockImplementationOnce(() => d.promise);
       render.mockClear();
       const warm = s.warmUp();
       let done = false;
@@ -179,7 +169,7 @@ describe('nothing draws while shaders compile', () => {
     const s = make();
     await s.init(canvas, 'medium');
     const d = deferred();
-    compileAsync.mockImplementationOnce(() => d.promise);
+    passCompile.mockImplementationOnce(() => d.promise);
     render.mockClear();
     const warm = s.warmUp();
     lastLoop!();
@@ -197,7 +187,7 @@ describe('nothing draws while shaders compile', () => {
     s.setPaused(true);
     await s.init(canvas, 'medium');
     const d = deferred();
-    compileAsync.mockImplementationOnce(() => d.promise);
+    passCompile.mockImplementationOnce(() => d.promise);
     render.mockClear();
     void s.warmUp();
     const now = s.renderNow();
@@ -213,7 +203,7 @@ describe('nothing draws while shaders compile', () => {
     await s.init(canvas, 'medium');
     await s.renderNow();
     const d = deferred();
-    compileAsync.mockImplementationOnce(() => d.promise);
+    passCompile.mockImplementationOnce(() => d.promise);
     render.mockClear();
     const warm = s.warmUp();
     resizeCbs.at(-1)!();
@@ -228,7 +218,7 @@ describe('nothing draws while shaders compile', () => {
     t.setPaused(true);
     await t.init(canvas, 'medium');
     const e = deferred();
-    compileAsync.mockImplementationOnce(() => e.promise);
+    passCompile.mockImplementationOnce(() => e.promise);
     render.mockClear();
     const w2 = t.warmUp();
     resizeCbs.at(-1)!();
@@ -260,14 +250,14 @@ describe('nothing draws while shaders compile', () => {
     await s.init(canvas, 'high');
     const d = deferred();
     passCompile.mockImplementationOnce(() => d.promise);
-    compileAsync.mockClear();
+    passCompile.mockClear();
     render.mockClear();
     const warm = s.warmUp();
     s.setQuality('medium');
     expect(render).not.toHaveBeenCalled();
     d.resolve();
     await warm;
-    expect(compileAsync).toHaveBeenCalledTimes(1);
+    expect(passCompile).toHaveBeenCalledTimes(2); // the swapped pipeline is warmed too
     expect(render).not.toHaveBeenCalled();
     s.dispose();
   });

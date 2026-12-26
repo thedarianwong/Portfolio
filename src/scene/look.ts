@@ -14,7 +14,7 @@ export const COURT_LOOK = {
   /** Honey maple (ADR-002 #C68A4E, warmed). */
   floor: { color: 0xc98a4a, roughness: 0.3, plank: 0.19, board: 2.6, seam: 0.05, grain: 0.06 },
   /** Banks 1 NW, 2 NE, 3 SE, 4 SW: truss height and the z of each truss (3 and 4 hang just south of centre). */
-  truss: { y: 10.9, zFar: -5.2, zNear: 1.4, x0: 3.8, step: 3, thick: 0.28 },
+  truss: { y: 10.6, zFar: -5.2, zNear: 1.4, x0: 2.7, step: 2.9, thick: 0.28 },
   lamp: { size: 0.24, gap: 0.34, intensity: 2.6, color: [0.78, 0.88, 1] as V3 },
   beam: {
     length: 11.5,
@@ -35,7 +35,7 @@ export const COURT_LOOK = {
     hazeSpeed: 0.35,
   },
   ribbon: { yLower: 4.75, yUpper: 7.7, height: 0.12, inset: 0.12, intensity: 1.3, color: [0.4, 0.66, 1] as V3 },
-  floorStreak: { strength: 1.1, width: 0.55, length: 5.5, color: [0.7, 0.84, 1] as V3 },
+  floorStreak: { strength: 0.7, width: 0.55, length: 5.5, color: [0.6, 0.76, 1] as V3 },
   crowd: {
     rows: 4,
     rowStep: 0.46,
@@ -43,8 +43,8 @@ export const COURT_LOOK = {
     firstInset: 0.32,
     spacing: 0.52,
     figure: { w: 0.4, h: 0.82 },
-    silhouette: [0.004, 0.005, 0.009] as V3,
-    empty: [0.012, 0.014, 0.02] as V3,
+    silhouette: [0.0012, 0.0014, 0.0022] as V3,
+    empty: [0.0022, 0.0026, 0.0036] as V3,
     phone: { size: 0.1, intensity: 2.2, color: [0.85, 0.93, 1] as V3, y0: 5.4, y1: 9.2, rows: 5, spacing: 0.7 },
     sway: 0.012,
     swaySpeed: 1.1,
@@ -52,9 +52,9 @@ export const COURT_LOOK = {
   post: { vignette: 0.55, vignetteRadius: [0.42, 0.95] as const, grain: 0.012 },
   /** Per-tier caps (spec table). Beams equal lamp clusters; clusters reflected in the floor equal them too. */
   tiers: {
-    high: { clusters: 12, lamps: 8, haze: true, figures: 2000, phones: 700, grain: 1, vignette: 1 },
-    medium: { clusters: 8, lamps: 6, haze: true, figures: 1000, phones: 400, grain: 0.5, vignette: 1 },
-    low: { clusters: 4, lamps: 4, haze: false, figures: 0, phones: 300, grain: 0, vignette: 1 },
+    high: { clusters: 12, lamps: 8, haze: true, beamWidth: 1, figures: 2000, share: 1, phones: 700, grain: 1, vignette: 1 },
+    medium: { clusters: 8, lamps: 6, haze: true, beamWidth: 1, figures: 1000, share: 0.5, phones: 400, grain: 0.5, vignette: 1 },
+    low: { clusters: 4, lamps: 4, haze: false, beamWidth: 0.5, figures: 0, share: 0, phones: 300, grain: 0, vignette: 1 },
   } satisfies Record<QualityTier, TierLook>,
 } as const;
 
@@ -62,7 +62,11 @@ export interface TierLook {
   clusters: number;
   lamps: number;
   haze: boolean;
+  /** Scales every beam's radius, so the summed on-screen beam area fits the tier's overdraw cap. */
+  beamWidth: number;
   figures: number;
+  /** Share of the built figures drawn on this tier (the cap above also applies). */
+  share: number;
   phones: number;
   grain: number;
   vignette: number;

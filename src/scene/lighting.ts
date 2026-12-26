@@ -65,15 +65,6 @@ function own<T extends THREE.Material>(m: T): T {
 
 // --- Trusses, lamp housings and the crowd's terraces: one dark merged mesh ---------------------------
 
-interface Row {
-  /** Side id: 0 north, 1 south, 2 west, 3 east. */
-  side: 0 | 1 | 2 | 3;
-  /** Position along the wall, the row's inset from the wall and its standing height. */
-  at: number;
-  inset: number;
-  y: number;
-}
-
 const GAP_X = 2.9; // tunnel mouths in the north and south walls
 const GAP_Z = [-8.6, -3.4] as const; // east and west tunnel mouths (z = -6, mouth 4 wide)
 
@@ -183,8 +174,8 @@ export function floorMaterial(u: RevealUniforms): THREE.MeshStandardNodeMaterial
   const seam = float(1).sub(smoothstep(0, 0.045, min(min(fy, float(1).sub(fy)), min(fx, float(1).sub(fx)).mul(f.board / f.plank))));
   const grain = sin(x.mul(46).add(h2.mul(40)).add(p.y.mul(3))).mul(f.grain).add(sin(p.y.mul(190)).mul(f.grain * 0.4));
   const tone = h2.mul(0.34).add(0.78).add(grain);
-  m.colorNode = col([1, 1, 1]).mul(tone).mul(float(1).sub(seam.mul(0.55))).mul(col([0.86, 0.5, 0.2])) as never;
-  m.roughnessNode = float(f.roughness).add(h2.mul(0.025)).add(seam.mul(0.3)) as never;
+  m.colorNode = col([1, 1, 1]).mul(tone).mul(float(1).sub(seam.mul(0.55))).mul(col([0.97, 0.52, 0.15])) as never;
+  m.roughnessNode = float(f.roughness).add(h2.mul(0.06)).add(seam.mul(0.3)) as never;
 
   // Streaks: for each cluster, a gaussian across the view direction, long toward the camera.
   const s = L.floorStreak;
@@ -257,7 +248,7 @@ function buildCrowd(u: RevealUniforms): Crowd {
   const fill = smoothstep(fillN, fillN.add(0.1), u.crowd) as unknown as N;
   const lit = bankByIndex(u, secN);
   const top = clamp(positionLocal.y.div(c.figure.h), 0, 1);
-  fm.colorNode = mix(col(c.empty), col(c.silhouette).add(col([0.16, 0.22, 0.34]).mul(lit).mul(top.mul(0.8).add(0.2)).mul(0.025)), fill) as never;
+  fm.colorNode = mix(col(c.empty), col(c.silhouette).add(col([0.16, 0.22, 0.34]).mul(lit).mul(top.mul(0.8).add(0.2)).mul(0.06)), fill) as never;
   fm.positionNode = positionLocal.add(vec3(sin(lookTime.mul(c.swaySpeed).add(fillN.mul(40))).mul(c.sway).mul(top), 0, 0)) as never;
   own(fm);
   figures.frustumCulled = false;
@@ -302,7 +293,7 @@ function buildCrowd(u: RevealUniforms): Crowd {
     phones,
     setTier(t) {
       const k = L.tiers[t];
-      figures.count = Math.min(nFig, k.figures);
+      figures.count = Math.min(Math.floor(nFig * k.share), k.figures);
       figures.visible = k.figures > 0;
       phones.count = Math.min(sp.length, k.phones);
     },
@@ -340,12 +331,15 @@ export function buildEffects(u: RevealUniforms): Effects {
   const m4 = new THREE.Matrix4();
   const q = new THREE.Quaternion();
   const down = new THREE.Vector3(0, -1, 0);
-  clusters.forEach((c: Cluster, i) => {
-    const dir = new THREE.Vector3(...c.dir);
-    q.setFromUnitVectors(down, dir);
-    const centre = new THREE.Vector3(...c.pos).addScaledVector(dir, L.beam.length / 2);
-    beams.setMatrixAt(i, m4.compose(centre, q, new THREE.Vector3(1, 1, 1)));
-  });
+  const placeBeams = (width: number): void => {
+    clusters.forEach((c: Cluster, i) => {
+      const dir = new THREE.Vector3(...c.dir);
+      q.setFromUnitVectors(down, dir);
+      const centre = new THREE.Vector3(...c.pos).addScaledVector(dir, L.beam.length / 2);
+      beams.setMatrixAt(i, m4.compose(centre, q, new THREE.Vector3(width, 1, width)));
+    });
+    beams.instanceMatrix.needsUpdate = true;
+  };
 
   const ribbonMat = new THREE.MeshBasicNodeMaterial();
   ribbonMat.colorNode = col(L.ribbon.color).mul(L.ribbon.intensity).mul(ribbonOf(u)) as never;
@@ -360,6 +354,7 @@ export function buildEffects(u: RevealUniforms): Effects {
     clusterCount.value = k.clusters;
     hazeOn.value = k.haze ? 1 : 0;
     beams.count = k.clusters;
+    placeBeams(k.beamWidth);
     let n = 0;
     const offs = lampOffsets(k.lamps);
     clusters.slice(0, k.clusters).forEach((c) => {

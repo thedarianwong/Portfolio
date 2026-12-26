@@ -1,0 +1,106 @@
+// M3-L pure look logic: levels, layouts, haze, post per tier.
+import { describe, expect, it } from 'vitest';
+import { bankLevel, clusterLayout, COURT_LOOK, hazeFactor, lampOffsets, MAX_CLUSTERS, postFor, ribbonLevel } from '../../src/scene/look';
+
+describe('bank and ribbon levels', () => {
+  it('a bank is off at the work light and full at 1', () => {
+    expect(bankLevel(COURT_LOOK.workLight)).toBe(0);
+    expect(bankLevel(0)).toBe(0);
+    expect(bankLevel(1)).toBe(1);
+    expect(bankLevel(0.55)).toBeCloseTo(0.5, 12);
+  });
+  it('ribbons follow the lowest house level after the last bank', () => {
+    expect(ribbonLevel([1, 1, 1, 0.1])).toBe(0);
+    expect(ribbonLevel([1, 1, 1, 0.9])).toBe(0);
+    expect(ribbonLevel([1, 1, 1, 1])).toBe(1);
+    expect(ribbonLevel([0.99, 1, 1, 1])).toBeGreaterThanOrEqual(0.9);
+  });
+  it('lamps, beams, streaks and ribbons are all off at the dark work light', () => {
+    const dark = [0.1, 0.1, 0.1, 0.1];
+    expect(dark.map(bankLevel)).toEqual([0, 0, 0, 0]);
+    expect(ribbonLevel(dark)).toBe(0);
+  });
+  it('banks start in the order 1, 2, 3, 4: bank n is off while house:n is at the work light', () => {
+    const levels = [1, 0.1, 0.1, 0.1];
+    expect(levels.map(bankLevel)).toEqual([1, 0, 0, 0]);
+  });
+});
+
+describe('cluster layout', () => {
+  const all = clusterLayout();
+  it('has 12 clusters, three per bank', () => {
+    expect(all).toHaveLength(MAX_CLUSTERS);
+    for (const b of [1, 2, 3, 4]) expect(all.filter((c) => c.bank === b)).toHaveLength(3);
+  });
+  it('a smaller tier is a prefix: 4 is one per bank, 8 is two per bank', () => {
+    expect(all.slice(0, 4).map((c) => c.bank)).toEqual([1, 2, 3, 4]);
+    for (const b of [1, 2, 3, 4]) expect(all.slice(0, 8).filter((c) => c.bank === b)).toHaveLength(2);
+  });
+  it('banks 3 and 4 hang just south of the centre line, 1 and 2 north of it', () => {
+    for (const c of all) expect(c.bank >= 3 ? c.pos[2] > 0 && c.pos[2] < 3 : c.pos[2] < 0).toBe(true);
+  });
+  it('banks sit in their house section by x', () => {
+    for (const c of all) expect(c.bank === 1 || c.bank === 4 ? c.pos[0] < 0 : c.pos[0] > 0).toBe(true);
+  });
+  it('every beam points down and its dir is a unit vector', () => {
+    for (const c of all) {
+      expect(Math.hypot(...c.dir)).toBeCloseTo(1, 12);
+      expect(c.dir[1]).toBeLessThan(-0.3);
+    }
+  });
+  it('lamps per cluster: 8, 6, 4 fit a 4 x 2 grid', () => {
+    for (const n of [8, 6, 4]) expect(lampOffsets(n)).toHaveLength(n);
+  });
+});
+
+describe('tier caps', () => {
+  it('match the spec table', () => {
+    const t = COURT_LOOK.tiers;
+    expect([t.high.clusters, t.medium.clusters, t.low.clusters]).toEqual([12, 8, 4]);
+    expect([t.high.lamps, t.medium.lamps, t.low.lamps]).toEqual([8, 6, 4]);
+    expect([t.high.haze, t.medium.haze, t.low.haze]).toEqual([true, true, false]);
+    expect([t.high.figures, t.medium.figures, t.low.figures]).toEqual([2000, 1000, 0]);
+    expect(t.low.phones).toBeLessThanOrEqual(300);
+  });
+  it('one beam peaks at or under 0.25 before tone mapping', () => {
+    expect(COURT_LOOK.beam.peak * Math.max(...COURT_LOOK.beam.color)).toBeLessThanOrEqual(0.25);
+  });
+  it('beam, ribbon and streak hues stay between 200 and 230 degrees', () => {
+    for (const [r, g, b] of [COURT_LOOK.beam.color, COURT_LOOK.ribbon.color, COURT_LOOK.floorStreak.color, COURT_LOOK.lamp.color]) {
+      const max = Math.max(r, g, b);
+      const d = max - Math.min(r, g, b);
+      expect(max).toBe(b);
+      const hue = 60 * (4 + (r - g) / d);
+      expect(hue).toBeGreaterThanOrEqual(200);
+      expect(hue).toBeLessThanOrEqual(230);
+    }
+  });
+});
+
+describe('haze', () => {
+  it('drifts by at most 10% and never rises above 1', () => {
+    let lo = 1;
+    let hi = 0;
+    for (let t = 0; t < 120; t += 0.05) for (let i = 0; i < 12; i++) {
+      const h = hazeFactor(t, i, true);
+      lo = Math.min(lo, h);
+      hi = Math.max(hi, h);
+    }
+    expect(hi).toBeLessThanOrEqual(1);
+    expect(hi - lo).toBeLessThanOrEqual(0.1 + 1e-9);
+  });
+  it('is off on low and is a pure function of time, so a held clock holds it', () => {
+    expect(hazeFactor(33, 5, false)).toBe(1);
+    expect(hazeFactor(12.5, 3, true)).toBe(hazeFactor(12.5, 3, true));
+  });
+});
+
+describe('grain and vignette per tier', () => {
+  it('high full grain, medium reduced, low vignette only', () => {
+    const [h, m, l] = [postFor('high'), postFor('medium'), postFor('low')];
+    expect(h.grain).toBeGreaterThan(m.grain);
+    expect(m.grain).toBeGreaterThan(0);
+    expect(l.grain).toBe(0);
+    for (const p of [h, m, l]) expect(p.vignette).toBeGreaterThan(0);
+  });
+});
