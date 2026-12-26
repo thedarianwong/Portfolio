@@ -1,6 +1,6 @@
 // Shared builders for primitive sets. All three.js code here is reachable only through src/scene/index.
 import * as THREE from 'three/webgpu';
-import type { Exhibit, Palettes, PickTarget, RoomPalette } from '../../types';
+import type { Exhibit, Palettes, PickTarget, QualityTier, RoomPalette } from '../../types';
 import type { RevealUniforms } from '../revealNodes';
 
 export interface BuildContext {
@@ -16,6 +16,8 @@ export interface BuiltSet {
   shadowLights: THREE.SpotLight[];
   /** Reveal light levels (court only): one uniform per RevealLight. */
   reveal?: RevealUniforms;
+  /** Called with the quality tier on build and whenever it changes (caps, contact shadows). */
+  onTier?: (tier: QualityTier) => void;
 }
 
 export function std(color: THREE.ColorRepresentation, roughness = 0.7, metalness = 0): THREE.MeshStandardNodeMaterial {
@@ -53,10 +55,10 @@ export function setPick(mesh: THREE.Mesh, target: PickTarget): void {
 /** Key spot, optional rim point and a faint ambient from the palette (ADR-002). */
 export function placeLights(
   palette: RoomPalette,
-  o: { keyAt: [number, number, number]; keyTo: [number, number, number]; keyIntensity: number; angle: number; rimAt: [number, number, number]; rimIntensity: number; ambient: number },
+  o: { keyAt: [number, number, number]; keyTo: [number, number, number]; keyIntensity: number; angle: number; rimAt: [number, number, number]; rimIntensity: number; ambient: number; penumbra?: number },
 ): { group: THREE.Group; key: THREE.SpotLight } {
   const group = new THREE.Group();
-  const key = new THREE.SpotLight(palette.keyLight, o.keyIntensity, 0, o.angle, 0.6, 2);
+  const key = new THREE.SpotLight(palette.keyLight, o.keyIntensity, 0, o.angle, o.penumbra ?? 0.6, 2);
   key.position.set(...o.keyAt);
   key.target.position.set(...o.keyTo);
   key.shadow.bias = -0.0005;

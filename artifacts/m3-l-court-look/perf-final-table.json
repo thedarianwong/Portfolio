@@ -1,0 +1,122 @@
+{
+ "high-webgpux6": {
+  "branch": {
+   "runs": 6,
+   "introWorst": 83.4,
+   "introOver50": 1,
+   "aimWorst": 16.8,
+   "aimOver50": 0,
+   "end10Worst": 16.8,
+   "endP95": 16.8,
+   "introP95": 16.8,
+   "errors": 0
+  },
+  "base": {
+   "runs": 6,
+   "introWorst": 33.4,
+   "introOver50": 0,
+   "aimWorst": 16.8,
+   "aimOver50": 0,
+   "end10Worst": 16.8,
+   "endP95": 16.8,
+   "introP95": 16.8,
+   "errors": 0
+  }
+ },
+ "medium-webgpu-throttledx6": {
+  "branch": {
+   "runs": 6,
+   "introWorst": 33.5,
+   "introOver50": 0,
+   "aimWorst": 16.8,
+   "aimOver50": 0,
+   "end10Worst": 16.8,
+   "endP95": 16.7,
+   "introP95": 16.8,
+   "errors": 0
+  },
+  "base": {
+   "runs": 6,
+   "introWorst": 50,
+   "introOver50": 0,
+   "aimWorst": 16.8,
+   "aimOver50": 0,
+   "end10Worst": 16.8,
+   "endP95": 16.8,
+   "introP95": 16.8,
+   "errors": 0
+  }
+ },
+ "low-webgpu-throttledx6": {
+  "branch": {
+   "runs": 6,
+   "introWorst": 33.5,
+   "introOver50": 0,
+   "aimWorst": 16.8,
+   "aimOver50": 0,
+   "end10Worst": 16.8,
+   "endP95": 16.8,
+   "introP95": 16.8,
+   "errors": 0
+  },
+  "base": {
+   "runs": 6,
+   "introWorst": 33.4,
+   "introOver50": 0,
+   "aimWorst": 16.8,
+   "aimOver50": 0,
+   "end10Worst": 16.8,
+   "endP95": 16.7,
+   "introP95": 16.8,
+   "errors": 0
+  }
+ },
+ "high-webglx12": {
+  "branch": {
+   "runs": 12,
+   "introWorst": 16.8,
+   "introOver50": 0,
+   "aimWorst": 33.3,
+   "aimOver50": 0,
+   "end10Worst": 16.8,
+   "endP95": 16.8,
+   "introP95": 16.8,
+   "errors": 0
+  },
+  "base": {
+   "runs": 12,
+   "introWorst": 66.6,
+   "introOver50": 2,
+   "aimWorst": 16.8,
+   "aimOver50": 0,
+   "end10Worst": 16.8,
+   "endP95": 16.8,
+   "introP95": 16.8,
+   "errors": 0
+  }
+ },
+ "high-webgpux12": {
+  "branch": {
+   "runs": 12,
+   "introWorst": 16.8,
+   "introOver50": 0,
+   "aimWorst": 16.8,
+   "aimOver50": 0,
+   "end10Worst": 50,
+   "endP95": 16.8,
+   "introP95": 16.8,
+   "errors": 0
+  },
+  "base": {
+   "runs": 12,
+   "introWorst": 33.4,
+   "introOver50": 0,
+   "aimWorst": 16.8,
+   "aimOver50": 0,
+   "end10Worst": 16.8,
+   "endP95": 16.8,
+   "introP95": 16.8,
+   "errors": 0
+  }
+ }
+}

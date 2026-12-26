@@ -1,0 +1,83 @@
+{
+  "round": "0",
+  "root": "/Users/thedarianwong/Developer/Portfolio",
+  "tierInfo": {
+    "high": {
+      "ratio": 2,
+      "canvasPx": "2560x1600",
+      "calls": 54,
+      "tris": 1709,
+      "backend": "webgpu-capable"
+    },
+    "low": {
+      "ratio": 1.5,
+      "canvasPx": "1920x1200",
+      "calls": 26,
+      "tris": 997,
+      "backend": "webgpu-capable"
+    }
+  },
+  "sizes": {
+    "entry": [
+      "index-9_Ym4J9g.js 14137 B"
+    ],
+    "3d (scene)": [
+      "scene-KLiHEQGL.js 235255 B"
+    ],
+    "paths": [
+      "paths-CJHnyXK0.js 30071 B"
+    ]
+  },
+  "frames": [
+    {
+      "reveal": {
+        "n": 277,
+        "p95": 16.8,
+        "worst": 33.3
+      },
+      "end10s": {
+        "n": 601,
+        "p95": 16.7,
+        "worst": 16.8
+      }
+    },
+    {
+      "reveal": {
+        "n": 276,
+        "p95": 16.7,
+        "worst": 33.4
+      },
+      "end10s": {
+        "n": 601,
+        "p95": 16.7,
+        "worst": 16.8
+      }
+    },
+    {
+      "reveal": {
+        "n": 277,
+        "p95": 16.8,
+        "worst": 33.4
+      },
+      "end10s": {
+        "n": 601,
+        "p95": 16.7,
+        "worst": 16.8
+      }
+    }
+  ],
+  "errors": [
+    "error: Failed to load resource: the server responded with a status of 404 ()"
+  ],
+  "log": [
+    "sheets: contact-1280x800-high.png, contact-1280x800-low.png, contact-390x844-high.png, contact-390x844-low.png",
+    "tier high: canvas 2560x1600 (pixel ratio 2), draw calls/frame 54, triangles/frame 1709",
+    "tier low: canvas 1920x1200 (pixel ratio 1.5), draw calls/frame 26, triangles/frame 997",
+    "sizes gz: {\"entry\":[\"index-9_Ym4J9g.js 14137 B\"],\"3d (scene)\":[\"scene-KLiHEQGL.js 235255 B\"],\"paths\":[\"paths-CJHnyXK0.js 30071 B\"]}",
+    "frame run 1: {\"reveal\":{\"n\":277,\"p95\":16.8,\"worst\":33.3},\"end10s\":{\"n\":601,\"p95\":16.7,\"worst\":16.8}}",
+    "frame run 2: {\"reveal\":{\"n\":276,\"p95\":16.7,\"worst\":33.4},\"end10s\":{\"n\":601,\"p95\":16.7,\"worst\":16.8}}",
+    "frame run 3: {\"reveal\":{\"n\":277,\"p95\":16.8,\"worst\":33.4},\"end10s\":{\"n\":601,\"p95\":16.7,\"worst\":16.8}}",
+    "machine load (1/5/15 min) before the frame runs: 18.8 19.3 13.7; after: 11.4 17.1 13.3; cores 8",
+    "console errors or deprecation warnings: 1 [\"error: Failed to load resource: the server responded with a status of 404 ()\"]"
+  ]
+}

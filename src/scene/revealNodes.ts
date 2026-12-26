@@ -26,6 +26,7 @@ function houseMask(u: RevealUniforms): FloatNode {
 }
 
 function maskNode(part: RevealPart, u: RevealUniforms): FloatNode | LevelUniform {
+  if (part.kind === 'own') return float(1) as unknown as FloatNode;
   return part.kind === 'house' ? houseMask(u) : u[part.light];
 }
 

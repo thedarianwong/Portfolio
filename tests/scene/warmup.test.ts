@@ -1,8 +1,10 @@
-// warmUp compiles the attached set through renderer.compileAsync, never draws, and is safe to repeat.
+// warmUp compiles the attached set through renderer.compileAsync (nothing draws while that runs); on high it then draws the court in slices behind the door. Safe to repeat.
+import type * as THREE from 'three/webgpu';
 import { describe, expect, it, vi } from 'vitest';
 import { PALETTES } from '../../src/data/palettes';
 import { FIXTURE_EXHIBITS } from './fixtures';
 
+let sceneSeen: THREE.Scene | null = null;
 const compileAsync = vi.fn(() => Promise.resolve());
 const render = vi.fn();
 const passCompile = vi.fn(() => Promise.resolve());
@@ -32,7 +34,10 @@ vi.mock('../../src/scene/renderer', () => ({
       getPixelRatio: () => 1,
     },
   }),
-  createBloomPipeline: () => ({ pipeline: { render }, scenePass: { compileAsync: passCompile }, dispose: () => {} }),
+  createBloomPipeline: (_r: unknown, sc: THREE.Scene) => {
+    sceneSeen = sc;
+    return { pipeline: { render }, scenePass: { compileAsync: passCompile }, dispose: () => {} };
+  },
 }));
 
 vi.stubGlobal('window', { location: { search: '' }, devicePixelRatio: 1, innerWidth: 100, innerHeight: 100, setTimeout, clearTimeout });
@@ -54,34 +59,121 @@ const canvas = { clientWidth: 100, clientHeight: 100, style: {}, addEventListene
 
 describe('warmUp', () => {
   it('resolves as a no-op before init', async () => {
-    compileAsync.mockClear();
+    passCompile.mockClear();
     await make().warmUp();
-    expect(compileAsync).not.toHaveBeenCalled();
+    expect(passCompile).not.toHaveBeenCalled();
   });
 
   it('compiles once for concurrent calls, never draws, and works while paused', async () => {
     const s = make();
     await s.init(canvas, 'low');
     s.setPaused(true);
-    compileAsync.mockClear();
+    passCompile.mockClear();
     render.mockClear();
     await Promise.all([s.warmUp(), s.warmUp()]);
-    expect(compileAsync).toHaveBeenCalledTimes(1);
+    expect(passCompile).toHaveBeenCalledTimes(1);
     expect(render).not.toHaveBeenCalled();
     await s.warmUp();
-    expect(compileAsync).toHaveBeenCalledTimes(2);
+    expect(passCompile).toHaveBeenCalledTimes(2);
+    s.dispose();
+  });
+
+  it('compiles with frustum culling off so out-of-view objects are built, then restores it', async () => {
+    const s = make();
+    await s.init(canvas, 'medium');
+    await s.attachRoom('court');
+    const meshes = (): THREE.Object3D[] => {
+      const out: THREE.Object3D[] = [];
+      sceneSeen?.traverse((o) => {
+        if ((o as THREE.Mesh).isMesh) out.push(o);
+      });
+      return out;
+    };
+    const before = meshes().map((o) => o.frustumCulled);
+    expect(before.length).toBeGreaterThan(10);
+    expect(before.some(Boolean)).toBe(true);
+    let during: boolean[] = [];
+    passCompile.mockImplementationOnce(() => {
+      during = meshes().map((o) => o.frustumCulled);
+      return Promise.resolve();
+    });
+    await s.warmUp();
+    expect(during.some(Boolean)).toBe(false);
+    expect(meshes().map((o) => o.frustumCulled)).toEqual(before);
+    s.dispose();
+  });
+
+  for (const action of ['room change', 'setQuality', 'dispose'] as const) {
+    it(`high: a ${action} during the sliced warm draw leaves visibility and culling restored`, async () => {
+      const s = make();
+      await s.init(canvas, 'high');
+      await s.attachRoom('court');
+      const parts: THREE.Object3D[] = [];
+      sceneSeen?.traverse((o) => {
+        if ((o as THREE.Mesh).isMesh) parts.push(o);
+      });
+      const before = parts.map((o) => [o.visible, o.frustumCulled]);
+      let n = 0;
+      render.mockImplementation(() => {
+        if (++n !== 2) return;
+        if (action === 'room change') void s.attachRoom('press');
+        else if (action === 'setQuality') s.setQuality('medium');
+        else s.dispose();
+      });
+      await expect(s.warmUp()).resolves.toBeUndefined();
+      render.mockReset();
+      expect(n).toBeGreaterThan(1);
+      expect(parts.map((o) => [o.visible, o.frustumCulled])).toEqual(before);
+      if (action !== 'room change') expect(n).toBe(2); // no slice is drawn after a dispose or a setQuality
+      else s.dispose();
+    });
+  }
+
+  it('setQuality to high after a warm-up compiles only: it never renders with parts hidden', async () => {
+    const s = make();
+    await s.init(canvas, 'low');
+    await s.attachRoom('court');
+    await s.warmUp();
+    const parts: THREE.Object3D[] = [];
+    sceneSeen?.traverse((o) => {
+      if ((o as THREE.Mesh).isMesh) parts.push(o);
+    });
+    const visible = parts.filter((o) => o.visible).length;
+    expect(visible).toBeGreaterThan(10);
+    const shown: number[] = [];
+    render.mockImplementation(() => {
+      shown.push(parts.filter((o) => o.visible).length);
+    });
+    passCompile.mockClear();
+    s.setQuality('high');
+    await tick();
+    await tick();
+    render.mockReset();
+    expect(passCompile).toHaveBeenCalled();
+    expect(shown.every((n) => n === visible)).toBe(true);
+    s.dispose();
+  });
+
+  it('setQuality after a warm-up warms the new pipeline again', async () => {
+    const s = make();
+    await s.init(canvas, 'low');
+    await s.warmUp();
+    passCompile.mockClear();
+    s.setQuality('medium');
+    await s.warmUp();
+    expect(passCompile).toHaveBeenCalled();
     s.dispose();
   });
 
   it('is a no-op after dispose and swallows compile failures', async () => {
     const s = make();
     await s.init(canvas, 'low');
-    compileAsync.mockRejectedValueOnce(new Error('boom'));
+    passCompile.mockRejectedValueOnce(new Error('boom'));
     await expect(s.warmUp()).resolves.toBeUndefined();
     s.dispose();
-    compileAsync.mockClear();
+    passCompile.mockClear();
     await s.warmUp();
-    expect(compileAsync).not.toHaveBeenCalled();
+    expect(passCompile).not.toHaveBeenCalled();
   });
 });
 
@@ -117,29 +209,19 @@ describe('paused front door', () => {
 });
 
 describe('warmUp tier paths', () => {
-  it('high tier warms the bloom scene pass, not the direct path', async () => {
-    const s = make();
-    await s.init(canvas, 'high');
-    compileAsync.mockClear();
-    passCompile.mockClear();
-    await s.warmUp();
-    expect(passCompile).toHaveBeenCalledTimes(1);
-    expect(compileAsync).not.toHaveBeenCalled();
-    s.dispose();
-  });
-
-  it('medium tier warms the direct path', async () => {
-    const s = make();
-    await s.init(canvas, 'medium');
-    compileAsync.mockClear();
-    passCompile.mockClear();
-    await s.warmUp();
-    expect(compileAsync).toHaveBeenCalledTimes(1);
-    expect(passCompile).not.toHaveBeenCalled();
-    s.dispose();
-  });
+  for (const tier of ['high', 'medium', 'low'] as const) {
+    it(`${tier}: warms the scene pass its frames render through, not the direct path`, async () => {
+      const s = make();
+      await s.init(canvas, tier);
+      compileAsync.mockClear();
+      passCompile.mockClear();
+      await s.warmUp();
+      expect(passCompile).toHaveBeenCalledTimes(1);
+      expect(compileAsync).not.toHaveBeenCalled();
+      s.dispose();
+    });
+  }
 });
-
 
 function deferred(): { promise: Promise<void>; resolve: () => void; reject: (e: Error) => void } {
   let resolve!: () => void;
@@ -154,12 +236,12 @@ const tick = () => new Promise<void>((r) => setTimeout(r, 5));
 
 describe('nothing draws while shaders compile', () => {
   for (const tier of ['high', 'medium', 'low'] as const) {
-    it(`${tier}: renderNow waits for the warm-up, then draws once and resolves`, async () => {
+    it(`${tier}: renderNow waits for the compile, then draws ${tier === 'high' ? 'after the sliced warm draw' : 'once'} and resolves`, async () => {
       const s = make();
       s.setPaused(true);
       await s.init(canvas, tier);
       const d = deferred();
-      (tier === 'high' ? passCompile : compileAsync).mockImplementationOnce(() => d.promise);
+      passCompile.mockImplementationOnce(() => d.promise);
       render.mockClear();
       const warm = s.warmUp();
       let done = false;
@@ -170,16 +252,42 @@ describe('nothing draws while shaders compile', () => {
       d.resolve();
       await warm;
       await now;
-      expect(render).toHaveBeenCalledTimes(1);
+      // High also draws the court in slices after the compile (behind the door); the others only draw once.
+      if (tier === 'high') expect(render.mock.calls.length).toBeGreaterThan(1);
+      else expect(render).toHaveBeenCalledTimes(1);
       s.dispose();
     });
   }
+
+  it('high: the sliced warm draw hides then restores every renderable and the culling flags', async () => {
+    const s = make();
+    await s.init(canvas, 'high');
+    await s.attachRoom('court');
+    const parts: THREE.Object3D[] = [];
+    sceneSeen?.traverse((o) => {
+      if ((o as THREE.Mesh).isMesh) parts.push(o);
+    });
+    const before = parts.map((o) => [o.visible, o.frustumCulled]);
+    const seenVisible: number[] = [];
+    render.mockImplementation(() => {
+      seenVisible.push(parts.filter((o) => o.visible).length);
+    });
+    await s.warmUp();
+    render.mockReset();
+    expect(seenVisible.length).toBeGreaterThan(1);
+    // The first slice shows few renderables; the last shows all that were visible.
+    expect(seenVisible[0]).toBeLessThan(parts.length / 2);
+    // The last warm draw shows every part that was visible.
+    expect(seenVisible[seenVisible.length - 1]).toBe(before.filter((b) => b[0]).length);
+    expect(parts.map((o) => [o.visible, o.frustumCulled])).toEqual(before);
+    s.dispose();
+  });
 
   it('the loop skips frames while warming and carries on afterwards', async () => {
     const s = make();
     await s.init(canvas, 'medium');
     const d = deferred();
-    compileAsync.mockImplementationOnce(() => d.promise);
+    passCompile.mockImplementationOnce(() => d.promise);
     render.mockClear();
     const warm = s.warmUp();
     lastLoop!();
@@ -197,7 +305,7 @@ describe('nothing draws while shaders compile', () => {
     s.setPaused(true);
     await s.init(canvas, 'medium');
     const d = deferred();
-    compileAsync.mockImplementationOnce(() => d.promise);
+    passCompile.mockImplementationOnce(() => d.promise);
     render.mockClear();
     void s.warmUp();
     const now = s.renderNow();
@@ -213,7 +321,7 @@ describe('nothing draws while shaders compile', () => {
     await s.init(canvas, 'medium');
     await s.renderNow();
     const d = deferred();
-    compileAsync.mockImplementationOnce(() => d.promise);
+    passCompile.mockImplementationOnce(() => d.promise);
     render.mockClear();
     const warm = s.warmUp();
     resizeCbs.at(-1)!();
@@ -228,7 +336,7 @@ describe('nothing draws while shaders compile', () => {
     t.setPaused(true);
     await t.init(canvas, 'medium');
     const e = deferred();
-    compileAsync.mockImplementationOnce(() => e.promise);
+    passCompile.mockImplementationOnce(() => e.promise);
     render.mockClear();
     const w2 = t.warmUp();
     resizeCbs.at(-1)!();
@@ -260,14 +368,14 @@ describe('nothing draws while shaders compile', () => {
     await s.init(canvas, 'high');
     const d = deferred();
     passCompile.mockImplementationOnce(() => d.promise);
-    compileAsync.mockClear();
+    passCompile.mockClear();
     render.mockClear();
     const warm = s.warmUp();
     s.setQuality('medium');
     expect(render).not.toHaveBeenCalled();
     d.resolve();
     await warm;
-    expect(compileAsync).toHaveBeenCalledTimes(1);
+    expect(passCompile).toHaveBeenCalledTimes(2); // the swapped pipeline is warmed too
     expect(render).not.toHaveBeenCalled();
     s.dispose();
   });

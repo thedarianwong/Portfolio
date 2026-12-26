@@ -1,7 +1,7 @@
 // Fake deps for GSAP-in-node path tests: a hand-driven frame clock, a recording scene and door.
 import type { Clock, DirectedScene } from '../../src/paths/director';
 import { createPathsWithClock } from '../../src/paths/index';
-import type { CameraPose, PathApi, RevealLight } from '../../src/types';
+import type { CameraPose, PathApi, RevealLight, Vec3 } from '../../src/types';
 
 export interface FakeClock extends Clock {
   /** Runs `seconds` of frames at `fps`. */
@@ -106,7 +106,7 @@ export const flush = (): Promise<void> => new Promise((r) => setTimeout(r, 0));
 
 export const ALL_LIGHTS: RevealLight[] = [
   'house:1', 'house:2', 'house:3', 'house:4', 'jumbotron', 'rafters',
-  'sign:projects', 'sign:work', 'sign:research', 'sign:press',
+  'sign:projects', 'sign:work', 'sign:research', 'sign:press', 'crowd',
 ];
 
 /** Angle in degrees between two poses' view directions. */
@@ -124,4 +124,38 @@ export function viewAngleDeg(a: CameraPose, b: CameraPose): number {
 
 export function distance(a: CameraPose, b: CameraPose): number {
   return Math.hypot(a.position.x - b.position.x, a.position.y - b.position.y, a.position.z - b.position.z);
+}
+
+/** three.js PerspectiveCamera.lookAt projection: NDC x, y (-1..1 is in frame) and depth along the view. */
+export function ndc(pose: CameraPose, aspect: number, p: Vec3): { x: number; y: number; depth: number } {
+  const f = norm({ x: pose.target.x - pose.position.x, y: pose.target.y - pose.position.y, z: pose.target.z - pose.position.z });
+  const r = norm({ x: -f.z, y: 0, z: f.x }); // f x up
+  const u = { x: r.y * f.z - r.z * f.y, y: r.z * f.x - r.x * f.z, z: r.x * f.y - r.y * f.x };
+  const d = { x: p.x - pose.position.x, y: p.y - pose.position.y, z: p.z - pose.position.z };
+  const depth = dot(d, f);
+  const t = Math.tan((pose.fov * Math.PI) / 360);
+  return { x: dot(d, r) / (depth * t * aspect), y: dot(d, u) / (depth * t), depth };
+}
+
+/** Every point in front of the camera and inside the frame, with `margin` NDC to spare. */
+export function inFrame(pose: CameraPose, aspect: number, points: Vec3[], margin = 0): boolean {
+  return points.every((p) => {
+    const q = ndc(pose, aspect, p);
+    return q.depth > 0 && Math.abs(q.x) <= 1 - margin && Math.abs(q.y) <= 1 - margin;
+  });
+}
+
+/** Pitch of the view in degrees, + up. */
+export function pitchDeg(p: CameraPose): number {
+  const v = { x: p.target.x - p.position.x, y: p.target.y - p.position.y, z: p.target.z - p.position.z };
+  return (Math.atan2(v.y, Math.hypot(v.x, v.z)) * 180) / Math.PI;
+}
+
+function dot(a: Vec3, b: Vec3): number {
+  return a.x * b.x + a.y * b.y + a.z * b.z;
+}
+
+function norm(v: Vec3): Vec3 {
+  const n = Math.hypot(v.x, v.y, v.z);
+  return { x: v.x / n, y: v.y / n, z: v.z / n };
 }

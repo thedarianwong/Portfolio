@@ -19,7 +19,9 @@ const UNSUPPORTED_NOTE =
 const bus = createBus();
 const content = createContent();
 const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
-const mode = initialMode({ search: window.location.search, reducedMotion, stored: readStoredMode() });
+// Read once: the scene can load after a navigation has dropped the query (?quality=).
+const startSearch = window.location.search;
+const mode = initialMode({ search: startSearch, reducedMotion, stored: readStoredMode() });
 
 // Register bus listeners before createMachine: it emits room:entered / exhibit:opened for the
 // initial state as it is created, so any listener for those must exist first.
@@ -52,12 +54,14 @@ let showing: Promise<void> = Promise.resolve();
 /** The scene whose court shaders are compiled; a retried scene warms up again. */
 let warmedScene: SceneApi | null = null;
 let placeSeq = 0;
+/** Set by window.__hall.seek: the loop holds still on the sought frame, so captures repeat. Any state change lets go. */
+let seekHold = false;
 
 // The scene renders only in motion mode, with the tab visible and no exhibit panel open (m2-a spec),
 // and not while the opaque front door covers it: the court loads behind the door but holds still, so
 // aiming never shares the GPU or main thread with an invisible render loop.
 function shouldPause(state: HallState = machine.state()): boolean {
-  return ui.mode() === 'simple' || document.hidden || state.name === 'exhibit' || state.name === 'frontDoor';
+  return seekHold || ui.mode() === 'simple' || document.hidden || state.name === 'exhibit' || state.name === 'frontDoor';
 }
 
 async function showPlace(state: HallState): Promise<void> {
@@ -74,6 +78,8 @@ async function showPlace(state: HallState): Promise<void> {
   if ((state.name === 'frontDoor' || state.name === 'reveal') && warmedScene !== active) {
     // Behind the opaque door: compile the court's shaders before anything draws, so neither the aim
     // nor the follow-through stalls. A make while this runs waits here; the paths hold the door.
+    // On high the warm-up draws the court in parts, so the canvas no longer holds a whole court.
+    courtOnCanvas = false;
     await active.warmUp();
     warmedScene = active;
     if (seq !== placeSeq || scene !== active) return;
@@ -128,7 +134,7 @@ function loadScene(): Promise<void> {
       created = createScene({ bus, exhibits: content.exhibits, palettes: content.palettes });
       // The render loop must not start inside init: showPlace starts it once the place is ready.
       created.setPaused(true);
-      await created.init(canvas, chooseTier(readSignals(), window.location.search));
+      await created.init(canvas, chooseTier(readSignals(), startSearch));
       scene = created;
       await showPlace(machine.state());
     } catch (error) {
@@ -390,6 +396,7 @@ function stopIntro(): void {
 }
 
 machine.subscribe((next) => {
+  seekHold = false;
   if (next.name !== 'reveal') stopIntro();
   syncFrontDoor(next);
   endTimelines(next);
@@ -478,6 +485,8 @@ if (import.meta.env.DEV || import.meta.env.VITE_HALL_DEBUG === '1') {
         await readyScene();
         run.held = true;
         run.paths.seek(path, label);
+        seekHold = true;
+        scene?.setPaused(true);
         await scene?.renderNow();
         return;
       }
@@ -487,6 +496,7 @@ if (import.meta.env.DEV || import.meta.env.VITE_HALL_DEBUG === '1') {
       if (ui.mode() === 'motion') await loadScene();
       const active = scene;
       if (active !== null) {
+        seekHold = true;
         await showPlace(machine.state()).catch(onSceneError);
         if (scene === active) await active.renderNow();
       }

@@ -4,6 +4,8 @@ import type { CameraPose, PickTarget, PlaceId, QualityTier, RevealLight, SceneAp
 import { buildArena } from './arena';
 import { groupOf, PLACE_ORIGIN, type GroupId } from './layout';
 import { createPicker, type Picker } from './picking';
+import { setLookTime } from './lighting';
+import { postFor } from './look';
 import { TIER_SETTINGS } from './quality';
 import { createBloomPipeline, createRenderer, type BackendName, type BloomPipeline } from './renderer';
 import { clampLevel, REVEAL_LIGHTS, uniformLevels } from './reveal';
@@ -44,6 +46,8 @@ const BUILDERS: Record<GroupId, (ctx: BuildContext) => BuiltSet> = {
   press: buildPress,
 };
 
+const WARM_SLICE = 6; // renderables drawn per warm-up frame
+
 export function createHallScene(deps: SceneDeps): HallScene {
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0x000000);
@@ -63,6 +67,10 @@ export function createHallScene(deps: SceneDeps): HallScene {
   let paused = false;
   let disposed = false;
   let warming: Promise<void> | null = null;
+  let warmedEver = false;
+  // Bumped by setQuality: a sliced warm draw must not start or continue once the canvas may be visible.
+  let drawEpoch = 0;
+  const reduceMotion = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
   // Set once a real frame is requested (renderNow or an unpaused loop). Until then resize() never draws,
   // so a paused scene behind the front door does no synchronous GPU work.
   let framed = false;
@@ -104,6 +112,7 @@ export function createHallScene(deps: SceneDeps): HallScene {
       }
       if (was !== light.castShadow) light.shadow.needsUpdate = true;
     }
+    set.onTier?.(tier);
   };
 
   const applyTier = (): void => {
@@ -112,11 +121,14 @@ export function createHallScene(deps: SceneDeps): HallScene {
     r.setPixelRatio(Math.min(window.devicePixelRatio || 1, s.dprCap));
     r.shadowMap.enabled = s.shadowMapSize > 0;
     built.forEach(applyShadows);
-    if (s.bloom) pipeline ??= createBloomPipeline(r, scene, camera);
-    else {
-      pipeline?.dispose();
+    // One post pipeline per tier: bloom on high, grain on high and medium, vignette everywhere.
+    const post = { bloom: s.bloom, ...postFor(tier) };
+    const key = `${post.bloom}|${post.grain}|${post.vignette}`;
+    if (pipeline && pipeline.key !== key) {
+      pipeline.dispose();
       pipeline = null;
     }
+    if (post.bloom || post.grain > 0 || post.vignette > 0) pipeline ??= createBloomPipeline(r, scene, camera, post);
     resize();
   };
 
@@ -158,7 +170,10 @@ export function createHallScene(deps: SceneDeps): HallScene {
 
   // PassNode.compileAsync points the renderer at its own target until it ends: never draw meanwhile.
   const tick = (): void => {
-    if (!warming) frame();
+    if (warming) return;
+    // Haze, sway and grain follow this clock; it holds when paused, seeking or under reduced motion.
+    if (!reduceMotion) setLookTime(performance.now() / 1000);
+    frame();
   };
 
   // PassNode.compileAsync does not restore the render target, MRT or context node when the compile
@@ -167,11 +182,21 @@ export function createHallScene(deps: SceneDeps): HallScene {
     const target = r.getRenderTarget();
     const mrt = r.getMRT();
     const contextNode = r.contextNode;
+    // compile builds only what the camera frustum sees; unculled, it also builds the corridors, hoops and
+    // stands that sit out of view now but are the first thing a later camera pose draws.
+    const culled: THREE.Object3D[] = [];
+    scene.traverse((o) => {
+      if (o.frustumCulled) {
+        o.frustumCulled = false;
+        culled.push(o);
+      }
+    });
     try {
       await (pipeline ? pipeline.scenePass.compileAsync(r) : r.compileAsync(scene, camera));
     } catch {
       // the first frame compiles lazily instead
     } finally {
+      for (const o of culled) o.frustumCulled = true;
       if (!disposed) {
         r.setRenderTarget(target);
         r.setMRT(mrt);
@@ -179,6 +204,60 @@ export function createHallScene(deps: SceneDeps): HallScene {
       }
     }
   };
+
+  // Compile builds programs, but the shadow-depth and post-quad node states and the first buffer uploads
+  // only happen on a real draw. On the high tier that draw cost 60 to 80 ms at the reveal's first frame, so
+  // draw the court here behind the door instead: a few renderables per frame, frustum culling off, so no
+  // single warm frame is long. Visibility and culling are restored on every path.
+  const warmDraw = async (epoch: number): Promise<void> => {
+    const parts: THREE.Object3D[] = [];
+    scene.traverseVisible((o) => {
+      const r = o as THREE.Mesh;
+      if (r.isMesh || (o as THREE.Line).isLine || (o as THREE.Points).isPoints) parts.push(o);
+    });
+    const culled = parts.filter((o) => o.frustumCulled);
+    parts.forEach((o) => (o.visible = false));
+    culled.forEach((o) => (o.frustumCulled = false));
+    const target = renderer?.getRenderTarget() ?? null;
+    try {
+      for (let i = 0; i < parts.length && !disposed && epoch === drawEpoch; i += WARM_SLICE) {
+        for (let j = i; j < Math.min(i + WARM_SLICE, parts.length); j++) (parts[j] as THREE.Object3D).visible = true;
+        frame();
+        await new Promise<void>((resolve) => window.setTimeout(resolve, 0));
+      }
+    } catch {
+      // the first real frame builds the rest lazily
+    } finally {
+      parts.forEach((o) => (o.visible = true));
+      culled.forEach((o) => (o.frustumCulled = true));
+      if (!disposed && renderer) renderer.setRenderTarget(target);
+    }
+  };
+
+  // The warm-up job. `draw` is false for the setQuality path: the canvas may be on screen there, so it only
+  // compiles (a short first-frame cost is accepted) and never draws a partly visible court.
+  const warmJob = (r: THREE.WebGPURenderer, draw: boolean): Promise<void> =>
+    (async () => {
+      const epoch = drawEpoch;
+      try {
+        // A setQuality during the warm-up swaps the pipeline: warm the new one too (bounded).
+        for (let i = 0; i < 3 && !disposed; i++) {
+          const used = pipeline;
+          await warmOnce(r);
+          if (pipeline === used) break;
+        }
+        if (draw && tier === 'high' && !disposed) {
+          await warmDraw(epoch);
+          // A setQuality stopped the slices: the new pipeline still needs its compile.
+          if (epoch !== drawEpoch && !disposed) await warmOnce(r);
+        }
+        warmedEver = true;
+      } finally {
+        warming = null;
+        if (redrawAfterWarm && paused && framed && renderer && !disposed) frame();
+        redrawAfterWarm = false;
+      }
+    })();
 
   const startLoop = (): void => {
     if (!paused) framed = true;
@@ -231,6 +310,11 @@ export function createHallScene(deps: SceneDeps): HallScene {
       if (next === tier) return;
       tier = next;
       if (renderer) applyTier();
+      // A new tier can need a new pipeline and shadow states: warm them again if the court was warmed before.
+      // Compile only: the canvas may be visible, so the sliced draw never runs here, and one already
+      // running stops at its next slice (drawEpoch).
+      drawEpoch++;
+      if (renderer && warmedEver && !warming) warming = warmJob(renderer, false);
       deps.bus.emit('quality:changed', { tier });
     },
 
@@ -265,25 +349,14 @@ export function createHallScene(deps: SceneDeps): HallScene {
     warmUp() {
       const r = renderer;
       if (!r || disposed) return Promise.resolve();
-      // compileAsync builds pipelines for the visible (attached) set without drawing a frame. Calls share
-      // one in-flight job; a failure only means the first frame compiles lazily, so it never rejects.
-      // Frames on the high tier render through the bloom pass's own render target, so warm that pass;
-      // other tiers draw straight to the canvas. Still compiled on the first frame: shadow-depth programs,
-      // the bloom blur and output quads (RenderPipeline has no async compile in the pinned three).
-      warming ??= (async () => {
-        try {
-          // A setQuality during the warm-up swaps the pipeline: warm the new one too (bounded).
-          for (let i = 0; i < 3 && !disposed; i++) {
-            const used = pipeline;
-            await warmOnce(r);
-            if (pipeline === used) break;
-          }
-        } finally {
-          warming = null;
-          if (redrawAfterWarm && paused && framed && renderer && !disposed) frame();
-          redrawAfterWarm = false;
-        }
-      })();
+      // compileAsync builds pipelines for the whole attached set (frustum culling off) without drawing.
+      // On the high tier the court is then drawn in slices (warmDraw) to build what only a draw builds:
+      // shadow-depth and post-quad node states and the first buffer uploads. Calls share one in-flight
+      // job; a failure only means the first frame builds lazily, so it never rejects. Frames on the high
+      // tier render through the bloom pass's own render target, so warm that pass; other tiers draw
+      // straight to the canvas and build the shadow and post states on their first frame (measured
+      // under 50 ms there).
+      warming ??= warmJob(r, true);
       return warming;
     },
 

@@ -1,0 +1,257 @@
+{
+  "label": "base",
+  "configs": {
+    "high-webgpu": [
+      {
+        "shootableAt": 68,
+        "makeAt": 1115,
+        "waitMakeToDoorFadeStartMs": 883,
+        "maxGapMs": 17,
+        "framesAfterDoorGone": 24,
+        "darkestFloorLum": 46,
+        "darkestFrameLum": 32,
+        "firstLums": [
+          [
+            46,
+            39
+          ],
+          [
+            47,
+            35
+          ],
+          [
+            47,
+            32
+          ],
+          [
+            47,
+            32
+          ],
+          [
+            47,
+            32
+          ]
+        ]
+      },
+      {
+        "shootableAt": 46,
+        "makeAt": 1111,
+        "waitMakeToDoorFadeStartMs": 900,
+        "maxGapMs": 33,
+        "framesAfterDoorGone": 23,
+        "darkestFloorLum": 46,
+        "darkestFrameLum": 32,
+        "firstLums": [
+          [
+            46,
+            40
+          ],
+          [
+            47,
+            34
+          ],
+          [
+            47,
+            32
+          ],
+          [
+            47,
+            32
+          ],
+          [
+            47,
+            32
+          ]
+        ]
+      },
+      {
+        "shootableAt": 49,
+        "makeAt": 1087,
+        "waitMakeToDoorFadeStartMs": 900,
+        "maxGapMs": 17,
+        "framesAfterDoorGone": 23,
+        "darkestFloorLum": 46,
+        "darkestFrameLum": 32,
+        "firstLums": [
+          [
+            46,
+            39
+          ],
+          [
+            47,
+            35
+          ],
+          [
+            47,
+            32
+          ],
+          [
+            47,
+            32
+          ],
+          [
+            47,
+            32
+          ]
+        ]
+      },
+      {
+        "shootableAt": 48,
+        "makeAt": 1094,
+        "waitMakeToDoorFadeStartMs": 900,
+        "maxGapMs": 17,
+        "framesAfterDoorGone": 23,
+        "darkestFloorLum": 46,
+        "darkestFrameLum": 32,
+        "firstLums": [
+          [
+            46,
+            39
+          ],
+          [
+            47,
+            34
+          ],
+          [
+            47,
+            32
+          ],
+          [
+            47,
+            32
+          ],
+          [
+            47,
+            32
+          ]
+        ]
+      }
+    ],
+    "high-webgl": [
+      {
+        "shootableAt": 53,
+        "makeAt": 1134,
+        "waitMakeToDoorFadeStartMs": 900,
+        "maxGapMs": 50,
+        "framesAfterDoorGone": 24,
+        "darkestFloorLum": 46,
+        "darkestFrameLum": 32,
+        "firstLums": [
+          [
+            46,
+            40
+          ],
+          [
+            47,
+            36
+          ],
+          [
+            47,
+            32
+          ],
+          [
+            47,
+            32
+          ],
+          [
+            47,
+            32
+          ]
+        ]
+      },
+      {
+        "shootableAt": 54,
+        "makeAt": 1125,
+        "waitMakeToDoorFadeStartMs": 900,
+        "maxGapMs": 50,
+        "framesAfterDoorGone": 24,
+        "darkestFloorLum": 46,
+        "darkestFrameLum": 32,
+        "firstLums": [
+          [
+            46,
+            39
+          ],
+          [
+            47,
+            34
+          ],
+          [
+            47,
+            32
+          ],
+          [
+            47,
+            32
+          ],
+          [
+            47,
+            32
+          ]
+        ]
+      },
+      {
+        "shootableAt": 49,
+        "makeAt": 1116,
+        "waitMakeToDoorFadeStartMs": 883,
+        "maxGapMs": 33,
+        "framesAfterDoorGone": 24,
+        "darkestFloorLum": 46,
+        "darkestFrameLum": 32,
+        "firstLums": [
+          [
+            46,
+            39
+          ],
+          [
+            47,
+            36
+          ],
+          [
+            47,
+            32
+          ],
+          [
+            47,
+            32
+          ],
+          [
+            47,
+            32
+          ]
+        ]
+      },
+      {
+        "shootableAt": 50,
+        "makeAt": 1122,
+        "waitMakeToDoorFadeStartMs": 900,
+        "maxGapMs": 50,
+        "framesAfterDoorGone": 24,
+        "darkestFloorLum": 46,
+        "darkestFrameLum": 32,
+        "firstLums": [
+          [
+            46,
+            39
+          ],
+          [
+            47,
+            37
+          ],
+          [
+            47,
+            33
+          ],
+          [
+            47,
+            32
+          ],
+          [
+            47,
+            32
+          ]
+        ]
+      }
+    ]
+  }
+}

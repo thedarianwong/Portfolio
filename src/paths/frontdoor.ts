@@ -14,7 +14,7 @@ export const FRONTDOOR_BEATS = {
   hold: 0.8,
   /** Door layer opacity 1 -> 0 over 0.36 s, power2.inOut, over the dark court. */
   crossfade: 0.86,
-  /** Crane down: fall 2.90 -> 1.55 m in 0.28 s (power2.in), settle to 1.60 m in 0.20 s (expo.out); lens 50 -> 58 deg over 0.48 s (power2.inOut). */
+  /** Crane down: fall 1.97 -> 1.55 m in 0.28 s (power2.in), settle to 1.60 m in 0.20 s (expo.out); lens 50 -> 58 deg and eyes 68.7 -> 40 deg below level over 0.48 s (power2.inOut). */
   drop: 1.1,
   end: 1.58,
 } as const;
@@ -43,6 +43,9 @@ export function buildFrontdoor(reducedMotion: boolean): Track {
     track.to(b.drop, { py: LAND_DIP_Y }, FALL_S, 'power2.in');
     track.to(b.drop + FALL_S, { py: DROP_LAND.position.y }, SETTLE_S, 'expo.out');
     track.to(b.drop, { fov: DROP_LAND.fov }, FALL_S + SETTLE_S, 'power2.inOut');
+    // The eyes lift off the ball as the body lands, ready to look up at the banks.
+    const t = DROP_LAND.target;
+    track.to(b.drop, { tx: t.x, ty: t.y, tz: t.z }, FALL_S + SETTLE_S, 'power2.inOut');
   }
   track.end(b.end);
   return track;
