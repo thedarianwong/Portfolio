@@ -12,7 +12,7 @@ export const COURT_LOOK = {
   key: { at: [2, 15, 4] as V3, to: [0, 0, -1.5] as V3, intensity: 700, angle: 0.5, penumbra: 0.9 },
   rim: { at: [0, 7, -8] as V3, intensity: 220 },
   /** Honey maple (ADR-002 #C68A4E, warmed). */
-  floor: { color: 0xc98a4a, roughness: 0.3, plank: 0.19, board: 2.6, seam: 0.05, grain: 0.06 },
+  floor: { color: 0xc98a4a, roughness: 0.3, plank: 0.19, board: 2.6, seam: 0.05, grain: 0.06, edgeFade: 3, edgeDark: 0.3 },
   /** Banks 1 NW, 2 NE, 3 SE, 4 SW: truss height and the z of each truss (3 and 4 hang just south of centre). */
   truss: { y: 10.6, zFar: -5.2, zNear: 1.4, x0: 2.7, step: 2.9, thick: 0.28 },
   lamp: { size: 0.24, gap: 0.34, intensity: 2.6, color: [0.78, 0.88, 1] as V3 },

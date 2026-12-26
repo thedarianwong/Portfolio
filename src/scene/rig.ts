@@ -15,7 +15,7 @@ function pose(place: PlaceId, pos: [number, number], target: Vec3, fov: number):
 
 export const END_FRAMES: Record<PlaceId, CameraPose> = {
   // Centre court, looking across at the north tunnel and the jumbotron.
-  court: pose('court', [0, 8.5], { x: 0, y: 8.1, z: -11.5 }, 75),
+  court: pose('court', [0, 8.8], { x: 0, y: 8.4, z: -10 }, 75),
   // Walk of Fame: far wall with the three frames.
   projects: pose('projects', [0, 7.2], { x: 0, y: 1.9, z: -7.5 }, 70),
   // Locker room: down the aisle between the two walls.

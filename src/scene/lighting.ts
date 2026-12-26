@@ -15,6 +15,7 @@ import type { RevealUniforms } from './revealNodes';
 type N = ReturnType<typeof float>;
 const WALL_X = 16.5;
 const WALL_Z = 9.5;
+const COURT_HALF = [14, 7.5] as const;
 
 /** Seconds, advanced by the render loop only while it runs and motion is allowed: paused, seeking and reduced motion hold it. */
 export const lookTime = uniform(0);
@@ -173,7 +174,9 @@ export function floorMaterial(u: RevealUniforms): THREE.MeshStandardNodeMaterial
   const fx = fract(x.div(f.board) as never) as unknown as N;
   const seam = float(1).sub(smoothstep(0, 0.045, min(min(fy, float(1).sub(fy)), min(fx, float(1).sub(fx)).mul(f.board / f.plank))));
   const grain = sin(x.mul(46).add(h2.mul(40)).add(p.y.mul(3))).mul(f.grain).add(sin(p.y.mul(190)).mul(f.grain * 0.4));
-  const tone = h2.mul(0.34).add(0.78).add(grain);
+  // The honey fades into the dark surround over the last metres, so the court has no hard rim.
+  const edge = smoothstep(0, f.edgeFade, min(abs(p.x).negate().add(COURT_HALF[0]), abs(p.y).negate().add(COURT_HALF[1])));
+  const tone = h2.mul(0.34).add(0.78).add(grain).mul(edge.mul(1 - f.edgeDark).add(f.edgeDark));
   m.colorNode = col([1, 1, 1]).mul(tone).mul(float(1).sub(seam.mul(0.55))).mul(col([0.97, 0.52, 0.15])) as never;
   m.roughnessNode = float(f.roughness).add(h2.mul(0.06)).add(seam.mul(0.3)) as never;
 
