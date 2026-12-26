@@ -69,6 +69,7 @@ describe('createAudio (FR-20)', () => {
     audio?.setMuted(false);
     expect(create).toHaveBeenCalledTimes(1);
     expect(ctxOf().resumes).toBe(1);
+    expect(master().gain.ramps.at(-1)?.to).toBeLessThanOrEqual(0.25);
     expect(master().gain.ramps.at(-1)?.to).toBe(MASTER_VOLUME);
     audio?.setMuted(false);
     expect(create).toHaveBeenCalledTimes(1);
