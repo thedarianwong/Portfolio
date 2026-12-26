@@ -674,6 +674,42 @@ html[data-mode='simple'] .room-list-btn {
   }
 }
 
+/* Desktop /work and the other rooms shifted when the script switched the plain bar to the motion bar (CLS 0.081).
+   With scripting on and no reduced-motion preference the motion mode is what comes next, so the bar already
+   looks like it, and the collapsed menu keeps the room of its button. Phones and simple mode are untouched. */
+@media (scripting: enabled) and (prefers-reduced-motion: no-preference) and (min-width: 761px) and (orientation: landscape) {
+  html:not([data-mode]) #hall-bar {
+    position: fixed;
+    inset: 0 0 auto 0;
+    z-index: 30;
+    height: var(--bar-h);
+    align-items: flex-start;
+    padding: var(--s-2) var(--s-3);
+    border: 0;
+  }
+  html:not([data-mode]) .jumbotron {
+    position: absolute;
+    top: var(--s-2);
+    left: 0;
+    right: 0;
+    width: fit-content;
+    min-width: 148px;
+    min-height: 44px;
+    margin: 0 auto;
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+    background: none;
+    border: 0;
+  }
+  html:not([data-mode]) .jumbotron > a {
+    display: none;
+  }
+  html[data-mode='motion'] .jumbotron:not([data-open]):not([data-layout='court']) {
+    min-width: 148px;
+  }
+}
+
 /* Court nav (M3-N): on the court the jumbotron's own links sit where the destinations really are.
    The nav itself takes no space; its links are fixed to the screen. Room colour comes from --room-field. */
 html[data-mode='motion'] nav.jumbotron[data-layout='court'] {
@@ -753,6 +789,50 @@ html[data-mode='motion'] nav.jumbotron[data-layout='court'] > a[data-room='perso
   bottom: var(--court-bottom);
   left: calc(50% + var(--court-w) * 0.5 + var(--s-2));
 }
+/* M4-4 desktop row (1024 x 600 and up): the same six links, one equal-width row along the bottom, 8 px gaps,
+   second line showing. Smaller screens and phones keep the placement above. DOM order is the Tab order. */
+@media (min-width: 1024px) and (min-height: 600px) {
+  html[data-mode='motion'] nav.jumbotron[data-layout='court'] {
+    --court-row-h: 80px;
+    position: fixed;
+    z-index: 25;
+    inset: auto var(--s-4) var(--court-bottom) var(--s-4);
+    width: auto;
+    margin: 0;
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: var(--s-2);
+    pointer-events: none;
+  }
+  html[data-mode='motion'] nav.jumbotron[data-layout='court'] > a[data-room] {
+    position: static;
+    inset: auto;
+    width: auto;
+    margin: 0;
+    min-height: var(--court-row-h);
+    gap: 2px;
+    pointer-events: auto;
+  }
+  html[data-mode='motion'] nav.jumbotron[data-layout='court'] > a[data-room='projects'] { order: 1; }
+  html[data-mode='motion'] nav.jumbotron[data-layout='court'] > a[data-room='work'] { order: 2; }
+  html[data-mode='motion'] nav.jumbotron[data-layout='court'] > a[data-room='research'] { order: 3; }
+  html[data-mode='motion'] nav.jumbotron[data-layout='court'] > a[data-room='education'] { order: 4; }
+  html[data-mode='motion'] nav.jumbotron[data-layout='court'] > a[data-room='personal'] { order: 5; }
+  html[data-mode='motion'] nav.jumbotron[data-layout='court'] > a[data-room='press'] { order: 6; }
+  html[data-mode='motion'] nav.jumbotron[data-layout='court'] .meaning {
+    position: static;
+    width: auto;
+    height: auto;
+    margin: 0;
+    overflow: visible;
+    clip-path: none;
+    white-space: normal;
+    color: var(--text-2);
+    font-size: 14px;
+    line-height: 1.25;
+  }
+}
+
 /* One line of draft copy, once per page load: above the bottom row, never over a button. */
 .court-hint {
   position: absolute;
@@ -773,6 +853,31 @@ html[data-mode='motion'] nav.jumbotron[data-layout='court'] > a[data-room='perso
   text-align: center;
   pointer-events: none;
   animation: court-in 160ms var(--ease-settle) both;
+}
+/* On the desktop row the hint moves to the free top centre, so it covers neither the ball nor the row. */
+@media (min-width: 1024px) and (min-height: 600px) {
+  .court-hint {
+    bottom: auto;
+    top: calc(var(--bar-h) + var(--s-2));
+  }
+}
+/* Short desktop windows: the ball rests just above the row, so the row gets lower and a line shorter.
+   The arrow moves to the button's corner. */
+@media (min-width: 1024px) and (min-height: 600px) and (max-height: 820px) {
+  html[data-mode='motion'] nav.jumbotron[data-layout='court'] {
+    --court-row-h: 58px;
+    --court-bottom: calc(var(--s-2) + env(safe-area-inset-bottom, 0px));
+  }
+  html[data-mode='motion'] nav.jumbotron[data-layout='court'] > a[data-room] {
+    position: relative;
+    padding-block: var(--s-1);
+  }
+  html[data-mode='motion'] nav.jumbotron[data-layout='court'] .court-arrow {
+    position: absolute;
+    top: 8px;
+    left: 10px;
+    font-size: 13px;
+  }
 }
 @keyframes court-in {
   from {
