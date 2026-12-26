@@ -46,6 +46,8 @@ const BUILDERS: Record<GroupId, (ctx: BuildContext) => BuiltSet> = {
   press: buildPress,
 };
 
+const WARM_SLICE = 6; // renderables drawn per warm-up frame
+
 export function createHallScene(deps: SceneDeps): HallScene {
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0x000000);
@@ -177,16 +179,55 @@ export function createHallScene(deps: SceneDeps): HallScene {
     const target = r.getRenderTarget();
     const mrt = r.getMRT();
     const contextNode = r.contextNode;
+    // compile builds only what the camera frustum sees; unculled, it also builds the corridors, hoops and
+    // stands that sit out of view now but are the first thing a later camera pose draws.
+    const culled: THREE.Object3D[] = [];
+    scene.traverse((o) => {
+      if (o.frustumCulled) {
+        o.frustumCulled = false;
+        culled.push(o);
+      }
+    });
     try {
       await (pipeline ? pipeline.scenePass.compileAsync(r) : r.compileAsync(scene, camera));
     } catch {
       // the first frame compiles lazily instead
     } finally {
+      for (const o of culled) o.frustumCulled = true;
       if (!disposed) {
         r.setRenderTarget(target);
         r.setMRT(mrt);
         r.contextNode = contextNode;
       }
+    }
+  };
+
+  // Compile builds programs, but the shadow-depth and post-quad node states and the first buffer uploads
+  // only happen on a real draw. On the high tier that draw cost 60 to 80 ms at the reveal's first frame, so
+  // draw the court here behind the door instead: a few renderables per frame, frustum culling off, so no
+  // single warm frame is long. Visibility and culling are restored on every path.
+  const warmDraw = async (): Promise<void> => {
+    const parts: THREE.Object3D[] = [];
+    scene.traverseVisible((o) => {
+      const r = o as THREE.Mesh;
+      if (r.isMesh || (o as THREE.Line).isLine || (o as THREE.Points).isPoints) parts.push(o);
+    });
+    const culled = parts.filter((o) => o.frustumCulled);
+    parts.forEach((o) => (o.visible = false));
+    culled.forEach((o) => (o.frustumCulled = false));
+    const target = renderer?.getRenderTarget() ?? null;
+    try {
+      for (let i = 0; i < parts.length && !disposed; i += WARM_SLICE) {
+        for (let j = i; j < Math.min(i + WARM_SLICE, parts.length); j++) (parts[j] as THREE.Object3D).visible = true;
+        frame();
+        await new Promise<void>((resolve) => window.setTimeout(resolve, 0));
+      }
+    } catch {
+      // the first real frame builds the rest lazily
+    } finally {
+      parts.forEach((o) => (o.visible = true));
+      culled.forEach((o) => (o.frustumCulled = true));
+      if (!disposed && renderer) renderer.setRenderTarget(target);
     }
   };
 
@@ -288,6 +329,7 @@ export function createHallScene(deps: SceneDeps): HallScene {
             await warmOnce(r);
             if (pipeline === used) break;
           }
+          if (tier === 'high' && !disposed) await warmDraw();
         } finally {
           warming = null;
           if (redrawAfterWarm && paused && framed && renderer && !disposed) frame();

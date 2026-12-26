@@ -1,8 +1,10 @@
 // warmUp compiles the attached set through renderer.compileAsync, never draws, and is safe to repeat.
+import type * as THREE from 'three/webgpu';
 import { describe, expect, it, vi } from 'vitest';
 import { PALETTES } from '../../src/data/palettes';
 import { FIXTURE_EXHIBITS } from './fixtures';
 
+let sceneSeen: THREE.Scene | null = null;
 const compileAsync = vi.fn(() => Promise.resolve());
 const render = vi.fn();
 const passCompile = vi.fn(() => Promise.resolve());
@@ -32,7 +34,10 @@ vi.mock('../../src/scene/renderer', () => ({
       getPixelRatio: () => 1,
     },
   }),
-  createBloomPipeline: () => ({ pipeline: { render }, scenePass: { compileAsync: passCompile }, dispose: () => {} }),
+  createBloomPipeline: (_r: unknown, sc: THREE.Scene) => {
+    sceneSeen = sc;
+    return { pipeline: { render }, scenePass: { compileAsync: passCompile }, dispose: () => {} };
+  },
 }));
 
 vi.stubGlobal('window', { location: { search: '' }, devicePixelRatio: 1, innerWidth: 100, innerHeight: 100, setTimeout, clearTimeout });
@@ -70,6 +75,31 @@ describe('warmUp', () => {
     expect(render).not.toHaveBeenCalled();
     await s.warmUp();
     expect(passCompile).toHaveBeenCalledTimes(2);
+    s.dispose();
+  });
+
+  it('compiles with frustum culling off so out-of-view objects are built, then restores it', async () => {
+    const s = make();
+    await s.init(canvas, 'medium');
+    await s.attachRoom('court');
+    const meshes = (): THREE.Object3D[] => {
+      const out: THREE.Object3D[] = [];
+      sceneSeen?.traverse((o) => {
+        if ((o as THREE.Mesh).isMesh) out.push(o);
+      });
+      return out;
+    };
+    const before = meshes().map((o) => o.frustumCulled);
+    expect(before.length).toBeGreaterThan(10);
+    expect(before.some(Boolean)).toBe(true);
+    let during: boolean[] = [];
+    passCompile.mockImplementationOnce(() => {
+      during = meshes().map((o) => o.frustumCulled);
+      return Promise.resolve();
+    });
+    await s.warmUp();
+    expect(during.some(Boolean)).toBe(false);
+    expect(meshes().map((o) => o.frustumCulled)).toEqual(before);
     s.dispose();
   });
 
@@ -160,10 +190,35 @@ describe('nothing draws while shaders compile', () => {
       d.resolve();
       await warm;
       await now;
-      expect(render).toHaveBeenCalledTimes(1);
+      // High also draws the court in slices after the compile (behind the door); the others only draw once.
+      if (tier === 'high') expect(render.mock.calls.length).toBeGreaterThan(1);
+      else expect(render).toHaveBeenCalledTimes(1);
       s.dispose();
     });
   }
+
+  it('high: the sliced warm draw hides then restores every renderable and the culling flags', async () => {
+    const s = make();
+    await s.init(canvas, 'high');
+    await s.attachRoom('court');
+    const parts: THREE.Object3D[] = [];
+    sceneSeen?.traverse((o) => {
+      if ((o as THREE.Mesh).isMesh) parts.push(o);
+    });
+    const before = parts.map((o) => [o.visible, o.frustumCulled]);
+    const seenVisible: number[] = [];
+    render.mockImplementation(() => {
+      seenVisible.push(parts.filter((o) => o.visible).length);
+    });
+    await s.warmUp();
+    render.mockReset();
+    expect(seenVisible.length).toBeGreaterThan(1);
+    // The first slice shows few renderables; the last shows all that were visible.
+    expect(seenVisible[0]).toBeLessThan(parts.length / 2);
+    expect(Math.max(...seenVisible)).toBeLessThanOrEqual(before.filter((b) => b[0]).length);
+    expect(parts.map((o) => [o.visible, o.frustumCulled])).toEqual(before);
+    s.dispose();
+  });
 
   it('the loop skips frames while warming and carries on afterwards', async () => {
     const s = make();
