@@ -10,7 +10,7 @@ import { createBus } from './state/events';
 import { createMachine } from './state/machine';
 import { initialMode, readStoredMode } from './state/mode';
 import { normalizePath, startRouter } from './state/router';
-import type { CameraPose, FrontDoorApi, HallDebug, HallState, PathApi, PathId, PlaceId, RevealLight, SceneApi, ShotInputApi } from './types';
+import type { CameraPose, FrontDoorApi, HallDebug, HallState, PathApi, PathId, PlaceId, RevealLight, SceneApi, ShotInputApi, WalkLight } from './types';
 import { mountUi } from './ui';
 
 const UNSUPPORTED_NOTE =
@@ -346,9 +346,11 @@ function startIntro(): Promise<IntroRun | null> {
         setCameraPose: (pose: CameraPose): void => {
           if (intro === run) active.setCameraPose(pose);
         },
-        setLightLevel: (light: RevealLight, level: number): void => {
+        setLightLevel: (light: RevealLight | WalkLight, level: number): void => {
           if (intro === run) active.setLightLevel(light, level);
         },
+        prepareRoom: (room: PlaceId): Promise<void> => active.prepareRoom(room),
+        showPlace: (place: PlaceId): Promise<void> => (intro === run ? active.showPlace(place) : Promise.resolve()),
       }));
       const run: IntroRun = {
         paths: createPaths({

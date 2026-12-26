@@ -9,6 +9,8 @@ export interface HallEvents {
   /** Rim or net contact frame, for sound sync. */
   'shot:landed': { result: ShotResult };
   'room:entered': { room: RoomId; viaWalkIn: boolean };
+  /** A walk-in beat started (M4). */
+  'walkin:beat': { room: RoomId; beat: string; skipped: boolean };
   'exhibit:opened': { id: string };
   'scene:picked': { target: PickTarget };
   'mode:changed': { mode: Mode };

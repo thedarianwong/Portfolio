@@ -38,21 +38,46 @@ export type RevealLight =
   /** 0 empty stands .. 1 full house (ADR-003); 1 after init like every level. */
   | 'crowd';
 
-/** Reveal lighting (M3). SceneApi extends it since the M3 wire step 2. */
+/** Walk-in lights (M4), kept apart from RevealLight so the reveal does not change. All are 1 after init. */
+export type WalkLight =
+  /** Corridor strips and glow. The far-end glow shows only above 0.95; 1 is the standing court look. */
+  | 'tunnel'
+  /** Lights of the attached room; a room ignores the ones it does not use. All at 0 renders fully black. */
+  | 'room:fill' | 'room:key' | 'room:rise' | 'room:drape'
+  | 'room:spot:1' | 'room:spot:2' | 'room:spot:3';
+
+/** Reveal (M3) and walk-in (M4) lighting. SceneApi extends it since the M3 wire step 2. */
 export interface SceneLighting {
   /** 0 dark .. 1 lit; every light is 1 after init, so deep links stay lit. */
-  setLightLevel(light: RevealLight, level: number): void;
+  setLightLevel(light: RevealLight | WalkLight, level: number): void;
+}
+
+/** CSS pixels, relative to the viewport. */
+export interface ScreenRect {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
 }
 
 export interface SceneApi extends SceneLighting {
   init(canvas: HTMLCanvasElement, tier: QualityTier): Promise<void>;
   /** Loads on first approach, then stays cached (FR-24). */
   attachRoom(room: PlaceId): Promise<void>;
+  /** Loads the room's code and builds it hidden (M4). Nothing on screen changes; safe to call again. */
+  prepareRoom(room: PlaceId): Promise<void>;
+  /**
+   * Swaps the visible place and compiles it if it is new (M4). Nothing draws until it resolves, so call
+   * it only on a black or covered frame.
+   */
+  showPlace(place: PlaceId): Promise<void>;
   setQuality(tier: QualityTier): void;
   setCameraPose(pose: CameraPose): void;
   /** Standing visitor pose for a place. M2 end frames; PathApi.endPose takes over from M4. */
   endFrame(place: PlaceId): CameraPose;
   pick(clientX: number, clientY: number): PickTarget | null;
+  /** Where a pickable of the visible place is on screen, or null. HTML labels sit there (M4). */
+  screenRect(target: PickTarget): ScreenRect | null;
   /** Render one frame now; resolves after it is on screen (used by window.__hall.seek). */
   renderNow(): Promise<void>;
   /**

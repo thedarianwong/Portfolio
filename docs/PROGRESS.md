@@ -4,7 +4,9 @@ The lead updates this after every step. A new session reads it first and resumes
 Keep it short: current state, not history. Finished milestones collapse to one line.
 
 ## Now
-- Milestone: M4 Walk of Fame. M3 done (Darian signed off 2026-12-26). Step now: M4 spec + ADR-004 by spec-writer (branch feature/m4-spec, worktree ../Portfolio-wt-m3-gate), then Darian approves.
+- Milestone: M4 Walk of Fame. M3 done (Darian signed off 2026-12-26). Spec docs/specs/m4-walk-of-fame.md and ADR-004 approved by Darian 2026-12-26 (Texturina everywhere, Data in the centre frame).
+  - Integration branch feature/m4-walk-of-fame (worktree ../Portfolio-wt-m4). Lanes branch from it and the lead merges them back: feature/m4-0-groundwork (scene-dev, ../Portfolio-wt-m4-scene), feature/m4-1-greybox (camera-dev, ../Portfolio-wt-m4-camera), feature/m4-4-court-row (ui-dev, ../Portfolio-wt-m4-ui).
+  - Then the lead wires src/main.ts, refreshes the phone preview and STOPS for Darian's timing notes. One PR at the greybox, one at the finished look.
 - Style decision (Darian 2026-12-26, mockups in artifacts/style-mockups/, not in git):
   - Walk of Fame = mockup A, Royal (red, gold), but brighter, more welcoming, better lit, and it must suit the walk-in animation.
   - Every room gets its own colours and theme. Red and gold stay out of the court.

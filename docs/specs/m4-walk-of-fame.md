@@ -1,6 +1,6 @@
 # M4: Walk of Fame (walk-in, room, Royal style, court button row)
 
-**Owners:** lead, scene-dev, camera-dev, ui-dev, test-runner   **Branches:** `feature/m4-<n>-<name>`, cut from feat/portfolio   **Status:** draft
+**Owners:** lead, scene-dev, camera-dev, ui-dev, test-runner   **Branches:** `feature/m4-<n>-<name>`, cut from feat/portfolio   **Status:** approved by Darian 2026-12-26 (Texturina everywhere, Data in the centre frame)
 
 ## Goal
 Build the Walk of Fame walk-in, "The Induction", and its room in the Royal style. The camera turns on the court, flies into the red tunnel and comes out in a grand hall that starts dark and ends bright. PRD: Storyboard 4, Walk-ins, Director workflow. Treatment: `docs/walkins/walk-of-fame/treatment.md`. Style: ADR-004.

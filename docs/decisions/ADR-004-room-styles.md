@@ -1,6 +1,6 @@
 # ADR-004: Each room has its own style, starting with Royal for the Walk of Fame (amends ADR-002)
 
-**Date:** 2026-12-26   **Status:** proposed. The style choices are Darian's (2026-12-26); the font is a recommendation.
+**Date:** 2026-12-26   **Status:** accepted (Darian 2026-12-26), font included.
 
 ## Context
 ADR-002 gave every room one shared look: the same type, panels and buttons, with only two colours changing. Before M4, Darian compared three mockups of the Walk of Fame and the court, at phone and desktop size (`artifacts/style-mockups/`, not in git).
