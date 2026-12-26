@@ -26,6 +26,8 @@ export interface PathState {
   signWork: number;
   signResearch: number;
   signPress: number;
+  /** Stands fill, 0 empty .. 1 full house. */
+  crowd: number;
 }
 
 export type Channel = keyof PathState;
@@ -41,6 +43,7 @@ export const LIGHT_CHANNELS: Record<RevealLight, Channel> = {
   'sign:work': 'signWork',
   'sign:research': 'signResearch',
   'sign:press': 'signPress',
+  crowd: 'crowd',
 };
 
 export const REVEAL_LIGHTS = Object.keys(LIGHT_CHANNELS) as RevealLight[];
@@ -61,6 +64,7 @@ export const DARK: Lights = {
   signWork: 0,
   signResearch: 0,
   signPress: 0,
+  crowd: 0,
 };
 
 /** Every light on: the reveal's end and the M2 default. */
