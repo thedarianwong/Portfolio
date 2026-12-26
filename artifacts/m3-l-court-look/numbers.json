@@ -164,5 +164,101 @@
     "errors": 0
    }
   }
+ },
+ "final_pass": {
+  "commit": "c4c72c4",
+  "targeted_recheck_commit": "15dda04",
+  "unit": 523,
+  "sizes_gz": {
+   "entry": 14185,
+   "scene": 241406,
+   "paths": 30470,
+   "shot": 5999
+  },
+  "draws": {
+   "high": [
+    66,
+    24975
+   ],
+   "low": [
+    50,
+    4591
+   ]
+  },
+  "e2e": {
+   "tests": 484,
+   "passed": 398,
+   "failed": 0,
+   "skipped": 86
+  },
+  "targeted": {
+   "passed": 149,
+   "failed": 0,
+   "skipped": 15
+  },
+  "perf_tip": {
+   "high-webgpu": {
+    "runs": 6,
+    "intro": {
+     "p95_of_runs": 16.8,
+     "worst": 16.8,
+     "runsWithOver50": 0
+    },
+    "aim": {
+     "p95_of_runs": 16.8,
+     "worst": 16.8,
+     "runsWithOver50": 0
+    }
+   },
+   "high-webgl": {
+    "runs": 6,
+    "intro": {
+     "p95_of_runs": 16.8,
+     "worst": 16.8,
+     "runsWithOver50": 0
+    },
+    "aim": {
+     "p95_of_runs": 16.8,
+     "worst": 433.3,
+     "runsWithOver50": 1
+    }
+   },
+   "medium-webgpu-throttled": {
+    "runs": 6,
+    "intro": {
+     "p95_of_runs": 16.8,
+     "worst": 216.6,
+     "runsWithOver50": 1
+    },
+    "aim": {
+     "p95_of_runs": 16.8,
+     "worst": 16.8,
+     "runsWithOver50": 0
+    }
+   }
+  },
+  "perf_tip_medium8": {
+   "medium-webgpu-throttled": {
+    "runs": 8,
+    "intro": {
+     "p95_of_runs": 16.8,
+     "worst": 50,
+     "runsWithOver50": 0
+    },
+    "aim": {
+     "p95_of_runs": 16.8,
+     "worst": 116.6,
+     "runsWithOver50": 1
+    }
+   }
+  },
+  "old_clock_grain": {
+   "tip": "pass",
+   "15dda04": {
+    "clock_plus_1h": 1.82,
+    "fresh": 4.54,
+    "result": "fail"
+   }
+  }
  }
 }
