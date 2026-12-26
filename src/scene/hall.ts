@@ -4,6 +4,8 @@ import type { CameraPose, PickTarget, PlaceId, QualityTier, RevealLight, SceneAp
 import { buildArena } from './arena';
 import { groupOf, PLACE_ORIGIN, type GroupId } from './layout';
 import { createPicker, type Picker } from './picking';
+import { lookTime } from './lighting';
+import { postFor } from './look';
 import { TIER_SETTINGS } from './quality';
 import { createBloomPipeline, createRenderer, type BackendName, type BloomPipeline } from './renderer';
 import { clampLevel, REVEAL_LIGHTS, uniformLevels } from './reveal';
@@ -63,6 +65,7 @@ export function createHallScene(deps: SceneDeps): HallScene {
   let paused = false;
   let disposed = false;
   let warming: Promise<void> | null = null;
+  const reduceMotion = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
   // Set once a real frame is requested (renderNow or an unpaused loop). Until then resize() never draws,
   // so a paused scene behind the front door does no synchronous GPU work.
   let framed = false;
@@ -104,6 +107,7 @@ export function createHallScene(deps: SceneDeps): HallScene {
       }
       if (was !== light.castShadow) light.shadow.needsUpdate = true;
     }
+    set.onTier?.(tier);
   };
 
   const applyTier = (): void => {
@@ -112,11 +116,14 @@ export function createHallScene(deps: SceneDeps): HallScene {
     r.setPixelRatio(Math.min(window.devicePixelRatio || 1, s.dprCap));
     r.shadowMap.enabled = s.shadowMapSize > 0;
     built.forEach(applyShadows);
-    if (s.bloom) pipeline ??= createBloomPipeline(r, scene, camera);
-    else {
-      pipeline?.dispose();
+    // One post pipeline per tier: bloom on high, grain on high and medium, vignette everywhere.
+    const post = { bloom: s.bloom, ...postFor(tier) };
+    const key = `${post.bloom}|${post.grain}|${post.vignette}`;
+    if (pipeline && pipeline.key !== key) {
+      pipeline.dispose();
       pipeline = null;
     }
+    if (post.bloom || post.grain > 0 || post.vignette > 0) pipeline ??= createBloomPipeline(r, scene, camera, post);
     resize();
   };
 
@@ -158,7 +165,10 @@ export function createHallScene(deps: SceneDeps): HallScene {
 
   // PassNode.compileAsync points the renderer at its own target until it ends: never draw meanwhile.
   const tick = (): void => {
-    if (!warming) frame();
+    if (warming) return;
+    // Haze, sway and grain follow this clock; it holds when paused, seeking or under reduced motion.
+    if (!reduceMotion) lookTime.value = performance.now() / 1000;
+    frame();
   };
 
   // PassNode.compileAsync does not restore the render target, MRT or context node when the compile

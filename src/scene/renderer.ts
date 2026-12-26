@@ -1,7 +1,9 @@
 // Renderer setup ported from M1-4 spike lane A (ADR-001): WebGPURenderer with automatic WebGL 2 fallback.
 import * as THREE from 'three/webgpu';
-import { pass } from 'three/tsl';
+import { dot, float, floor, fract, length, pass, screenSize, screenUV, sin, smoothstep, vec2 } from 'three/tsl';
 import { bloom } from 'three/addons/tsl/display/BloomNode.js';
+import { lookTime } from './lighting';
+import { COURT_LOOK } from './look';
 import { browserEnv, probeSupport } from './support';
 
 export class HallUnsupportedError extends Error {
@@ -39,30 +41,55 @@ export async function createRenderer(canvas: HTMLCanvasElement, search: string):
 
 const BLOOM = { strength: 0.5, radius: 0.4, threshold: 0.9 } as const;
 
+export interface PostOptions {
+  bloom: boolean;
+  /** 0 = none. Both come from postFor(tier) in look.ts. */
+  grain: number;
+  vignette: number;
+}
+
 export interface BloomPipeline {
   pipeline: THREE.RenderPipeline;
   /** The scene pass frames render through; its compileAsync warms the pass's own render target. */
   scenePass: { compileAsync(renderer: THREE.WebGPURenderer): Promise<void> };
+  /** Changing any option rebuilds the pipeline (hall.ts compares keys). */
+  key: string;
   /** RenderPipeline.dispose() frees only its quad, so the pass and bloom nodes are freed here. */
   dispose(): void;
 }
 
-/** Scene pass plus bloom (emissives only: HDR values above the threshold). High tier only. */
+/**
+ * Scene pass, then optional bloom (emissives only: HDR values above the threshold), vignette and grain
+ * as one merged node. The grain seed is `lookTime`, which holds still when paused, seeking or under
+ * reduced motion, so captures repeat.
+ */
 export function createBloomPipeline(
   renderer: THREE.WebGPURenderer,
   scene: THREE.Scene,
   camera: THREE.Camera,
+  o: PostOptions = { bloom: true, grain: 0, vignette: 0 },
 ): BloomPipeline {
   const pipeline = new THREE.RenderPipeline(renderer);
   const scenePass = pass(scene, camera);
   const color = scenePass.getTextureNode('output');
-  const bloomNode = bloom(color, BLOOM.strength, BLOOM.radius, BLOOM.threshold);
-  pipeline.outputNode = color.add(bloomNode);
+  const bloomNode = o.bloom ? bloom(color, BLOOM.strength, BLOOM.radius, BLOOM.threshold) : null;
+  let out = bloomNode ? color.add(bloomNode) : color;
+  if (o.vignette > 0) {
+    const [r0, r1] = COURT_LOOK.post.vignetteRadius;
+    out = out.mul(float(1).sub(smoothstep(r0, r1, length(screenUV.sub(0.5))).mul(o.vignette)));
+  }
+  if (o.grain > 0) {
+    const seed = floor(lookTime.mul(24));
+    const n = fract(sin(dot(screenUV.mul(screenSize).add(seed.mul(17.3)), vec2(12.9898, 78.233))).mul(43758.5453)).sub(0.5);
+    out = out.add(n.mul(o.grain));
+  }
+  pipeline.outputNode = out;
   return {
     pipeline,
     scenePass,
+    key: `${o.bloom}|${o.grain}|${o.vignette}`,
     dispose() {
-      bloomNode.dispose();
+      bloomNode?.dispose();
       scenePass.dispose();
       pipeline.dispose();
     },

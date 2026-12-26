@@ -1,9 +1,13 @@
 // The court hub: floor, lines, hoops, tunnels with sign blocks, rafter jerseys, ball, jumbotron block.
 import * as THREE from 'three/webgpu';
+import { length, smoothstep, uv, vec3 } from 'three/tsl';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import type { RoomId } from '../types';
+import type { QualityTier, RoomId } from '../types';
+import { TIER_SETTINGS } from './quality';
 import { jerseySlots } from './layout';
 import { signLight } from './reveal';
+import { buildEffects, floorMaterial } from './lighting';
+import { COURT_LOOK } from './look';
 import { createRevealUniforms, tagReveal } from './revealNodes';
 import { box, glow, placeLights, setPick, std, type BuildContext, type BuiltSet } from './rooms/common';
 
@@ -98,13 +102,28 @@ const TUNNELS: readonly TunnelDef[] = [
   { room: 'research', x: 0, z: WALL_Z, rotY: Math.PI, fieldOf: 'research' },
 ];
 
+/** Dark radial blobs under the ball and the hoop bases (shown only where shadow maps are off). */
+function contactShadows(): THREE.Group {
+  const g = new THREE.Group();
+  const mat = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false });
+  mat.colorNode = vec3(0, 0, 0) as never;
+  mat.opacityNode = smoothstep(0.5, 0.05, length(uv().sub(0.5))).mul(0.7) as never;
+  const spots: Array<[number, number, number]> = [[0, 0, 0.7], [COURT_LENGTH / 2 + 0.6, 0, 1.1], [-(COURT_LENGTH / 2 + 0.6), 0, 1.1]];
+  for (const [x, z, r] of spots) {
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(r * 2, r * 2).rotateX(-Math.PI / 2), mat);
+    m.position.set(x, 0.012, z);
+    g.add(m);
+  }
+  return g;
+}
+
 export function buildArena({ exhibits, palette, palettes }: BuildContext): BuiltSet {
   const group = new THREE.Group();
   const pickables: THREE.Mesh[] = [];
   const reveal = createRevealUniforms();
 
   // Lit court floor on a dark arena floor.
-  const floor = new THREE.Mesh(new THREE.PlaneGeometry(COURT_LENGTH, COURT_WIDTH), std(0xb87a3d, 0.5));
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(COURT_LENGTH, COURT_WIDTH), floorMaterial(reveal));
   floor.rotation.x = -Math.PI / 2;
   floor.receiveShadow = true;
   const surround = new THREE.Mesh(new THREE.PlaneGeometry(WALL_X * 2, WALL_Z * 2), std(0x15171d, 0.9));
@@ -186,17 +205,28 @@ export function buildArena({ exhibits, palette, palettes }: BuildContext): Built
   group.add(jumbo);
   tagReveal(jumbo, { kind: 'light', light: 'jumbotron' }, reveal);
 
+  const K = COURT_LOOK;
   const { group: lights, key } = placeLights(palette, {
-    keyAt: [5, 14, 5],
-    keyTo: [0, 0, 0],
-    keyIntensity: 900,
-    angle: 0.95,
-    rimAt: [0, 7, -8],
-    rimIntensity: 250,
-    ambient: 0.35,
+    keyAt: [...K.key.at],
+    keyTo: [...K.key.to],
+    keyIntensity: K.key.intensity,
+    angle: K.key.angle,
+    penumbra: K.key.penumbra,
+    rimAt: [...K.rim.at],
+    rimIntensity: K.rim.intensity,
+    ambient: K.ambient,
   });
   group.add(lights);
+  const effects = buildEffects(reveal);
+  group.add(effects.group);
+  // Low tier has no shadow maps: soft blobs ground the ball and the hoop bases instead.
+  const blobs = contactShadows();
+  group.add(blobs);
   // Everything not claimed above belongs to a house section by where it sits on the court.
   tagReveal(group, { kind: 'house' }, reveal);
-  return { group, pickables, shadowLights: [key], reveal };
+  const onTier = (tier: QualityTier): void => {
+    effects.setTier(tier);
+    blobs.visible = TIER_SETTINGS[tier].shadowMapSize === 0;
+  };
+  return { group, pickables, shadowLights: [key], reveal, onTier };
 }

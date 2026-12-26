@@ -9,13 +9,13 @@ export const COURT_LOOK = {
   /** House level at which a bank's lamps, beams and streaks are fully off (the dark work light). */
   workLight: 0.1,
   ambient: 0.04,
-  key: { at: [2, 15, 4] as V3, to: [0, 0, -1.5] as V3, intensity: 1700, angle: 0.5, penumbra: 0.9 },
+  key: { at: [2, 15, 4] as V3, to: [0, 0, -1.5] as V3, intensity: 700, angle: 0.5, penumbra: 0.9 },
   rim: { at: [0, 7, -8] as V3, intensity: 220 },
   /** Honey maple (ADR-002 #C68A4E, warmed). */
   floor: { color: 0xc98a4a, roughness: 0.3, plank: 0.19, board: 2.6, seam: 0.05, grain: 0.06 },
   /** Banks 1 NW, 2 NE, 3 SE, 4 SW: truss height and the z of each truss (3 and 4 hang just south of centre). */
-  truss: { y: 10.9, zFar: -5.2, zNear: 1.4, x0: 5.2, step: 3.4, thick: 0.28 },
-  lamp: { size: 0.24, gap: 0.34, intensity: 5, color: [0.78, 0.88, 1] as V3 },
+  truss: { y: 10.9, zFar: -5.2, zNear: 1.4, x0: 3.8, step: 3, thick: 0.28 },
+  lamp: { size: 0.24, gap: 0.34, intensity: 2.6, color: [0.78, 0.88, 1] as V3 },
   beam: {
     length: 11.5,
     radius: 2.1,
@@ -24,18 +24,17 @@ export const COURT_LOOK = {
     color: [0.55, 0.74, 1] as V3,
     /** World y at which a beam is gone (3 m above the floor) and where it is fully there. */
     fadeY: [3, 6.5] as const,
-    /** How far out and across each cluster's beam aims: [x, z] in metres from the cluster. */
-    aim: [
-      [7.2, 1.2],
-      [8.4, 3.4],
-      [9.6, 5.6],
-    ] as ReadonlyArray<readonly [number, number]>,
+    /** Where each cluster's beam aims, [x out from centre, z signed] metres from the cluster. Far banks (1, 2) fan out to the stands; near banks (3, 4) cross the court. */
+    aim: {
+      far: [[7, -1.8], [6, -3], [5, -3.8]],
+      near: [[-1, -6.5], [-2.5, -7], [-3.5, -8]],
+    } as { far: ReadonlyArray<readonly [number, number]>; near: ReadonlyArray<readonly [number, number]> },
     aimY: 3.2,
     /** Haze drift: peak-to-peak brightness (<= 0.1), period in seconds. */
     haze: 0.1,
     hazeSpeed: 0.35,
   },
-  ribbon: { yLower: 4.75, yUpper: 7.7, height: 0.22, inset: 0.12, intensity: 2.6, color: [0.62, 0.8, 1] as V3 },
+  ribbon: { yLower: 4.75, yUpper: 7.7, height: 0.12, inset: 0.12, intensity: 1.3, color: [0.4, 0.66, 1] as V3 },
   floorStreak: { strength: 1.1, width: 0.55, length: 5.5, color: [0.7, 0.84, 1] as V3 },
   crowd: {
     rows: 4,
@@ -44,13 +43,13 @@ export const COURT_LOOK = {
     firstInset: 0.32,
     spacing: 0.52,
     figure: { w: 0.4, h: 0.82 },
-    silhouette: [0.012, 0.014, 0.022] as V3,
-    empty: [0.055, 0.06, 0.075] as V3,
-    phone: { size: 0.1, intensity: 4, color: [0.85, 0.93, 1] as V3, y0: 5.4, y1: 9.2, rows: 5, spacing: 0.7 },
+    silhouette: [0.004, 0.005, 0.009] as V3,
+    empty: [0.012, 0.014, 0.02] as V3,
+    phone: { size: 0.1, intensity: 2.2, color: [0.85, 0.93, 1] as V3, y0: 5.4, y1: 9.2, rows: 5, spacing: 0.7 },
     sway: 0.012,
     swaySpeed: 1.1,
   },
-  post: { vignette: 0.55, vignetteRadius: [0.42, 0.95] as const, grain: 0.035 },
+  post: { vignette: 0.55, vignetteRadius: [0.42, 0.95] as const, grain: 0.012 },
   /** Per-tier caps (spec table). Beams equal lamp clusters; clusters reflected in the floor equal them too. */
   tiers: {
     high: { clusters: 12, lamps: 8, haze: true, figures: 2000, phones: 700, grain: 1, vignette: 1 },
@@ -104,8 +103,8 @@ export function clusterLayout(count = MAX_CLUSTERS): Cluster[] {
     const [sx, sz] = SIGNS[bank];
     const x = sx * (truss.x0 + truss.step * j);
     const z = sz < 0 ? truss.zFar : truss.zNear;
-    const a = beam.aim[j % beam.aim.length] as readonly [number, number];
-    const d: [number, number, number] = [sx * a[0], beam.aimY - truss.y, sz * a[1]];
+    const a = (sz < 0 ? beam.aim.far : beam.aim.near)[j % 3] as readonly [number, number];
+    const d: [number, number, number] = [sx * a[0], beam.aimY - truss.y, a[1]];
     const len = Math.hypot(...d);
     return { bank, pos: [x, truss.y, z], dir: [d[0] / len, d[1] / len, d[2] / len] };
   });
