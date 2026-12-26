@@ -53,7 +53,7 @@ export const COURT_LOOK = {
   /** Per-tier caps (spec table). Beams equal lamp clusters; clusters reflected in the floor equal them too. */
   tiers: {
     high: { clusters: 12, lamps: 8, haze: true, beamWidth: 1, figures: 2000, share: 1, phones: 700, grain: 0.7, vignette: 1 },
-    medium: { clusters: 8, lamps: 6, haze: true, beamWidth: 1, figures: 1000, share: 0.5, phones: 400, grain: 0.35, vignette: 1 },
+    medium: { clusters: 8, lamps: 6, haze: true, beamWidth: 1, figures: 1000, share: 0.5, phones: 350, grain: 0.35, vignette: 1 },
     low: { clusters: 4, lamps: 4, haze: false, beamWidth: 0.5, figures: 0, share: 0, phones: 300, grain: 0, vignette: 1 },
   } satisfies Record<QualityTier, TierLook>,
 } as const;

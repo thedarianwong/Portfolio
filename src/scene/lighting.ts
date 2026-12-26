@@ -226,11 +226,12 @@ function shuffled<T>(a: T[]): T[] {
 function buildCrowd(u: RevealUniforms): Crowd {
   const c = L.crowd;
   const spots = shuffled(crowdSpots());
-  const nFig = Math.min(spots.length, L.tiers.high.figures);
-  // Head and shoulders: a wide flat shoulder ellipsoid under a small head, base at the seat.
-  const head = new THREE.OctahedronGeometry(0.5, 0).scale(0.17, 0.23, 0.17).translate(0, c.figure.h * 0.8, 0);
-  const body = new THREE.IcosahedronGeometry(0.5, 0).scale(c.figure.w * 1.15, c.figure.h * 0.42, c.figure.w * 0.62).translate(0, c.figure.h * 0.4, 0);
-  const geo = merged([head, body]);
+  const nFig = Math.min(spots.length, L.tiers.high.figures, Math.floor(18500 / 72));
+  // A smooth low-poly bust, revolved: seat, shoulders, neck, head. 6 segments, 72 triangles.
+  const geo = new THREE.LatheGeometry(
+    ([[0.001, 0], [0.27, 0.02], [0.31, 0.24], [0.07, 0.34], [0.12, 0.43], [0.1, 0.53], [0.001, 0.58]] as const).map(([x, y]) => new THREE.Vector2(x, y)),
+    6,
+  );
   const fillA = new Float32Array(nFig);
   const secA = new Float32Array(nFig);
   const mat4 = new THREE.Matrix4();
@@ -238,9 +239,9 @@ function buildCrowd(u: RevealUniforms): Crowd {
   const figures = new THREE.InstancedMesh(geo, fm, nFig);
   spots.slice(0, nFig).forEach((s, i) => {
     // Height, lean and a slight turn vary per person.
-    const sc = 0.8 + rnd(i * 1.3) * 0.45;
+    const sc = 1.15 + rnd(i * 1.3) * 0.6;
     const q = new THREE.Quaternion().setFromEuler(new THREE.Euler((rnd(i * 2.1) - 0.5) * 0.14, s.rotY + (rnd(i * 3.7) - 0.5) * 0.5, (rnd(i * 5.9) - 0.5) * 0.2));
-    mat4.compose(new THREE.Vector3(s.x, s.y, s.z), q, new THREE.Vector3(sc * (0.9 + rnd(i * 7.7) * 0.2), sc, sc));
+    mat4.compose(new THREE.Vector3(s.x, s.y, s.z), q, new THREE.Vector3(sc * (1.2 + rnd(i * 7.7) * 0.3), sc, sc * 0.75));
     figures.setMatrixAt(i, mat4);
     const sec = section(s.x, s.z);
     secA[i] = sec;
@@ -250,8 +251,8 @@ function buildCrowd(u: RevealUniforms): Crowd {
   const secN = instancedBufferAttribute(new THREE.InstancedBufferAttribute(secA, 1)) as unknown as N;
   const fill = smoothstep(fillN, fillN.add(0.1), u.crowd) as unknown as N;
   const lit = bankByIndex(u, secN);
-  const top = clamp(positionLocal.y.div(c.figure.h), 0, 1);
-  fm.colorNode = mix(col(c.empty), col(c.silhouette).add(col([0.16, 0.22, 0.34]).mul(lit).mul(clamp(normalWorld.y, 0, 1).pow(2)).mul(top.mul(0.6).add(0.4)).mul(0.4)), fill) as never;
+  const top = clamp(positionLocal.y.div(0.58), 0, 1);
+  fm.colorNode = mix(col(c.empty), col(c.silhouette).add(col([0.16, 0.22, 0.34]).mul(lit).mul(clamp(normalWorld.y, 0, 1).pow(2)).mul(top.mul(0.6).add(0.4)).mul(0.2)), fill) as never;
   fm.positionNode = positionLocal.add(vec3(sin(lookTime.mul(c.swaySpeed).add(fillN.mul(40))).mul(c.sway).mul(top), 0, 0)) as never;
   own(fm);
   figures.frustumCulled = false;
