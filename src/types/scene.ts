@@ -36,16 +36,13 @@ export type RevealLight =
   | 'jumbotron' | 'rafters'
   | 'sign:projects' | 'sign:work' | 'sign:research' | 'sign:press';
 
-/**
- * Reveal lighting (M3). Kept separate until the M3 wire step, when SceneApi extends it; until then
- * src/scene implements it alongside SceneApi so earlier lanes keep typechecking.
- */
+/** Reveal lighting (M3). SceneApi extends it since the M3 wire step 2. */
 export interface SceneLighting {
   /** 0 dark .. 1 lit; every light is 1 after init, so deep links stay lit. */
   setLightLevel(light: RevealLight, level: number): void;
 }
 
-export interface SceneApi {
+export interface SceneApi extends SceneLighting {
   init(canvas: HTMLCanvasElement, tier: QualityTier): Promise<void>;
   /** Loads on first approach, then stays cached (FR-24). */
   attachRoom(room: PlaceId): Promise<void>;
@@ -56,6 +53,11 @@ export interface SceneApi {
   pick(clientX: number, clientY: number): PickTarget | null;
   /** Render one frame now; resolves after it is on screen (used by window.__hall.seek). */
   renderNow(): Promise<void>;
+  /**
+   * Compile the attached place's shaders and pipelines without drawing (compileAsync), so the first
+   * frame after the front door never stalls. Call after init + attachRoom; safe to call again.
+   */
+  warmUp(): Promise<void>;
   /** Stop or restart the render loop: simple mode, hidden tabs, open exhibits over a still frame. */
   setPaused(paused: boolean): void;
   dispose(): void;

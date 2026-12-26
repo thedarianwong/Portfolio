@@ -41,6 +41,8 @@ const BLOOM = { strength: 0.5, radius: 0.4, threshold: 0.9 } as const;
 
 export interface BloomPipeline {
   pipeline: THREE.RenderPipeline;
+  /** The scene pass frames render through; its compileAsync warms the pass's own render target. */
+  scenePass: { compileAsync(renderer: THREE.WebGPURenderer): Promise<void> };
   /** RenderPipeline.dispose() frees only its quad, so the pass and bloom nodes are freed here. */
   dispose(): void;
 }
@@ -58,6 +60,7 @@ export function createBloomPipeline(
   pipeline.outputNode = color.add(bloomNode);
   return {
     pipeline,
+    scenePass,
     dispose() {
       bloomNode.dispose();
       scenePass.dispose();

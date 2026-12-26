@@ -1,15 +1,16 @@
 // Entry point: the lead wires the lanes together here (M2 wiring, docs/specs/m2-b-ui.md; M3 wire step 1,
-// docs/specs/m3-a-shot.md). Eager: bus, content index, machine, router, the HTML layer, input and audio.
+// docs/specs/m3-a-shot.md; M3 wire step 2, docs/PROGRESS.md "M3-W2 spec": the intro after the make). Eager: bus, content index, machine, router, the HTML layer, input and audio.
 // Lazy: the 2D front door (src/shot, its own small chunk) on `/` in motion mode, and the 3D scene
 // (three.js), imported after first paint in motion mode only, so the front door stays inside the JS budget.
+// The camera paths (src/paths, gsap) are preloaded with it and play the intro: follow-through, then reveal.
 import { createAudio } from './audio/audio';
 import { createContent } from './data/content';
-import { createShotInput } from './input';
+import { createShotInput, onAnyInput } from './input';
 import { createBus } from './state/events';
 import { createMachine } from './state/machine';
 import { initialMode, readStoredMode } from './state/mode';
 import { normalizePath, startRouter } from './state/router';
-import type { FrontDoorApi, HallDebug, HallState, PlaceId, SceneApi, ShotInputApi } from './types';
+import type { CameraPose, FrontDoorApi, HallDebug, HallState, PathApi, PathId, PlaceId, RevealLight, SceneApi, ShotInputApi } from './types';
 import { mountUi } from './ui';
 
 const UNSUPPORTED_NOTE =
@@ -30,9 +31,10 @@ const audio = createAudio({ bus, mode });
 const ui = mountUi({ bus, machine, content, mode, audio });
 startRouter({ machine, content });
 
-// No timelines until M3/M4: reveal and walk-ins end at once (the motion contract's `end` label).
+// Walk-ins have no timelines until M4: they end at once (the motion contract's `end` label). The
+// reveal plays the intro below; simple mode never reaches it (SET_MODE leaves the intro states).
 function endTimelines(state: HallState): void {
-  if (state.name === 'reveal' || state.name === 'walkIn') {
+  if (state.name === 'walkIn') {
     queueMicrotask(() => machine.send({ type: 'TIMELINE_END' }));
   }
 }
@@ -43,6 +45,12 @@ function placeFor(state: HallState): PlaceId {
 
 let scene: SceneApi | null = null;
 let sceneLoading: Promise<void> | null = null;
+/** True while the last frame on the scene canvas is the court: the only time a door may lift. */
+let courtOnCanvas = false;
+/** The latest showPlace started by a state change. */
+let showing: Promise<void> = Promise.resolve();
+/** The scene whose court shaders are compiled; a retried scene warms up again. */
+let warmedScene: SceneApi | null = null;
 let placeSeq = 0;
 
 // The scene renders only in motion mode, with the tab visible and no exhibit panel open (m2-a spec),
@@ -60,13 +68,30 @@ async function showPlace(state: HallState): Promise<void> {
   await active.attachRoom(place);
   // A later state won while the room was loading, or the scene was torn down.
   if (seq !== placeSeq || scene !== active) return;
-  active.setCameraPose(active.endFrame(place));
-  if (shouldPause(state)) {
+  if (place !== 'court') courtOnCanvas = false;
+  // During the reveal the camera paths own the camera.
+  if (state.name !== 'reveal') active.setCameraPose(active.endFrame(place));
+  if ((state.name === 'frontDoor' || state.name === 'reveal') && warmedScene !== active) {
+    // Behind the opaque door: compile the court's shaders before anything draws, so neither the aim
+    // nor the follow-through stalls. A make while this runs waits here; the paths hold the door.
+    await active.warmUp();
+    warmedScene = active;
+    if (seq !== placeSeq || scene !== active) return;
+  }
+  if (shouldPause(state) && state.name !== 'frontDoor') {
     // Draw the room's end frame once before pausing, so an exhibit never sits on a stale frame.
     await active.renderNow();
     if (seq !== placeSeq || scene !== active) return;
   }
   active.setPaused(shouldPause(state));
+  if (state.name === 'frontDoor') return; // nothing is drawn behind the door
+  if (heldDoor !== null || (place === 'court' && !courtOnCanvas)) {
+    // A held door comes off, and the reveal may start, only once this place's frame is on screen.
+    await active.renderNow();
+    if (seq !== placeSeq || scene !== active) return;
+    courtOnCanvas = place === 'court';
+    dropHeldDoor();
+  }
 }
 
 // Any scene failure: free GPU resources, forget the scene so a later toggle retries, show simple mode.
@@ -75,6 +100,7 @@ function onSceneError(error: unknown): void {
   const failed = scene;
   scene = null;
   sceneLoading = null;
+  courtOnCanvas = false;
   placeSeq++;
   try {
     failed?.dispose();
@@ -82,6 +108,7 @@ function onSceneError(error: unknown): void {
     console.error(disposeError);
   }
   document.querySelector('#hall-stage canvas.hall-canvas')?.remove();
+  dropHeldDoor();
   ui.fallbackToSimple(UNSUPPORTED_NOTE);
 }
 
@@ -99,6 +126,8 @@ function loadScene(): Promise<void> {
       canvas.style.cssText = 'display:block;width:100%;height:100%;touch-action:none';
       stage.append(canvas);
       created = createScene({ bus, exhibits: content.exhibits, palettes: content.palettes });
+      // The render loop must not start inside init: showPlace starts it once the place is ready.
+      created.setPaused(true);
       await created.init(canvas, chooseTier(readSignals(), window.location.search));
       scene = created;
       await showPlace(machine.state());
@@ -115,6 +144,14 @@ function loadScene(): Promise<void> {
     }
   })();
   return sceneLoading;
+}
+
+/** The scene for the camera paths: resolves once the current place, the court in a reveal, is drawn. */
+async function readyScene(): Promise<SceneApi> {
+  await loadScene();
+  await showing;
+  if (scene === null) throw new Error('the 3D scene is unavailable');
+  return scene;
 }
 
 // The front door: a full-viewport 2D canvas above #hall-stage, only on `/` in motion mode. The swipe
@@ -160,6 +197,8 @@ function mountFrontDoor(): Promise<void> {
       // The door ignores releases while a shot is in flight or after the make.
       stops.push(shotInput.onRelease((g) => created.release(g)));
       door = { api: created, input: shotInput, canvas, stops };
+      // Back on `/` before the court was up: this door replaces the one still held over it.
+      dropHeldDoor();
     } catch (error) {
       // No usable front door: undo what was built and go straight to the court, never a dead page.
       console.error(error);
@@ -188,26 +227,183 @@ function disposeDoorParts(parts: Partial<Omit<MountedDoor, 'stops'>> & { stops: 
   }
 }
 
+// The door stays up through the reveal: the follow-through draws on it and the reveal fades it out.
+function keepsDoor(state: HallState = machine.state()): boolean {
+  return (state.name === 'frontDoor' || state.name === 'reveal') && ui.mode() === 'motion';
+}
+
+// A door left over an unready court (a skip during the hold on a slow network): input is gone, the
+// last frame stays opaque until showPlace has a court frame on screen, never an empty canvas.
+let heldDoor: Pick<MountedDoor, 'api' | 'canvas'> | null = null;
+
+function dropHeldDoor(): void {
+  const held = heldDoor;
+  heldDoor = null;
+  if (held !== null) disposeDoorParts({ ...held, stops: [] });
+}
+
 function teardownFrontDoor(): void {
   const mounted = door;
   door = null;
-  if (mounted !== null) disposeDoorParts(mounted);
+  if (mounted === null) return;
+  // Hold until the court is what the canvas shows; after a played reveal the door is already faded out.
+  if (ui.mode() === 'motion' && !courtOnCanvas) {
+    disposeDoorParts({ input: mounted.input, stops: mounted.stops });
+    mounted.canvas.style.opacity = '1';
+    mounted.canvas.style.pointerEvents = 'none';
+    dropHeldDoor();
+    heldDoor = { api: mounted.api, canvas: mounted.canvas };
+    // The scene may already be up: showPlace for the new state takes the door off after its frame.
+  } else {
+    disposeDoorParts(mounted);
+  }
 }
 
 function syncFrontDoor(state: HallState = machine.state()): void {
   if (wantsDoor(state)) void mountFrontDoor();
-  else teardownFrontDoor();
+  else if (!keepsDoor(state)) teardownFrontDoor();
+}
+
+// The intro (FR-10): after the make, the camera paths play the follow-through then the reveal; any
+// input skips both to `end` (motion contract). Deep links and simple mode never get here.
+interface IntroRun {
+  paths: PathApi;
+  /** Set by window.__hall.seek: the run stays on its beat instead of finishing to the court. */
+  held: boolean;
+}
+let intro: IntroRun | null = null;
+let introCreating: Promise<IntroRun | null> | null = null;
+let disarmSkip: (() => void) | null = null;
+
+function endReveal(): void {
+  if (machine.state().name === 'reveal') machine.send({ type: 'TIMELINE_END' });
+}
+
+// Armed as the reveal starts, before the paths chunk has arrived: with no timeline yet, a skip goes
+// straight to the court.
+function armSkip(): void {
+  disarmSkip?.();
+  let press: PointerEvent | null = null;
+  const notePress = (event: PointerEvent): void => {
+    press = event;
+  };
+  // Registered before onAnyInput, so a skip by pointer already knows its press.
+  window.addEventListener('pointerdown', notePress, { capture: true });
+  const disarmInput = onAnyInput(() => {
+    window.removeEventListener('pointerdown', notePress, { capture: true });
+    if (press !== null) swallowSkipClick(press);
+    if (intro !== null) intro.paths.skipToEnd();
+    else endReveal();
+  });
+  disarmSkip = () => {
+    window.removeEventListener('pointerdown', notePress, { capture: true });
+    disarmInput();
+  };
+}
+
+// The skip acts on the press, so the court's buttons can appear under a finger that is still down,
+// and the tap's click would open a room. Drop that one click, unless it lands on the control that
+// was pressed (Motion, Sound, Skip): that control also does its own job. A new press is a new
+// gesture and keeps its click; keyboard clicks (detail 0) always pass.
+const TAP_MS = 1000;
+
+function swallowSkipClick(press: PointerEvent): void {
+  const control = press.target instanceof Element ? press.target.closest('a, button') : null;
+  const stop = (): void => {
+    window.removeEventListener('click', onClick, { capture: true });
+    window.removeEventListener('pointerdown', stop, { capture: true });
+  };
+  const onClick = (event: MouseEvent): void => {
+    if (event.detail === 0) return;
+    stop();
+    if (event.target instanceof Node && control?.contains(event.target) === true) return;
+    // Event times, not the clock: a busy phone can deliver the tap's click late.
+    if (event.timeStamp - press.timeStamp > TAP_MS) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+  };
+  window.addEventListener('click', onClick, { capture: true });
+  // Added while the skipping press is being dispatched, so it only hears the next one.
+  window.addEventListener('pointerdown', stop, { capture: true });
+}
+
+function startIntro(): Promise<IntroRun | null> {
+  if (intro !== null) return Promise.resolve(intro);
+  introCreating ??= (async () => {
+    const mounted = door;
+    try {
+      const { createPaths } = await import('./paths');
+      if (machine.state().name !== 'reveal' || ui.mode() !== 'motion') return null;
+      // The paths apply their last pose when the scene arrives, which can be after a skip and a trip
+      // to a room. Once the run is over, the camera and lights are no longer theirs.
+      const owned = readyScene().then((active) => ({
+        setCameraPose: (pose: CameraPose): void => {
+          if (intro === run) active.setCameraPose(pose);
+        },
+        setLightLevel: (light: RevealLight, level: number): void => {
+          if (intro === run) active.setLightLevel(light, level);
+        },
+      }));
+      const run: IntroRun = {
+        paths: createPaths({
+          scene: owned,
+          frontDoor: mounted?.api ?? null,
+          doorLayer: mounted?.canvas ?? null,
+          reducedMotion,
+        }),
+        held: false,
+      };
+      intro = run;
+      void playIntro(run);
+      return run;
+    } catch (error) {
+      // No paths chunk: end the reveal at once rather than leave the visitor behind the door.
+      console.error(error);
+      endReveal();
+      return null;
+    } finally {
+      introCreating = null;
+    }
+  })();
+  return introCreating;
+}
+
+async function playIntro(run: IntroRun): Promise<void> {
+  try {
+    await run.paths.playIntro();
+  } catch (error) {
+    console.error(error);
+  }
+  // Leaving the reveal stops the run (stopIntro).
+  if (intro === run && !run.held) endReveal();
+}
+
+/** Leaving the reveal, however it ended: land the paths on `end` while they still own the scene, then let go. */
+function stopIntro(): void {
+  disarmSkip?.();
+  disarmSkip = null;
+  const run = intro;
+  if (run === null) return;
+  if (run.held) run.paths.seek('reveal', 'end');
+  else run.paths.skipToEnd();
+  intro = null;
 }
 
 machine.subscribe((next) => {
+  if (next.name !== 'reveal') stopIntro();
   syncFrontDoor(next);
   endTimelines(next);
-  showPlace(next).catch(onSceneError);
+  if (next.name === 'reveal' && ui.mode() === 'motion') {
+    armSkip();
+    void startIntro();
+  }
+  showing = showPlace(next).catch(onSceneError);
 });
 syncFrontDoor();
 
 bus.on('mode:changed', ({ mode: next }) => {
   syncFrontDoor();
+  if (next === 'simple') dropHeldDoor();
   if (next === 'motion') void loadScene();
   scene?.setPaused(shouldPause());
   // Showing the stage again resets the canvas; redraw once if paused behind an open exhibit.
@@ -222,7 +418,10 @@ if (mode === 'motion') {
   // After first paint, so the HTML shell and front door render before three.js is fetched.
   // Re-check the mode: the visitor may have switched to simple before the load starts.
   afterFirstPaintAndIdle(() => {
-    if (ui.mode() === 'motion') void loadScene();
+    if (ui.mode() !== 'motion') return;
+    void loadScene();
+    // The intro's camera paths, so the make never waits on a download.
+    if (wantsDoor()) void import('./paths').catch(() => undefined);
   });
 }
 
@@ -260,9 +459,28 @@ function afterFirstPaintAndIdle(run: () => void): void {
 // window.__hall: dev and local preview builds only (VITE_HALL_DEBUG=1), never production.
 // The whole branch is dropped from the production bundle because both conditions are static.
 if (import.meta.env.DEV || import.meta.env.VITE_HALL_DEBUG === '1') {
+  // Beat labels per timeline, read once from a paths instance that never plays.
+  let beatLabels: Partial<Record<PathId, string[]>> = {};
+  void import('./paths').then(({ createPaths }) => {
+    const probe = createPaths({ scene: new Promise(() => undefined), frontDoor: null, doorLayer: null, reducedMotion });
+    beatLabels = { frontdoor: probe.labels('frontdoor'), reveal: probe.labels('reveal') };
+  }).catch((error: unknown) => console.error(error));
+
   const hall: HallDebug = {
-    async seek(label) {
-      if (label !== 'end') throw new Error(`unknown beat label: ${label}`);
+    async seek(label, path = 'reveal') {
+      if (label !== 'end') {
+        // Intro beats: from the front door this makes the shot, then holds the reveal on that beat.
+        if (ui.mode() !== 'motion') throw new Error('beat labels play in motion mode only');
+        if (machine.state().name === 'frontDoor') machine.send({ type: 'SHOT_MADE' });
+        if (machine.state().name !== 'reveal') throw new Error('intro beats need the front door: open / first');
+        const run = await startIntro();
+        if (run === null) throw new Error('the intro did not start');
+        await readyScene();
+        run.held = true;
+        run.paths.seek(path, label);
+        await scene?.renderNow();
+        return;
+      }
       const state = machine.state();
       if (state.name === 'reveal' || state.name === 'walkIn') machine.send({ type: 'TIMELINE_END' });
       // In motion mode, wait for the scene so the promise resolves after the frame has rendered.
@@ -275,7 +493,7 @@ if (import.meta.env.DEV || import.meta.env.VITE_HALL_DEBUG === '1') {
     },
     state: () => machine.state(),
     mode: () => ui.mode(),
-    labels: () => ['end'],
+    labels: (path = 'reveal') => beatLabels[path] ?? ['end'],
     async door(beat) {
       if (!wantsDoor()) throw new Error('the front door is only on / in motion mode');
       await mountFrontDoor();

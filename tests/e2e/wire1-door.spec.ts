@@ -1,4 +1,4 @@
-import { test, expect, type Page } from '@playwright/test';
+import { test, expect, type Page, type Route } from '@playwright/test';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { gzipSync } from 'node:zlib';
@@ -75,9 +75,28 @@ async function makeShot(page: Page, touch: boolean, seed: number): Promise<numbe
 }
 
 // The door's scene chunk is held back: software GL would slow every pointer event in headless Chromium.
+// Held requests are kept so a test can release them, and afterEach aborts what is left (pass or fail),
+// so no request stays pending to hang the page's teardown.
+const SCENE = '**/assets/scene-*.js';
+const heldRoutes = new WeakMap<Page, Route[]>();
 async function holdScene(page: Page): Promise<void> {
-  await page.route('**/assets/scene-*.js', () => {});
+  const pending: Route[] = [];
+  heldRoutes.set(page, pending);
+  await page.route(SCENE, (route) => {
+    pending.push(route);
+  });
 }
+/** Lets the held scene chunk through, and every later request for it. */
+async function releaseScene(page: Page): Promise<void> {
+  const pending = heldRoutes.get(page) ?? [];
+  await page.unroute(SCENE);
+  for (const route of pending.splice(0)) await route.continue().catch(() => undefined);
+}
+test.afterEach(async ({ page }) => {
+  const pending = heldRoutes.get(page) ?? [];
+  for (const route of pending.splice(0)) await route.abort().catch(() => undefined);
+  await page.unroute(SCENE).catch(() => undefined);
+});
 
 test.describe('front-door canvas lifetime', () => {
   test('motion mode on /: one #front-door canvas; after a make it is gone and the state is court', async ({ page }, info) => {
@@ -88,7 +107,13 @@ test.describe('front-door canvas lifetime', () => {
     expect(await doorState(page)).toBe('frontDoor');
     expect(new URL(page.url()).pathname).toBe('/');
     await makeShot(page, info.project.name === 'portrait', 11);
-    await expect(page.locator('#front-door')).toHaveCount(0);
+    expect(await doorState(page)).not.toBe('frontDoor');
+    // W2 spec item 2: with the court not loaded the door stays up, opaque, never an empty canvas.
+    await page.waitForTimeout(2500);
+    await expect(page.locator('#front-door')).toHaveCount(1);
+    expect(await page.locator('#front-door').evaluate((c) => getComputedStyle(c).opacity)).toBe('1');
+    await releaseScene(page);
+    await expect(page.locator('#front-door')).toHaveCount(0, { timeout: 30_000 });
     expect(await doorState(page)).toBe('court');
   });
 
@@ -97,7 +122,13 @@ test.describe('front-door canvas lifetime', () => {
     await page.goto('/?mode=motion&quality=low');
     await expect(page.locator('#front-door')).toHaveCount(1);
     await page.getByRole('link', { name: /Skip to the court/ }).click();
-    await expect(page.locator('#front-door')).toHaveCount(0);
+    expect(await doorState(page)).toBe('court');
+    // W2 spec item 2: the door stays opaque until the court has drawn a frame.
+    await page.waitForTimeout(1500);
+    await expect(page.locator('#front-door')).toHaveCount(1);
+    expect(await page.locator('#front-door').evaluate((c) => getComputedStyle(c).opacity)).toBe('1');
+    await releaseScene(page);
+    await expect(page.locator('#front-door')).toHaveCount(0, { timeout: 30_000 });
     expect(await doorState(page)).toBe('court');
   });
 
@@ -169,8 +200,8 @@ async function backToRoot(page: Page): Promise<void> {
 }
 
 async function leaveAndReturn(page: Page): Promise<void> {
-  await page.getByRole('button', { name: /Hall menu/ }).click();
-  await page.getByRole('link', { name: /Locker room/ }).first().click();
+  // M3-N: the court nav is the way out at every size (Hall menu is hidden on the court).
+  await page.locator('nav.jumbotron a[data-room="work"]').first().click();
   await expect(page).toHaveURL(/\/work(\?.*)?$/);
   await backToRoot(page);
 }
@@ -181,12 +212,18 @@ test.describe('back to / in motion mode', () => {
     await holdScene(page);
     await page.goto('/?mode=motion&quality=low');
     await makeShot(page, info.project.name === 'portrait', 21);
-    await expect.poll(() => doorState(page)).toBe('court');
+    // With the court chunk held the intro waits in `reveal` (W2: the paths hold until the court is up);
+    // let the chunk through, then the intro ends on the court.
+    expect(await doorState(page)).toBe('reveal');
+    await releaseScene(page);
+    await expect.poll(() => doorState(page), { timeout: 30_000 }).toBe('court');
     await leaveAndReturn(page);
     expect(await doorState(page)).toBe('court');
     expect(new URL(page.url()).pathname).toBe('/');
-    expect(await page.locator('#front-door').count()).toBe(0);
     expect(await page.locator('.door-shoot').count()).toBe(0);
+    // The held door goes once the court has drawn (W2 spec item 2); then no door at `/`.
+    await releaseScene(page);
+    await expect(page.locator('#front-door')).toHaveCount(0, { timeout: 30_000 });
   });
 
   test('after the skip: popstate to / stays on the court (state court, URL /, no door)', async ({ page }) => {
@@ -197,7 +234,8 @@ test.describe('back to / in motion mode', () => {
     await leaveAndReturn(page);
     expect(await doorState(page)).toBe('court');
     expect(new URL(page.url()).pathname).toBe('/');
-    expect(await page.locator('#front-door').count()).toBe(0);
+    await releaseScene(page);
+    await expect(page.locator('#front-door')).toHaveCount(0, { timeout: 30_000 });
   });
 
   test('before any make: / is the front door', async ({ page }) => {
