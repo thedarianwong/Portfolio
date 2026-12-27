@@ -263,7 +263,7 @@ These existing tests encode the old behaviour and must be updated: `labels.test.
 - **Less darkness, more walking** (Darian, round 2 go-ahead): the tunnel gets visible deep red walls in M4-2, so it doesn't read as part of the black. The black itself measures 0.32 s, and 0.43 s on a first visit at 4x CPU slowdown.
 - **While a frame is unlit** it shows a faint gold edge, never a black hole. The centre frame ends clearly brighter than the sides.
 
-- **Names inside the frames** (Darian, look approval): Real Consumers, Data and Software sit inside each frame's face, as on a certificate, instead of on plaques underneath. They stay HTML links placed by `screenRect`, and the whole frame is the target.
+- **Icons inside the frames, names below** (Darian, second look): each certificate face carries one engraved icon (people, chart, code brackets), and the name sits on a red and gold plaque under the frame. Frame and plaque are one HTML link. This replaces the short-lived version with names inside the frames.
 
 ## Questions for Darian
 1. **Lettering for this room?** Mockup A used Grenze Gotisch for titles, which can look medieval and is slower to read, and Texturina for buttons and text. **Recommendation:** Texturina for all of it. It keeps the royal feel, reads more easily and is one font file. See ADR-004.
