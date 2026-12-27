@@ -23,10 +23,10 @@ export const ROOM_SIZE = { width: 10, depth: 16, height: 4.2 } as const;
 
 /** The Walk of Fame hall (M4 spec): z runs 18 to -18, so the far wall is at z = -18. */
 export const HALL_SIZE = { width: 14, depth: 36, height: 12 } as const;
-/** Five column pairs at x = +-5, three banner pairs at x = +-3.6 (hanging y 9.5 to 5.5), a carpet 3.2 wide. */
+/** Five column pairs at x = +-5, three banner pairs at x = +-2.6 (hanging y 8.5 to 5.0, closer to the carpet since the round 1 notes), a carpet 3.2 wide. */
 export const HALL_COLUMN_X = 5;
 export const HALL_COLUMN_Z: readonly number[] = [12, 6, 0, -6, -12];
-export const HALL_BANNER = { x: 3.6, z: [6, -3, -12] as readonly number[], width: 1.8, top: 9.5, bottom: 5.5 } as const;
+export const HALL_BANNER = { x: 2.6, z: [6, -3, -12] as readonly number[], width: 1.8, top: 8.5, bottom: 5.0 } as const;
 export const HALL_CARPET_WIDTH = 3.2;
 
 export interface Slot {
