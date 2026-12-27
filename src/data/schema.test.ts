@@ -206,6 +206,16 @@ describe('logo and jersey', () => {
     ]);
   });
 
+  it('accepts a #RRGGBB trim on work and rejects a bad trim or a trim outside work', () => {
+    expect(validateExhibits([exhibit({ id: 'a', room: 'work', jersey: '#00365B', trim: '#1BA1B4' })])).toEqual([]);
+    expect(validateExhibits([exhibit({ id: 'a', room: 'work', trim: 'white' })])).toEqual([
+      'exhibit "a": trim must be #RRGGBB',
+    ]);
+    expect(validateExhibits([exhibit({ id: 'a', room: 'education', trim: '#FFFFFF' })])).toEqual([
+      'exhibit "a": trim is only allowed on work',
+    ]);
+  });
+
   it('every named logo file exists in public/assets/work/', () => {
     for (const e of EXHIBITS) {
       if (e.logo === undefined) continue;
