@@ -12,7 +12,7 @@
 // Frames and the end wall ignore key and fill (revealed, not found lit); rise or fill adds a faint gold edge
 // so an unlit frame is never a black hole.
 import * as THREE from 'three/webgpu';
-import { abs, float, length, max, min, mix, normalWorld, positionLocal, positionWorld, sin, smoothstep, texture, time, uniform, uv, vec2, vec3 } from 'three/tsl';
+import { abs, cameraPosition, dot, float, length, max, min, mix, normalWorld, positionLocal, positionWorld, reflect, sin, smoothstep, texture, time, uniform, uv, vec2, vec3 } from 'three/tsl';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { PickTarget, QualityTier, WalkLight } from '../../types';
 import { frameSlots, FRAME_Z, HALL_BANNER, HALL_CARPET_WIDTH, HALL_COLUMN_X, HALL_COLUMN_Z, HALL_SIZE, type FrameSpot } from '../layout';
@@ -98,7 +98,16 @@ export function buildProjects({ exhibits }: BuildContext): BuiltSet {
 
   // ---- Gold ---------------------------------------------------------------------------------------------------
   const goldMat = new THREE.MeshStandardNodeMaterial({ color: L.gold.color, metalness: L.gold.metalness, roughness: L.gold.roughness });
-  goldMat.emissiveNode = rgb(L.gold.color).mul(fill.mul(L.gold.glow)) as never;
+  {
+    // A cheap procedural environment: the reflected direction picks a warm bright sky above, a dark floor below,
+    // two lamp strips and a hot spot toward the key. No asset; every term is scaled by room:fill.
+    const refl = reflect(positionWorld.sub(cameraPosition).normalize(), normalWorld);
+    const sky = smoothstep(-0.1, 0.8, refl.y);
+    const lamps = smoothstep(0.78, 0.9, sin(refl.y.mul(7).add(refl.x.mul(2.5)))).mul(smoothstep(0.1, 0.5, refl.y));
+    const hot = dot(refl, vec3(0, 0.55, 0.83).normalize()).max(0).pow(18);
+    const env = sky.mul(0.28).add(lamps.mul(0.9)).add(hot.mul(2.2)).add(0.02);
+    goldMat.emissiveNode = rgb(L.gold.color).mul(env.mul(L.gold.env).add(L.gold.glow)).mul(fill) as never;
+  }
   const trims = mergeGeometries([
     new THREE.BoxGeometry(0.1, 0.03, HALL_D).translate(-HALL_CARPET_WIDTH / 2 + 0.05, 0.03, 0), // carpet edges
     new THREE.BoxGeometry(0.1, 0.03, HALL_D).translate(HALL_CARPET_WIDTH / 2 - 0.05, 0.03, 0),
@@ -174,12 +183,13 @@ export function buildProjects({ exhibits }: BuildContext): BuiltSet {
     shaftGeo.translate(0, (COL_BASE + COL_TOP) / 2, 0);
   }
   shaped.push(shaftGeo);
-  const shaftMat = new THREE.MeshPhysicalNodeMaterial({ color: L.column.red, roughness: 0.55, metalness: 0.0, specularIntensity: 0.12 });
+  const shaftMat = new THREE.MeshPhysicalNodeMaterial({ color: L.column.red, roughness: L.column.roughness, metalness: 0.0, specularIntensity: L.column.specular });
   {
-    const front = rise.mul(L.column.front);
-    const climb = float(1).sub(smoothstep(front.sub(L.column.soft), front, positionWorld.y)).mul(smoothstep(0, 0.6, rise));
-    const bottomHeavy = float(1).sub(positionWorld.y.div(COL_TOP).mul(0.92)).pow(2);
-    shaftMat.emissiveNode = mix(v3(L.column.glow), v3(L.column.gold), smoothstep(0, 5, front.sub(positionWorld.y)).mul(0.2)).mul(climb).mul(bottomHeavy).mul(L.column.strength) as never;
+    // Hot orange-red in the lowest third, never white: a saturated colour at a modest level.
+    const reach = rise.mul(L.column.front);
+    const climb = float(1).sub(smoothstep(reach.sub(L.column.soft), reach, positionWorld.y)).mul(smoothstep(0, 0.6, rise));
+    const lower = smoothstep(L.column.hot[1], L.column.hot[0], positionWorld.y);
+    shaftMat.emissiveNode = mix(v3(L.column.glow), v3(L.column.gold), lower.pow(3).mul(0.5)).mul(climb).mul(lower).mul(L.column.strength) as never;
   }
   const shafts = new THREE.InstancedMesh(shaftGeo, shaftMat, n);
   const plinthGeo = new THREE.BoxGeometry(1.5, 0.9, 1.5).translate(0, 0.45, 0);
@@ -211,7 +221,7 @@ export function buildProjects({ exhibits }: BuildContext): BuiltSet {
   shaped.push(poolGeo);
   const footPools = new THREE.InstancedMesh(
     poolGeo,
-    additive(v3(L.pool.color), float(1).sub(smoothstep(0.05, 0.5, length(uv().sub(0.5)))).mul(rise).mul(L.pool.strength)),
+    additive(v3(L.pool.color), float(1).sub(smoothstep(0.05, 0.5, length(uv().sub(0.5)))).pow(1.4).mul(rise).mul(L.pool.strength)),
     n,
   );
   colSlots.forEach((c, i) => footPools.setMatrixAt(i, m4.makeTranslation(c.x - Math.sign(c.x) * 0.5, 0, c.z)));
@@ -221,7 +231,7 @@ export function buildProjects({ exhibits }: BuildContext): BuiltSet {
   shaped.push(streakGeo);
   const streaks = new THREE.InstancedMesh(
     streakGeo,
-    additive(v3(L.column.glow), uv().y.pow(1.6).mul(float(1).sub(abs(uv().x.mul(2).sub(1)).pow(1.4))).mul(rise).mul(0.42)),
+    additive(v3(L.column.glow), uv().y.pow(1.6).mul(float(1).sub(abs(uv().x.mul(2).sub(1)).pow(1.4))).mul(rise).mul(L.pool.streak)),
     n,
   );
   colSlots.forEach((c, i) => streaks.setMatrixAt(i, m4.makeTranslation(c.x, 0, c.z)));
@@ -327,7 +337,7 @@ export function buildProjects({ exhibits }: BuildContext): BuiltSet {
   const coneGeo = own(new THREE.CylinderGeometry(0.14, 1.5, 7, 32, 1, true));
   const sharedPool = own(new THREE.PlaneGeometry(4.2, 4.2).rotateX(-Math.PI / 2));
   const gold = rgb(L.gold.color);
-  const warm = vec3(1, 0.82, 0.48);
+  const warm = v3(L.pool.frame);
 
   slots.forEach((slot, i) => {
     const target = { kind: 'category', category: slot.category } as const;
@@ -374,7 +384,7 @@ export function buildProjects({ exhibits }: BuildContext): BuiltSet {
     cone.material.side = THREE.DoubleSide;
     cone.position.set(slot.x, slot.y + 3.7, slot.z + 1.2);
     cone.rotation.x = 0.12;
-    const pool = new THREE.Mesh(sharedPool, additive(warm, float(1).sub(smoothstep(0.1, 0.5, length(uv().sub(0.5)))).mul(spot).mul(0.7)));
+    const pool = new THREE.Mesh(sharedPool, additive(warm, float(1).sub(smoothstep(0.1, 0.5, length(uv().sub(0.5)))).pow(1.4).mul(spot).mul(0.4)));
     pool.position.set(slot.x, 0.04, FRAME_Z + 2.4);
     group.add(halo, cone, pool);
   });

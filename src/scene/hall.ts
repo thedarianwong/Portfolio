@@ -100,6 +100,11 @@ export function createHallScene(deps: SceneDeps): HallScene {
   // Shared by attachRoom and showPlace: every request takes the next number, and a request that finds a
   // newer one after any wait ends without activating, so the newest request always wins.
   let request = 0;
+  // The hall pre-warm (prepareRoom): the places warmed for the current tier and pipeline, the one in flight,
+  // and a counter that stops its draw slices when a visit starts or the tier changes.
+  const preheated = new Map<GroupId, string>();
+  let preheating: Promise<void> | null = null;
+  let preheatEpoch = 0;
 
   const applyLevels = (set: BuiltSet): void => {
     if (!set.reveal) return;
@@ -295,6 +300,8 @@ export function createHallScene(deps: SceneDeps): HallScene {
       const epoch = drawEpoch;
       const placeAtStart = groupOf(active);
       try {
+        // A pre-warm compile in flight must end first: two compiles never overlap.
+        if (preheating) await preheating;
         // A setQuality during the warm-up swaps the pipeline: warm the new one too (bounded).
         for (let i = 0; i < 3 && !disposed; i++) {
           const used = pipeline;
@@ -316,6 +323,127 @@ export function createHallScene(deps: SceneDeps): HallScene {
       }
     })();
 
+  const nextFrame = (): Promise<void> =>
+    new Promise<void>((resolve) => {
+      const t = window.setTimeout(resolve, 50); // rAF does not fire in a hidden tab
+      requestAnimationFrame(() => {
+        window.clearTimeout(t);
+        resolve();
+      });
+    });
+
+  // Runs `fn` with only the place's group visible, its parts unculled and the camera standing inside it, then
+  // puts everything back. Synchronous, so no frame of the court ever sees the swap. The compile and the draws
+  // read the visible lights, the camera and the render context in this window, so they build exactly what the
+  // first real frame of that place needs.
+  const inPlace = <T>(id: GroupId, fn: (set: BuiltSet) => T): T | undefined => {
+    const set = built.get(id);
+    if (!set) return undefined;
+    const shown = new Map<BuiltSet, boolean>();
+    built.forEach((s) => {
+      shown.set(s, s.group.visible);
+      s.group.visible = s === set;
+    });
+    const unculled: THREE.Object3D[] = [];
+    set.group.traverse((o) => {
+      if (o.frustumCulled) {
+        o.frustumCulled = false;
+        unculled.push(o);
+      }
+    });
+    const savedPos = camera.position.clone();
+    const savedQuat = camera.quaternion.clone();
+    const savedFov = camera.fov;
+    const savedDensity = fog.density;
+    const pose = endFrame(id as PlaceId);
+    camera.position.set(pose.position.x, pose.position.y, pose.position.z);
+    camera.lookAt(pose.target.x, pose.target.y, pose.target.z);
+    camera.fov = pose.fov;
+    camera.updateProjectionMatrix();
+    camera.updateMatrixWorld();
+    fog.density = deps.palettes[id as PlaceId].fogDensity;
+    try {
+      return fn(set);
+    } finally {
+      camera.position.copy(savedPos);
+      camera.quaternion.copy(savedQuat);
+      camera.fov = savedFov;
+      camera.updateProjectionMatrix();
+      camera.updateMatrixWorld();
+      fog.density = savedDensity;
+      for (const o of unculled) o.frustumCulled = true;
+      shown.forEach((v, s) => {
+        s.group.visible = v;
+      });
+    }
+  };
+
+  // Compiles the place's pipelines and draws it once, off screen, into the pass target the real frames use,
+  // in idle slices while the visitor is still on the court. The renderer state PassNode.compileAsync changes
+  // is put back right after its synchronous start, so court frames draw normally in between.
+  const preheatKey = (): string => `${tier}|${pipeline ? pipeline.key : 'direct'}`;
+  const preheat = async (id: GroupId, epoch: number): Promise<void> => {
+    const r = renderer;
+    const key = preheatKey();
+    const live = (): boolean => !disposed && renderer === r && epoch === preheatEpoch && preheatKey() === key;
+    if (!r || id === 'court' || !live()) return;
+    while (warming) await warming;
+    if (!live()) return;
+    const used = pipeline;
+    const target = used?.scenePass.renderTarget ?? null;
+    let compiling: Promise<void> | undefined;
+    inPlace(id, () => {
+      const saved = r.getRenderTarget();
+      const mrt = r.getMRT();
+      const contextNode = r.contextNode;
+      compiling = used ? used.scenePass.compileAsync(r) : r.compileAsync(scene, camera);
+      r.setRenderTarget(saved);
+      r.setMRT(mrt);
+      r.contextNode = contextNode;
+    });
+    try {
+      await compiling;
+    } catch {
+      return; // the visit compiles lazily instead
+    }
+    const parts: THREE.Object3D[] = [];
+    built.get(id)?.group.traverse((o) => {
+      if ((o as THREE.Mesh).isMesh || (o as THREE.Line).isLine || (o as THREE.Points).isPoints) parts.push(o);
+    });
+    const was = parts.map((o) => o.visible);
+    for (let i = 0; i < parts.length; i += WARM_SLICE) {
+      await nextFrame();
+      if (!live() || warming) return;
+      try {
+        inPlace(id, () => {
+          parts.forEach((o, j) => (o.visible = (was[j] as boolean) && j >= i && j < i + WARM_SLICE));
+          const saved = r.getRenderTarget();
+          r.setRenderTarget(target);
+          try {
+            r.render(scene, camera);
+          } finally {
+            r.setRenderTarget(saved);
+            parts.forEach((o, j) => (o.visible = was[j] as boolean));
+          }
+        });
+      } catch {
+        return;
+      }
+    }
+    if (live()) preheated.set(id, key);
+  };
+
+  const startPreheat = (id: GroupId): void => {
+    if (!renderer || disposed || id === 'court' || preheating || preheated.get(id) === preheatKey()) return;
+    const epoch = preheatEpoch;
+    const job = preheat(id, epoch)
+      .catch(() => undefined)
+      .finally(() => {
+        if (preheating === job) preheating = null;
+      });
+    preheating = job;
+  };
+
   const startLoop = (): void => {
     if (!paused) framed = true;
     need().setAnimationLoop(paused ? null : tick);
@@ -333,10 +461,16 @@ export function createHallScene(deps: SceneDeps): HallScene {
       activate(place);
       return;
     }
-    while (warming) await warming;
+    // A visit stops the pre-warm's remaining draw slices; its compile in flight is waited for.
+    preheatEpoch++;
+    while (warming || preheating) await (warming ?? preheating);
     if (disposed || !renderer || mine !== request) return;
     activate(place);
     if (compiledTier.get(id) === tier) return;
+    if (preheated.get(id) === preheatKey()) {
+      compiledTier.set(id, tier);
+      return;
+    }
     warming = warmJob(r, true);
     await warming;
     if (disposed || !renderer || mine !== request) return;
@@ -392,7 +526,8 @@ export function createHallScene(deps: SceneDeps): HallScene {
     },
 
     prepareRoom(place) {
-      return ensureBuilt(groupOf(place));
+      const id = groupOf(place);
+      return ensureBuilt(id).then(() => startPreheat(id));
     },
 
     showPlace(place) {
@@ -410,6 +545,8 @@ export function createHallScene(deps: SceneDeps): HallScene {
       // Compile only: the canvas may be visible, so the sliced draw never runs here, and one already
       // running stops at its next slice (drawEpoch).
       drawEpoch++;
+      preheatEpoch++;
+      preheated.clear();
       if (renderer && warmedEver && !warming) warming = warmJob(renderer, false);
       deps.bus.emit('quality:changed', { tier });
     },

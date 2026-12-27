@@ -170,8 +170,8 @@ export function paintFace(width: number): HTMLCanvasElement | null {
   if (!made) return null;
   const { c, x } = made;
   const g = x.createRadialGradient(w / 2, h / 2, w * 0.08, w / 2, h / 2, w * 0.95);
-  g.addColorStop(0, '#fbf0d2');
-  g.addColorStop(1, '#d3ae6c');
+  g.addColorStop(0, '#ffe9b4');
+  g.addColorStop(1, '#d7a24f');
   x.fillStyle = g;
   x.fillRect(0, 0, w, h);
   noise(x, w, h, 0.05, 20000);
@@ -251,8 +251,8 @@ export function paintStone(size: number): HTMLCanvasElement | null {
   if (!made) return null;
   const { c, x } = made;
   const g = x.createLinearGradient(0, 0, 0, size);
-  g.addColorStop(0, '#a9846c');
-  g.addColorStop(1, '#8e6a56');
+  g.addColorStop(0, '#d2a46a');
+  g.addColorStop(1, '#b9824a');
   x.fillStyle = g;
   x.fillRect(0, 0, size, size);
   noise(x, size, size, 0.1, size * 80);

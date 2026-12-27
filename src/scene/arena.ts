@@ -247,8 +247,13 @@ export function buildArena({ exhibits, palette, palettes }: BuildContext): Built
     const far = positionLocal.z.negate().div(DEPTH).clamp(0, 1);
     // The walk-in's deep red walls: they light from the mouth inward with the tunnel level and give way to the
     // far-end glow above TUNNEL_STRIPS_FULL. The term is exactly 0 at level 1, so the standing court is unchanged.
-    const wallRed = stripFront.mul(1 + TUNNEL_FRONT).sub(far).div(TUNNEL_FRONT).clamp(0, 1).mul(float(1).sub(glowGate)).mul(smoothstep(0.3, 3.1, positionLocal.y).mul(0.5).add(0.6));
-    shellMat.colorNode = col3.mul(smoothstep(0.4, 1, far).mul(0.7).add(smoothstep(0.7, 0, positionLocal.y).mul(far).mul(0.3)).mul(glowGate).add(0.012).add(wallRed.mul(0.4).mul(float(1).sub(far.mul(0.55))))) as never;
+    // Depth: brightest beside the light strips (ceiling x +-1.2, floor x +-1.9), darker toward the far end.
+    const nearStrip = max(
+      float(1).sub(smoothstep(0, 1.5, length(vec2(abs(positionLocal.x).sub(1.2), positionLocal.y.sub(3.15))))),
+      float(1).sub(smoothstep(0, 1.3, length(vec2(abs(positionLocal.x).sub(1.9), positionLocal.y.sub(0.03))))),
+    );
+    const wallRed = stripFront.mul(1 + TUNNEL_FRONT).sub(far).div(TUNNEL_FRONT).clamp(0, 1).mul(float(1).sub(glowGate)).mul(nearStrip.mul(0.8).add(0.2)).mul(float(1).sub(far.mul(0.7)));
+    shellMat.colorNode = col3.mul(smoothstep(0.4, 1, far).mul(0.7).add(smoothstep(0.7, 0, positionLocal.y).mul(far).mul(0.3)).mul(glowGate).add(0.012).add(wallRed.mul(0.75))) as never;
     const spillMat = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
     spillMat.fog = false;
     const dist = positionLocal.z.div(SPILL.d);
