@@ -53,6 +53,10 @@ const LOADERS: Record<GroupId, () => Promise<Builder>> = {
   press: () => Promise.resolve(buildPress),
 };
 
+// After a new place's compile and first draw, the renderer still finishes work asynchronously: a light level raised
+// in the same instant drew one black frame (measured: 0 ms fixes low and medium, high needs about 60 ms).
+// showPlace runs on a covered frame, so it waits this out before it resolves.
+const SETTLE_MS = 60;
 const WARM_SLICE = 6; // renderables drawn per warm-up frame
 
 export function createHallScene(deps: SceneDeps): HallScene {
@@ -90,6 +94,9 @@ export function createHallScene(deps: SceneDeps): HallScene {
   const compiledTier = new Map<GroupId, QualityTier>();
   // showPlace calls run one after another, so the last request is the one that stays shown.
   let swapChain: Promise<void> = Promise.resolve();
+  // Shared by attachRoom and showPlace: every request takes the next number, and a request that finds a
+  // newer one after any wait ends without activating, so the newest request always wins.
+  let request = 0;
 
   const applyLevels = (set: BuiltSet): void => {
     if (!set.reveal) return;
@@ -210,6 +217,8 @@ export function createHallScene(deps: SceneDeps): HallScene {
     // Haze, sway and grain follow this clock; it holds when paused, seeking or under reduced motion.
     if (!reduceMotion) setLookTime(performance.now() / 1000);
     frame();
+    // A place that has been drawn has its pipelines, so a court opened by a deep link needs no recompile on the way back.
+    compiledTier.set(groupOf(active), tier);
   };
 
   // PassNode.compileAsync does not restore the render target, MRT or context node when the compile
@@ -275,6 +284,7 @@ export function createHallScene(deps: SceneDeps): HallScene {
   const warmJob = (r: THREE.WebGPURenderer, draw: boolean): Promise<void> =>
     (async () => {
       const epoch = drawEpoch;
+      const placeAtStart = groupOf(active);
       try {
         // A setQuality during the warm-up swaps the pipeline: warm the new one too (bounded).
         for (let i = 0; i < 3 && !disposed; i++) {
@@ -288,7 +298,8 @@ export function createHallScene(deps: SceneDeps): HallScene {
           if (epoch !== drawEpoch && !disposed) await warmOnce(r);
         }
         warmedEver = true;
-        compiledTier.set(groupOf(active), tier);
+        // Only the place that was visible for the whole compile counts as compiled.
+        if (groupOf(active) === placeAtStart) compiledTier.set(placeAtStart, tier);
       } finally {
         warming = null;
         if (redrawAfterWarm && paused && framed && renderer && !disposed) frame();
@@ -304,21 +315,25 @@ export function createHallScene(deps: SceneDeps): HallScene {
   // Builds the place if needed, then swaps to it and compiles it before anything draws: `warming` stops the loop,
   // resize and renderNow until the compile ends, so no frame shows a half-built room. A set whose shaders are
   // already compiled for this tier swaps at once.
-  const show = async (place: PlaceId): Promise<void> => {
+  const show = async (place: PlaceId, mine: number): Promise<void> => {
     const id = groupOf(place);
     await ensureBuilt(id);
-    if (disposed) return;
+    if (disposed || mine !== request) return;
     const r = renderer;
     if (!r) {
       activate(place);
       return;
     }
     while (warming) await warming;
-    if (disposed || !renderer) return;
+    if (disposed || !renderer || mine !== request) return;
     activate(place);
     if (compiledTier.get(id) === tier) return;
     warming = warmJob(r, true);
     await warming;
+    if (disposed || !renderer || mine !== request) return;
+    // Draw the new place once here, on the covered frame, then let the renderer settle (see SETTLE_MS).
+    frame();
+    await new Promise<void>((resolve) => window.setTimeout(resolve, SETTLE_MS));
   };
 
   const api: HallScene = {
@@ -349,12 +364,13 @@ export function createHallScene(deps: SceneDeps): HallScene {
 
     attachRoom(place) {
       const id = groupOf(place);
+      const mine = ++request;
       if (built.has(id)) {
         activate(place);
         return Promise.resolve();
       }
       return ensureBuilt(id).then(() => {
-        if (!disposed) activate(place);
+        if (!disposed && mine === request) activate(place);
       });
     },
 
@@ -363,7 +379,8 @@ export function createHallScene(deps: SceneDeps): HallScene {
     },
 
     showPlace(place) {
-      const result = swapChain.then(() => show(place));
+      const mine = ++request;
+      const result = swapChain.then(() => show(place, mine));
       swapChain = result.catch(() => {});
       return result;
     },
@@ -399,6 +416,7 @@ export function createHallScene(deps: SceneDeps): HallScene {
       while (warming) await warming;
       if (disposed || !renderer) return;
       frame();
+      compiledTier.set(groupOf(active), tier);
       await new Promise<void>((resolve) => {
         const t = window.setTimeout(resolve, 100); // rAF does not fire in a hidden tab
         requestAnimationFrame(() => {
