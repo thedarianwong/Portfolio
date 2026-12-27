@@ -66,7 +66,7 @@ The visit is one continuous camera: shoot, wake the arena, then walk. Every timi
 
 ### Point of view and the shape of every room
 
-- **Walk-ins are Darian’s eyes.** The visitor lives Darian’s moments in first person: the phone that says “traded” is his phone; in the chase-down, his hands reach up and pin the ball. Darian never appears as a character; at most his hands and feet.
+- **Walk-ins are Darian’s eyes.** The visitor lives Darian’s moments in first person: the phone that says “traded” is his phone; on the film-room tape, his hand lays the ball up. Darian never appears as a character; at most his hands and feet.
 - **Rooms are the visitor’s eyes.** When a walk-in ends, the camera settles into a calm standing view where the visitor looks around and clicks.
 - **Every room has the same shape:** a few seconds of action, then the camera pulls back or settles onto the end frame, a live 3D scene where everything can be clicked. It is real-time 3D on a camera timeline, never a video file, so any touch skips straight to the end frame.
 - **Energy varies by room.** The film room and locker room open with action; the press room is a calm walk.
@@ -101,13 +101,13 @@ The front door is a lightweight 2D canvas with no 3D library, so it is playable 
 
 ### 5. Locker room (Work and Leadership)
 
-1. Walk-in, “Got Traded”: in the dark hallway a phone buzzes and shows a trade icon, the locker-room door opens, a new nameplate slides into place.
+1. Walk-in, “Got Traded”: in the dark hallway a phone buzzes and reads “YOU HAVE BEEN TRADED”, the locker-room door opens, a new nameplate slides into place.
 2. End frame (Darian 2026-12-26): a round room, **Work** on the left of the curve, **Leadership** on the right. Each locker has the company logo, a jersey in the company colour, and a plate with company and title. A phone turns to one locker at a time.
 3. Tap a locker: it opens to the jersey with role, organization, years and one line. The shelf (highlights) stays empty for now.
 
 ### 6. Film room (Research)
 
-1. Walk-in: first-person chase-down block. Sprint, pin the ball on the glass, impact shake (about 8 s in all).
+1. Walk-in (Darian 2026-12-27): a first-person layup. Drive, lay it up, the ball drops through the hoop (under 9 s in all).
 2. The camera pulls back fast: it was tape on the film-room screen all along. Projector glow, X’s and O’s on the whiteboard.
 3. End frame: a shelf of tapes, one per study. Tap a tape: it plays a short title card, then opens the exhibit.
 
@@ -414,7 +414,7 @@ The GSAP timeline is the edit: every beat has a label, labels double as seek poi
 
 ### Worked example: the chase-down (film room)
 
-An early example of the format. The final beats and times are in `docs/walkins/film-room/treatment.md`.
+An early example of the format, since replaced by a layup. The final beats and times are in `docs/walkins/film-room/treatment.md`.
 
 | Beat | Time | Camera | Note |
 | --- | --- | --- | --- |

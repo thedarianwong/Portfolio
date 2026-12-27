@@ -278,3 +278,43 @@ Until M6: lint, typecheck, unit tests, build, and only the browser checks above.
 
 ## Open questions for Darian
 None block the rough version. Darian judges the swipe direction on the phone at step 3.
+
+## Amendments after the rough version (Darian 2026-12-27)
+Darian: the Locker room is "awesome", its layout stays. These replace anything above that disagrees.
+
+**Locker room, dressing**
+- **Plate:** one plate per exhibit locker, built into the locker's header above the jersey, in the company colour with a trim edge. It carries the logo and, under it, company and title. A small lamp on each locker shines on the logo; this is the brightest thing on the locker.
+- **Size:** about 0.95 x 0.7 m at the top of the locker, jersey below. The old logo disc and dark lower plate go.
+- **Text stays HTML**, placed exactly on the plate's text area so it looks printed on it: no box, border or background of its own, at least 4.5 contrast on the company colour, 44 px target. `screenRect` returns that text area (`userData.screenBox`). It shows on desktop for every locker, on a phone for the current one. The labels under the lockers and the fixed phone plate go.
+- **Jersey** in the company colour with trim. BCI navy must read as blue.
+- **The plate that slides in** is the whole header plate, then its lamp comes on, then its jersey.
+
+| Exhibit | Jersey and plate | Trim | Logo source |
+| --- | --- | --- | --- |
+| `bci` | #00365B | #1BA1B4 | bci.png |
+| `translink` | #0179C1 | #FFFFFF | TransLink_Logo.jpeg |
+| `worksafebc` | #F79020 | #010101 | WSBC_Logo.jpeg |
+| `vancity` | #F04E39 | #FAF2E4 | Vancity_Logo.jpeg |
+| `malaysia-singaporean-club` | #BC292A | #FEF6ED | MSSC logo.png |
+| `sfu-surge` | #3B4DB0 | #FFFFFF | redrawn: white disc, bolt in #3B4DB0 |
+
+**Locker room, walk-in: 8.7 s.** The trade must be unmissable.
+- The phone comes up large and near the middle, buzzes, and reads **YOU HAVE BEEN TRADED**: at least 45% of the screen's height on a phone and 40% on desktop, up and still for at least 0.9 s, then lowers in one smooth move as the light appears under the door. Real words on the prop (CLAUDE.md exception); swap arrows may sit above them.
+- Beats: `buzz` 3.5, `door` 5.3, `locker` 6.8, `end` 8.7. The hold at the door stays.
+
+**Film room, walk-in: "The Layup", 8.7 s.** No chase-down, block, other player, shake or white flash.
+- Darian drives and lays the ball up; it kisses the glass, drops through the hoop and the net moves. The tape freezes with the ball in the net, then the pull-back.
+
+| Beat | Time (s) | Camera (tape height, eye) | Moves |
+| --- | --- | --- | --- |
+| `drive` | 3.4 | 1.8 m, two dribbles, soft handheld | `move:1` court slides past, ball bounces at the right hand |
+| `layup` | 5.0 | Rises to 2.9 m by 5.7, eyes on the hoop | `move:2` starts: right hand lifts the ball, releases at 5.6 |
+| `score` | 5.8 | Hangs, then still from 6.4 | `move:2` ends 6.6: glass, rim, net, ball just under the rim |
+| `freeze` | 6.6 | Still | `drape` drains the colour, `move:3` flattens at 6.85 |
+| `reveal` | 7.0 | Pull-back to the end pose by 8.4 | as before |
+| `end` | 8.7 | Still | All at 1 |
+
+- **Shared numbers for both lanes:** the fixed eye stays at (0, 2.65, -3.9), level. The tape's floor is now 0.25 m below the room's, so 2.65 is 2.9 m on the tape; the glass is 1.6 m ahead and the rim at 3.05 m on the tape. At `freeze` the rim, net and ball are all inside the screen at both sizes. At most the right hand and forearm show, and they are down by `freeze`.
+- `spot:1` is unused.
+
+**Kept as built:** swipe direction, the middle as the phone's first view, everything else.

@@ -3,7 +3,7 @@
 **Status:** moment, timing and theme approved by Darian 2026-12-26. Items marked (lead) are the lead's proposals, approved with the spec.
 
 **The moment:** your phone says you've been traded; you walk in and your name is already on the locker.
-**Length:** 8.4 s planned, always under 9. Any input skips to `end`.
+**Length:** 8.7 s planned (`buzz` 3.5, `door` 5.3, `locker` 6.8, `end` 8.7), always under 9. Any input skips to `end`.
 **Point of view:** first person, Darian's eyes. At most a hand holding the phone.
 **Look:** warm wood lockers (2K mood reference, no logos or players), violet accent (ADR-002). Dark hallway, warm room.
 
@@ -17,7 +17,9 @@
 
 **End frame** (Darian 2026-12-26): a circular room like a real NBA locker room, lockers curving around the visitor. Work on the left of the curve, leadership on the right. Each locker holds the company logo, a jersey in the company colour, and a plate with the company and Darian's title (page text, HTML). No captain's C. Desktop shows every locker at once. A phone starts in the middle with both sides peeking in; a swipe turns the head and settles on one locker at a time, and arrow buttons do the same. The plate that slides in is BCI's, then its jersey lights up. Unused lockers are plain and visibly not clickable (lead).
 
-**Phone in hand:** a trade icon (two swapping arrows), no words.
+**Phone in hand** (Darian 2026-12-27): large, and it reads YOU HAVE BEEN TRADED.
+
+**Lockers** (Darian 2026-12-27): jersey and plate in the company colour; the plate is built into the locker, with logo, company and title, and a light on the logo.
 
 **Simple mode:** the same six roles under Work and Leadership, no canvas.
 
