@@ -580,6 +580,20 @@ function startBack(next: HallState, prev: HallState): boolean {
   return true;
 }
 
+// Skip during a walk-in lands it through the paths, which stay black until the room is ready. Left to the
+// machine, the state would leave the walk-in first and the court would come back lit while the room loads.
+window.addEventListener(
+  'click',
+  (event) => {
+    if (!walkOwns || machine.state().name !== 'walkIn') return;
+    if (!(event.target instanceof Element) || event.target.closest('.skip-court') === null) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    walks?.paths.skipToEnd();
+  },
+  { capture: true },
+);
+
 /** Any state change ends the run: the paths put a lit court back while they still own the scene, then let go. */
 function stopWalk(): void {
   walkSeq++;
