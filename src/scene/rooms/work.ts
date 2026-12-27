@@ -196,23 +196,6 @@ function floorDisc(r: number, stopZ: number): THREE.BufferGeometry {
   return new THREE.ShapeGeometry(new THREE.Shape(pts), 1).rotateX(-Math.PI / 2);
 }
 
-/** A rounded rectangle, w x h, centred. */
-function rrect(w: number, h: number, r: number): THREE.Shape {
-  const s = new THREE.Shape();
-  const x = w / 2;
-  const y = h / 2;
-  s.moveTo(-x + r, -y);
-  s.lineTo(x - r, -y);
-  s.quadraticCurveTo(x, -y, x, -y + r);
-  s.lineTo(x, y - r);
-  s.quadraticCurveTo(x, y, x - r, y);
-  s.lineTo(-x + r, y);
-  s.quadraticCurveTo(-x, y, -x, y - r);
-  s.lineTo(-x, -y + r);
-  s.quadraticCurveTo(-x, -y, -x + r, -y);
-  return s;
-}
-
 const shapeOf = (pts: readonly Pt[]): THREE.Shape => new THREE.Shape(pts.map((p) => new THREE.Vector2(p[0], p[1])));
 
 /** Every triangle split in four, `n` times (non-indexed positions only). */
@@ -653,24 +636,24 @@ export function buildWork({ exhibits, tier = 'medium' }: BuildContext): BuiltSet
   const Ph = L.phone3d;
   const phone = new THREE.Group();
   group.add(phone);
-  const bodyGeo = new THREE.ExtrudeGeometry(rrect(Ph.width, Ph.height, Ph.radius), { depth: Ph.depth, bevelEnabled: false, curveSegments: 8 }).translate(0, 0, -Ph.depth / 2);
-  const bodyMat = mat(new THREE.MeshBasicNodeMaterial());
-  bodyMat.colorNode = vec3(0.05, 0.055, 0.07).mul(phoneGlow) as never;
-  const body = mesh(bodyGeo, bodyMat, phone);
-  body.frustumCulled = false;
-  const screenGeo = new THREE.ShapeGeometry(rrect(Ph.width - Ph.bezel * 2, Ph.height - Ph.bezel * 2, Ph.radius - Ph.bezel * 0.6), 8);
-  {
-    const pos = screenGeo.attributes.position!;
-    const uvs = screenGeo.attributes.uv!;
-    for (let i = 0; i < pos.count; i++) uvs.setXY(i, pos.getX(i) / (Ph.width - Ph.bezel * 2) + 0.5, pos.getY(i) / (Ph.height - Ph.bezel * 2) + 0.5);
-  }
-  screenGeo.translate(0, 0, Ph.depth / 2 + 0.0004);
+  // Two flat planes with their corners cut by a distance function: the body, and the picture inside its bezel.
+  const rounded = (w: number, h: number, r: number) => {
+    const q = uv().sub(0.5).mul(vec2(w, h)).abs().sub(vec2(w / 2 - r, h / 2 - r));
+    return float(1).sub(smoothstep(-0.0004, 0.0004, length(max(q, 0)).add(min(max(q.x, q.y), 0)).sub(r)));
+  };
   const faceTex = phoneFace();
   if (faceTex) tex(faceTex);
-  const screenMat = mat(new THREE.MeshBasicNodeMaterial());
+  const bodyMat = mat(new THREE.MeshBasicNodeMaterial({ transparent: true }));
+  bodyMat.colorNode = vec3(0.05, 0.055, 0.07).mul(phoneGlow) as never;
+  bodyMat.opacityNode = rounded(Ph.width, Ph.height, Ph.radius) as never;
+  const screenMat = mat(new THREE.MeshBasicNodeMaterial({ transparent: true }));
   screenMat.colorNode = (faceTex ? texture(faceTex, uv()).rgb : vec3(0.12, 0.2, 0.6)).mul(phoneGlow) as never;
-  const screen = mesh(screenGeo, screenMat, phone);
-  screen.frustumCulled = false;
+  screenMat.opacityNode = rounded(Ph.width - Ph.bezel * 2, Ph.height - Ph.bezel * 2, Ph.radius - Ph.bezel * 0.6) as never;
+  const body = mesh(new THREE.PlaneGeometry(Ph.width, Ph.height), bodyMat, phone);
+  const screen = mesh(new THREE.PlaneGeometry(Ph.width - Ph.bezel * 2, Ph.height - Ph.bezel * 2).translate(0, 0, 0.0006), screenMat, phone);
+  body.frustumCulled = screen.frustumCulled = false;
+  body.renderOrder = 10;
+  screen.renderOrder = 11;
 
   // ---- Lights: always in the scene, only intensity moves -------------------------------------------------------------------------
   const key = new THREE.SpotLight(L.key.color, 0, 0, L.key.angle, L.key.penumbra, 2);
