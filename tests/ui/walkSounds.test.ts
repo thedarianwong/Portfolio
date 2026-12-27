@@ -40,16 +40,17 @@ afterEach(() => {
 });
 
 describe('walk-in sound, check 14', () => {
-  it('muted: no beat creates a context, a node or a sound', () => {
+  it('muted: no beat creates a context, a node or a sound', async () => {
     const { bus, create } = setup({ on: false });
     for (const b of BEATS) beat(bus, b);
     expect(create).not.toHaveBeenCalled();
     expect(FakeContext.made).toHaveLength(0);
   });
 
-  it('every beat plays, and plays once', () => {
+  it('every beat plays, and plays once', async () => {
     const { bus } = setup();
     audio?.setMuted(false);
+    await vi.dynamicImportSettled();
     for (const b of BEATS) {
       const before = sources().length;
       beat(bus, b);
@@ -60,9 +61,10 @@ describe('walk-in sound, check 14', () => {
     }
   });
 
-  it('the frame booms land at the light times from WALK_TUNING', () => {
+  it('the frame booms land at the light times from WALK_TUNING', async () => {
     const { bus } = setup();
     audio?.setMuted(false);
+    await vi.dynamicImportSettled();
     beat(bus, 'glide');
     const starts = sources().map((n) => n.started ?? -1);
     for (const at of [T.glide.left.at, T.glide.right.at]) {
@@ -70,18 +72,20 @@ describe('walk-in sound, check 14', () => {
     }
   });
 
-  it('the brass is gone within about 1.5 s of the crown', () => {
+  it('the brass is gone within about 1.5 s of the crown', async () => {
     const { bus } = setup();
     audio?.setMuted(false);
+    await vi.dynamicImportSettled();
     beat(bus, 'crown');
     const saws = sources().filter((n) => n.kind === 'osc' && n.type === 'sawtooth' && Math.abs(n.detune.value) === 8);
     const lastBrass = Math.max(...saws.map((n) => n.stopped ?? 0));
     expect(lastBrass).toBeLessThanOrEqual(0.02 + T.crown.centre.at + 0.05 + BRASS_SECONDS + 0.06);
   });
 
-  it('everything runs through a limiter on the way to the master', () => {
+  it('everything runs through a limiter on the way to the master', async () => {
     const { bus } = setup();
     audio?.setMuted(false);
+    await vi.dynamicImportSettled();
     beat(bus, 'hit');
     const limiter = ctx().nodes.find((n) => n.kind === 'compressor');
     expect(limiter?.ratio.value).toBeGreaterThanOrEqual(20);
@@ -89,9 +93,10 @@ describe('walk-in sound, check 14', () => {
   });
 
   for (const how of ['skip', 'interrupted'] as const) {
-    it(`a ${how} fades in ${FADE_SECONDS} s and every source is silent by ${SILENT_BY_SECONDS} s`, () => {
+    it(`a ${how} fades in ${FADE_SECONDS} s and every source is silent by ${SILENT_BY_SECONDS} s`, async () => {
       const { bus } = setup();
       audio?.setMuted(false);
+    await vi.dynamicImportSettled();
       beat(bus, 'turn');
       beat(bus, 'pull');
       ctx().currentTime = 3;
@@ -105,11 +110,12 @@ describe('walk-in sound, check 14', () => {
     });
   }
 
-  it('Sound Off, a hidden tab and simple mode each fade the walk', () => {
+  it('Sound Off, a hidden tab and simple mode each fade the walk', async () => {
     for (const cause of ['mute', 'hidden', 'simple'] as const) {
       FakeContext.made = [];
       const { bus } = setup();
       audio?.setMuted(false);
+    await vi.dynamicImportSettled();
       beat(bus, 'turn');
       beat(bus, 'pull');
       ctx().currentTime = 2;
@@ -125,20 +131,22 @@ describe('walk-in sound, check 14', () => {
     }
   });
 
-  it('switching Sound on mid-walk starts from the next beat', () => {
+  it('switching Sound on mid-walk starts from the next beat', async () => {
     const { bus } = setup({ on: false });
     beat(bus, 'turn');
     expect(FakeContext.made).toHaveLength(0);
     audio?.setMuted(false);
+    await vi.dynamicImportSettled();
     expect(sources().filter((n) => n.started !== null && n.kind === 'source').length).toBeLessThanOrEqual(1); // the unlock buffer only
     const before = sources().length;
     beat(bus, 'pull');
     expect(sources().length).toBeGreaterThan(before);
   });
 
-  it('releases its nodes after the walk, soon after a skip and after the hall tail at the end', () => {
+  it('releases its nodes after the walk, soon after a skip and after the hall tail at the end', async () => {
     const { bus } = setup();
     audio?.setMuted(false);
+    await vi.dynamicImportSettled();
     beat(bus, 'turn');
     beat(bus, 'end', true);
     vi.advanceTimersByTime(400);
@@ -148,6 +156,7 @@ describe('walk-in sound, check 14', () => {
     audio = null;
     const second = setup();
     second.audio.setMuted(false);
+    await vi.dynamicImportSettled();
     beat(second.bus, 'crown');
     beat(second.bus, 'end', false);
     expect(ctx().nodes.find((n) => n.kind === 'compressor')?.disconnected).toBe(false);
@@ -155,9 +164,29 @@ describe('walk-in sound, check 14', () => {
     expect(ctx().nodes.find((n) => n.kind === 'compressor')?.disconnected).toBe(true);
   });
 
-  it('only the Walk of Fame has walk-in sound so far', () => {
+  it('the hall tail after a natural end fades in 0.2 s when the visitor leaves, and Sound Off cleans up too', async () => {
+    for (const cause of ['leave', 'mute'] as const) {
+      FakeContext.made = [];
+      const { bus } = setup();
+      audio?.setMuted(false);
+      await vi.dynamicImportSettled();
+      beat(bus, 'crown');
+      beat(bus, 'end'); // a natural end: the tail rings on
+      ctx().currentTime = 9;
+      if (cause === 'leave') bus.emit('walkin:beat', { room: 'projects', beat: 'interrupted', skipped: true });
+      else audio?.setMuted(true);
+      for (const s of sources()) expect(s.stopped ?? 0, cause).toBeLessThanOrEqual(9 + SILENT_BY_SECONDS + 1e-9);
+      vi.advanceTimersByTime(400);
+      expect(ctx().nodes.find((n) => n.kind === 'compressor')?.disconnected, cause).toBe(true);
+      audio?.dispose();
+      audio = null;
+    }
+  });
+
+  it('only the Walk of Fame has walk-in sound so far', async () => {
     const { bus } = setup();
     audio?.setMuted(false);
+    await vi.dynamicImportSettled();
     const before = sources().length;
     bus.emit('walkin:beat', { room: 'work', beat: 'hit', skipped: false });
     expect(sources().length).toBe(before);
@@ -165,7 +194,7 @@ describe('walk-in sound, check 14', () => {
 });
 
 describe('unlock', () => {
-  it('starts when a visitor switches from simple mode to motion with Sound already on', () => {
+  it('starts when a visitor switches from simple mode to motion with Sound already on', async () => {
     const { bus, create } = setup({ mode: 'simple' });
     trusted('pointerdown');
     expect(create).not.toHaveBeenCalled();
@@ -173,12 +202,12 @@ describe('unlock', () => {
     expect(create).toHaveBeenCalledTimes(1);
     expect(ctx().resumes).toBe(1);
   });
-  it('stays silent on that switch while Sound is off', () => {
+  it('stays silent on that switch while Sound is off', async () => {
     const { bus, create } = setup({ mode: 'simple', on: false });
     bus.emit('mode:changed', { mode: 'motion' });
     expect(create).not.toHaveBeenCalled();
   });
-  it("resumes an iOS 'interrupted' context on the next gesture", () => {
+  it("resumes an iOS 'interrupted' context on the next gesture", async () => {
     setup();
     trusted('touchend');
     const c = ctx();

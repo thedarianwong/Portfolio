@@ -448,20 +448,39 @@ export interface WalkSounds {
 
 export function createWalkSounds(opts: WalkOptions = {}): WalkSounds {
   let voice: WalkVoice | null = null;
+  /** A walk that has ended naturally and is only ringing out its hall tail. */
+  let tail: WalkVoice | null = null;
   let ctxOf: BaseAudioContext | null = null;
   let release: ReturnType<typeof setTimeout> | undefined;
+  let tailRelease: ReturnType<typeof setTimeout> | undefined;
+
+  function fadeTail(): void {
+    clearTimeout(tailRelease);
+    const t = tail;
+    tail = null;
+    if (t === null) return;
+    t.stop();
+    tailRelease = setTimeout(() => t.dispose(), SILENT_BY_SECONDS * 1000 + 100);
+  }
 
   function end(fade: boolean): void {
     clearTimeout(release);
     const v = voice;
     voice = null;
+    if (fade) fadeTail();
     if (v === null) return;
     if (fade) {
       v.stop();
       release = setTimeout(() => v.dispose(), SILENT_BY_SECONDS * 1000 + 100);
     } else {
-      // The natural end: the last boom's hall tail still rings, then the nodes go.
-      release = setTimeout(() => v.dispose(), 5000);
+      // The natural end: the last boom's hall tail still rings, then the nodes go. Leaving the room, Sound
+      // Off, a hidden tab or simple mode during the tail fades it like any other stop.
+      fadeTail();
+      tail = v;
+      tailRelease = setTimeout(() => {
+        if (tail === v) tail = null;
+        v.dispose();
+      }, 5000);
     }
   }
 
@@ -483,20 +502,24 @@ export function createWalkSounds(opts: WalkOptions = {}): WalkSounds {
         if (ctx.currentTime - voice.createdAt < 0.5) return;
         end(true);
       }
+      if (name === 'turn') fadeTail();
       if (voice === null || ctxOf !== ctx) {
         voice = new WalkVoice(ctx, out, opts);
         ctxOf = ctx;
       }
       voice.beat(name, ctx.currentTime + 0.02);
     },
-    active: () => voice !== null,
+    active: () => voice !== null || tail !== null,
     stop() {
       end(true);
     },
     dispose() {
       clearTimeout(release);
+      clearTimeout(tailRelease);
       voice?.dispose();
+      tail?.dispose();
       voice = null;
+      tail = null;
     },
   };
 }

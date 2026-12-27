@@ -32,7 +32,13 @@ function isBrowsable(state: HallState): boolean {
   return state.name === 'room' && !isPanelState(state);
 }
 
-export function createPanel(main: HTMLElement, machine: HallMachine, signal?: AbortSignal): Panel {
+export function createPanel(
+  main: HTMLElement,
+  machine: HallMachine,
+  signal?: AbortSignal,
+  /** Told whenever the panel opens or shuts, before focus moves back, so whatever sits behind it can hide first. */
+  onOpenChange?: (open: boolean) => void,
+): Panel {
   const closeBtn = document.createElement('button');
   closeBtn.type = 'button';
   closeBtn.className = 'hall-btn panel-close';
@@ -98,6 +104,7 @@ export function createPanel(main: HTMLElement, machine: HallMachine, signal?: Ab
       listOpen = false;
       lastKey = '';
       lastRoute = route;
+      onOpenChange?.(false);
       return;
     }
 
@@ -116,6 +123,7 @@ export function createPanel(main: HTMLElement, machine: HallMachine, signal?: Ab
     main.dataset['panel'] = open ? 'open' : 'closed';
     closeBtn.hidden = !open;
     listBtn.hidden = !(isBrowsable(state) && !open);
+    onOpenChange?.(open);
 
     if (open && !initial && (!wasOpen || route !== lastRoute)) {
       focusHeading(main);
