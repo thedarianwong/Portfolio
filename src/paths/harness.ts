@@ -2,7 +2,8 @@
 // front door and passes them to mountPathsHarness. Buttons per beat label, play intro and skip.
 // ?hold=<ms> delays the scene promise (a slow court), ?fps=30 throttles the ticker, ?reduced=1
 // plays the reduced-motion versions, ?quality= picks the tier (see src/scene/quality.ts).
-// Walk-ins (M4): play, skip, back and interrupt, plus every beat. ?room=<ms> delays the room's load and
+// Walk-ins: play, skip, back and interrupt, plus every beat, for each room that has one, and a turn of the
+// head one locker each way. ?room=<ms> delays the room's load and
 // ?roomfail=<n> fails its first n loads. window.__harness.log lists beats, swaps and how runs ended.
 // window.__hall.seek(label, path) works here before the lead's wire step.
 import { gsap } from 'gsap';
@@ -10,7 +11,7 @@ import { EXHIBITS } from '../data/exhibits';
 import { PALETTES } from '../data/palettes';
 import { chooseTier, createHallScene, readSignals } from '../scene';
 import { createFrontDoor } from '../shot';
-import type { FrontDoorApi, HallDebug, PathDeps, PathId, PlaceId, QualityTier, SceneApi, SceneLighting } from '../types';
+import type { CameraPose, FrontDoorApi, HallDebug, PathDeps, PathId, PlaceId, QualityTier, SceneApi, SceneLighting } from '../types';
 import { createFrameMonitor, withIntroReset } from './frameMonitor';
 import { createPaths } from './index';
 
@@ -123,10 +124,32 @@ export function mountPathsHarness({ scene, frontDoor, tier }: { scene: HarnessSc
       (error: unknown) => (note(`failed ${name}`), report(`${name} failed: ${String(error)}`)),
     );
   };
-  button('walk in', () => run('walk in', () => paths.play('projects')));
-  button('back', () => run('back', () => paths.back('projects')));
+  const rooms = ['projects', 'work', 'research'] as const;
+  /** Where the last turn in the Locker room went; null at the end pose. The scene's real stops come from roomStops(). */
+  let standing: CameraPose | null = null;
+  for (const room of rooms) {
+    button(`walk in ${room}`, () => {
+      standing = null;
+      run(`walk in ${room}`, () => paths.play(room));
+    });
+    button(`back ${room}`, () => {
+      const from = room === 'work' && standing !== null ? standing : undefined;
+      standing = null;
+      run(`back ${room}`, () => paths.back(room, from));
+    });
+  }
+  const turnBy = (deg: number): void => {
+    const from = standing ?? paths.endPose('work');
+    const { position: p, target: t } = from;
+    const [far, yaw] = [Math.hypot(t.x - p.x, t.z - p.z), Math.atan2(t.x - p.x, p.z - t.z) + (deg * Math.PI) / 180];
+    const to: CameraPose = { ...from, target: { x: p.x + Math.sin(yaw) * far, y: t.y, z: p.z - Math.cos(yaw) * far } };
+    standing = to;
+    run(`turn ${deg}`, () => paths.turnTo?.(to, from) ?? Promise.resolve());
+  };
+  button('turn left', () => turnBy(-360 / 28));
+  button('turn right', () => turnBy(360 / 28));
   button('interrupt', () => paths.seek('reveal', 'end'));
-  for (const id of ['frontdoor', 'reveal', 'projects'] as const) {
+  for (const id of ['frontdoor', 'reveal', ...rooms] as const) {
     for (const label of paths.labels(id)) button(`${id}:${label}`, () => void seek(label, id).then(() => report(`${id}:${label}`)));
   }
   panel.append(out);

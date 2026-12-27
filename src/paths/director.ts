@@ -5,7 +5,7 @@
 import { gsap } from 'gsap';
 import type { CameraPose, FrontDoorApi, SceneApi, SceneLighting } from '../types';
 import { copyPose, dampPose, lambdaFromHalfLife, type PoseLambdas } from './damp';
-import { LIGHT_CHANNELS, LIGHTS, poseOf, type PathState } from './track';
+import { LEVEL_CHANNELS, LEVELS, poseOf, type Level, type PathState } from './track';
 
 export type DirectedScene = Pick<SceneApi, 'setCameraPose' | 'prepareRoom' | 'showPlace'> & SceneLighting;
 
@@ -73,8 +73,8 @@ export function createDirector(deps: DirectorDeps): Director {
   let advance: ((dt: number) => void) | null = null;
   const desired: CameraPose = { position: { x: 0, y: 0, z: 0 }, target: { x: 0, y: 0, z: -1 }, fov: 75 };
   const actual: CameraPose = copyPose(desired);
-  const levels = Object.fromEntries(LIGHTS.map((l) => [l, 1])) as Record<(typeof LIGHTS)[number], number>;
-  const sent = Object.fromEntries(LIGHTS.map((l) => [l, Number.NaN])) as typeof levels;
+  const levels = Object.fromEntries(LEVELS.map((l) => [l, 1])) as Record<Level, number>;
+  const sent = Object.fromEntries(LEVELS.map((l) => [l, Number.NaN])) as typeof levels;
   let door = 1;
   let doorOpacity = 0;
   let sentDoor = Number.NaN;
@@ -96,7 +96,7 @@ export function createDirector(deps: DirectorDeps): Director {
     }
     pending = false;
     scene.setCameraPose(copyPose(actual));
-    for (const l of LIGHTS) {
+    for (const l of LEVELS) {
       if (levels[l] === sent[l]) continue;
       sent[l] = levels[l];
       scene.setLightLevel(l, levels[l]);
@@ -119,14 +119,14 @@ export function createDirector(deps: DirectorDeps): Director {
     },
     setDesired(state, doorOverride) {
       copyPose(poseOf(state), desired);
-      for (const l of LIGHTS) levels[l] = state[LIGHT_CHANNELS[l]];
+      for (const l of LEVELS) levels[l] = state[LEVEL_CHANNELS[l]];
       door = doorOverride ?? state.door;
       doorOpacity = state.doorOpacity;
     },
     snapAndApply() {
       copyPose(desired, actual);
       // Send every level again: someone else may have driven the scene since the last push.
-      for (const l of LIGHTS) sent[l] = Number.NaN;
+      for (const l of LEVELS) sent[l] = Number.NaN;
       push();
     },
     run(fn) {

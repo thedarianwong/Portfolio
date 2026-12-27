@@ -1,6 +1,6 @@
 // The shared walk-in pattern (src/paths/_template.ts). The Walk of Fame on it is exactly what Darian
-// approved, and the way over the court works for all four tunnels. Only the Walk of Fame is switched on:
-// the timings for the others here are proofs and proposals until their treatments are approved (M5).
+// approved, and the way over the court works for all four tunnels: with the timings the rooms play, and
+// with faster and slower ones as proof of the range.
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -93,6 +93,8 @@ const CASES: ReadonlyArray<readonly [Tunnel, string, ApproachTiming, number]> = 
   ['work', 'as approved', APPROVED, 4.2],
   ['press', 'as approved', APPROVED, 4.2],
   ['research', 'unhurried', timed(2.2, 1.3, 'sine.inOut'), 4.2],
+  ['work', 'as played', WALK_TUNING.work, 3.5],
+  ['research', 'as played', WALK_TUNING.research, 3.4],
   ['projects', 'fastest', timed(1.1, 1.7), 3.5],
   ['work', 'fastest', timed(1.1, 1.7), 3.5],
   ['press', 'fastest', timed(0.6, 1.7), 3.0],
@@ -198,9 +200,11 @@ describe('the pattern', () => {
     ).toThrow(/no beat "glide"/);
   });
 
-  it('only the Walk of Fame has a walk-in until M5', async () => {
+  it('three rooms have a walk-in; the press room not yet', async () => {
     const { paths } = await rig();
     expect(paths.labels('projects')).toHaveLength(8);
-    for (const room of ['work', 'research', 'press'] as const) expect(paths.labels(room)).toEqual(['end']);
+    expect(paths.labels('work')).toHaveLength(8);
+    expect(paths.labels('research')).toHaveLength(9);
+    expect(paths.labels('press')).toEqual(['end']);
   });
 });

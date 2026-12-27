@@ -1,18 +1,20 @@
 // The walk-in pattern: one move from the court through a room's tunnel into the room, and the way back.
 //
-// To add a room (M5; work, research or press, after Darian's treatment is approved):
-// 1. tuning.ts: add WALK_TUNING.<room> with its durations, light cues, `from` and `end` numbers. Copy
-//    `projects`; its turn, pull, tunnel and hold are a good start. The route over the court is already in
-//    WALK_ROUTES.
-// 2. src/paths/<room>.ts: export const <room> = buildWalkIn({ room, timing, shots, cues, ... }), as projects.ts.
-// 3. poses.ts: PLACE_POSES.<room> = inRoom('<room>', <its end>). scene-dev copies it to END_FRAMES.
+// To add a room (press is left; after Darian's treatment is approved):
+// 1. tuning.ts: add WALK_TUNING.<room> with its durations, light cues and poses. Copy `projects` for one
+//    straight walk up the room, or `work` for a camera with its own keys; the turn, pull, tunnel and hold
+//    are a good start. The route over the court is already in WALK_ROUTES.
+// 2. src/paths/<room>.ts: export const <room> = buildWalkIn({ room, timing, cues, ... }) with `shots`, as
+//    projects.ts, or `keyed`, as work.ts and research.ts.
+// 3. poses.ts: PLACE_POSES.<room> = inRoom('<room>', <its end>), and TALL_POSES.<room> if a phone stands
+//    somewhere else. scene-dev copies them to rig.ts.
 // 4. index.ts: add it to WALK_INS. Labels, skip, a late room, reduced motion, back and tall screens follow.
 // 5. tests/paths: add its label list and clearance boxes; approach.test.ts already covers the four tunnels.
 // The room needs its `room:*` lights in the scene first (fully black at 0), or the swap would show.
 import { gsap } from 'gsap';
-import type { CameraPose, Vec3, WalkLight } from '../types';
+import type { CameraPose, RoomMove, Vec3, WalkLight } from '../types';
 import { COURT_POSE, inRoom, PLACE_POSES, type TunnelRoom } from './poses';
-import { BLACK, createTrack, LIGHT_CHANNELS, LIT, makeState, type Channel, type Lights, type PathState, type SwapTimeline, type Track } from './track';
+import { BLACK, createTrack, LEVEL_CHANNELS, LIGHT_CHANNELS, LIT, makeState, MOVE_CHANNELS, type Channel, type Lights, type PathState, type SwapTimeline, type Track } from './track';
 import { WALK_ROUTES, WALK_TUNING } from './tuning';
 
 /** When something happens inside its beat, how long it takes and its curve. */
@@ -42,24 +44,55 @@ export interface Shot {
   lens?: Cue & { beat: string; fov: number };
 }
 
+/** Tweens from the key before it. Position, target and lens may run at different times. */
+export interface CameraKey extends Cue {
+  beat: string;
+  position?: Partial<Vec3>;
+  target?: Partial<Vec3>;
+  lens?: number;
+}
+
+/** Smooth noise on the camera, in metres at its strongest. `decay`: a hit that dies away; otherwise it fades in and out. */
+export interface Shake {
+  beat: string;
+  at: number;
+  duration: number;
+  metres: number;
+  /** 6 or less: the camera's damping swallows faster ones. */
+  hz: number;
+  decay: boolean;
+}
+
+/** A camera with its own keys, in the room's coordinates. The last ones must land on the end pose. */
+export interface KeyedShot {
+  /** Where the camera comes in at the swap. */
+  from: StandingPose;
+  keys: readonly CameraKey[];
+  shake?: readonly Shake[];
+}
+
+/** A standing visitor pose in the room's coordinates. */
+export interface StandingPose {
+  position: Vec3;
+  target: Vec3;
+  lens: number;
+}
+
 export interface LightCue extends Cue {
-  light: Exclude<WalkLight, 'tunnel'>;
+  light: Exclude<WalkLight, 'tunnel'> | RoomMove;
   beat: string;
   level?: number;
 }
 
-export interface WalkInSpec {
+interface WalkInBase {
   room: TunnelRoom;
   /** `beats`: the room's own beats after `hold`, in order, as durations. The first one is the first light. */
   timing: ApproachTiming & { beats: ReadonlyArray<readonly [name: string, duration: number]> };
-  shots: { wide: Shot; tall: Shot };
+  /** A move no cue names is finished from the swap on. */
   cues: readonly LightCue[];
-  /** Room z where the camera comes in. */
-  fromZ: number;
-  /** The camera is still from here on. */
-  settle: { beat: string; at: number };
-  /** The standing visitor pose, in the room's coordinates. */
-  end: { position: Vec3; target: Vec3; lens: number };
+  end: StandingPose;
+  /** Tall screens end here instead. */
+  endTall?: StandingPose;
   /** `beats` are times, not durations. `still`: lights that move things; they are simply on after the swap. */
   reduced: {
     beats: Readonly<Record<string, number>>;
@@ -69,6 +102,23 @@ export interface WalkInSpec {
     still: ReadonlyArray<LightCue['light']>;
   };
 }
+
+/** One straight move up the room (the Walk of Fame). */
+interface StraightSpec extends WalkInBase {
+  shots: { wide: Shot; tall: Shot };
+  /** Room z where the camera comes in. */
+  fromZ: number;
+  /** The camera is still from here on. */
+  settle: { beat: string; at: number };
+  keyed?: undefined;
+}
+
+/** A camera with its own keys (the Locker and Film rooms). */
+interface KeyedSpec extends WalkInBase {
+  keyed: { wide: KeyedShot; tall: KeyedShot };
+}
+
+export type WalkInSpec = StraightSpec | KeyedSpec;
 
 export interface WalkIn {
   /** Beat times in seconds. */
@@ -104,7 +154,7 @@ const AIM = { mouthY: 1.7, beyondY: 1.6, beyond: 23 };
 const PORTAL_SIGN = { projects: 'signProjects', work: 'signWork', research: 'signResearch', press: 'signPress' } as const satisfies Record<TunnelRoom, Channel>;
 
 /** Bearing (0 = north, + = right) and pitch (+ = up) from one point to another, in radians. */
-function lookFrom(from: Vec3, to: Vec3): { yaw: number; pitch: number } {
+export function lookFrom(from: Vec3, to: Vec3): { yaw: number; pitch: number } {
   const [x, y, z] = [to.x - from.x, to.y - from.y, to.z - from.z];
   return { yaw: Math.atan2(x, -z), pitch: Math.atan2(y, Math.hypot(x, z)) };
 }
@@ -223,12 +273,15 @@ export function approach(room: TunnelRoom, { turn, pull, tunnel, hold }: Approac
 
 // --- The whole walk-in --------------------------------------------------------------------------------
 
-type RoomLights = Record<LightCue['light'], number>;
-const ROOM_LIGHTS = (Object.keys(LIGHT_CHANNELS) as WalkLight[]).filter((l): l is LightCue['light'] => l.startsWith('room:'));
+type RoomLevels = Record<LightCue['light'], number>;
+const ROOM_MOVES = Object.keys(MOVE_CHANNELS) as RoomMove[];
+const ROOM_LIGHTS = (Object.keys(LIGHT_CHANNELS) as WalkLight[]).filter((l): l is Exclude<WalkLight, 'tunnel'> => l.startsWith('room:'));
+const ROOM_LEVELS: ReadonlyArray<LightCue['light']> = [...ROOM_LIGHTS, ...ROOM_MOVES];
 const COURT_CHANNELS = Object.values(LIGHT_CHANNELS).filter((c) => !ROOM_LIGHTS.some((l) => LIGHT_CHANNELS[l] === c));
 const court = (level: number): Lights => Object.fromEntries(COURT_CHANNELS.map((c) => [c, level]));
 
-interface Rig extends ApproachRig, RoomLights {
+/** The straight move's channels. */
+interface StraightRig {
   /** The room move: 0 where the camera comes in .. 1 settled; `runIn` is the tunnel's speed running out. */
   walk: number;
   runIn: number;
@@ -236,7 +289,105 @@ interface Rig extends ApproachRig, RoomLights {
   lookHeight: number;
 }
 
-export function buildWalkIn({ room, timing, shots, cues, fromZ, settle, end, reduced }: WalkInSpec): WalkIn {
+/** The keyed camera's channels. */
+interface KeyedRig {
+  camX: number;
+  camY: number;
+  camZ: number;
+  aimX: number;
+  aimY: number;
+  aimZ: number;
+  camLens: number;
+}
+
+/** The camera inside the room: where its channels start, what moves them, and the pose they make. */
+interface RoomCamera<R extends object> {
+  start: R;
+  play(track: Track<ApproachRig & RoomLevels & R>): void;
+  pose(rig: R, t: number): StandingPose;
+}
+
+type BeatTime = (beat: string) => number;
+
+function straight({ shots, fromZ, settle }: StraightSpec, end: StandingPose, tall: boolean, still: boolean, swapAt: number, time: BeatTime): RoomCamera<StraightRig> {
+  const shot = tall ? shots.tall : shots.wide;
+  const runIn = shot.runIn?.distance ?? 0;
+  return {
+    // Reduced motion stands still on both sides of the black.
+    start: {
+      walk: still ? 1 : 0,
+      runIn: still ? 1 : 0,
+      roomLens: still ? end.lens : (shot.lens?.fov ?? end.lens),
+      lookHeight: still ? end.target.y : shot.lookHeight,
+    },
+    play(track) {
+      // Comes in at the court's speed and only ever slows down.
+      track.to(swapAt, { walk: 1 }, time(settle.beat) + settle.at - swapAt, shot.ease);
+      track.to(time(shot.look.beat) + shot.look.at, { lookHeight: end.target.y }, shot.look.duration, shot.look.ease);
+      if (shot.runIn) track.to(swapAt, { runIn: 1 }, shot.runIn.duration, shot.runIn.ease);
+      if (shot.lens) track.to(time(shot.lens.beat) + shot.lens.at, { roomLens: end.lens }, shot.lens.duration, shot.lens.ease);
+    },
+    pose: (rig) => ({
+      position: { ...end.position, z: end.position.z + (fromZ - end.position.z - runIn) * (1 - rig.walk) + runIn * (1 - rig.runIn) },
+      target: { ...end.target, y: rig.lookHeight },
+      lens: rig.roomLens,
+    }),
+  };
+}
+
+const channelsOf = ({ position, target, lens }: StandingPose): KeyedRig => ({
+  camX: position.x, camY: position.y, camZ: position.z, aimX: target.x, aimY: target.y, aimZ: target.z, camLens: lens,
+});
+
+/** Two sines that never line up, starting at 0. Each axis runs at its own `pace`, so the camera never swings on a line. */
+function wobble(cycles: number, pace: number): number {
+  const a = 2 * Math.PI * cycles * pace;
+  return (Math.sin(a) + 0.6 * Math.sin(a * 0.62)) / 1.6;
+}
+
+/** How far a shake moves the camera at time `t`, and its aim on top of that. A function of time, so seeks repeat. */
+function shakeAt({ at, duration, metres, hz, decay }: Omit<Shake, 'beat'>, t: number): { x: number; y: number; aimX: number; aimY: number } | null {
+  const k = (t - at) / duration;
+  if (k <= 0 || k >= 1) return null;
+  const edge = Math.min(1, 4 * k, 4 * (1 - k));
+  const size = metres * (decay ? (1 - k) ** 2 : edge * edge * (3 - 2 * edge));
+  const cycles = (t - at) * hz;
+  return { x: size * 0.6 * wobble(cycles, 0.73), y: size * wobble(cycles, 1), aimX: size * wobble(cycles, 0.61), aimY: size * wobble(cycles, 0.87) };
+}
+
+function keyedCamera(room: TunnelRoom, { from, keys, shake = [] }: KeyedShot, end: StandingPose, still: boolean, time: BeatTime): RoomCamera<KeyedRig> {
+  const goal = channelsOf(end);
+  const moves = keys.map(({ beat, at, duration, ease, position: p, target: a, lens }) => {
+    const values = Object.entries({ camX: p?.x, camY: p?.y, camZ: p?.z, aimX: a?.x, aimY: a?.y, aimZ: a?.z, camLens: lens }).filter(([, v]) => v !== undefined);
+    return { beat, at, duration, ease, values: Object.fromEntries(values) as Partial<KeyedRig> };
+  });
+  const landed: KeyedRig = Object.assign(channelsOf(from), ...moves.map((m) => m.values));
+  for (const k of Object.keys(goal) as Array<keyof KeyedRig>) {
+    if (landed[k] !== goal[k]) throw new Error(`walk-in ${room}: the keys leave ${k} at ${landed[k]}, the end pose is ${goal[k]}`);
+  }
+  const shakes = still ? [] : shake.map((s) => ({ ...s, at: time(s.beat) + s.at }));
+  return {
+    start: still ? goal : channelsOf(from),
+    play(track) {
+      for (const m of moves) track.to(time(m.beat) + m.at, m.values as Parameters<typeof track.to>[1], m.duration, m.ease);
+    },
+    pose(rig, t) {
+      const pose: StandingPose = { position: { x: rig.camX, y: rig.camY, z: rig.camZ }, target: { x: rig.aimX, y: rig.aimY, z: rig.aimZ }, lens: rig.camLens };
+      for (const s of shakes) {
+        const off = shakeAt(s, t);
+        if (off === null) continue;
+        pose.position.x += off.x;
+        pose.position.y += off.y;
+        pose.target.x += off.x + off.aimX;
+        pose.target.y += off.y + off.aimY;
+      }
+      return pose;
+    },
+  };
+}
+
+export function buildWalkIn(spec: WalkInSpec): WalkIn {
+  const { room, timing, cues, reduced } = spec;
   const way = approach(room, timing);
   const beats: Record<string, number> = { turn: way.beats.turn, pull: way.beats.pull, tunnel: way.beats.tunnel, hold: way.beats.hold };
   let at = way.beats.room;
@@ -250,42 +401,31 @@ export function buildWalkIn({ room, timing, shots, cues, fromZ, settle, end, red
     if (t === undefined) throw new Error(`walk-in ${room}: no beat "${beat}"`);
     return t;
   };
+  const cued = new Set(cues.map((c) => c.light));
 
-  function build(reducedMotion: boolean, tall = false): SwapTimeline {
-    const shot = tall ? shots.tall : shots.wide;
+  function assemble<R extends object>(camera: RoomCamera<R>, reducedMotion: boolean): SwapTimeline {
     const table = reducedMotion ? reduced.beats : beats;
     const swapAt = reducedMotion ? reduced.swapAt : way.swapAt;
+    type Rig = ApproachRig & RoomLevels & R;
     const track = createTrack<Rig>({
       ...APPROACH_START,
-      ...(Object.fromEntries(ROOM_LIGHTS.map((l) => [l, 0])) as RoomLights),
-      // Reduced motion stands still on both sides of the black.
-      walk: reducedMotion ? 1 : 0,
-      runIn: reducedMotion ? 1 : 0,
-      roomLens: reducedMotion ? end.lens : (shot.lens?.fov ?? end.lens),
-      lookHeight: reducedMotion ? end.target.y : shot.lookHeight,
+      ...(Object.fromEntries(ROOM_LEVELS.map((l) => [l, 0])) as RoomLevels),
+      ...camera.start,
     });
+    const to = (start: number, values: Record<string, number>, duration: number, ease: string): void => track.to(start, values as Parameters<typeof track.to>[1], duration, ease);
     for (const [name, t] of Object.entries(table)) if (name !== 'end') track.label(name, t);
 
     if (reducedMotion) {
-      track.to(0, { house: 0, sign: 0, tunnel: 0 }, reduced.out.duration, reduced.out.ease);
+      to(0, { house: 0, sign: 0, tunnel: 0 }, reduced.out.duration, reduced.out.ease);
     } else {
-      way.play(track);
-      // Comes in at the court's speed and only ever slows down.
-      track.to(swapAt, { walk: 1 }, time(beats, settle.beat) + settle.at - swapAt, shot.ease);
-      track.to(time(beats, shot.look.beat) + shot.look.at, { lookHeight: end.target.y }, shot.look.duration, shot.look.ease);
-      if (shot.runIn) track.to(swapAt, { runIn: 1 }, shot.runIn.duration, shot.runIn.ease);
-      if (shot.lens) track.to(time(beats, shot.lens.beat) + shot.lens.at, { roomLens: end.lens }, shot.lens.duration, shot.lens.ease);
+      way.play(track as Track<ApproachRig>);
+      camera.play(track);
     }
-    for (const c of reducedMotion ? reduced.cues : cues) track.to(time(table, c.beat) + c.at, { [c.light]: c.level ?? 1 }, c.duration, c.ease);
+    for (const c of reducedMotion ? reduced.cues : cues) to(time(table, c.beat) + c.at, { [c.light]: c.level ?? 1 }, c.duration, c.ease);
     track.end(time(table, 'end'));
 
-    const runIn = shot.runIn?.distance ?? 0;
-    const roomPose = (rig: Rig): CameraPose =>
-      inRoom(room, {
-        position: { ...end.position, z: end.position.z + (fromZ - end.position.z - runIn) * (1 - rig.walk) + runIn * (1 - rig.runIn) },
-        target: { ...end.target, y: rig.lookHeight },
-        lens: rig.roomLens,
-      });
+    /** On from the swap: what reduced motion must not see move, and a move this room does not have. */
+    const done = (l: LightCue['light']): boolean => (reducedMotion && reduced.still.includes(l)) || (l in MOVE_CHANNELS && !cued.has(l));
 
     return {
       tl: track.tl,
@@ -297,12 +437,19 @@ export function buildWalkIn({ room, timing, shots, cues, fromZ, settle, end, red
         track.tl.time(t);
         const rig = track.state;
         const lights: Lights = {};
-        for (const l of ROOM_LIGHTS) lights[LIGHT_CHANNELS[l]] = reducedMotion && side === 'after' && reduced.still.includes(l) ? 1 : rig[l];
+        for (const l of ROOM_LEVELS) lights[LEVEL_CHANNELS[l]] = side === 'after' && done(l) ? 1 : rig[l];
         // The court is lit again once it is off screen, so it is lit when the visitor comes back.
-        if (side === 'after') return makeState(roomPose(rig), { ...court(1), ...lights });
+        if (side === 'after') return makeState(inRoom(room, camera.pose(rig, t)), { ...court(1), ...lights });
         return makeState(way.pose(rig), { ...court(rig.house), [PORTAL_SIGN[room]]: rig.sign, tunnel: rig.tunnel, ...lights });
       },
     };
+  }
+
+  function build(reducedMotion: boolean, tall = false): SwapTimeline {
+    const end = tall ? (spec.endTall ?? spec.end) : spec.end;
+    const beat = (name: string): number => time(beats, name);
+    if (spec.keyed) return assemble(keyedCamera(room, tall ? spec.keyed.tall : spec.keyed.wide, end, reducedMotion, beat), reducedMotion);
+    return assemble(straight(spec, end, tall, reducedMotion, way.swapAt, beat), reducedMotion);
   }
 
   return { beats, swapAt: way.swapAt, build };
@@ -314,7 +461,7 @@ export const isTall = (aspect: number): boolean => aspect < WALK_TUNING.every.ta
 // --- Back to the court ---------------------------------------------------------------------------------
 
 /**
- * Room to court: the light the visitor stands in (`now`) dims as they step back, the court rises as the
+ * Room to court: the light the visitor stands in (`now`) dims as they step back (moves stay put), the court rises as the
  * same step lands on the court's standing spot. Starting from the court (a walk-in cut short before the
  * swap), the camera holds still for the dim.
  */

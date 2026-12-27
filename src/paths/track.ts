@@ -2,7 +2,7 @@
 // tween is a fromTo whose start value is the channel's previous value, and tweens on one channel
 // never overlap. So the state is a pure function of the timeline's time, whatever was seeked before.
 import { gsap } from 'gsap';
-import type { CameraPose, PlaceId, RevealLight, WalkLight } from '../types';
+import type { CameraPose, PlaceId, RevealLight, RoomMove, WalkLight } from '../types';
 
 export interface PathState {
   px: number;
@@ -37,6 +37,10 @@ export interface PathState {
   roomSpot1: number;
   roomSpot2: number;
   roomSpot3: number;
+  /** Props that move in a walk-in (M5): 0 before, 1 finished. Never part of the black. */
+  move1: number;
+  move2: number;
+  move3: number;
 }
 
 export type Channel = keyof PathState;
@@ -63,8 +67,13 @@ export const LIGHT_CHANNELS: Record<RevealLight | WalkLight, Channel> = {
   'room:spot:3': 'roomSpot3',
 };
 
-/** Every level the paths drive: the reveal's and the walk-ins'. */
-export const LIGHTS = Object.keys(LIGHT_CHANNELS) as Array<RevealLight | WalkLight>;
+/** Not lights, so not in BLACK: the way back dims the room, and must not shut the door or restart the tape. */
+export const MOVE_CHANNELS: Record<RoomMove, Channel> = { 'room:move:1': 'move1', 'room:move:2': 'move2', 'room:move:3': 'move3' };
+
+/** Every level the paths drive: the reveal's lights, the walk-ins' and their moves. */
+export type Level = RevealLight | WalkLight | RoomMove;
+export const LEVEL_CHANNELS: Record<Level, Channel> = { ...LIGHT_CHANNELS, ...MOVE_CHANNELS };
+export const LEVELS = Object.keys(LEVEL_CHANNELS) as Level[];
 
 /** Dim work light in the dark: every house section at this level (tune in notes). */
 export const WORK_LIGHT = 0.1;
@@ -85,7 +94,7 @@ export const DARK: Lights = {
   crowd: 0,
 };
 
-/** Every walk-in light on, as after init. The reveal never touches them. */
+/** Every walk-in light on and every move finished, as after init. The reveal never touches them. */
 export const WALK_LIT: Lights = {
   tunnel: 1,
   roomFill: 1,
@@ -95,6 +104,9 @@ export const WALK_LIT: Lights = {
   roomSpot1: 1,
   roomSpot2: 1,
   roomSpot3: 1,
+  move1: 1,
+  move2: 1,
+  move3: 1,
 };
 
 /** Every light on: the reveal's end and the M2 default. */
@@ -128,7 +140,7 @@ export interface Track<S extends object = PathState> {
 /**
  * A timeline that changes place in the black (walk-ins, and the way back). It is a pure function of
  * time and side: up to `swapAt` the visitor is in `from`, after it in `to`. At `swapAt` every light on
- * either side is 0. walk.ts plays it.
+ * either side is 0. swapRun.ts plays it.
  */
 export interface SwapTimeline {
   tl: gsap.core.Timeline;

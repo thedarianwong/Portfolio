@@ -8,6 +8,7 @@ import { buildReveal, REVEAL_BEATS } from '../../src/paths/reveal';
 import { poseOf } from '../../src/paths/track';
 import { RIM_HEIGHT } from '../../src/scene/arena';
 import { HALL_BANNER, HALL_COLUMN_X, HALL_COLUMN_Z, PLACE_ORIGIN } from '../../src/scene/layout';
+import type { CameraPose } from '../../src/types';
 import { box, hit, openTo, SOLIDS, type Box } from './solids';
 import { flush, rig } from './support';
 
@@ -46,6 +47,72 @@ const WALK_HALL: Box[] = [
   box('hall west wall', [HX - 8, 0, -18], [HX - 7, 12, 18]),
   box('hall east wall', [HX + 7, 0, -18], [HX + 8, 12, 18]),
 ];
+
+/** The Locker room and its hallway (docs/specs/m5-a-locker-film.md): the open door, the ring as one box per bay. */
+const LX = PLACE_ORIGIN.work.x;
+const LOCKER_ROOM: Box[] = [
+  ...Array.from({ length: 28 }, (_, i) => i).filter((i) => i < 13 || i > 15).map((i) => {
+    const a = (i * 2 * Math.PI) / 28;
+    const [x, z] = [LX + 5.1 * Math.sin(a), -5.1 * Math.cos(a)];
+    return box(`bay ${i}`, [x - 0.5, 0, z - 0.5], [x + 0.5, 3, z + 0.5]);
+  }),
+  box('wall left of the door', [LX - 2, 0, 4.24], [LX - 0.6, 3, 4.44]),
+  box('wall right of the door', [LX + 0.6, 0, 4.24], [LX + 2, 3, 4.44]),
+  box('wall over the door', [LX - 0.6, 2.2, 4.24], [LX + 0.6, 3, 4.44]),
+  box('open door leaf', [LX - 0.65, 0, 3.14], [LX - 0.6, 2.2, 4.34]),
+  box('hallway left', [LX - 1.4, 0, 4.34], [LX - 1.2, 2.7, 12]),
+  box('hallway right', [LX + 1.2, 0, 4.34], [LX + 1.4, 2.7, 12]),
+  box('hallway ceiling', [LX - 1.2, 2.7, 4.34], [LX + 1.2, 3, 12]),
+  box('locker floor', [LX - 5, -1, -5], [LX + 5, 0, 12]),
+];
+const SHUT_DOOR = [box('shut door', [LX - 0.6, 0, 4.29], [LX + 0.6, 2.2, 4.39])];
+
+/** The Film room, for the camera that has left the tape: the screen's wall and the shelf in front of it. */
+const FZ = PLACE_ORIGIN.research.z;
+const FILM_ROOM: Box[] = [
+  box('screen wall', [-4, 0, FZ - 6.2], [4, 4.2, FZ - 6]),
+  box('shelf', [-1.6, 0, FZ - 5.1], [1.6, 1.45, FZ - 4.5]),
+  box('film floor', [-4, -1, FZ - 6], [4, 0, FZ + 4]),
+];
+
+describe.each([false, true])('the Locker and Film rooms (reducedMotion=%s)', (reducedMotion) => {
+  it.each([1280 / 800, 390 / 844])('both walk-ins, played at 120 fps, stay clear on both sides (aspect %d)', async (aspect) => {
+    for (const room of ['work', 'research'] as const) {
+      const r = await rig({ reducedMotion, aspect });
+      const push = r.scene.setCameraPose.bind(r.scene);
+      const at: Array<{ pose: CameraPose; door: number; flat: number }> = [];
+      r.scene.setCameraPose = (pose) => {
+        push(pose);
+        at.push({ pose, door: r.scene.levels['room:move:2'] ?? 0, flat: r.scene.levels['room:move:3'] ?? 0 });
+      };
+      void r.paths.play(room);
+      // The scene arrives, the court side plays up to the swap, then the room.
+      await flush();
+      r.clock.run(5, 120);
+      await flush();
+      r.clock.run(9, 120);
+      await flush();
+      expect(at.length).toBeGreaterThan(reducedMotion ? 200 : 900);
+      expect(r.scene.last()).toEqual(r.paths.endPose(room));
+      for (const { pose, door, flat } of at) {
+        const p = pose.position;
+        const solids = p.x > 40 ? [...LOCKER_ROOM, ...(door < 1 ? SHUT_DOOR : [])] : p.z > 40 ? (flat > 0.5 ? FILM_ROOM : []) : openTo(room);
+        expect(hit(p, solids), `${room} (${p.x.toFixed(2)}, ${p.y.toFixed(2)}, ${p.z.toFixed(2)})`).toBeNull();
+      }
+    }
+  });
+
+  it.each([1280 / 800, 390 / 844])('back stays clear on both sides (aspect %d)', async (aspect) => {
+    for (const room of ['work', 'research'] as const) {
+      const r = await rig({ reducedMotion, aspect });
+      void r.paths.back(room);
+      r.clock.run(0.5, 120);
+      await flush();
+      r.clock.run(1, 120);
+      for (const { position: p } of r.scene.poses) expect(hit(p, p.x > 40 ? LOCKER_ROOM : p.z > 40 ? FILM_ROOM : SOLIDS)).toBeNull();
+    }
+  });
+});
 
 describe.each([false, true])('walk-in clearance (reducedMotion=%s)', (reducedMotion) => {
   it.each([1280 / 800, 390 / 844])('the walk-in, played at 120 fps, stays clear of every solid on both sides (aspect %d)', async (aspect) => {
