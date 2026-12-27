@@ -66,6 +66,9 @@ export const STATUS_BY_ROOM: Record<RoomId, readonly Status[]> = {
 };
 
 const KEBAB = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+/** A file name only (no folder): the file lives in public/assets/work/. */
+const LOGO_FILE = /^[A-Za-z0-9][A-Za-z0-9._-]*\.(png|webp|svg|jpe?g)$/;
+const HEX_COLOUR = /^#[0-9A-Fa-f]{6}$/;
 
 function isOneOf<T extends string>(list: readonly T[], value: unknown): value is T {
   return typeof value === 'string' && (list as readonly string[]).includes(value);
@@ -124,6 +127,20 @@ export function validateExhibits(list: readonly Exhibit[]): string[] {
         errors.push(`${where}: captain is only allowed on work`);
       } else if (e.wall !== 'captain') {
         errors.push(`${where}: captain is only allowed when wall is "captain"`);
+      }
+    }
+    if (e.logo !== undefined) {
+      if (e.room !== 'work') {
+        errors.push(`${where}: logo is only allowed on work`);
+      } else if (!LOGO_FILE.test(e.logo)) {
+        errors.push(`${where}: logo must be a plain file name, e.g. "bci.png"`);
+      }
+    }
+    if (e.jersey !== undefined) {
+      if (e.room !== 'work') {
+        errors.push(`${where}: jersey is only allowed on work`);
+      } else if (!HEX_COLOUR.test(e.jersey)) {
+        errors.push(`${where}: jersey must be #RRGGBB`);
       }
     }
   }

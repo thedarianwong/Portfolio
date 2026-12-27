@@ -8,10 +8,10 @@ import { loadStory } from './stories';
 describe('createContent', () => {
   const content = createContent();
 
-  it('exposes the exhibits, palettes and the 27 routes eagerly', () => {
+  it('exposes the exhibits, palettes and the 30 routes eagerly', () => {
     expect(content.exhibits).toBe(EXHIBITS);
     expect(content.palettes.court.field).toMatch(/^#/);
-    expect(content.routes()).toHaveLength(27);
+    expect(content.routes()).toHaveLength(30);
     expect([...content.routes()]).toEqual(routes(EXHIBITS));
   });
 

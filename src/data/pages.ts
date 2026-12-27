@@ -82,9 +82,8 @@ function bar(route: string, room: PlaceId): string {
 }
 
 function plaque(e: Exhibit): string {
-  const captain = e.captain ? ' <abbr title="Captain">C</abbr>' : '';
   return (
-    `<li class="plaque"><a href="${escapeHtml(exhibitPath(e))}">${escapeHtml(e.title)}</a>${captain}` +
+    `<li class="plaque"><a href="${escapeHtml(exhibitPath(e))}">${escapeHtml(e.title)}</a>` +
     ` <span class="year">(${escapeHtml(e.year)})</span>${chip(e.status)}` +
     ` <span class="one-line">${escapeHtml(e.oneLine)}</span></li>`
   );
@@ -181,7 +180,7 @@ function workBuilt(exhibits: readonly Exhibit[]): Built {
         work.filter((e) => e.wall !== 'captain'),
         'No exhibits here yet.',
       ),
-      `<h2>Captain's wall</h2>`,
+      `<h2>Leadership</h2>`,
       emptyOr(
         work.filter((e) => e.wall === 'captain'),
         'No exhibits here yet.',

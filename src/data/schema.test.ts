@@ -1,3 +1,5 @@
+import { existsSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import type { Exhibit, Palettes, RoomId, Status } from '../types';
 import { EXHIBITS } from './exhibits';
@@ -47,7 +49,7 @@ describe('status list', () => {
 
 describe('validateExhibits', () => {
   it('accepts the real exhibits', () => {
-    expect(EXHIBITS).toHaveLength(16);
+    expect(EXHIBITS).toHaveLength(19);
     expect(validateExhibits(EXHIBITS)).toEqual([]);
   });
 
@@ -176,6 +178,38 @@ describe('palettes', () => {
         const h = hue(c);
         expect(h < 70 || h > 190, `${c} hue ${h.toFixed(0)}`).toBe(true);
       }
+    }
+  });
+});
+
+describe('logo and jersey', () => {
+  it('accepts a work exhibit with a logo file name and a #RRGGBB jersey', () => {
+    expect(validateExhibits([exhibit({ id: 'a', room: 'work', logo: 'a.png', jersey: '#1A2B3C' })])).toEqual([]);
+  });
+
+  it('rejects a logo with a folder in it', () => {
+    const errors = validateExhibits([exhibit({ id: 'a', room: 'work', logo: 'assets/a.png' })]);
+    expect(errors).toEqual(['exhibit "a": logo must be a plain file name, e.g. "bci.png"']);
+  });
+
+  it('rejects a jersey that is not #RRGGBB', () => {
+    expect(validateExhibits([exhibit({ id: 'a', room: 'work', jersey: 'purple' })])).toEqual([
+      'exhibit "a": jersey must be #RRGGBB',
+    ]);
+  });
+
+  it('allows logo and jersey only on work', () => {
+    const errors = validateExhibits([exhibit({ id: 'a', room: 'education', logo: 'a.png', jersey: '#000000' })]);
+    expect(errors).toEqual([
+      'exhibit "a": logo is only allowed on work',
+      'exhibit "a": jersey is only allowed on work',
+    ]);
+  });
+
+  it('every named logo file exists in public/assets/work/', () => {
+    for (const e of EXHIBITS) {
+      if (e.logo === undefined) continue;
+      expect(existsSync(join(process.cwd(), 'public', 'assets', 'work', e.logo)), `${e.id}: ${e.logo}`).toBe(true);
     }
   });
 });
