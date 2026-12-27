@@ -224,6 +224,56 @@ describe('showPlace', () => {
   });
 });
 
+describe('overlapping requests: the newest wins', () => {
+  it('a queued showPlace does not overwrite a later attachRoom', async () => {
+    const s = await ready();
+    await s.prepareRoom('work');
+    const queued = s.showPlace('court');
+    const attached = s.attachRoom('work');
+    await Promise.all([queued, attached]);
+    expect(s.stats().active).toBe('work');
+    expect(groupsVisible().filter(Boolean)).toHaveLength(1);
+    s.dispose();
+  });
+
+  it('a stopped walk-in: showPlace(court) then attachRoom(projects) while the swap compiles ends on projects', async () => {
+    const s = await ready();
+    let release: () => void = () => {};
+    passCompile.mockImplementationOnce(() => new Promise<void>((r) => (release = r)));
+    const swap = s.showPlace('projects');
+    await vi.waitFor(() => expect(passCompile).toHaveBeenCalled());
+    const back = s.showPlace('court');
+    const stay = s.attachRoom('projects');
+    release();
+    await Promise.all([swap, back, stay]);
+    expect(s.stats().active).toBe('projects');
+    s.setPaused(false);
+    await s.renderNow(); // the compile gate has ended
+    s.dispose();
+  });
+
+  it('a slow attachRoom load does not hide a court shown meanwhile', async () => {
+    const s = await ready();
+    const slow = s.attachRoom('projects');
+    const court = s.attachRoom('court');
+    await Promise.all([slow, court]);
+    expect(s.stats().active).toBe('court');
+    expect(groupsVisible()).toEqual([true, false]);
+    s.dispose();
+  });
+
+  it('the court drawn by the loop counts as compiled: the way back does not compile again', async () => {
+    const s = await ready();
+    s.setPaused(false);
+    loop?.();
+    await s.showPlace('projects');
+    passCompile.mockClear();
+    await s.showPlace('court');
+    expect(passCompile).not.toHaveBeenCalled();
+    s.dispose();
+  });
+});
+
 describe('walk lights', () => {
   it('are all 1 after init, clamp, and stay apart from the reveal lights', async () => {
     const s = await ready();
