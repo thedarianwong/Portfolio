@@ -143,6 +143,13 @@ export function validateExhibits(list: readonly Exhibit[]): string[] {
         errors.push(`${where}: jersey must be #RRGGBB`);
       }
     }
+    if (e.trim !== undefined) {
+      if (e.room !== 'work') {
+        errors.push(`${where}: trim is only allowed on work`);
+      } else if (!HEX_COLOUR.test(e.trim)) {
+        errors.push(`${where}: trim must be #RRGGBB`);
+      }
+    }
   }
 
   for (const e of list) {
