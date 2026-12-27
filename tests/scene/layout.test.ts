@@ -48,10 +48,10 @@ describe('layout', () => {
     const e = { ...FIXTURE_EXHIBITS.find((x) => x.id === 'w-1')!, wall: undefined };
     expect(lockerBays([e]).map((b) => b.bay)).toEqual([-1]);
   });
-  it('one tape per research exhibit on the shelf at z = -4.8: two rows, spines 1.4 x 0.5, a column per two', () => {
+  it('one tape per research exhibit on the shelf at z = -4.8: two rows, spines 1.4 x 0.6, a column per two', () => {
     const s = tapeSlots(FIXTURE_EXHIBITS);
     expect(s).toHaveLength(4);
-    expect(new Set(s.map((x) => x.y))).toEqual(new Set([0.6, 1.15]));
+    expect(new Set(s.map((x) => x.y))).toEqual(new Set([0.63, 1.28]));
     expect(new Set(s.map((x) => x.x)).size).toBe(2);
     for (const t of s) expect(t.z).toBe(-4.8);
     const many = Array.from({ length: 5 }, (_, i) => ({ ...FIXTURE_EXHIBITS.find((x) => x.room === 'research')!, id: `t${i}` }));
