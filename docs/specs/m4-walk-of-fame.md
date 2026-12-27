@@ -253,6 +253,13 @@ These existing tests encode the old behaviour and must be updated: `labels.test.
 - Real crests or logos, Blender models, sampled sounds.
 - The `hall-director` skill: the lead writes it after this room is approved.
 
+## Amendments after the greybox (Darian 2026-12-26)
+- **Frames are revealed, not found lit.** They stay dark after `hit` until their own light comes on, so the hall opens first and the frames come last.
+- **The black is shorter.** From the last visible tunnel light to the first light in the hall: 0.5 s or less.
+- **Phone:** a walk down the carpet. At least two banner pairs clearly pass left and right on a 390x844 screen before the camera settles on the frames. Banners may hang closer to the carpet at every size.
+- **Banners are not clickable.** Only the three frames are.
+- Total stays under 9 s. The desktop end pose stays.
+
 ## Questions for Darian
 1. **Lettering for this room?** Mockup A used Grenze Gotisch for titles, which can look medieval and is slower to read, and Texturina for buttons and text. **Recommendation:** Texturina for all of it. It keeps the royal feel, reads more easily and is one font file. See ADR-004.
 2. **Which frame gets the centre, the last and brightest light?** Mockup A has Real Consumers there, but that frame is empty until a project has real users, so the big moment would open an empty page. **Lead's recommendation:** Data in the centre for now, because it already has a live project; Real Consumers takes the centre once it has real users. It is a one-line change either way.

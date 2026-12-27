@@ -7,6 +7,13 @@ Keep it short: current state, not history. Finished milestones collapse to one l
 - Milestone: M4 Walk of Fame. M3 done (Darian signed off 2026-12-26). Spec docs/specs/m4-walk-of-fame.md and ADR-004 approved by Darian 2026-12-26 (Texturina everywhere, Data in the centre frame).
   - Integration branch feature/m4-walk-of-fame (worktree ../Portfolio-wt-m4). Lanes branch from it and the lead merges them back: feature/m4-0-groundwork (scene-dev, ../Portfolio-wt-m4-scene), feature/m4-1-greybox (camera-dev, ../Portfolio-wt-m4-camera), feature/m4-4-court-row (ui-dev, ../Portfolio-wt-m4-ui).
   - 2026-12-26: all three lanes merged and wired in src/main.ts (8.7 s; full run, skip, back and interrupt played in headless Chromium). On the phone preview for Darian's timing notes; review running. camera-dev's branch is feature/m4-1-greybox-camera.
+  - Darian's greybox notes, round 1 (2026-12-26, iPhone and desktop): the build-up is dramatic, "I like it a lot"; very smooth on the phone; feels good on desktop (so the desktop end pose stays).
+    1. The three frames appear too suddenly after the dark.
+    2. The black is a little too long (but OK).
+    3. On the phone it reads as a straight zoom to the frames. Darian wants a walk down the red carpet with the flags passing left and right, showing what they have built, before it settles.
+    4. Sound will help: it is M4-5, in this milestone.
+    Round 2 is with scene-dev (banner placement, frames dark until their light) and camera-dev (phone walk, shorter black).
+    Open question: project names on the flags. CLAUDE.md says exhibit text is never drawn in the canvas, so this needs Darian's yes.
   - Weak spots to raise with Darian: frames look small at `end` on desktop (needs its own desktop end pose); the last second barely moves; the tunnel is only four strips (red walls in M4-2).
   - tests/e2e/court-nav.spec.ts:66-75 needs the new desktop row values (test-runner).
   - Then the lead wires src/main.ts, refreshes the phone preview and STOPS for Darian's timing notes. One PR at the greybox, one at the finished look.
@@ -16,7 +23,7 @@ Keep it short: current state, not history. Finished milestones collapse to one l
   - The court keeps its current look for now. On desktop, its buttons take mockup B's layout: one row along the bottom.
   - Not decided: the phone button layout, the court's lettering, "Hall of Fame" and "Darian Wong" lettering on the court. Leave all as they are.
   - Clarity is a goal (Darian 2026-12-26): what the site shows must be clear, and clickable things must look clickable. Darian wants the frames to glow a little, and asked if the side banners should be clickable and how many projects to show, "the biggest things". Fine polish in M6.
-    - Lead's proposal, waiting for Darian: glow on the frames in M4-2; banners that open a project are clickable, at most four, the ones in view at `end`; start with Unified Quant System (Live) and Cafe Shift Scheduler (Shipped). This changes the approved spec (plain banners), so amend it only after Darian says yes.
+    - Decided (Darian 2026-12-26): the banners are not clickable; the three frames are the way in, and each opens a pop-up "vault" to browse what is in it. Keep it simple on phones. Frames glow softly (M4-2).
     - Munch and moodscapist have no category, so no frame leads to them. Decide where they appear.
   - `hall-director` skill: write it once the Walk of Fame pattern is approved, so it records what worked.
 
