@@ -62,6 +62,8 @@ Also: focusLoss.test.ts case 2 failed once in a camera-lane run, then passed eve
 
 ### Court goes round (Darian 2026-12-27, "in the future")
 - The arena should be a round bowl like a real stadium, with the tunnels at its edge, so the ways to the Walk of Fame and the Locker room stop looking awkward. Its own spec after M5 batch A; touches arena.ts, WALK_ROUTES, the reveal, court poses, the crowd and court-nav, so it needs Darian's yes on when.
+- Darian's yes (2026-12-27): finish batch A, then one AI layup clip on the Film room screen (Darian has Gemini Pro and makes it; the live layup stays as the backup), then the round court with swiping and pre-made art for the stands, then batch B. The clip needs the PRD's "generated video" line and the 1.5 MB room budget looked at in its spec.
+- Asked Darian: shorter walk-ins on repeat visits? FR-12 now plays the full one every time (Darian 2026-12-20).
 - On a phone, a swipe should look around the court (Darian 2026-12-27, "ideally"). Today a swipe travels straight to a room, so the two clash. Lead's proposal: swipe looks around and settles on each tunnel, a tap on the tunnel or its button enters; reuse the Locker room's turn. Spec it with the round court.
 
 ### M6 list: UI/UX revamp session (Darian 2026-12-25; start M6 with it, research and mockups before code)
