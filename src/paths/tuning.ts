@@ -83,6 +83,22 @@ export const REVEAL_TUNING = {
 } as const;
 
 /**
+ * The way over the court to each tunnel, on the floor plan (x, z). `mouth` and `heading` (degrees, 0 =
+ * north, + = right) are where the tunnel is (TUNNELS, src/scene/arena.ts); `bend` holds the curve's two
+ * handles between the standing spot and the run-up to the mouth. Only projects is in use until M5.
+ */
+export const WALK_ROUTES = {
+  /** West: the hoop slides past on the left. */
+  projects: { mouth: { x: -16.5, z: -6 }, heading: -90, bend: [{ x: -3.4, z: 4.2 }, { x: -9.4, z: -6 }] },
+  /** East, the same way mirrored. */
+  work: { mouth: { x: 16.5, z: -6 }, heading: 90, bend: [{ x: 3.4, z: 4.2 }, { x: 9.4, z: -6 }] },
+  /** North, straight over the centre circle. */
+  press: { mouth: { x: 0, z: -9.5 }, heading: 0, bend: [{ x: 0, z: 3 }, { x: 0, z: -3 }] },
+  /** South, 0.7 m behind the standing spot: out onto the court and round by the left, back into the mouth. */
+  research: { mouth: { x: 0, z: 9.5 }, heading: -180, bend: [{ x: 4.5, z: 5 }, { x: 0, z: 2 }] },
+} as const;
+
+/**
  * WALK_TUNING.projects: the Walk of Fame walk-in, "The Induction" (docs/specs/m4-walk-of-fame.md, M4-1).
  * Every beat has a `duration`; a beat starts where the one before it ends, so a longer hold moves
  * everything after it by the same amount. A light cue's `at` counts from the start of its own beat; a
@@ -98,8 +114,6 @@ export const WALK_TUNING = {
       ease: 'power2.inOut',
       /** Seconds into the beat when the feet start: the drift is already on as the swing lands. */
       driftAt: 0.2,
-      /** What the eyes land on: the middle of the red tunnel's mouth. */
-      lookAt: { x: -16.5, y: 1.7, z: -6 },
       dim: { ease: 'sine.inOut', level: 0.2 },
       strips: { at: 0, duration: 0.8, ease: 'sine.inOut' },
     },
@@ -109,14 +123,11 @@ export const WALK_TUNING = {
       duration: 2.3,
       /** Speed over the whole flight, drift to swap: always rising, never a pause between beats. */
       ease: 'sine.in',
-      /** Curve handles on the floor plan (x, z), from the standing spot to `curveEnd`. */
-      bend: [{ x: -3.4, z: 4.2 }, { x: -9.4, z: -6 }],
-      curveEnd: { x: -15.5, z: -6 },
       /** Vertical FOV on the way in: 55 deg = 23 mm, there as the tunnel's own lens move starts. */
       lens: 55,
       lensEase: 'sine.inOut',
       /** The eyes stay on the mouth (a phone would lose it), then go on down the corridor and beyond. */
-      lookOn: { ease: 'power3.in', to: { x: -39.5, y: 1.6, z: -6 } },
+      lookOn: { ease: 'power3.in' },
       /** Holds the glimmer until the hoop has slid past, then the dark closes in. */
       dim: { ease: 'power2.in' },
     },
@@ -184,8 +195,6 @@ export const WALK_TUNING = {
      * frames. Same beats, same lights, same end pose.
      */
     tall: {
-      /** Width over height below this is a tall screen. */
-      below: 1,
       /** The even pace, swap to settled. */
       ease: 'sine.out',
       /** The tunnel's speed runs out over the first metres, mostly in the black. */
@@ -215,10 +224,17 @@ export const WALK_TUNING = {
       spot: { duration: 0.4, ease: 'sine.inOut' },
     },
 
-    /** Hall to court. */
+  },
+
+  /** Shared by every walk-in. */
+  every: {
+    /** Width over height below this is a tall screen. */
+    tallBelow: 1,
+
+    /** Room to court. */
     back: {
       duration: 0.9,
-      /** The hall dims and the visitor steps back, then black, the swap, and the court rises. */
+      /** The room dims and the visitor steps back, then black, the swap, and the court rises. */
       dim: { duration: 0.35, ease: 'sine.in' },
       stepBack: 1.5,
       /** The court side lands with the same step, backwards onto the standing spot. */

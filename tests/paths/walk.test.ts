@@ -2,7 +2,8 @@
 // move with a hidden swap, skip, back, a late or failing room, interruptions, reduced motion, framing.
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { COURT_POSE, PLACE_POSES } from '../../src/paths/poses';
-import { buildBack, buildProjects, WALK_BEATS, WALK_SWAP } from '../../src/paths/projects';
+import { buildBack } from '../../src/paths/_template';
+import { buildProjects, WALK_BEATS, WALK_SWAP } from '../../src/paths/projects';
 import { poseOf, type PathState, type SwapTimeline } from '../../src/paths/track';
 import { WALK_TUNING } from '../../src/paths/tuning';
 import { frameSlots, HALL_BANNER, PLACE_ORIGIN } from '../../src/scene/layout';
@@ -444,7 +445,7 @@ describe.each([false, true])('back to the court (reducedMotion=%s)', (reducedMot
     const run = track(r.paths.back('projects'));
     await play(r, 0.98);
     expect(run.state).toBe('done');
-    expect(T.back.duration).toBeLessThan(1);
+    expect(WALK_TUNING.every.back.duration).toBeLessThan(1);
     const swap = r.scene.shown.at(-1)!;
     expect(swap.place).toBe('court');
     for (const l of EVERY_LIGHT) expect(swap.levels[l], l).toBe(0);
