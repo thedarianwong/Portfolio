@@ -53,40 +53,22 @@ export function jerseySlots(exhibits: readonly Exhibit[]): Slot[] {
   }));
 }
 
-export interface LockerSlots {
-  work: Slot[];
-  captain: Slot[];
-}
+/** Tapes on the shelf at z = -4.8: two rows (centres y 0.6 and 1.15), a column per two tapes, spines 1.4 x 0.5. */
+export const TAPE_SHELF = { z: -4.8, rowY: [0.6, 1.15] as readonly number[], spine: { width: 1.4, height: 0.5 }, gap: 0.1 } as const;
 
-/** Two walls of lockers facing the aisle. Exhibits without a wall go on the work wall. */
-export function lockerSlots(exhibits: readonly Exhibit[]): LockerSlots {
-  const list = exhibits.filter((e) => e.room === 'work');
-  // Lockers run from z = 2 down to z = -6, in front of the standing camera.
-  const onWall = (wall: 'work' | 'captain', x: number, rotY: number): Slot[] => {
-    const on = list.filter((e) => (e.wall ?? 'work') === wall);
-    const step = on.length > 1 ? Math.min(1.6, 8 / (on.length - 1)) : 0;
-    return on.map((e, i) => ({ id: e.id, x, y: 0, z: 2 - i * step, rotY }));
-  };
-  return {
-    work: onWall('work', -4.3, Math.PI / 2),
-    captain: onWall('captain', 4.3, -Math.PI / 2),
-  };
-}
-
-export const TAPE_COLUMNS = 4;
-export const TAPE_ROW_HEIGHT = 0.95;
-
-/** Tapes on the back-wall shelf, TAPE_COLUMNS per row. */
 export function tapeSlots(exhibits: readonly Exhibit[]): Slot[] {
-  return exhibits
-    .filter((e) => e.room === 'research')
-    .map((e, i) => ({
-      id: e.id,
-      x: ((i % TAPE_COLUMNS) - (TAPE_COLUMNS - 1) / 2) * 1.15,
-      y: 0.85 + Math.floor(i / TAPE_COLUMNS) * TAPE_ROW_HEIGHT,
-      z: -7.2,
-      rotY: 0,
-    }));
+  const list = exhibits.filter((e) => e.room === 'research');
+  const rows = TAPE_SHELF.rowY.length;
+  const columns = Math.max(1, Math.ceil(list.length / rows));
+  const pitch = TAPE_SHELF.spine.width + TAPE_SHELF.gap;
+  return list.map((e, i) => ({
+    id: e.id,
+    x: (Math.floor(i / rows) - (columns - 1) / 2) * pitch,
+    // Row-major from the top: the first two studies are the left column, top then bottom.
+    y: TAPE_SHELF.rowY[rows - 1 - (i % rows)] as number,
+    z: TAPE_SHELF.z,
+    rotY: 0,
+  }));
 }
 
 /** Frame sizes in metres: the centre frame is the biggest. */

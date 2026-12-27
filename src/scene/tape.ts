@@ -32,7 +32,7 @@ export function flattenPoint(p: Vec3): Vec3 {
 
 /** True when the tape may show the point: in front of the eye by at least `minAhead`. */
 export function isAhead(p: Vec3): boolean {
-  return TAPE.eye.z - p.z >= TAPE.minAhead;
+  return TAPE.eye.z - p.z >= TAPE.minAhead - 1e-9;
 }
 
 /** The share of 0..1 `level` that has passed `from`..`to`, eased. Used for the runner's jump. */

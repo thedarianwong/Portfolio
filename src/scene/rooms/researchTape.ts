@@ -218,7 +218,7 @@ export function buildTape(): TapeParts {
         body(new THREE.BoxGeometry(0.16, 0.95, 0.16).translate(x + 0.12, y0 + 0.475, z)),
         body(new THREE.BoxGeometry(0.46, 0.66, 0.26).translate(x, y0 + 1.28, z)), // torso
         body(new THREE.SphereGeometry(0.12, 12, 8).translate(x, y0 + 1.76, z)), // head
-        body(new THREE.BoxGeometry(0.11, 0.78, 0.11).translate(x + 0.18, y0 + 2.0, z)), // the arm up with the ball
+        body(new THREE.BoxGeometry(0.11, 1.3, 0.11).translate(x + 0.16, y0 + 2.2, z)), // the arm up with the ball
         body(new THREE.BoxGeometry(0.11, 0.62, 0.11).translate(x - 0.3, y0 + 1.25, z)),
       ]),
       mat,

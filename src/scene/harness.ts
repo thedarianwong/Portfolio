@@ -5,7 +5,7 @@
 import { FIXTURE_EXHIBITS } from '../../tests/scene/fixtures';
 import { EXHIBITS } from '../data/exhibits';
 import { PALETTES } from '../data/palettes';
-import type { HallEventName, HallEvents, PlaceId } from '../types';
+import type { Exhibit, HallEventName, HallEvents, PlaceId } from '../types';
 import { createHallScene } from './hall';
 import { chooseTier, readSignals } from './quality';
 import { HOUSE_LIGHTS, REVEAL_LIGHTS } from './reveal';
@@ -30,7 +30,25 @@ const canvas = document.createElement('canvas');
 canvas.style.cssText = 'display:block;width:100vw;height:100vh;touch-action:none';
 document.body.appendChild(canvas);
 
-const scene = createHallScene({ bus, exhibits: params.get('real') === '1' ? EXHIBITS : FIXTURE_EXHIBITS, palettes: PALETTES });
+// ?work=4&lead=2&study=4 resizes the Locker room's two sides and the Film room's shelf (clones of the fixtures).
+function sized(list: Exhibit[]): Exhibit[] {
+  const counts: Array<[string | null, (e: Exhibit) => boolean]> = [
+    ['work', (e) => e.room === 'work' && e.wall !== 'captain'],
+    ['lead', (e) => e.room === 'work' && e.wall === 'captain'],
+    ['study', (e) => e.room === 'research'],
+  ];
+  let out = list;
+  for (const [name, test] of counts) {
+    const want = params.get(name as string);
+    if (want === null) continue;
+    const of = out.filter(test);
+    const rest = out.filter((e) => !test(e));
+    const grown = Array.from({ length: Number(want) }, (_, i) => ({ ...(of[i % of.length] as Exhibit), id: `${name}-${i + 1}`, title: `${name} ${i + 1}` }));
+    out = [...rest, ...grown];
+  }
+  return out;
+}
+const scene = createHallScene({ bus, exhibits: sized(params.get('real') === '1' ? EXHIBITS : FIXTURE_EXHIBITS), palettes: PALETTES });
 const harness = { scene, events, async go(next: PlaceId) {
   await scene.attachRoom(next);
   scene.setCameraPose(scene.endFrame(next));

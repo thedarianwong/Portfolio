@@ -32,6 +32,6 @@ export const FILM_LOOK = {
   /** Real lights, scaled by their level. */
   fill: { sky: 0x9fb4ff, ground: 0x1b2036, intensity: 0.9 },
   rise: { at: [0, 3.9, 2.4] as V3, to: [0, 1.5, -5.2] as V3, color: 0xcfe0ff, intensity: 120, angle: 0.55, penumbra: 0.8 },
-  beam: { color: [0.55, 0.7, 1] as V3, strength: 0.16 },
+  beam: { color: [0.55, 0.7, 1] as V3, strength: 0.06 },
   spot2: { glow: [0.9, 0.2, 0.55] as V3, strength: 0.9 },
 } as const;

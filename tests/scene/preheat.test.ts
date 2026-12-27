@@ -220,4 +220,19 @@ describe('prepareRoom pre-warm', () => {
     expect(render).not.toHaveBeenCalled();
     s.dispose();
   });
+
+  it('queues rooms asked for while one is being pre-warmed and warms them one at a time, in order', async () => {
+    const s = await ready();
+    await Promise.all([s.prepareRoom('projects'), s.prepareRoom('work'), s.prepareRoom('research')]);
+    await settle(1200);
+    // Each later visit needs no compile and no draw of its own: all three were warmed.
+    for (const place of ['projects', 'work', 'research'] as const) {
+      passCompile.mockClear();
+      render.mockClear();
+      await s.showPlace(place);
+      expect(passCompile).not.toHaveBeenCalled();
+      expect(render).not.toHaveBeenCalled();
+    }
+    s.dispose();
+  });
 });
