@@ -1,7 +1,7 @@
 // Dev-only harness (scene-harness.html). Fixture exhibits, a console bus, ?place=, ?quality=, ?stats=1,
 // ?lights=0|house|1 (reveal light levels: all dark, house sections only, all lit),
 // ?real=1 (the real exhibits, for the flag titles),
-// ?walk=0|1|room:key:0.5,tunnel:0 (walk-in light levels: all, or a list of light:level).
+// ?walk=0|1|room:key:0.5,tunnel:0,room:move:3:0 (walk-in light and prop levels: all lights, or a list of name:level).
 import { FIXTURE_EXHIBITS } from '../../tests/scene/fixtures';
 import { EXHIBITS } from '../data/exhibits';
 import { PALETTES } from '../data/palettes';
@@ -9,7 +9,7 @@ import type { HallEventName, HallEvents, PlaceId } from '../types';
 import { createHallScene } from './hall';
 import { chooseTier, readSignals } from './quality';
 import { HOUSE_LIGHTS, REVEAL_LIGHTS } from './reveal';
-import { isWalkLight, WALK_LIGHTS } from './walk';
+import { isRoomMove, isWalkLight, WALK_LIGHTS } from './walk';
 
 const PLACES: readonly PlaceId[] = ['court', 'projects', 'work', 'research', 'education', 'personal', 'press'];
 const params = new URLSearchParams(window.location.search);
@@ -51,7 +51,7 @@ async function start(): Promise<void> {
     for (const part of walk.split(',')) {
       const at = part.lastIndexOf(':');
       const name = part.slice(0, at);
-      if (isWalkLight(name)) scene.setLightLevel(name, Number(part.slice(at + 1)));
+      if (isWalkLight(name) || isRoomMove(name)) scene.setLightLevel(name, Number(part.slice(at + 1)));
     }
   }
   await harness.go(place);

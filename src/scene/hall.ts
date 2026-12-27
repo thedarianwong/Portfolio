@@ -11,11 +11,9 @@ import { createBloomPipeline, createRenderer, type BackendName, type BloomPipeli
 import { clampLevel, REVEAL_LIGHTS, uniformLevels } from './reveal';
 import { endFrame } from './rig';
 import { buildPress } from './rooms/press';
-import { buildResearch } from './rooms/research';
-import { buildWork } from './rooms/work';
 import { disposeTree, type BuildContext, type BuiltSet, type StagedBuild } from './rooms/common';
 import { pickKey, screenRectOf, type ProjectedPoint } from './screenRect';
-import { isWalkLight, uniformWalkLevels, WALK_LIGHTS, type WalkLevels } from './walk';
+import { isRoomMove, isWalkLight, ROOM_MOVES, uniformMoveLevels, uniformWalkLevels, WALK_LIGHTS, type MoveLevels, type WalkLevels } from './walk';
 
 export interface SceneStats {
   backend: BackendName;
@@ -31,6 +29,8 @@ export interface SceneStats {
   lights: Record<RevealLight, number>;
   /** Current walk-in light levels (tunnel and room), 0..1. */
   walk: WalkLevels;
+  /** Current walk-in prop levels, 0 before .. 1 finished. */
+  moves: MoveLevels;
 }
 
 /**
@@ -44,13 +44,12 @@ export interface HallScene extends SceneApi, SceneLighting {
 // A room is built at once, or in stages (a generator): see StagedBuild.
 type Builder = (ctx: BuildContext) => BuiltSet | StagedBuild;
 
-// A room's code is loaded on first request. The Walk of Fame is its own chunk; the other rooms follow
-// when they are dressed.
+// A room's code is loaded on first request. The Walk of Fame, the Locker room and the Film room are their own chunks.
 const LOADERS: Record<GroupId, () => Promise<Builder>> = {
   court: () => Promise.resolve(buildArena),
   projects: () => import('./rooms/projects').then((m) => m.buildProjectsStaged),
-  work: () => Promise.resolve(buildWork),
-  research: () => Promise.resolve(buildResearch),
+  work: () => import('./rooms/work').then((m) => m.buildWork),
+  research: () => import('./rooms/research').then((m) => m.buildResearch),
   press: () => Promise.resolve(buildPress),
 };
 
@@ -95,6 +94,7 @@ export function createHallScene(deps: SceneDeps): HallScene {
   // Every light starts lit, so deep links, skips and M2 behaviour stay lit until a reveal dims them.
   const levels = uniformLevels(1);
   const walk = uniformWalkLevels(1);
+  const moves = uniformMoveLevels(1);
   // The tier each set's shaders were last compiled for; a set shown for the first time, or after a tier change, compiles first.
   const compiledTier = new Map<GroupId, QualityTier>();
   // showPlace calls run one after another, so the last request is the one that stays shown.
@@ -122,8 +122,8 @@ export function createHallScene(deps: SceneDeps): HallScene {
   };
 
   const applyWalk = (set: BuiltSet): void => {
-    if (!set.setWalkLevel) return;
-    for (const l of WALK_LIGHTS) set.setWalkLevel(l, walk[l]);
+    if (set.setWalkLevel) for (const l of WALK_LIGHTS) set.setWalkLevel(l, walk[l]);
+    if (set.setMoveLevel) for (const m of ROOM_MOVES) set.setMoveLevel(m, moves[m]);
   };
 
   // Adds a finished set to the scene, hidden. A staged room reaches here only when it is complete.
@@ -258,7 +258,7 @@ export function createHallScene(deps: SceneDeps): HallScene {
     if (warming) return;
     // Haze, sway and grain follow this clock; it holds when paused, seeking or under reduced motion.
     if (!reduceMotion) setLookTime(performance.now() / 1000);
-    built.get(groupOf(active))?.update?.(performance.now());
+    built.get(groupOf(active))?.update?.(performance.now(), camera);
     frame();
     // A place that has been drawn has its pipelines, so a court opened by a deep link needs no recompile on the way back.
     compiledTier.set(groupOf(active), tier);
@@ -629,6 +629,9 @@ export function createHallScene(deps: SceneDeps): HallScene {
       } else if (isWalkLight(light)) {
         walk[light] = clampLevel(level);
         built.forEach((set) => set.setWalkLevel?.(light, walk[light]));
+      } else if (isRoomMove(light)) {
+        moves[light] = clampLevel(level);
+        built.forEach((set) => set.setMoveLevel?.(light, moves[light]));
       }
     },
 
@@ -680,6 +683,7 @@ export function createHallScene(deps: SceneDeps): HallScene {
         active,
         lights: { ...levels },
         walk: { ...walk },
+        moves: { ...moves },
       };
     },
 

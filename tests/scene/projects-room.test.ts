@@ -9,6 +9,7 @@ import { FRAME_SIZE, frameSlots, HALL_SIZE } from '../../src/scene/layout';
 import { WALK_LIGHTS } from '../../src/scene/walk';
 import { FIXTURE_EXHIBITS } from './fixtures';
 
+const CAM = new THREE.PerspectiveCamera();
 type Uniform = { value: number };
 interface Levels {
   fill: Uniform;
@@ -160,14 +161,14 @@ describe('Walk of Fame dressing', () => {
     const set = build();
     const lv = levelsOf(set);
     set.setHover!({ kind: 'category', category: 'data' });
-    for (let t = 0; t < 30; t++) set.update!(1000 + t * 16);
+    for (let t = 0; t < 30; t++) set.update!(1000 + t * 16, CAM);
     expect(lv.hover.get(3)!.value).toBeGreaterThan(0.9);
     expect(lv.hover.get(1)!.value).toBe(0);
     set.setHover!(null);
-    for (let t = 0; t < 60; t++) set.update!(2000 + t * 16);
+    for (let t = 0; t < 60; t++) set.update!(2000 + t * 16, CAM);
     expect(lv.hover.get(3)!.value).toBeLessThan(0.05);
     set.setHover!({ kind: 'room', room: 'press' }); // not a frame: nothing glows
-    set.update!(5000);
+    set.update!(5000, CAM);
     for (const u of lv.hover.values()) expect(u.value).toBeLessThan(0.05);
   });
 
