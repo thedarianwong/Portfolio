@@ -318,3 +318,8 @@ Darian: the Locker room is "awesome", its layout stays. These replace anything a
 - `spot:1` is unused.
 
 **Kept as built:** swipe direction, the middle as the phone's first view, everything else.
+
+**Lettering in 3D (Darian 2026-12-27, second note).** Darian: names laid over the scene make the objects look empty; they should be part of the actual frame, in every room. This replaces "Text stays HTML" for plates and tapes above.
+- **Locker plates and tape spines** carry their own text, painted in the scene from the exhibit data: company and title on a plate, the title on a tape. Crisp at both sizes, 4.5 contrast or more, never cut off or broken mid-word.
+- **HTML on top is an invisible link** with the same words, exactly over the object, with a visible focus ring. The label boxes, the row under the lockers and the phone's fixed plate go. `screenRect` returns the whole plate or tape.
+- **Walk of Fame frames** (follow-up in this batch, `rooms/projects.ts` and `frameLabels.ts`): each frame holds its icon and its name inside the frame, in the Royal style and Texturina; the HTML plaque under it becomes an invisible link. No change to the walk-in or the hall.

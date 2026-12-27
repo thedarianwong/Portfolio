@@ -175,7 +175,7 @@ All content lives in `src/data/exhibits.ts` (typed entries) plus one `content/<i
 | Film room | Tape | Sentiment vs Prediction Markets (2026) | Study |
 | Film room | Tape | The Agent Company Question (2026); see also Software Factory | Study |
 | Film room | Tape | Confidence-Scored Nutrition (2026); see also Munch | Study |
-| Locker room | Work | BCI, Data Engineering Intern (2026) | Current |
+| Locker room | Work | BCI, Data and Analytics Engineer (2026) | Current |
 | Locker room | Work | Vancity, Data and People Analytics (May to Aug 2026) | Past |
 | Locker room | Work | WorkSafeBC, Analytics Solutions Engineer (Jan to Dec 2025) | Past |
 | Locker room | Work | TransLink, Software Test Analyst (Jan to Sep 2024) | Past |

@@ -17,7 +17,7 @@ Branch feature/m5-kickoff (main checkout), cut from feat/portfolio at 7d907b3; i
    Logos: Archive/my-portfolio/public/logos/ (bci, TransLink, WSBC, Vancity; Archive/ is gitignored), ../MSSC-website/client/public/logo.png, and SFU Surge from Darian's screenshot (~/.claude/uploads/ea863dfe-b3c7-4387-afc0-bc03ef806603/68e79dc8-image.png). Surge is purple, like its banner: white bolt in a circle.
    Jobs confirmed (Darian 2026-12-26), add to exhibits.ts: TransLink, Software Test Analyst, Jan to Sep 2024; WorkSafeBC, Analytics Solutions Engineer, Jan to Dec 2025; Vancity, Data and People Analytics, May to Aug 2026. All Past. BCI stays Current; its title is still open (now "Data Engineering Intern", old site "Data and Analytics Engineer"), so leave it as it is until Darian says.
 
-**State:** branch feature/m5-a. Darian tried the rough version (2026-12-27): Locker room "awesome", layout and swipe stay. Notes are in the spec's "Amendments after the rough version": Locker room goes to dressing; its phone reads YOU HAVE BEEN TRADED; the Film walk-in becomes a layup, rough again first. Lanes: m5-a-content (fields), m5-a-scene (Locker dressing), m5-a-film (tape), m5-a-camera (both timings), then m5-a-ui (text on plates, room CSS, sound). Still open: BCI title. After that: three small lead fixes, e2e counts 27 to 30, review, PR.
+**State:** branch feature/m5-a. Darian tried the rough version (2026-12-27): Locker room "awesome", layout and swipe stay. Notes are in the spec's "Amendments after the rough version": Locker room goes to dressing; its phone reads YOU HAVE BEEN TRADED; the Film walk-in becomes a layup, rough again first. Lanes: m5-a-content (fields), m5-a-scene (Locker dressing), m5-a-film (tape), m5-a-camera (both timings), then m5-a-ui (text on plates, room CSS, sound). BCI title is "Data and Analytics Engineer" (Darian). Second note 2026-12-27: lettering in 3D is fine everywhere, names belong on the objects (CLAUDE.md changed); after the current lanes, m5-a-frames puts icon and name inside the Walk of Fame frames. Darian will send the Surge logo later. After that: three small lead fixes, e2e counts 27 to 30, review, PR.
 Also: focusLoss.test.ts case 2 failed once in a camera-lane run, then passed every time (watch). The top bar overflows at 320 px (M6 phone layout).
 
 **How we work until M6 (Darian 2026-12-26: "push faster and do more testing later, finalize features first"):**
@@ -59,10 +59,13 @@ Also: focusLoss.test.ts case 2 failed once in a camera-lane run, then passed eve
 - Hosting waits until M7 (Darian 2026-12-25). Cloudflare recommended; Darian plans his own domain.
 - M3-L lighting additions approved, merged in #20 (Darian 2026-12-25). No more reference images coming.
 
+### Court goes round (Darian 2026-12-27, "in the future")
+- The arena should be a round bowl like a real stadium, with the tunnels at its edge, so the ways to the Walk of Fame and the Locker room stop looking awkward. Its own spec after M5 batch A; touches arena.ts, WALK_ROUTES, the reveal, court poses, the crowd and court-nav, so it needs Darian's yes on when.
+
 ### M6 list: UI/UX revamp session (Darian 2026-12-25; start M6 with it, research and mockups before code)
 - Fonts and text sizes (still system fonts); phone layout, spacing and button placement as one pass.
 - Buttons around the court look unpleasant and aren't intuitive enough: rethink the whole set (court nav, Back, Motion, Sound, Skip, jumbotron).
-- Objects carry no lettering, e.g. the rafters jerseys. Needs a decision: short prop lettering vs the CLAUDE.md rule that exhibit text is never drawn in the canvas.
+- Objects carry no lettering, e.g. the rafters jerseys. Decided 2026-12-27: lettering in 3D is allowed.
 - 320 px wide rooms: the open jumbotron overlaps Back to court.
 - ADR-003 Dark to crowd accepted (Darian 2026-12-24): dark gym shot -> lit full arena for career rooms -> alone again for personal interests (M5). Crowd: silhouettes lower bowl + phone lights upper, gentle sway, full house at end. PRD amended.
 - Wire-2 follow-ups from M3-W1 review: first renderNow behind the door compiles shaders (possible stutter while aiming) - compile async or warm up.
