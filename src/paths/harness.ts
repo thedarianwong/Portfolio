@@ -2,17 +2,19 @@
 // front door and passes them to mountPathsHarness. Buttons per beat label, play intro and skip.
 // ?hold=<ms> delays the scene promise (a slow court), ?fps=30 throttles the ticker, ?reduced=1
 // plays the reduced-motion versions, ?quality= picks the tier (see src/scene/quality.ts).
+// Walk-ins (M4): play, skip, back and interrupt, plus every beat. ?room=<ms> delays the room's load and
+// ?roomfail=<n> fails its first n loads. window.__harness.log lists beats, swaps and how runs ended.
 // window.__hall.seek(label, path) works here before the lead's wire step.
 import { gsap } from 'gsap';
 import { EXHIBITS } from '../data/exhibits';
 import { PALETTES } from '../data/palettes';
 import { chooseTier, createHallScene, readSignals } from '../scene';
 import { createFrontDoor } from '../shot';
-import type { FrontDoorApi, HallDebug, PathId, QualityTier, SceneApi, SceneLighting } from '../types';
+import type { FrontDoorApi, HallDebug, PathDeps, PathId, PlaceId, QualityTier, SceneApi, SceneLighting } from '../types';
 import { createFrameMonitor, withIntroReset } from './frameMonitor';
 import { createPaths } from './index';
 
-export type HarnessScene = Pick<SceneApi, 'init' | 'setCameraPose' | 'renderNow'> & SceneLighting;
+export type HarnessScene = Pick<SceneApi, 'init' | 'setCameraPose' | 'prepareRoom' | 'showPlace' | 'renderNow'> & SceneLighting;
 
 export interface PathsHarness {
   /** Longest frame (ms) since the last playIntro started. */
@@ -26,6 +28,8 @@ export function mountPathsHarness({ scene, frontDoor, tier }: { scene: HarnessSc
   const fps = Number(params.get('fps') ?? 0);
   if (fps > 0) gsap.ticker.fps(fps);
   const reducedMotion = params.get('reduced') === '1';
+  const roomMs = Math.max(0, Number(params.get('room') ?? 0) || 0);
+  let roomFails = Math.max(0, Number(params.get('roomfail') ?? 0) || 0);
 
   document.documentElement.style.cssText = 'height:100%;background:#000';
   document.body.style.cssText = 'margin:0;height:100%;overflow:hidden';
@@ -42,15 +46,38 @@ export function mountPathsHarness({ scene, frontDoor, tier }: { scene: HarnessSc
 
   // The court "loads" during aim: init, then the simulated slow network.
   const ready = scene.init(canvas, tier).then(() => new Promise<void>((r) => setTimeout(r, holdMs)));
+  const log: Array<{ ms: number; what: string }> = [];
+  const note = (what: string): void => void log.push({ ms: Math.round(performance.now()), what });
+  /** The place on screen or on its way: a seek waits for it before it draws. */
+  let showing: Promise<void> = Promise.resolve();
+  const staged: Awaited<PathDeps['scene']> = {
+    setCameraPose: scene.setCameraPose.bind(scene),
+    setLightLevel: (light, level) => scene.setLightLevel(light, level),
+    async prepareRoom(room) {
+      if (room !== 'court' && roomMs > 0) await new Promise<void>((r) => setTimeout(r, roomMs));
+      if (room !== 'court' && roomFails > 0) {
+        roomFails--;
+        note(`load failed ${room}`);
+        throw new Error('harness: room load failed (?roomfail)');
+      }
+      await scene.prepareRoom(room);
+    },
+    showPlace(place: PlaceId) {
+      note(`swap ${place}`);
+      showing = scene.showPlace(place).then(() => note(`shown ${place}`));
+      return showing;
+    },
+  };
   // Frame monitor: the longest frame since the intro started. Every playIntro() resets it, from the
   // button or from window.__harness.paths, so page-load frames never count.
   const monitor = createFrameMonitor();
   const paths = withIntroReset(
     createPaths({
-      scene: ready.then(() => scene),
+      scene: ready.then(() => staged),
       frontDoor,
       doorLayer,
       reducedMotion,
+      onBeat: (id, label, skipped) => note(`beat ${id}:${label}${skipped ? ' (skipped)' : ''}`),
     }),
     monitor,
   );
@@ -87,7 +114,19 @@ export function mountPathsHarness({ scene, frontDoor, tier }: { scene: HarnessSc
     void paths.playIntro().then(() => report('intro ended'));
   });
   button('skip', () => paths.skipToEnd());
-  for (const id of ['frontdoor', 'reveal'] as const) {
+  const run = (name: string, start: () => Promise<void>): void => {
+    monitor.reset();
+    report(name);
+    note(`start ${name}`);
+    start().then(
+      () => (note(`done ${name}`), report(`${name} done`)),
+      (error: unknown) => (note(`failed ${name}`), report(`${name} failed: ${String(error)}`)),
+    );
+  };
+  button('walk in', () => run('walk in', () => paths.play('projects')));
+  button('back', () => run('back', () => paths.back('projects')));
+  button('interrupt', () => paths.seek('reveal', 'end'));
+  for (const id of ['frontdoor', 'reveal', 'projects'] as const) {
     for (const label of paths.labels(id)) button(`${id}:${label}`, () => void seek(label, id).then(() => report(`${id}:${label}`)));
   }
   panel.append(out);
@@ -97,6 +136,7 @@ export function mountPathsHarness({ scene, frontDoor, tier }: { scene: HarnessSc
   async function seek(label: string, path: PathId = 'reveal'): Promise<void> {
     await ready;
     paths.seek(path, label);
+    await showing;
     await scene.renderNow();
   }
 
@@ -112,7 +152,7 @@ export function mountPathsHarness({ scene, frontDoor, tier }: { scene: HarnessSc
     },
   };
   window.__hall = debug;
-  Object.assign(window, { __harness: { paths, scene, frontDoor, maxFrameMs: monitor.max } });
+  Object.assign(window, { __harness: { paths, scene, frontDoor, maxFrameMs: monitor.max, log } });
   return { maxFrameMs: monitor.max, ready };
 }
 
