@@ -2,7 +2,7 @@
 // tween is a fromTo whose start value is the channel's previous value, and tweens on one channel
 // never overlap. So the state is a pure function of the timeline's time, whatever was seeked before.
 import { gsap } from 'gsap';
-import type { CameraPose, RevealLight } from '../types';
+import type { CameraPose, PlaceId, RevealLight, WalkLight } from '../types';
 
 export interface PathState {
   px: number;
@@ -28,11 +28,20 @@ export interface PathState {
   signPress: number;
   /** Stands fill, 0 empty .. 1 full house. */
   crowd: number;
+  /** Walk-in lights (M4): 1 unless a walk-in or a way back is playing. */
+  tunnel: number;
+  roomFill: number;
+  roomKey: number;
+  roomRise: number;
+  roomDrape: number;
+  roomSpot1: number;
+  roomSpot2: number;
+  roomSpot3: number;
 }
 
 export type Channel = keyof PathState;
 
-export const LIGHT_CHANNELS: Record<RevealLight, Channel> = {
+export const LIGHT_CHANNELS: Record<RevealLight | WalkLight, Channel> = {
   'house:1': 'house1',
   'house:2': 'house2',
   'house:3': 'house3',
@@ -44,9 +53,18 @@ export const LIGHT_CHANNELS: Record<RevealLight, Channel> = {
   'sign:research': 'signResearch',
   'sign:press': 'signPress',
   crowd: 'crowd',
+  tunnel: 'tunnel',
+  'room:fill': 'roomFill',
+  'room:key': 'roomKey',
+  'room:rise': 'roomRise',
+  'room:drape': 'roomDrape',
+  'room:spot:1': 'roomSpot1',
+  'room:spot:2': 'roomSpot2',
+  'room:spot:3': 'roomSpot3',
 };
 
-export const REVEAL_LIGHTS = Object.keys(LIGHT_CHANNELS) as RevealLight[];
+/** Every level the paths drive: the reveal's and the walk-ins'. */
+export const LIGHTS = Object.keys(LIGHT_CHANNELS) as Array<RevealLight | WalkLight>;
 
 /** Dim work light in the dark: every house section at this level (tune in notes). */
 export const WORK_LIGHT = 0.1;
@@ -67,8 +85,23 @@ export const DARK: Lights = {
   crowd: 0,
 };
 
+/** Every walk-in light on, as after init. The reveal never touches them. */
+export const WALK_LIT: Lights = {
+  tunnel: 1,
+  roomFill: 1,
+  roomKey: 1,
+  roomRise: 1,
+  roomDrape: 1,
+  roomSpot1: 1,
+  roomSpot2: 1,
+  roomSpot3: 1,
+};
+
 /** Every light on: the reveal's end and the M2 default. */
-export const LIT: Lights = Object.fromEntries(Object.keys(DARK).map((k) => [k, 1]));
+export const LIT: Lights = Object.fromEntries(Object.values(LIGHT_CHANNELS).map((k) => [k, 1]));
+
+/** Every light at 0: the only state in which a place may be swapped. */
+export const BLACK: Lights = Object.fromEntries(Object.values(LIGHT_CHANNELS).map((k) => [k, 0]));
 
 export function poseChannels(p: CameraPose): Lights {
   return { px: p.position.x, py: p.position.y, pz: p.position.z, tx: p.target.x, ty: p.target.y, tz: p.target.z, fov: p.fov };
@@ -79,37 +112,50 @@ export function poseOf(s: PathState): CameraPose {
 }
 
 export function makeState(pose: CameraPose, rest: Lights): PathState {
-  return { ...(poseChannels(pose) as Pick<PathState, 'px'>), door: 1, doorOpacity: 0, ...DARK, ...rest } as PathState;
+  return { ...(poseChannels(pose) as Pick<PathState, 'px'>), door: 1, doorOpacity: 0, ...DARK, ...WALK_LIT, ...rest } as PathState;
 }
 
-export interface Track {
+export interface Track<S extends object = PathState> {
   tl: gsap.core.Timeline;
-  state: PathState;
+  state: S;
   /** Tween `values` from each channel's current value, starting at `at` seconds. */
-  to(at: number, values: Lights, duration: number, ease: string): void;
+  to(at: number, values: Partial<Record<keyof S, number>>, duration: number, ease: string): void;
   label(name: string, at: number): void;
   /** Closes the timeline: adds `end` and makes the duration exactly `at`. */
   end(at: number): void;
 }
 
-export function createTrack(initial: PathState): Track {
-  const state: PathState = { ...initial };
-  const current: PathState = { ...initial };
-  const busyUntil: Partial<Record<Channel, number>> = {};
+/**
+ * A timeline that changes place in the black (walk-ins, and the way back). It is a pure function of
+ * time and side: up to `swapAt` the visitor is in `from`, after it in `to`. At `swapAt` every light on
+ * either side is 0. walk.ts plays it.
+ */
+export interface SwapTimeline {
+  tl: gsap.core.Timeline;
+  from: PlaceId;
+  to: PlaceId;
+  swapAt: number;
+  sample(time: number, side: 'before' | 'after'): PathState;
+}
+
+export function createTrack<S extends object = PathState>(initial: S): Track<S> {
+  const state: S = { ...initial };
+  const current = { ...initial } as Record<keyof S, number>;
+  const busyUntil: Partial<Record<keyof S, number>> = {};
   const tl = gsap.timeline({ paused: true });
   return {
     tl,
     state,
     to(at, values, duration, ease) {
-      const from: Lights = {};
-      for (const key of Object.keys(values) as Channel[]) {
+      const from: Partial<Record<keyof S, number>> = {};
+      for (const key of Object.keys(values) as Array<keyof S>) {
         const busy = busyUntil[key] ?? 0;
-        if (at < busy - 1e-9) throw new Error(`track: ${key} overlaps at ${at}s (busy until ${busy}s)`);
+        if (at < busy - 1e-9) throw new Error(`track: ${String(key)} overlaps at ${at}s (busy until ${busy}s)`);
         from[key] = current[key];
         current[key] = values[key] as number;
         busyUntil[key] = at + duration;
       }
-      tl.fromTo(state, from, { ...values, duration, ease, immediateRender: false, lazy: false }, at);
+      tl.fromTo(state, from as gsap.TweenVars, { ...values, duration, ease, immediateRender: false, lazy: false } as gsap.TweenVars, at);
     },
     label(name, at) {
       tl.addLabel(name, at);

@@ -81,3 +81,126 @@ export const REVEAL_TUNING = {
     reducedJumbotron: { duration: 1, ease: 'power2.inOut' },
   },
 } as const;
+
+/**
+ * WALK_TUNING.projects: the Walk of Fame walk-in, "The Induction" (docs/specs/m4-walk-of-fame.md, M4-1).
+ * Every beat has a `duration`; a beat starts where the one before it ends, so a longer hold moves
+ * everything after it by the same amount. A light cue's `at` counts from the start of its own beat; a
+ * move or cue with no `duration` lasts its whole beat.
+ * Court numbers are in the court's coordinates, hall numbers in the hall's own (its origin is at
+ * x = -80, src/scene/layout.ts).
+ */
+export const WALK_TUNING = {
+  projects: {
+    /** The eyes swing from the court to the tunnel mouth; the house falls to a glimmer. */
+    turn: {
+      duration: 1.2,
+      ease: 'power2.inOut',
+      /** Seconds into the beat when the feet start: the drift is already on as the swing lands. */
+      driftAt: 0.2,
+      /** What the eyes land on: the middle of the red tunnel's mouth. */
+      lookAt: { x: -16.5, y: 1.7, z: -6 },
+      dim: { ease: 'sine.inOut', level: 0.2 },
+      strips: { at: 0, duration: 0.8, ease: 'sine.inOut' },
+    },
+
+    /** One flight from the court into the black: a curve to the mouth, then straight on. */
+    pull: {
+      duration: 2.3,
+      /** Speed over the whole flight, drift to swap: always rising, never a pause between beats. */
+      ease: 'sine.in',
+      /** Curve handles on the floor plan (x, z), from the standing spot to `curveEnd`. */
+      bend: [{ x: -3.4, z: 4.2 }, { x: -9.4, z: -6 }],
+      curveEnd: { x: -15.5, z: -6 },
+      /** Vertical FOV on the way in: 55 deg = 23 mm, there as the tunnel's own lens move starts. */
+      lens: 55,
+      lensEase: 'sine.inOut',
+      /** The eyes stay on the mouth (a phone would lose it), then go on down the corridor and beyond. */
+      lookOn: { ease: 'power3.in', to: { x: -39.5, y: 1.6, z: -6 } },
+      /** Holds the glimmer until the hoop has slid past, then the dark closes in. */
+      dim: { ease: 'power2.in' },
+    },
+
+    /** Down the red corridor. */
+    tunnel: {
+      duration: 0.7,
+      /** Seconds the strips start before the camera reaches the mouth: they run ahead, seen from the court. */
+      lead: 0.8,
+      /** 0.95: the far end stays black (WalkLight 'tunnel'). power1.in: each strip quicker than the last. */
+      strips: { duration: 0.9, ease: 'power1.in', level: 0.95 },
+      /** Opens to 80 deg = 14 mm through the mouth: the walls rush past, and a phone sees the strips. */
+      lens: { at: -0.4, duration: 0.6, ease: 'sine.inOut', fov: 80 },
+      /** Strips and portal out as the camera leaves the far end. */
+      out: { at: 0.45, duration: 0.22, ease: 'power1.in' },
+    },
+
+    /** Black. The place swaps halfway. */
+    hold: {
+      duration: 0.5,
+      swapAt: 0.25,
+    },
+
+    /** The hall bursts open. */
+    hit: {
+      duration: 1.0,
+      /** Hall z where the camera comes in; the same speed as it left the court. */
+      fromZ: 17.4,
+      /** Height the eyes aim at on the far wall as the light hits. */
+      lookHeight: 9,
+      key: { at: 0, duration: 0.25, ease: 'expo.out' },
+      rise: { at: 0.15, duration: 1.0, ease: 'power2.out' },
+      drape: { at: 0.3, duration: 1.1, ease: 'power2.out' },
+      fill: { at: 0, duration: 1.6, ease: 'sine.inOut', level: 0.6 },
+    },
+
+    /** Slow and stately down the carpet. */
+    glide: {
+      duration: 1.8,
+      /** The whole hall move, swap to settled. */
+      ease: 'power2.out',
+      /** The eyes come down from the vault to the frames. */
+      look: { at: -0.6, duration: 2.0, ease: 'sine.inOut' },
+      left: { at: 0.5, duration: 0.5, ease: 'expo.out' },
+      right: { at: 1.1, duration: 0.5, ease: 'expo.out' },
+    },
+
+    /** The centre frame, last and brightest. */
+    crown: {
+      duration: 1.2,
+      /** Seconds into the beat when the camera has settled. */
+      settle: 0.9,
+      centre: { at: 0, duration: 0.6, ease: 'expo.out' },
+      fill: { at: 0, duration: 1.0, ease: 'sine.inOut' },
+    },
+
+    /** Standing visitor view (hall coordinates); scene-dev copies it to END_FRAMES.projects. */
+    end: {
+      position: { x: 0, y: 1.6, z: 0.6 },
+      target: { x: 0, y: 3.4, z: -17.4 },
+      /** 62 deg = 20 mm. */
+      lens: 62,
+    },
+
+    /** Reduced motion: the same beats in 2.4 s, lights only. The one camera cut is in the black. */
+    reduced: {
+      beats: { turn: 0, pull: 0.35, tunnel: 0.6, hold: 0.8, hit: 1.0, glide: 1.4, crown: 1.8, end: 2.4 },
+      swapAt: 0.9,
+      out: { duration: 0.75, ease: 'sine.inOut' },
+      key: { duration: 0.4, ease: 'sine.inOut' },
+      rise: { duration: 0.5, ease: 'sine.inOut' },
+      fill: { duration: 1.3, ease: 'sine.inOut' },
+      spot: { duration: 0.4, ease: 'sine.inOut' },
+    },
+
+    /** Hall to court. */
+    back: {
+      duration: 0.9,
+      /** The hall dims and the visitor steps back, then black, the swap, and the court rises. */
+      dim: { duration: 0.35, ease: 'sine.in' },
+      stepBack: 1.5,
+      /** The court side lands with the same step, backwards onto the standing spot. */
+      arrive: { distance: 1.25, ease: 'power2.out' },
+      rise: { ease: 'sine.out' },
+    },
+  },
+} as const;

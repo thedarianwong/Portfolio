@@ -1,14 +1,17 @@
 // PathApi (FR-10, FR-11): the front-door follow-through and the reveal as GSAP timelines with beat
-// labels ending on `end`. Room ids have no timeline until M4: they stand on their M2 end frames.
+// labels ending on `end`, and the walk-ins (M4): 'projects' plays The Induction, the other rooms stand
+// on their end frames until M5. back() is the way from a room to the court.
 // Imports only src/types and gsap; the lead passes the scene in as a promise (FR-24, FR-19).
 import { gsap } from 'gsap';
-import type { CameraPose, CreatePaths, PathApi, PathDeps, PathId, RoomId } from '../types';
+import type { CameraPose, CreatePaths, PathApi, PathDeps, PathId, PlaceId, RoomId } from '../types';
 import { copyPose } from './damp';
 import { createDirector, createGsapClock, type Clock, type DirectedScene } from './director';
 import { buildFrontdoor, FRONTDOOR_BEATS, HOLD_SWAY } from './frontdoor';
 import { DROP_LAND, PLACE_POSES } from './poses';
+import { buildBack, buildProjects } from './projects';
 import { buildReveal } from './reveal';
-import { labelsOf, LIT, makeState, type Track } from './track';
+import { playSwap, type SwapRun } from './swapRun';
+import { labelsOf, LIT, makeState, type SwapTimeline, type Track } from './track';
 
 type TimelineId = 'frontdoor' | 'reveal';
 
@@ -23,6 +26,7 @@ interface Run {
 }
 
 const isTimeline = (id: PathId): id is TimelineId => id === 'frontdoor' || id === 'reveal';
+const isWalk = (id: PathId): id is 'projects' => id === 'projects';
 
 export const createPaths: CreatePaths = (deps) => createPathsWithClock(deps, createGsapClock());
 
@@ -32,18 +36,27 @@ export function createPathsWithClock(deps: PathDeps, clock: Clock): PathApi {
     frontdoor: buildFrontdoor(deps.reducedMotion),
     reveal: buildReveal(deps.reducedMotion),
   };
+  /** The walk-ins built so far: 'projects' in M4, the rest in M5. */
+  const walk: SwapTimeline = buildProjects(deps.reducedMotion);
   const director = createDirector({ frontDoor: deps.frontDoor, doorLayer: deps.doorLayer, clock });
   const swayEase = gsap.parseEase(HOLD_SWAY.ease);
   const returnEase = gsap.parseEase(HOLD_SWAY.returnEase);
 
   let sceneState: 'pending' | 'ready' | 'failed' = 'pending';
   let run: Run | null = null;
+  let scene: DirectedScene | null = null;
+  /** A walk-in or a way back, while it plays. */
+  let swap: SwapRun | null = null;
+  /** The place this module last put on the scene; the lead places everything else. */
+  let place: PlaceId = 'court';
+  let goingBack = false;
 
   // Handled here at once, so a rejected scene is never an unhandled rejection.
   deps.scene.then(
-    (scene: DirectedScene) => {
+    (ready: DirectedScene) => {
       sceneState = 'ready';
-      director.attach(scene);
+      scene = ready;
+      director.attach(ready);
     },
     () => {
       sceneState = 'failed';
@@ -56,6 +69,14 @@ export function createPathsWithClock(deps: PathDeps, clock: Clock): PathApi {
 
   /** Ends the current run. jump = true lands every remaining timeline on `end` first. */
   function finish(jump: boolean): void {
+    if (swap !== null) {
+      if (jump) swap.skip();
+      else {
+        swap.stop();
+        swap = null;
+      }
+      return;
+    }
     const r = run;
     if (!r) return;
     run = null;
@@ -145,6 +166,7 @@ export function createPathsWithClock(deps: PathDeps, clock: Clock): PathApi {
   function start(ids: TimelineId[]): Promise<void> {
     finish(false);
     if (sceneState === 'failed') return Promise.resolve();
+    returnToCourt();
     return new Promise<void>((resolve) => {
       for (const id of ids) tracks[id].tl.time(0);
       run = { ids, index: 0, resolve, hold: 'before', holdTime: 0, returnFrom: 1 };
@@ -155,6 +177,48 @@ export function createPathsWithClock(deps: PathDeps, clock: Clock): PathApi {
     });
   }
 
+  /** Interrupted or replayed: the court must be the visible place again. */
+  function returnToCourt(): void {
+    if (place !== 'court') void show('court').catch(() => undefined);
+  }
+
+  function show(next: PlaceId): Promise<void> {
+    place = next;
+    return scene?.showPlace(next) ?? Promise.resolve();
+  }
+
+  function startSwap(timeline: SwapTimeline, id: PathId | null): Promise<void> {
+    if (sceneState === 'failed') return Promise.resolve();
+    goingBack = id === null;
+    swap = playSwap(timeline, {
+      director,
+      scene: deps.scene,
+      onPlace: (next) => (place = next),
+      onBeat: id === null ? undefined : (label, skipped) => deps.onBeat?.(id, label, skipped),
+    });
+    return swap.done;
+  }
+
+  function stand(id: PathId): void {
+    director.setDesired(makeState(endPose(id), { door: 1, doorOpacity: 0, ...LIT }));
+    director.snapAndApply();
+  }
+
+  function back(from: RoomId): Promise<void> {
+    if (swap?.active() && goingBack) return swap.done;
+    if (isWalk(from)) {
+      // Cut short before the swap, the visitor is still on the court: dim and rise from there.
+      const now = swap?.active() ? { state: swap.state(), from: swap.side() === 'before' ? 'court' as const : from } : null;
+      finish(false);
+      return startSwap(buildBack(deps.reducedMotion, now?.from ?? from, now?.state), null);
+    }
+    // The other rooms cut to the court until they get their walk-ins (M5).
+    finish(false);
+    const shown = sceneState === 'failed' ? Promise.resolve() : show('court');
+    stand('reveal');
+    return shown;
+  }
+
   function endPose(id: PathId): CameraPose {
     if (id === 'frontdoor') return copyPose(deps.reducedMotion ? PLACE_POSES.court : DROP_LAND);
     if (id === 'reveal') return copyPose(PLACE_POSES.court);
@@ -162,6 +226,7 @@ export function createPathsWithClock(deps: PathDeps, clock: Clock): PathApi {
   }
 
   function labels(id: PathId): string[] {
+    if (isWalk(id)) return labelsOf(walk.tl);
     return isTimeline(id) ? labelsOf(tracks[id].tl) : ['end'];
   }
 
@@ -169,9 +234,12 @@ export function createPathsWithClock(deps: PathDeps, clock: Clock): PathApi {
     play(id) {
       if (isTimeline(id)) return start([id]);
       finish(false);
-      // Rooms stand on their M2 end frame until M4 adds walk-ins.
-      director.setDesired(makeState(PLACE_POSES[id], { door: 1, doorOpacity: 0, ...LIT }));
-      director.snapAndApply();
+      if (isWalk(id)) {
+        returnToCourt();
+        return startSwap(walk, id);
+      }
+      // The other rooms stand on their end frame until M5 adds their walk-ins.
+      stand(id);
       return Promise.resolve();
     },
     playIntro() {
@@ -181,18 +249,28 @@ export function createPathsWithClock(deps: PathDeps, clock: Clock): PathApi {
       const names = labels(id);
       if (!names.includes(label)) throw new Error(`paths: no label "${label}" on "${id}" (${names.join(', ')})`);
       finish(false);
+      if (isWalk(id)) {
+        const at = walk.tl.labels[label] as number;
+        const side = at < walk.swapAt ? 'before' : 'after';
+        director.setDesired(walk.sample(at, side));
+        director.snapAndApply();
+        void show(side === 'before' ? walk.from : walk.to).catch(() => undefined);
+        return;
+      }
       if (isTimeline(id)) {
         const track = tracks[id];
         track.tl.time(track.tl.labels[label] as number);
         director.setDesired(track.state);
-      } else {
-        director.setDesired(makeState(PLACE_POSES[id], { door: 1, doorOpacity: 0, ...LIT }));
+        director.snapAndApply();
+        returnToCourt();
+        return;
       }
-      director.snapAndApply();
+      stand(id);
     },
     skipToEnd() {
       finish(true);
     },
+    back,
     endPose,
     labels,
   };
