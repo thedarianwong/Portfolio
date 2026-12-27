@@ -156,8 +156,8 @@ const WALK_HALL: Box[] = [
 ];
 
 describe.each([false, true])('walk-in clearance (reducedMotion=%s)', (reducedMotion) => {
-  it('the walk-in, played at 120 fps, stays clear of every solid on both sides', async () => {
-    const r = await rig({ reducedMotion });
+  it.each([1280 / 800, 390 / 844])('the walk-in, played at 120 fps, stays clear of every solid on both sides (aspect %d)', async (aspect) => {
+    const r = await rig({ reducedMotion, aspect });
     void r.paths.play('projects');
     r.clock.run(5, 120);
     await flush();

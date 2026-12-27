@@ -83,7 +83,7 @@ export interface Rig {
 }
 
 /** sceneReady: resolve the scene promise before returning. */
-export async function rig({ reducedMotion = false, sceneReady = true } = {}): Promise<Rig> {
+export async function rig({ reducedMotion = false, sceneReady = true, aspect = 16 / 10 } = {}): Promise<Rig> {
   const clock = fakeClock();
   const scene = fakeScene();
   let resolve!: (s: DirectedScene) => void;
@@ -109,6 +109,7 @@ export async function rig({ reducedMotion = false, sceneReady = true } = {}): Pr
       onBeat: (id, label, skipped) => void beats.push({ id, label, skipped }),
     },
     clock,
+    () => aspect,
   );
   const r: Rig = {
     paths,
