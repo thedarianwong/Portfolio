@@ -1,0 +1,190 @@
+// @vitest-environment happy-dom
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { WALK_TUNING } from '../../src/paths/tuning';
+import { BRASS_SECONDS, FADE_SECONDS, SILENT_BY_SECONDS } from '../../src/audio/walkSounds';
+import { createAudio, type HallAudio } from '../../src/audio/audio';
+import { createBus } from '../../src/state/events';
+import { MUTE_KEY } from '../../src/state/mute';
+import { FakeContext, asContext, type FakeNode } from './audioFake';
+
+const T = WALK_TUNING.projects;
+let audio: HallAudio | null = null;
+
+function setup(opts: { mode?: 'motion' | 'simple'; on?: boolean } = {}) {
+  if (opts.on !== false) sessionStorage.setItem(MUTE_KEY, '0');
+  const bus = createBus();
+  const create = vi.fn(() => asContext(new FakeContext()));
+  audio = createAudio({ bus, mode: opts.mode ?? 'motion', createContext: create, reducedMotion: false });
+  return { bus, create, audio: audio as HallAudio };
+}
+const ctx = () => FakeContext.made.at(-1) as FakeContext;
+const beat = (bus: ReturnType<typeof createBus>, name: string, skipped = false) =>
+  bus.emit('walkin:beat', { room: 'projects', beat: name, skipped });
+const sources = (): FakeNode[] => ctx().nodes.filter((n) => n.kind === 'osc' || n.kind === 'source');
+const trusted = (type: string) => {
+  const e = new Event(type, { bubbles: true });
+  Object.defineProperty(e, 'isTrusted', { value: true });
+  window.dispatchEvent(e);
+};
+const BEATS = ['turn', 'pull', 'tunnel', 'hold', 'hit', 'glide', 'crown'] as const;
+
+beforeEach(() => {
+  sessionStorage.clear();
+  FakeContext.made = [];
+  vi.useFakeTimers();
+});
+afterEach(() => {
+  audio?.dispose();
+  audio = null;
+  vi.useRealTimers();
+});
+
+describe('walk-in sound, check 14', () => {
+  it('muted: no beat creates a context, a node or a sound', () => {
+    const { bus, create } = setup({ on: false });
+    for (const b of BEATS) beat(bus, b);
+    expect(create).not.toHaveBeenCalled();
+    expect(FakeContext.made).toHaveLength(0);
+  });
+
+  it('every beat plays, and plays once', () => {
+    const { bus } = setup();
+    audio?.setMuted(false);
+    for (const b of BEATS) {
+      const before = sources().length;
+      beat(bus, b);
+      const added = sources().length - before;
+      expect(added, b).toBeGreaterThan(0);
+      beat(bus, b); // the same event again
+      expect(sources().length - before, `${b} twice`).toBe(added);
+    }
+  });
+
+  it('the frame booms land at the light times from WALK_TUNING', () => {
+    const { bus } = setup();
+    audio?.setMuted(false);
+    beat(bus, 'glide');
+    const starts = sources().map((n) => n.started ?? -1);
+    for (const at of [T.glide.left.at, T.glide.right.at]) {
+      expect(starts.some((s) => Math.abs(s - (0.02 + at)) < 1e-6), `boom at ${at}`).toBe(true);
+    }
+  });
+
+  it('the brass is gone within about 1.5 s of the crown', () => {
+    const { bus } = setup();
+    audio?.setMuted(false);
+    beat(bus, 'crown');
+    const saws = sources().filter((n) => n.kind === 'osc' && n.type === 'sawtooth' && Math.abs(n.detune.value) === 8);
+    const lastBrass = Math.max(...saws.map((n) => n.stopped ?? 0));
+    expect(lastBrass).toBeLessThanOrEqual(0.02 + T.crown.centre.at + 0.05 + BRASS_SECONDS + 0.06);
+  });
+
+  it('everything runs through a limiter on the way to the master', () => {
+    const { bus } = setup();
+    audio?.setMuted(false);
+    beat(bus, 'hit');
+    const limiter = ctx().nodes.find((n) => n.kind === 'compressor');
+    expect(limiter?.ratio.value).toBeGreaterThanOrEqual(20);
+    expect(limiter?.threshold.value).toBeLessThan(0);
+  });
+
+  for (const how of ['skip', 'interrupted'] as const) {
+    it(`a ${how} fades in ${FADE_SECONDS} s and every source is silent by ${SILENT_BY_SECONDS} s`, () => {
+      const { bus } = setup();
+      audio?.setMuted(false);
+      beat(bus, 'turn');
+      beat(bus, 'pull');
+      ctx().currentTime = 3;
+      const busGain = ctx().nodes.find((n) => n.kind === 'gain' && n !== ctx().nodes[0] && n.gain.ramps.length === 0);
+      void busGain;
+      if (how === 'skip') beat(bus, 'end', true);
+      else bus.emit('walkin:beat', { room: 'projects', beat: 'interrupted', skipped: true });
+      const fades = ctx().nodes.filter((n) => n.kind === 'gain' && n.gain.ramps.some((r) => r.to === 0 && r.at <= 3 + FADE_SECONDS + 1e-9 && r.at > 3));
+      expect(fades.length).toBeGreaterThan(0);
+      for (const s of sources()) expect(s.stopped ?? 0, 'source stop').toBeLessThanOrEqual(3 + SILENT_BY_SECONDS + 1e-9);
+    });
+  }
+
+  it('Sound Off, a hidden tab and simple mode each fade the walk', () => {
+    for (const cause of ['mute', 'hidden', 'simple'] as const) {
+      FakeContext.made = [];
+      const { bus } = setup();
+      audio?.setMuted(false);
+      beat(bus, 'turn');
+      beat(bus, 'pull');
+      ctx().currentTime = 2;
+      if (cause === 'mute') audio?.setMuted(true);
+      else if (cause === 'hidden') {
+        Object.defineProperty(document, 'hidden', { value: true, configurable: true });
+        document.dispatchEvent(new Event('visibilitychange'));
+        Object.defineProperty(document, 'hidden', { value: false, configurable: true });
+      } else bus.emit('mode:changed', { mode: 'simple' });
+      for (const s of sources()) expect(s.stopped ?? 0, cause).toBeLessThanOrEqual(2 + SILENT_BY_SECONDS + 1e-9);
+      audio?.dispose();
+      audio = null;
+    }
+  });
+
+  it('switching Sound on mid-walk starts from the next beat', () => {
+    const { bus } = setup({ on: false });
+    beat(bus, 'turn');
+    expect(FakeContext.made).toHaveLength(0);
+    audio?.setMuted(false);
+    expect(sources().filter((n) => n.started !== null && n.kind === 'source').length).toBeLessThanOrEqual(1); // the unlock buffer only
+    const before = sources().length;
+    beat(bus, 'pull');
+    expect(sources().length).toBeGreaterThan(before);
+  });
+
+  it('releases its nodes after the walk, soon after a skip and after the hall tail at the end', () => {
+    const { bus } = setup();
+    audio?.setMuted(false);
+    beat(bus, 'turn');
+    beat(bus, 'end', true);
+    vi.advanceTimersByTime(400);
+    expect(ctx().nodes.find((n) => n.kind === 'compressor')?.disconnected).toBe(true);
+    FakeContext.made = [];
+    audio?.dispose();
+    audio = null;
+    const second = setup();
+    second.audio.setMuted(false);
+    beat(second.bus, 'crown');
+    beat(second.bus, 'end', false);
+    expect(ctx().nodes.find((n) => n.kind === 'compressor')?.disconnected).toBe(false);
+    vi.advanceTimersByTime(5200);
+    expect(ctx().nodes.find((n) => n.kind === 'compressor')?.disconnected).toBe(true);
+  });
+
+  it('only the Walk of Fame has walk-in sound so far', () => {
+    const { bus } = setup();
+    audio?.setMuted(false);
+    const before = sources().length;
+    bus.emit('walkin:beat', { room: 'work', beat: 'hit', skipped: false });
+    expect(sources().length).toBe(before);
+  });
+});
+
+describe('unlock', () => {
+  it('starts when a visitor switches from simple mode to motion with Sound already on', () => {
+    const { bus, create } = setup({ mode: 'simple' });
+    trusted('pointerdown');
+    expect(create).not.toHaveBeenCalled();
+    bus.emit('mode:changed', { mode: 'motion' });
+    expect(create).toHaveBeenCalledTimes(1);
+    expect(ctx().resumes).toBe(1);
+  });
+  it('stays silent on that switch while Sound is off', () => {
+    const { bus, create } = setup({ mode: 'simple', on: false });
+    bus.emit('mode:changed', { mode: 'motion' });
+    expect(create).not.toHaveBeenCalled();
+  });
+  it("resumes an iOS 'interrupted' context on the next gesture", () => {
+    setup();
+    trusted('touchend');
+    const c = ctx();
+    c.state = 'interrupted' as unknown as FakeContext['state'];
+    const before = c.resumes;
+    trusted('touchend');
+    expect(c.resumes).toBe(before + 1);
+  });
+});

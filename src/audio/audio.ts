@@ -3,6 +3,7 @@
 // while muted nothing is created: turning sound on (or a gesture with sound stored on) starts it.
 import type { EventBus, Mode } from '../types';
 import { playLanded, playWhoosh } from './sounds';
+import { createWalkSounds } from './walkSounds';
 
 import { readMuted } from '../state/mute';
 
@@ -13,6 +14,8 @@ export interface AudioDeps {
   bus: Pick<EventBus, 'on'>;
   /** The mode the page loaded in; later changes arrive as 'mode:changed'. */
   mode?: Mode;
+  /** Reduced motion plays the walk-in's beats in 2.4 s, so the sound shortens with them. Defaults to the media query. */
+  reducedMotion?: boolean;
   /** Tests inject a fake context. */
   createContext?: () => AudioContext;
 }
@@ -28,11 +31,15 @@ export interface HallAudio {
 
 const GESTURES = ['pointerdown', 'touchend', 'keydown'] as const;
 
-export function createAudio({ bus, mode = 'motion', createContext }: AudioDeps): HallAudio {
+export function createAudio({ bus, mode = 'motion', createContext, reducedMotion }: AudioDeps): HallAudio {
   let muted = readMuted();
   let simple = mode === 'simple';
   let ctx: AudioContext | null = null;
+  let prepared = false;
   let master: GainNode | null = null;
+  const walk = createWalkSounds({
+    compact: reducedMotion ?? window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false,
+  });
 
   const level = () => (muted ? 0 : MASTER_VOLUME);
   const allowed = () => !simple && !document.hidden;
@@ -58,7 +65,38 @@ export function createAudio({ bus, mode = 'motion', createContext }: AudioDeps):
       master.gain.value = level();
       master.connect(ctx.destination);
     }
-    if (ctx.state !== 'running') void ctx.resume().catch(() => undefined);
+    // iOS Safari: resume() must be called inside the gesture, and a context can come back as
+    // 'interrupted' (a call, the lock button) as well as 'suspended'; both are resumed here. A one-sample
+    // silent buffer started inside the same gesture is what makes older iOS actually open the output.
+    if (ctx.state !== 'running') {
+      void ctx.resume().catch(() => undefined);
+      unlockOutput(ctx);
+    }
+    if (!prepared) {
+      prepared = true;
+      const made = ctx;
+      // Noise and hall buffers for the walk-in, built now and off the beat, never during one.
+      setTimeout(() => walk.prepare(made), 0);
+    }
+  }
+
+  function unlockOutput(c: AudioContext): void {
+    try {
+      const src = c.createBufferSource();
+      src.buffer = c.createBuffer(1, 1, c.sampleRate);
+      src.connect(c.destination);
+      src.start(0);
+    } catch {
+      // No buffers on this context: nothing to unlock.
+    }
+  }
+
+  /** Switching from simple mode to motion with Sound on: the toggle's click is the gesture. */
+  function startFromModeSwitch(): void {
+    if (muted || ctx !== null && ctx.state === 'running') return;
+    const activation = (navigator as Navigator & { userActivation?: { isActive: boolean } }).userActivation;
+    if (activation !== undefined && !activation.isActive) return;
+    start();
   }
 
   function unlock(event: Event): void {
@@ -76,17 +114,45 @@ export function createAudio({ bus, mode = 'motion', createContext }: AudioDeps):
 
   const onVisibility = (): void => {
     if (ctx === null) return;
-    if (document.hidden) void ctx.suspend().catch(() => undefined);
-    else if (!simple) void ctx.resume().catch(() => undefined);
+    if (document.hidden) {
+      // The walk-in cannot stay in time across a suspend: fade it first, then suspend.
+      const fading = walk.active();
+      walk.stop();
+      const held = ctx;
+      const suspend = () => {
+        if (document.hidden && ctx === held) void held.suspend().catch(() => undefined);
+      };
+      if (fading) setTimeout(suspend, 250);
+      else suspend();
+    } else if (!simple) void ctx.resume().catch(() => undefined);
   };
   document.addEventListener('visibilitychange', onVisibility);
 
   const offs = [
     bus.on('mode:changed', ({ mode: next }) => {
       simple = next === 'simple';
-      if (ctx === null) return;
-      if (simple) void ctx.suspend().catch(() => undefined);
-      else if (!document.hidden) void ctx.resume().catch(() => undefined);
+      const fading = simple && walk.active();
+      if (simple) walk.stop();
+      if (ctx === null) {
+        if (!simple) startFromModeSwitch();
+        return;
+      }
+      if (simple) {
+        const held = ctx;
+        const suspend = () => {
+          if (simple && ctx === held) void held.suspend().catch(() => undefined);
+        };
+        if (fading) setTimeout(suspend, 250);
+        else suspend();
+      } else if (!document.hidden) {
+        void ctx.resume().catch(() => undefined);
+        if (ctx.state !== 'running') startFromModeSwitch();
+      }
+    }),
+    bus.on('walkin:beat', ({ room, beat, skipped }) => {
+      // Only the Walk of Fame has a walk-in sound so far; the other rooms end at once.
+      if (room !== 'projects' || ctx === null || master === null) return;
+      walk.beat(ctx, master, beat, skipped, playable());
     }),
     bus.on('shot:taken', () => {
       if (playable() && ctx !== null && master !== null) playWhoosh(ctx, master);
@@ -100,6 +166,7 @@ export function createAudio({ bus, mode = 'motion', createContext }: AudioDeps):
     muted: () => muted,
     setMuted(next) {
       muted = next;
+      if (muted) walk.stop();
       // setMuted runs inside the toggle's click or key handler, which is the trusted gesture iOS needs.
       if (!muted) start();
       ramp();
@@ -109,6 +176,7 @@ export function createAudio({ bus, mode = 'motion', createContext }: AudioDeps):
       for (const type of GESTURES) window.removeEventListener(type, unlock, { capture: true });
       document.removeEventListener('visibilitychange', onVisibility);
       for (const off of offs) off();
+      walk.dispose();
       void ctx?.close().catch(() => undefined);
       ctx = null;
       master = null;
