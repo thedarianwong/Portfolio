@@ -62,7 +62,8 @@ Keep it short: current state, not history. Finished milestones collapse to one l
 - Now: M3 gate audit (perf-auditor, worktree ../Portfolio-wt-m3-gate, branch feature/m3-gate). It must also explain the rare one-frame hitches listed in PR #23. Then: fixes, Darian's M3 sign-off, 2-3 style mockups, M4.
 - Pace (Darian 2026-12-26: "push faster and do more testing later, finalize features first"), until M6:
   - Each task: lint, typecheck, unit tests, build, only the browser tests for what changed, one look at captures, one review. No perf loops.
-  - Full e2e once per milestone, before its gate. Not before every PR.
+  - No full e2e at the M4 gate either (Darian 2026-12-26: "can't I do the eye test, then we merge? We can always have test cases to run later"). Darian's eye test on the phone plus unit tests, targeted browser checks and one review are the gate. The full e2e runs in M6, before launch at the latest.
+  - e2e debt: tests/e2e/court-nav.spec.ts:66-75 expects the old desktop buttons and will fail; new e2e for the walk-in, skip, back, vault and labels are not written yet.
   - Deferred to M6: the one-frame hitch hunt (PR #23), frame rates, desktop Lighthouse, real-phone measurements.
 - M3 gate audit done (short form, artifacts/perf/2026-12-26-report.md): all measured budgets pass, accessibility 100 on all 27 routes in simple mode, nothing blocks the gate. Full e2e was clean at c4c72c4, the code merged in #23. Darian signed off M3 on 2026-12-26.
   - Fix with the style build: exhibit titles too faint in motion mode on 12 pages (contrast 1.8 to 2.1, needs 3); desktop /work layout shift 0.081 of 0.1 (reserve the nav width); favicon.
