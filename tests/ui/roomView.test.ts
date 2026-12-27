@@ -7,7 +7,7 @@ import { createMachine } from '../../src/state/machine';
 import { startRouter } from '../../src/state/router';
 import type { EventBus, HallMachine, Mode, RoomTurnView, RoomViewDeps } from '../../src/types';
 import { mountUi } from '../../src/ui/index';
-import { SWIPE_HINT, groupWords, labelText, layoutPlate, layoutRow, overlaps } from '../../src/ui/roomLabels';
+import { SWIPE_HINT, groupWords, isStacked, labelText, layoutEach, layoutPlate, layoutRow, overlaps } from '../../src/ui/roomLabels';
 import { SWIPE_DRAGS_ROOM, canStep, stepForKey, stepForSwipe } from '../../src/ui/roomTurn';
 import { createFixtureContent, prerenderShell } from './fixtures';
 
@@ -330,6 +330,41 @@ describe('check 13: a link for every exhibit, at least 44 px, clear of controls'
   it('group words come from the walls', () => {
     expect(groupWords([{ wall: 'work' }, { wall: 'captain' }, { wall: 'captain' }])).toEqual(['Work', 'Leadership']);
     expect(groupWords([{}, {}])).toEqual([]);
+  });
+});
+
+describe('stacked exhibits and tall labels', () => {
+  const tapes = (w: number, h: number, gapY: number) =>
+    [0, 1].flatMap((row) => [0, 1].map((col) => ({ x: 420 + col * (w + 20), y: 380 + row * (h + gapY), width: w, height: h })));
+  it('tapes in two columns and two rows get a label each, on the tape, at least 44 px high', () => {
+    const rects = tapes(206, 55, 8);
+    expect(isStacked(rects)).toBe(true);
+    const boxes = layoutEach(rects, { width: 1280, height: 800 }, { obstacles: [{ left: 0, top: 0, width: 1280, height: 60 }] });
+    expect(boxes).not.toBeNull();
+    boxes!.forEach((b, i) => {
+      expect(b.height).toBeGreaterThanOrEqual(44);
+      expect(b.width).toBeLessThanOrEqual(rects[i]!.width);
+      expect(b.left + b.width / 2).toBeCloseTo(rects[i]!.x + rects[i]!.width / 2);
+    });
+    expect(boxes!.some((a, i) => boxes!.some((b, j) => i < j && overlaps(a, b)))).toBe(false);
+  });
+  it('falls back to nothing when 44 px high labels would touch on a phone', () => {
+    const rects = tapes(122, 33, 4);
+    expect(isStacked(rects)).toBe(true);
+    expect(layoutEach(rects, { width: 800, height: 844 })).toBeNull();
+    expect(layoutEach(tapes(122, 33, 20), { width: 800, height: 844 })).not.toBeNull();
+  });
+  it('a plain row is not stacked', () => {
+    expect(isStacked(spots.map((s) => s.rect))).toBe(false);
+  });
+  it('the locker row keeps one height and fits above "In this room" at 1024x768, 1280x800 and 1440x900', () => {
+    for (const [w, h] of [[1024, 768], [1280, 800], [1440, 900]] as const) {
+      const rects = [0, 1, 2, 3, 4, 5].map((i) => ({ x: 80 + (i * (w - 240)) / 6, y: 150, width: 110, height: Math.round(h * 0.5) }));
+      const room = { left: 16, top: h - 60, width: 150, height: 44 };
+      const boxes = layoutRow(rects, { width: w, height: h }, { height: 100, obstacles: [room] });
+      expect(boxes, `${w}x${h}`).not.toBeNull();
+      expect(new Set(boxes!.map((b) => b.height))).toEqual(new Set([100]));
+    }
   });
 });
 
