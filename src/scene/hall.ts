@@ -53,6 +53,10 @@ const LOADERS: Record<GroupId, () => Promise<Builder>> = {
   press: () => Promise.resolve(buildPress),
 };
 
+// After a new place's compile and first draw, the renderer still finishes work asynchronously: a light level raised
+// in the same instant drew one black frame (measured: 0 ms fixes low and medium, high needs about 60 ms).
+// showPlace runs on a covered frame, so it waits this out before it resolves.
+const SETTLE_MS = 60;
 const WARM_SLICE = 6; // renderables drawn per warm-up frame
 
 export function createHallScene(deps: SceneDeps): HallScene {
@@ -319,6 +323,9 @@ export function createHallScene(deps: SceneDeps): HallScene {
     if (compiledTier.get(id) === tier) return;
     warming = warmJob(r, true);
     await warming;
+    // Draw the new place once here, on the covered frame, then let the renderer settle (see SETTLE_MS).
+    if (!disposed && renderer) frame();
+    await new Promise<void>((resolve) => window.setTimeout(resolve, SETTLE_MS));
   };
 
   const api: HallScene = {
