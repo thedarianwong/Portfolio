@@ -13,6 +13,7 @@ export interface LabelBox {
   left: number;
   top: number;
   width: number;
+  height: number;
 }
 
 export interface LayoutOptions {
@@ -26,50 +27,38 @@ export interface LayoutOptions {
   bottomReserve?: number;
 }
 
-/** Pure: one box per rect, in the rects' order. Under its frame, inside the screen, never touching a neighbour. */
+/**
+ * Pure: one clean row. Every plaque has the same width, the same height and the same top (just under the
+ * lowest frame), centred under its own frame. The width is as wide as the gap between frame centres allows,
+ * so names fit on one line where the screen is wide. Never off screen, never touching a neighbour.
+ */
 export function layoutLabels(
   rects: readonly ScreenRect[],
   viewport: { width: number; height: number },
-  { minWidth = 104, maxWidth = 220, gap = 8, margin = 8, height = 52, bottomReserve = 72 }: LayoutOptions = {},
+  { minWidth = 104, maxWidth = 220, gap = 8, margin = 8, height = 58, bottomReserve = 72 }: LayoutOptions = {},
 ): LabelBox[] {
   const n = rects.length;
   if (n === 0) return [];
-  const room = viewport.width - 2 * margin - gap * (n - 1);
-  let widths = rects.map((r) => Math.min(maxWidth, Math.max(minWidth, r.width)));
-  const total = widths.reduce((a, b) => a + b, 0);
-  if (total > room) widths = widths.map((w) => (w * room) / total);
+  const centres = rects.map((r) => r.x + r.width / 2);
+  const sorted = [...centres].sort((a, b) => a - b);
+  let pitch = Infinity;
+  for (let i = 1; i < n; i++) pitch = Math.min(pitch, sorted[i]! - sorted[i - 1]!);
+  const room = (viewport.width - 2 * margin - gap * (n - 1)) / n;
+  const width = Math.min(room, Math.max(minWidth, Math.min(maxWidth, pitch - gap)));
 
-  const order = rects.map((_, i) => i).sort((a, b) => rects[a]!.x + rects[a]!.width / 2 - (rects[b]!.x + rects[b]!.width / 2));
-  const left: number[] = rects.map((r, i) => r.x + r.width / 2 - widths[i]! / 2);
-  // Left to right: nobody closer than `gap` to the one before.
-  for (let k = 1; k < n; k++) {
-    const a = order[k - 1]!;
-    const b = order[k]!;
-    left[b] = Math.max(left[b]!, left[a]! + widths[a]! + gap);
-  }
-  // Right edge, then back from the right so the push never leaves the screen.
+  const order = rects.map((_, i) => i).sort((a, b) => centres[a]! - centres[b]!);
+  const left: number[] = centres.map((c) => c - width / 2);
+  for (let k = 1; k < n; k++) left[order[k]!] = Math.max(left[order[k]!]!, left[order[k - 1]!]! + width + gap);
   const last = order[n - 1]!;
-  left[last] = Math.min(left[last]!, viewport.width - margin - widths[last]!);
-  for (let k = n - 2; k >= 0; k--) {
-    const a = order[k]!;
-    const b = order[k + 1]!;
-    left[a] = Math.min(left[a]!, left[b]! - gap - widths[a]!);
-  }
-  // Left edge, then forward again (the total fits, so this ends inside).
+  left[last] = Math.min(left[last]!, viewport.width - margin - width);
+  for (let k = n - 2; k >= 0; k--) left[order[k]!] = Math.min(left[order[k]!]!, left[order[k + 1]!]! - gap - width);
   const first = order[0]!;
   left[first] = Math.max(left[first]!, margin);
-  for (let k = 1; k < n; k++) {
-    const a = order[k - 1]!;
-    const b = order[k]!;
-    left[b] = Math.max(left[b]!, left[a]! + widths[a]! + gap);
-  }
+  for (let k = 1; k < n; k++) left[order[k]!] = Math.max(left[order[k]!]!, left[order[k - 1]!]! + width + gap);
 
-  const maxTop = viewport.height - height - bottomReserve;
-  return rects.map((r, i) => ({
-    left: left[i]!,
-    width: widths[i]!,
-    top: Math.max(margin, Math.min(r.y + r.height + 10, maxTop)),
-  }));
+  const lowest = Math.max(...rects.map((r) => r.y + r.height));
+  const top = Math.max(margin, Math.min(lowest + 10, viewport.height - height - bottomReserve));
+  return rects.map((_, i) => ({ left: left[i]!, width, top, height }));
 }
 
 export interface FrameLabels {
@@ -143,6 +132,7 @@ export function createFrameLabels({ stage, loadFrames, heading = 'Walk of Fame' 
       li.style.left = `${Math.round(box.left)}px`;
       li.style.top = `${Math.round(box.top)}px`;
       li.style.width = `${Math.round(box.width)}px`;
+      li.style.height = `${box.height}px`;
       li.dataset['x'] = String(box.left);
     });
     // Tab runs left to right, whatever order the rects arrived in.

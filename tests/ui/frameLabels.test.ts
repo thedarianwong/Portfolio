@@ -40,11 +40,23 @@ describe('layoutLabels', () => {
       for (let i = 0; i < 3; i++) for (let j = i + 1; j < 3; j++) expect(apart(boxes[i]!, boxes[j]!)).toBe(true);
     });
   }
-  it('puts each plaque under its own frame', () => {
-    const boxes = layoutLabels(DESKTOP, { width: 1280, height: 800 });
-    expect(boxes[0]!.top).toBe(510);
-    expect(boxes[1]!.top).toBe(510);
-    expect(boxes[0]!.left + boxes[0]!.width / 2).toBeCloseTo(640);
+  it('makes one clean row at the real positions: same top, same height, same width', () => {
+    // Real screenRects (Real Consumers, Data, Software). The centre frame is taller.
+    const cases = [
+      { view: { width: 1280, height: 800 }, rects: [rect(588, 484, 105, 48), rect(466, 473, 104, 62), rect(710, 473, 104, 48)] },
+      { view: { width: 390, height: 844 }, rects: [rect(140, 510, 111, 48), rect(14, 498, 104, 57), rect(272, 498, 104, 48)] },
+    ];
+    for (const { view, rects } of cases) {
+      const boxes = layoutLabels(rects, view);
+      expect(new Set(boxes.map((b) => b.top)).size).toBe(1);
+      expect(new Set(boxes.map((b) => b.height)).size).toBe(1);
+      expect(new Set(boxes.map((b) => Math.round(b.width))).size).toBe(1);
+      const lowest = Math.max(...rects.map((r) => r.y + r.height));
+      expect(boxes[0]!.top).toBeGreaterThan(lowest);
+      expect(boxes[0]!.height).toBeGreaterThanOrEqual(44);
+      // Each plaque is centred under its own frame while the screen allows.
+      expect(boxes[0]!.left + boxes[0]!.width / 2).toBeCloseTo(rects[0]!.x + rects[0]!.width / 2, 0);
+    }
   });
 });
 
