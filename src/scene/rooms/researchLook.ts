@@ -16,7 +16,9 @@ export const FILM_LOOK = {
     glass: 0xb9d6ee,
     frame: 0xe9eef2,
     rim: 0xe0661a,
-    carrier: 0x0d0f14,
+    square: 0xd8541f,
+    net: 0xf4f3ee,
+    seam: 0x1a0e06,
     ball: 0xe0661a,
     hand: 0xc9a28c,
     /** Court distance (m from the eye) where the floodlit floor starts to fall into black, and where it is gone. */
@@ -25,13 +27,13 @@ export const FILM_LOOK = {
     drain: 0.6,
     glassAlpha: 0.22,
   },
-  /** Tapes on the shelf (spec): spines 1.4 x 0.5, two rows centred at y 0.6 and 1.15, shelf at z = -4.8. */
-  shelf: { z: -4.8, spine: { width: 1.4, height: 0.5, depth: 0.22 }, rowY: [0.6, 1.15] as const, gap: 0.1 },
+  /** Tapes on the shelf: spines 1.4 x 0.6, two rows centred at y 0.63 and 1.28, shelf at z = -4.8. */
+  shelf: { z: -4.8, spine: { width: 1.4, height: 0.6, depth: 0.22 }, rowY: [0.63, 1.28] as const, gap: 0.1 },
   whiteboard: { x: -3.7, y: 2.0, width: 1.9, height: 1.2 },
   projector: { at: [0, 3.9, 2.4] as V3, target: [0, 2.65, -6] as V3 },
   /** Real lights, scaled by their level. */
   fill: { sky: 0x9fb4ff, ground: 0x1b2036, intensity: 0.9 },
   rise: { at: [0, 3.9, 2.4] as V3, to: [0, 1.5, -5.2] as V3, color: 0xcfe0ff, intensity: 120, angle: 0.55, penumbra: 0.8 },
-  beam: { color: [0.55, 0.7, 1] as V3, strength: 0.06 },
+  beam: { color: [0.55, 0.7, 1] as V3, strength: 0.045 },
   spot2: { glow: [0.9, 0.2, 0.55] as V3, strength: 0.9 },
 } as const;

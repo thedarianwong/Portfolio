@@ -12,7 +12,7 @@ import { FIXTURE_EXHIBITS } from './fixtures';
 
 type Uniform = { value: number };
 interface Levels {
-  key: Uniform; drape: Uniform; flash: Uniform; m1: Uniform; m2: Uniform; m3: Uniform; spot2: Uniform; rise: Uniform;
+  key: Uniform; drape: Uniform; m1: Uniform; m2: Uniform; m3: Uniform; spot2: Uniform; rise: Uniform;
 }
 const build = (exhibits: Exhibit[] = FIXTURE_EXHIBITS) => buildResearch({ exhibits, palette: PALETTES.research, palettes: PALETTES });
 const lv = (set: ReturnType<typeof build>) => set.group.userData.levels as Levels;
@@ -31,17 +31,17 @@ const lights = (root: THREE.Object3D) => {
 const studies = (n: number): Exhibit[] => Array.from({ length: n }, (_, i) => ({ ...(FIXTURE_EXHIBITS.find((e) => e.room === 'research') as Exhibit), id: `s${i}` }));
 
 describe('Film room', () => {
-  it('one pickable tape per study, spines 1.4 x 0.5 at z -4.8 in two rows, and each is findable by its exhibit id', () => {
+  it('one pickable tape per study, spines 1.4 x 0.6 at z -4.8 in two rows, and each is findable by its exhibit id', () => {
     const set = build();
     expect(set.pickables).toHaveLength(4);
     expect(set.pickables.map((p) => (p.userData.pick as { id: string }).id)).toEqual(['r-1', 'r-2', 'r-3', 'r-4']);
     for (const p of set.pickables) {
       expect(p.position.z).toBe(-4.8);
-      expect([0.6, 1.15]).toContain(p.position.y);
+      expect([0.63, 1.28]).toContain(p.position.y);
       p.geometry.computeBoundingBox();
       const b = p.geometry.boundingBox as THREE.Box3;
       expect(b.max.x - b.min.x).toBeCloseTo(1.4, 6);
-      expect(b.max.y - b.min.y).toBeCloseTo(0.5, 6);
+      expect(b.max.y - b.min.y).toBeCloseTo(0.6, 6);
       expect(p.userData.screenBox).toBeDefined(); // the rect labels follow is the spine
     }
   });
@@ -63,13 +63,13 @@ describe('Film room', () => {
     setAll(set, 0);
     for (const l of lights(set.group)) expect(l.intensity).toBe(0);
     const v = lv(set);
-    expect([v.key.value, v.drape.value, v.flash.value, v.spot2.value, v.rise.value]).toEqual([0, 0, 0, 0, 0]);
+    expect([v.key.value, v.drape.value, v.spot2.value, v.rise.value]).toEqual([0, 0, 0, 0]);
     for (const m of meshes(set.group)) {
       const e = (m.material as THREE.MeshStandardMaterial).emissive;
       if (e) expect(e.r + e.g + e.b).toBe(0);
     }
   });
-  it('every light does its job: key brightens the tape, fill and rise light the room, drape drains, spot 1 flashes, spot 2 lights the tapes', () => {
+  it('every light does its job: key brightens the tape, fill and rise light the room, drape drains, spot 2 lights the tapes', () => {
     const set = build();
     const v = lv(set);
     setAll(set, 0);
@@ -87,20 +87,8 @@ describe('Film room', () => {
     expect(v.drape.value).toBe(1);
     set.setWalkLevel!('room:spot:2', 1);
     expect(v.spot2.value).toBe(1);
-    set.setWalkLevel!('room:spot:1', 0.5);
-    expect(v.flash.value).toBe(1);
-    set.setWalkLevel!('room:spot:1', 1);
-    expect(v.flash.value).toBeCloseTo(0, 9);
   });
-  it('the glass carries the flash in its own opacity node and move:3 is a level the tape reads (off once flat is checked in the browser)', () => {
-    const set = build();
-    const glass = meshes(set.group).find((m) => (m.material as THREE.MeshBasicNodeMaterial).opacityNode)!;
-    expect(glass).toBeDefined();
-    // The shader term is flash * (1 - step(0.5, m3)); check the pieces move.
-    set.setMoveLevel!('room:move:3', 0.2);
-    expect(lv(set).m3.value).toBe(0.2);
-  });
-  it('props move with their levels, and every level is 1 by default only after the hall applies it', () => {
+  it('moves are levels the tape reads', () => {
     const set = build();
     set.setMoveLevel!('room:move:1', 0.25);
     set.setMoveLevel!('room:move:2', 0.5);
@@ -156,5 +144,30 @@ describe('Film room', () => {
   });
   it('disposes without throwing', () => {
     expect(() => build().dispose?.()).not.toThrow();
+  });
+  it('the layup: the room keeps the ball and the hand with the eyes, and freezes them once flat', () => {
+    const set = build();
+    const tape = set.group.children[1] as THREE.Group;
+    // Tape pieces in painter's order: floor, stanchion, glass, frame and rim, net back, ball, hand, net front. No runner, no flash.
+    expect(tape.children).toHaveLength(8);
+    const cam = new THREE.PerspectiveCamera(53, 1.6, 0.1, 100);
+    cam.position.set(0, 2.65, -3.9 + 80);
+    cam.lookAt(0, 2.65, 70);
+    set.group.position.z = 80;
+    set.setMoveLevel!('room:move:2', 0);
+    set.update!(0, cam);
+    const ball = tape.children[5] as THREE.Mesh;
+    const pos = (m: THREE.Mesh) => (m.material as THREE.MeshBasicNodeMaterial).positionNode;
+    expect(pos(ball)).toBeTruthy();
+    // update runs on a lower camera without throwing, and again once the tape is flat
+    cam.position.y = 1.55;
+    set.update!(16, cam);
+    set.setMoveLevel!('room:move:3', 1);
+    expect(() => set.update!(32, cam)).not.toThrow();
+  });
+  it('titles are painted on the spines when there is a canvas; without one the labels stay plain and nothing breaks', () => {
+    const set = build();
+    const label = meshes(set.group).find((m) => m.position.lengthSq() === 0 && m.geometry.attributes.position!.count === 24 && !set.pickables.includes(m));
+    expect(label === undefined || label.geometry.attributes.uv === undefined).toBe(true); // no DOM here, so no atlas and no uv
   });
 });

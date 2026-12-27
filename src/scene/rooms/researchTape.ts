@@ -1,31 +1,31 @@
-// The Film room's tape (M5): unlit, real geometry around a fixed eye. During `freeze` one shared vertex step flattens it
-// along the eye's own lines of sight onto the screen (src/scene/tape.ts), so from that eye nothing changes.
-// Every colour here is computed from the ray through the fragment or from vertex colours, never from the interpolated
-// world position of a flattened triangle, so the frames before and after the switch match.
-//   key = the floodlights: the tape's brightness. drape = the colour draining. spot:1 = one white flash on the glass
-//   (a level that runs 0 to 1 flashes once and ends with none). move:1 = the court slides under the runner and the runner
-//   closes. move:2 = ball and hands to the glass. move:3 = flat.
+// The Film room's tape (M5, "The Layup"): unlit, real geometry around a fixed eye. During `freeze` one shared vertex step
+// flattens it along the eye's own lines of sight onto the screen (src/scene/tape.ts), so from that eye nothing changes.
+// Every colour here is computed from the ray through the fragment, from vertex colours or from the part's own local
+// coordinates, never from the interpolated world position of a flattened triangle, so the frames before and after match.
+//   key = the floodlights: the tape's brightness. drape = the colour draining. move:1 = the court slides and the ball is
+//   dribbled. move:2 = the layup: hand, release, glass, rim, net. move:3 = flat. The ball, hand and net are moved by
+//   uniforms the room sets each frame from the pure layupPose() in tape.ts.
 import * as THREE from 'three/webgpu';
-import { abs, dot, float, length, max, min, mix, positionGeometry, select, sin, smoothstep, step, uniform, varying, vec2, vec3, vertexColor } from 'three/tsl';
+import { abs, cos, dot, exp, float, fract, length, max, min, mix, normalize, positionGeometry, select, sin, smoothstep, step, uniform, uv, varying, vec2, vec3, vertexColor } from 'three/tsl';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { COURT, FLAT_Z, FLOOR_Y, TAPE } from '../tape';
+import { COURT, FLAT_Z, FLOOR_Y, HOOP, RIM_CENTRE, TAPE, type LayupPose } from '../tape';
 import { FILM_LOOK as L } from './researchLook';
 
 type F = THREE.Node<'float'>;
 type V = THREE.Node<'vec3'>;
 type Level = ReturnType<typeof uniform<'float'>>;
+type VecU = ReturnType<typeof uniform<'vec3'>>;
 
 export interface TapeLevels {
   key: Level;
   drape: Level;
-  flash: Level;
   m1: Level;
   m2: Level;
   m3: Level;
 }
 
 export function createTapeLevels(): TapeLevels {
-  return { key: uniform(0), drape: uniform(0), flash: uniform(0), m1: uniform(1), m2: uniform(1), m3: uniform(1) };
+  return { key: uniform(0), drape: uniform(0), m1: uniform(1), m2: uniform(1), m3: uniform(1) };
 }
 
 const EYE = vec3(TAPE.eye.x, TAPE.eye.y, TAPE.eye.z) as unknown as V;
@@ -34,17 +34,14 @@ const lin = (hex: number): V => {
   return vec3(c.r, c.g, c.b) as unknown as V;
 };
 
-/** Slides the court's baseline from 12.6 m ahead of the eye (move 0) to the glass 1.6 m ahead (move 1). */
-const BASELINE_Z = -5.5 - COURT.boardIn;
-export const BOARD = { z: -5.5, y: 2.6, width: 1.8, height: 1.05 } as const;
-export const PIN = { x: 0, y: 2.65, z: -5.38 } as const;
-const CARRIER_HAND = { x: -0.75, y: 2.3, z: -5.05 } as const;
-const CARRIER_CLOSE = 4.4;
-const JUMP = 0.8;
+/** The court's baseline sits 1.2 m behind the glass; room:move:1 slides the court 11 m under the eye. */
+const BASELINE_Z = HOOP.glassZ - COURT.boardIn;
 
 export interface TapeParts {
   group: THREE.Group;
   levels: TapeLevels;
+  /** Puts the ball, hand and net where `layupPose` says. */
+  setPose(pose: LayupPose): void;
   dispose(): void;
 }
 
@@ -98,6 +95,11 @@ function baseMaterial(): THREE.MeshBasicNodeMaterial {
 
 export function buildTape(): TapeParts {
   const lv = createTapeLevels();
+  const ballAt: VecU = uniform(new THREE.Vector3(0, 2, -4.5));
+  const handAt: VecU = uniform(new THREE.Vector3(0, 2, -4.5));
+  const spin: Level = uniform(0);
+  const netBall: Level = uniform(9);
+  const netSway: Level = uniform(0);
   const group = new THREE.Group();
   const geos: THREE.BufferGeometry[] = [];
   const mats: THREE.Material[] = [];
@@ -156,102 +158,158 @@ export function buildTape(): TapeParts {
     add(geo, mat);
   }
 
-  // ---- The hoop's pole, behind the glass ----------------------------------------------------------------------
+  // ---- The stanchion behind the glass: pole, padded base and the arm that holds the board -------------------------------
   {
     const mat = baseMaterial();
     place(court, mat);
     mat.colorNode = vcol() as never;
-    add(paint(new THREE.BoxGeometry(0.26, 3.0, 0.26).translate(0, FLOOR_Y + 1.5, BASELINE_Z - 0.5), L.tape.pole, flatTop), mat);
+    const poleZ = BASELINE_Z - 0.6;
+    const topY = HOOP.boardBottom + 0.35;
+    add(
+      merged([
+        paint(new THREE.CylinderGeometry(0.1, 0.12, topY - FLOOR_Y, 14).translate(0, (topY + FLOOR_Y) / 2, poleZ), L.tape.pole, flatTop),
+        paint(new THREE.BoxGeometry(0.5, 0.35, 0.5).translate(0, FLOOR_Y + 0.175, poleZ), 0x20232b, flatTop),
+        paint(new THREE.BoxGeometry(0.12, 0.12, HOOP.glassZ - poleZ - 0.02).translate(0, topY - 0.06, (poleZ + HOOP.glassZ - 0.02) / 2), L.tape.pole, flatTop),
+      ]),
+      mat,
+    );
   }
-  // ---- The glass: the backboard's pane. room:spot:1 flashes it white. ------------------------------------------
+  // ---- The glass: the backboard's pane ------------------------------------------------------------------------------------
+  const boardY = HOOP.boardBottom + HOOP.boardHeight / 2;
   {
     const mat = baseMaterial();
     place(court, mat);
-    // The flash is off once the tape is flat, so going back to the court never flashes.
-    const flash = lv.flash.mul(float(1).sub(step(0.5, lv.m3)));
-    mat.colorNode = grade(mix(lin(L.tape.glass), vec3(1, 1, 1), flash) as V, lv) as never;
-    mat.opacityNode = flash.mul(0.75).add(L.tape.glassAlpha) as never;
-    add(new THREE.PlaneGeometry(BOARD.width, BOARD.height).translate(0, BOARD.y, BOARD.z), mat);
+    mat.colorNode = grade(lin(L.tape.glass), lv) as never;
+    mat.opacityNode = float(L.tape.glassAlpha) as never;
+    add(new THREE.PlaneGeometry(HOOP.boardWidth, HOOP.boardHeight).translate(0, boardY, HOOP.glassZ), mat);
   }
-  // ---- Board frame, square and rim, in front of the glass --------------------------------------------------------
+  // ---- Board frame, the square, the rim and its bracket ------------------------------------------------------------------
   {
     const mat = baseMaterial();
     place(court, mat);
     mat.colorNode = vcol() as never;
-    const t = 0.035;
-    const w = BOARD.width;
-    const h = BOARD.height;
-    const z = BOARD.z + 0.01;
-    const bar = (bw: number, bh: number, x: number, y: number, hex: number): THREE.BufferGeometry => paint(new THREE.BoxGeometry(bw, bh, 0.02).translate(x, BOARD.y + y, z), hex);
-    const rim = new THREE.TorusGeometry(0.23, 0.014, 6, 24).rotateX(Math.PI / 2).translate(0, BOARD.y - 0.45, BOARD.z + 0.15 + 0.23);
+    const t = 0.04;
+    const w = HOOP.boardWidth;
+    const h = HOOP.boardHeight;
+    const z = HOOP.glassZ + 0.012;
+    const bar = (bw: number, bh: number, x: number, y: number, hex: number): THREE.BufferGeometry => paint(new THREE.BoxGeometry(bw, bh, 0.024).translate(x, boardY + y, z), hex);
+    // The inner square: 0.59 x 0.45, its bottom edge at rim height.
+    const sqW = 0.59;
+    const sqH = 0.45;
+    const sqY = HOOP.rimY - boardY + sqH / 2;
+    const rim = new THREE.TorusGeometry(HOOP.rimRadius, 0.0125, 8, 40).rotateX(Math.PI / 2).translate(RIM_CENTRE.x, RIM_CENTRE.y, RIM_CENTRE.z);
+    const sq = L.tape.square;
     add(
       merged([
         bar(w, t, 0, h / 2 - t / 2, L.tape.frame),
         bar(w, t, 0, -h / 2 + t / 2, L.tape.frame),
         bar(t, h, -w / 2 + t / 2, 0, L.tape.frame),
         bar(t, h, w / 2 - t / 2, 0, L.tape.frame),
-        bar(0.59, t * 0.8, 0, -0.35 + 0.18, L.tape.frame),
-        bar(0.59, t * 0.8, 0, -0.35 + 0.18 + 0.45, L.tape.frame),
-        bar(t * 0.8, 0.45, -0.295, -0.35 + 0.18 + 0.225, L.tape.frame),
-        bar(t * 0.8, 0.45, 0.295, -0.35 + 0.18 + 0.225, L.tape.frame),
+        bar(sqW, t * 0.7, 0, sqY - sqH / 2, sq),
+        bar(sqW, t * 0.7, 0, sqY + sqH / 2, sq),
+        bar(t * 0.7, sqH, -sqW / 2, sqY, sq),
+        bar(t * 0.7, sqH, sqW / 2, sqY, sq),
+        paint(new THREE.BoxGeometry(0.2, 0.03, HOOP.rimOut).translate(0, RIM_CENTRE.y, HOOP.glassZ + HOOP.rimOut / 2), L.tape.rim),
         paint(rim, L.tape.rim),
       ]),
       mat,
     );
   }
-  // ---- The runner ahead: a plain dark silhouette, closing; jumps near the glass -------------------------------------
+  // ---- The net: a cone of diamonds hanging from the rim. Its back half is drawn before the ball, its front half after. ----
+  const netGeo = new THREE.CylinderGeometry(HOOP.rimRadius - 0.01, 0.105, HOOP.netLength, 48, 24, true).translate(0, -HOOP.netLength / 2, 0);
+  const netMaterial = (side: THREE.Side): THREE.MeshBasicNodeMaterial => {
+    const mat = baseMaterial();
+    mat.side = side;
+    const net = (p: V): V => {
+      const depth = p.y.negate(); // 0 at the rim, 0.4 at the bottom
+      const r = length(vec2(p.x, p.z)).max(0.001);
+      const hold = smoothstep(0, 0.1, depth); // the top ring stays on the rim
+      const inside = smoothstep(-0.05, 0.12, netBall); // the ball is in the net
+      const near = exp(depth.sub(netBall).div(0.13).pow(2).negate());
+      const push = near.mul(inside).mul(hold).mul(0.055);
+      const grow = r.add(push).div(r);
+      const lower = depth.div(HOOP.netLength);
+      const sway = netSway.mul(lower.mul(lower));
+      return vec3(p.x.mul(grow).add(sway), p.y, p.z.mul(grow).add(sway.mul(0.4))).add(vec3(RIM_CENTRE.x, RIM_CENTRE.y, RIM_CENTRE.z)) as V;
+    };
+    mat.positionNode = flatten(court(net(positionGeometry as unknown as V)), lv.m3) as never;
+    const a = uv().x.mul(16).add(uv().y.mul(3.2));
+    const b = uv().x.mul(16).sub(uv().y.mul(3.2));
+    const strand = (q: F): F => float(1).sub(smoothstep(0.035, 0.1, abs(fract(q.add(0.5)).sub(0.5)))) as F;
+    mat.colorNode = grade(lin(L.tape.net), lv) as never;
+    mat.opacityNode = max(strand(a as F), strand(b as F)).mul(0.92) as never;
+    return mat;
+  };
+  add(netGeo, netMaterial(THREE.BackSide));
+
+  // ---- The ball: panels and seams from its own coordinates, so the picture matches before and after flattening --------
   {
     const mat = baseMaterial();
-    const closing = lv.m1.oneMinus().mul(-CARRIER_CLOSE);
-    const jump = smoothstep(0.55, 1.0, lv.m1).mul(JUMP);
-    const bob = abs(sin(lv.m1.mul(90))).mul(0.05).mul(float(1).sub(smoothstep(0.7, 1, lv.m1)));
-    place((p) => p.add(vec3(0, jump.add(bob), closing)) as V, mat);
-    mat.colorNode = vcol() as never;
-    const c = L.tape.carrier;
-    const body = (g: THREE.BufferGeometry): THREE.BufferGeometry => paint(g, c);
-    const x = -0.9;
-    const z = -5.05;
-    const y0 = FLOOR_Y;
-    add(
-      merged([
-        body(new THREE.BoxGeometry(0.16, 0.95, 0.16).translate(x - 0.12, y0 + 0.475, z)), // legs
-        body(new THREE.BoxGeometry(0.16, 0.95, 0.16).translate(x + 0.12, y0 + 0.475, z)),
-        body(new THREE.BoxGeometry(0.46, 0.66, 0.26).translate(x, y0 + 1.28, z)), // torso
-        body(new THREE.SphereGeometry(0.12, 12, 8).translate(x, y0 + 1.76, z)), // head
-        body(new THREE.BoxGeometry(0.11, 1.3, 0.11).translate(x + 0.16, y0 + 2.2, z)), // the arm up with the ball
-        body(new THREE.BoxGeometry(0.11, 0.62, 0.11).translate(x - 0.3, y0 + 1.25, z)),
-      ]),
-      mat,
-    );
+    mat.side = THREE.FrontSide;
+    mat.positionNode = flatten(positionGeometry.add(ballAt) as unknown as V, lv.m3) as never;
+    const local = positionGeometry as unknown as V;
+    const n = normalize(local);
+    const c = cos(spin);
+    const s = sin(spin);
+    const q = vec3(local.x, local.y.mul(c).sub(local.z.mul(s)), local.y.mul(s).add(local.z.mul(c))).div(HOOP.ballRadius);
+    const d = min(min(abs(q.y), abs(q.x)), abs(q.z.add(q.x).mul(0.7071)));
+    const line = float(1).sub(smoothstep(0.05, 0.1, d));
+    const shade = float(0.5).add(float(0.5).mul(max(dot(n, normalize(vec3(-0.3, 0.8, 0.5))), 0)));
+    const skin = mix(lin(L.tape.ball), lin(L.tape.seam), line);
+    mat.colorNode = grade(skin.mul(shade) as V, lv) as never;
+    add(new THREE.SphereGeometry(HOOP.ballRadius, 40, 28), mat);
   }
-  // ---- The ball: from the runner's hand to the glass (move 2) -----------------------------------------------------
+  // ---- The right hand and forearm: a smooth shape under the ball, here only for the layup -----------------------------------
   {
     const mat = baseMaterial();
-    const hand = vec3(CARRIER_HAND.x, smoothstep(0.55, 1.0, lv.m1).mul(JUMP).add(CARRIER_HAND.y), lv.m1.oneMinus().mul(-CARRIER_CLOSE).add(CARRIER_HAND.z));
-    const pin = vec3(PIN.x, PIN.y, PIN.z);
-    place((p) => p.add(mix(hand, pin, lv.m2)) as V, mat);
+    mat.positionNode = flatten(positionGeometry.add(handAt) as unknown as V, lv.m3) as never;
     mat.colorNode = vcol() as never;
-    add(paint(new THREE.SphereGeometry(0.12, 16, 12), L.tape.ball, (n) => 0.55 + 0.45 * Math.max(0, n.y * 0.7 + n.z * 0.5 + 0.2)), mat);
+    add(handGeometry(), mat);
   }
-  // ---- Hands: they belong to the tape, so they stay on the glass in the pull-back -------------------------------------
-  {
-    const mat = baseMaterial();
-    const away = lv.m2.oneMinus();
-    place((p) => p.add(vec3(0, away.mul(-2.2), away.mul(0.9))) as V, mat);
-    mat.colorNode = vcol() as never;
-    const hand = (side: number): THREE.BufferGeometry[] => [
-      paint(new THREE.BoxGeometry(0.2, 0.1, 0.2).translate(side * 0.2, PIN.y - 0.03, PIN.z + 0.09), L.tape.hand, topLit), // palm
-      paint(new THREE.BoxGeometry(0.1, 0.09, 0.34).translate(side * 0.26, PIN.y - 0.1, PIN.z + 0.32), L.tape.hand, topLit), // wrist and forearm
-    ];
-    add(merged([...hand(-1), ...hand(1)]), mat);
-  }
+  add(netGeo, netMaterial(THREE.FrontSide));
 
   return {
     group,
     levels: lv,
+    setPose(pose) {
+      ballAt.value.set(pose.ball.x, pose.ball.y, pose.ball.z);
+      handAt.value.set(pose.hand.x, pose.hand.y, pose.hand.z);
+      spin.value = pose.spin;
+      netBall.value = pose.netBall;
+      netSway.value = pose.netSway;
+    },
     dispose() {
       geos.forEach((g) => g.dispose());
       mats.forEach((m) => m.dispose());
     },
   };
+}
+
+/** A right hand holding a ball from underneath and behind, and its forearm going back and down. The origin is the ball's middle. */
+function handGeometry(): THREE.BufferGeometry {
+  const skin = L.tape.hand;
+  const parts: THREE.BufferGeometry[] = [];
+  const dir = (x: number, y: number, z: number): THREE.Vector3 => new THREE.Vector3(x, y, z).normalize();
+  const capsule = (radius: number, len: number, base: THREE.Vector3, d: THREE.Vector3): THREE.BufferGeometry => {
+    const g = new THREE.CapsuleGeometry(radius, len, 4, 10);
+    const half = (len + radius * 2) / 2;
+    g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d));
+    g.translate(base.x + d.x * half, base.y + d.y * half, base.z + d.z * half);
+    return paint(g, skin, topLit);
+  };
+  parts.push(paint(new THREE.SphereGeometry(1, 14, 10).scale(0.047, 0.016, 0.052).translate(0.005, -0.128, 0.045), skin, topLit));
+  const fingers: [number, number, number][] = [
+    [-0.032, 0.06, -0.15],
+    [-0.011, 0.075, -0.05],
+    [0.011, 0.07, 0.05],
+    [0.032, 0.055, 0.15],
+  ];
+  for (const [x, len, splay] of fingers) parts.push(capsule(0.0105, len, new THREE.Vector3(x, -0.125, 0), dir(splay, 0.55, -1)));
+  parts.push(capsule(0.012, 0.05, new THREE.Vector3(-0.05, -0.115, 0.05), dir(-0.7, 0.55, -0.9)));
+  const profile = [new THREE.Vector2(0.026, 0), new THREE.Vector2(0.028, 0.05), new THREE.Vector2(0.036, 0.3), new THREE.Vector2(0.046, 0.7), new THREE.Vector2(0.05, 1.0), new THREE.Vector2(0, 1.0)];
+  const fore = new THREE.LatheGeometry(profile, 14);
+  fore.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir(0.43, -0.86, 0.27)));
+  fore.translate(0, -0.135, 0.09);
+  parts.push(paint(fore, skin, topLit));
+  return merged(parts);
 }

@@ -2,19 +2,20 @@
 // real geometry that flattens onto it at room:move:3. Tapes on a shelf pick their study. Plain shapes at real scale.
 //   key   = the floodlights on the tape (its brightness); the room itself is lit by fill, rise and spot 2
 //   fill  = the room's glow (a faint cool hemisphere)       rise  = the projector's beam, and a spot from it onto the shelf
-//   drape = the tape's colour draining                       spot1 = one white flash on the glass (0 to 1 flashes once)
-//   spot2 = the tapes light up                               spot3 = not used here
-//   move1 = the court slides, the runner closes  move2 = ball and hands to the glass  move3 = the tape flattens onto the screen
+//   drape = the tape's colour draining                       spot1, spot3 = not used here
+//   spot2 = the tapes light up
+//   move1 = the court slides and the ball is dribbled  move2 = the layup  move3 = the tape flattens onto the screen
 // With every walk light at 0 the room renders fully black (the tape is unlit, scaled by key).
 import * as THREE from 'three/webgpu';
-import { float, smoothstep, uniform, uv, vec3, vertexColor } from 'three/tsl';
+import { smoothstep, texture, uniform, uv, vec3 } from 'three/tsl';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { PickTarget, RoomMove, WalkLight } from '../../types';
 import { tapeSlots, TAPE_SHELF } from '../layout';
 import { clampLevel } from '../reveal';
-import { flashOf, TAPE } from '../tape';
+import { layupPose, TAPE } from '../tape';
 import { setPick, type BuildContext, type BuiltSet } from './common';
 import { FILM_LOOK as L } from './researchLook';
+import { paintSpines } from './researchPaint';
 import { buildTape } from './researchTape';
 
 type Level = ReturnType<typeof uniform<'float'>>;
@@ -49,6 +50,7 @@ export function buildResearch({ exhibits }: BuildContext): BuiltSet {
   const pickables: THREE.Mesh[] = [];
   const geos: THREE.BufferGeometry[] = [];
   const mats: THREE.Material[] = [];
+  const textures: THREE.Texture[] = [];
   const own = <T extends THREE.BufferGeometry>(g: T): T => (geos.push(g), g);
   const mat = <T extends THREE.Material>(m: T): T => (mats.push(m), m);
 
@@ -115,19 +117,19 @@ export function buildResearch({ exhibits }: BuildContext): BuiltSet {
   const columns = new Set(slots.map((s) => s.x)).size;
   const shelfW = Math.max(1, columns) * (sp.width + TAPE_SHELF.gap) + 0.3;
   const zs = TAPE_SHELF.z;
-  const boards = [0.335, 0.875, 1.425];
+  const boards = [0.31, 0.955, 1.6];
   add(
     merge([
-      cbox(shelfW, 1.45, 0.04, 0, 0.725, zs - D / 2 - 0.1, 0x20222b),
+      cbox(shelfW, 1.62, 0.04, 0, 0.81, zs - D / 2 - 0.1, 0x20222b),
       ...boards.map((y) => cbox(shelfW, 0.04, D + 0.2, 0, y, zs - 0.0, 0x2c2f3a)),
-      cbox(0.05, 1.45, D + 0.2, -shelfW / 2, 0.725, zs, 0x2c2f3a),
-      cbox(0.05, 1.45, D + 0.2, shelfW / 2, 0.725, zs, 0x2c2f3a),
+      cbox(0.05, 1.62, D + 0.2, -shelfW / 2, 0.81, zs, 0x2c2f3a),
+      cbox(0.05, 1.62, D + 0.2, shelfW / 2, 0.81, zs, 0x2c2f3a),
     ]),
     vcolStd(0.7),
   );
   const bodyGeo = own(merge([cbox(sp.width, sp.height, D, 0, 0, 0, 0x24262e), cbox(sp.width - 0.1, 0.05, 0.02, 0, sp.height / 2 - 0.1, D / 2 + 0.002, 0x14151a)]));
   const bodyMat = vcolStd(0.55);
-  const labels: THREE.BufferGeometry[] = [];
+  const labels: { x: number; y: number; z: number; title: string }[] = [];
   for (const s of slots) {
     const tape = new THREE.Mesh(bodyGeo, bodyMat);
     tape.position.set(s.x, s.y, s.z);
@@ -138,12 +140,37 @@ export function buildResearch({ exhibits }: BuildContext): BuiltSet {
     setPick(tape, target);
     room.add(tape);
     pickables.push(tape);
-    labels.push(tint(plain(new THREE.PlaneGeometry(sp.width - 0.3, sp.height - 0.22)).translate(s.x, s.y - 0.04, s.z + D / 2 + 0.004), 0xd9d3c4));
+    labels.push({ x: s.x, y: s.y, z: s.z, title: exhibits.find((e) => e.id === s.id)?.title ?? '' });
   }
   if (labels.length) {
-    const labelMat = mat(new THREE.MeshStandardNodeMaterial({ vertexColors: true, roughness: 0.8 }));
-    labelMat.emissiveNode = vec3(L.spot2.glow[0], L.spot2.glow[1], L.spot2.glow[2]).mul(vertexColor().rgb).mul(spot2.mul(L.spot2.strength)) as never;
-    add(merge(labels), labelMat);
+    // The title of every study, painted on its spine (one atlas, one draw call).
+    const lw = sp.width - 0.16;
+    const lh = sp.height - 0.1;
+    const atlas = paintSpines(labels.map((l) => l.title), lw / lh);
+    const quads = labels.map((l, i) => {
+      const g = plain(new THREE.PlaneGeometry(lw, lh)).translate(l.x, l.y, l.z + D / 2 + 0.004);
+      const r = atlas?.rects[i];
+      if (r) {
+        const uvs = g.attributes.uv as THREE.BufferAttribute;
+        for (let k = 0; k < uvs.count; k++) uvs.setXY(k, r[0] + uvs.getX(k) * (r[2] - r[0]), r[1] + uvs.getY(k) * (r[3] - r[1]));
+      } else {
+        g.deleteAttribute('uv');
+      }
+      return g;
+    });
+    const labelMat = mat(new THREE.MeshStandardNodeMaterial({ roughness: 0.8, color: atlas ? 0xffffff : 0xd9d3c4 }));
+    if (atlas) {
+      atlas.texture.name = 'spine-titles';
+      textures.push(atlas.texture);
+      const ink = texture(atlas.texture, uv());
+      labelMat.colorNode = ink.rgb as never;
+      labelMat.emissiveNode = vec3(L.spot2.glow[0], L.spot2.glow[1], L.spot2.glow[2]).mul(ink.rgb).mul(spot2.mul(L.spot2.strength)) as never;
+    } else {
+      labelMat.emissiveNode = vec3(L.spot2.glow[0], L.spot2.glow[1], L.spot2.glow[2]).mul(spot2.mul(L.spot2.strength)) as never;
+    }
+    const labelGeo = mergeGeometries(quads)!;
+    quads.forEach((q) => q.dispose());
+    add(labelGeo, labelMat);
   }
 
   // ---- Whiteboard with X's and O's, left of the screen ---------------------------------------------------------------------------
@@ -172,7 +199,8 @@ export function buildResearch({ exhibits }: BuildContext): BuiltSet {
   const beamMat = mat(new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }));
   beamMat.fog = false;
   beamMat.colorNode = vec3(L.beam.color[0], L.beam.color[1], L.beam.color[2]).mul(rise) as never;
-  beamMat.opacityNode = float(0.35).add(uv().y.mul(0.65)).mul(L.beam.strength).mul(smoothstep(0, 0.15, uv().y.oneMinus())) as never;
+  // Brightest at the lens and gone at the screen, so the frozen play is not covered.
+  beamMat.opacityNode = uv().y.pow(2).mul(L.beam.strength).mul(smoothstep(0, 0.15, uv().y.oneMinus())) as never;
   const beam = add(beamGeo, beamMat);
   beam.quaternion.setFromUnitVectors(new THREE.Vector3(0, -1, 0), dir.clone().normalize());
   beam.position.copy(P.clone().add(T).multiplyScalar(0.5));
@@ -202,9 +230,6 @@ export function buildResearch({ exhibits }: BuildContext): BuiltSet {
       case 'room:drape':
         lv.drape.value = level;
         break;
-      case 'room:spot:1':
-        lv.flash.value = flashOf(level);
-        break;
       case 'room:fill':
         fill.intensity = L.fill.intensity * level;
         break;
@@ -219,6 +244,15 @@ export function buildResearch({ exhibits }: BuildContext): BuiltSet {
         break; // spot 3 is not used here; 'tunnel' and the reveal lights belong to the court
     }
   };
+  // The hand and the dribbled ball stay with the eyes: points in camera space go through the camera, then into the room.
+  const cam = new THREE.Matrix4().makeTranslation(TAPE.eye.x, TAPE.eye.y, TAPE.eye.z);
+  const tmp = new THREE.Vector3();
+  const toWorld = (v: { x: number; y: number; z: number }): { x: number; y: number; z: number } => {
+    tmp.set(v.x, v.y, v.z).applyMatrix4(cam);
+    group.worldToLocal(tmp);
+    return { x: tmp.x, y: tmp.y, z: tmp.z };
+  };
+  const pose = (): void => tape.setPose(layupPose(lv.m1.value, lv.m2.value, toWorld));
   const setMoveLevel = (move: RoomMove, raw: number): void => {
     const level = clampLevel(raw);
     if (move === 'room:move:1') lv.m1.value = level;
@@ -227,7 +261,18 @@ export function buildResearch({ exhibits }: BuildContext): BuiltSet {
       lv.m3.value = level;
       room.position.y = level < 0.5 ? -400 : 0;
     }
+    pose();
   };
+  const update = (_nowMs: number, camera: THREE.Camera): void => {
+    // Once the tape is flat the hand and ball stay where the eye left them, so the pull-back cannot drag them across the picture.
+    if (lv.m3.value < 0.5) {
+      camera.updateMatrixWorld();
+      cam.copy(camera.matrixWorld);
+    }
+    group.updateWorldMatrix(true, false);
+    pose();
+  };
+  pose();
 
   group.userData.levels = { ...lv, spot2, rise };
   return {
@@ -236,10 +281,12 @@ export function buildResearch({ exhibits }: BuildContext): BuiltSet {
     shadowLights: [projector],
     setWalkLevel,
     setMoveLevel,
+    update,
     dispose() {
       tape.dispose();
       geos.forEach((g) => g.dispose());
       mats.forEach((m) => m.dispose());
+      textures.forEach((t) => t.dispose());
     },
   };
 }
