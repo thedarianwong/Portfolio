@@ -1,3 +1,4 @@
+/* eslint-disable no-undef -- this script mixes Node code and code that runs in the page (window, document) */
 // M5-A flow check: real walk-ins, swipes, tap, close, back; headless. node tests/e2e/m5a-flow.mjs <base> <out>
 import { chromium } from '@playwright/test';
 const [base, out] = process.argv.slice(2);

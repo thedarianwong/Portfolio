@@ -1,3 +1,4 @@
+/* eslint-disable no-undef -- this script mixes Node code and code that runs in the page (window, document) */
 // M5-A look check: every beat of the Locker and Film walk-ins through window.__hall.seek, headless.
 // node tests/e2e/m5a-capture.mjs <base url> <out dir> [gl]
 import { mkdirSync } from 'node:fs';
