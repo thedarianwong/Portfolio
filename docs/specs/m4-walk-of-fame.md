@@ -73,7 +73,7 @@ screenRect(target: PickTarget): ScreenRect | null;
 
 ## M4-1 Greybox walk-in (camera-dev)
 
-### Beats: 8.6 s
+### Beats: 8.7 s as built (planned 8.6 s; final values in `WALK_TUNING`)
 | Label | Start to end (s) | Camera | Light |
 | --- | --- | --- | --- |
 | `turn` | 0.0 to 1.2 | Swings from the court view to the tunnel mouth, `power2.inOut`. Starts drifting forward at 0.4 | House, crowd, jumbotron and the other signs fall to 0.2, `sine.inOut`. The red portal stays lit, its strips go dark |
