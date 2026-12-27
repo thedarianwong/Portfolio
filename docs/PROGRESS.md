@@ -16,6 +16,7 @@ Keep it short: current state, not history. Finished milestones collapse to one l
     Project names on the flags: yes (Darian 2026-12-26, placeholders are fine, final revision later). Exception written into CLAUDE.md.
     Round 2 merged and on the phone preview: 8.8 s, a real walk on phones, black 0.32 s measured. Darian: "everything looks okay so far", less black, more walking. Go on to M4-2 (scene-dev) and M4-3 (ui-dev).
     Darian on round 2 (2026-12-26): "way better, move on". Walk-in timing approved.
+    M4-2 (dress), M4-3 (vault, labels, Royal HTML) and M4-5 (sound) are merged and on the phone preview (2026-12-26). Running: scene-dev look round 2 (deep red columns, warmer frames, metal gold) and a pre-warm of the hall (first-visit black 0.85 s at 4x CPU, target 0.45). Then: review, test-runner (new e2e, court-nav update, one full e2e, report and sheets), PR, Darian. M4-6 pattern after the look is approved.
     Content waits for Darian ("let's not worry about the text for now, will revise later, I need time to complete what I want to show"). Do not ask about text or categories until they bring it up, at the latest in M7. Until then Munch and moodscapist have no category and no frame leads to them.
   - Weak spots to raise with Darian: frames look small at `end` on desktop (needs its own desktop end pose); the last second barely moves; the tunnel is only four strips (red walls in M4-2).
   - tests/e2e/court-nav.spec.ts:66-75 needs the new desktop row values (test-runner).
