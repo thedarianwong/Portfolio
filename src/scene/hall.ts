@@ -57,6 +57,7 @@ const LOADERS: Record<GroupId, () => Promise<Builder>> = {
 // in the same instant drew one black frame (measured: 0 ms fixes low and medium, high needs about 60 ms).
 // showPlace runs on a covered frame, so it waits this out before it resolves.
 const SETTLE_MS = 60;
+const READY_WAIT_MS = 700;
 const WARM_SLICE = 6; // renderables drawn per warm-up frame
 
 export function createHallScene(deps: SceneDeps): HallScene {
@@ -71,6 +72,8 @@ export function createHallScene(deps: SceneDeps): HallScene {
   let pipeline: BloomPipeline | null = null;
   let picker: Picker | null = null;
   let resizeObserver: ResizeObserver | null = null;
+  let onMove: ((e: PointerEvent) => void) | null = null;
+  let onLeave: (() => void) | null = null;
   let canvasEl: HTMLCanvasElement | null = null;
   let backend: BackendName = 'WebGL2';
   let tier: QualityTier = 'medium';
@@ -134,6 +137,10 @@ export function createHallScene(deps: SceneDeps): HallScene {
       job = LOADERS[id]()
         .then((builder) => {
           if (!disposed && !built.has(id)) build(id, builder);
+          // A late asset (the Walk of Fame's font) is waited for only briefly: its flags repaint when it arrives.
+          const late = built.get(id)?.ready;
+          if (late && !disposed) return Promise.race([late, new Promise<void>((resolve) => window.setTimeout(resolve, READY_WAIT_MS))]);
+          return undefined;
         })
         .finally(() => {
           pending.delete(id);
@@ -192,6 +199,7 @@ export function createHallScene(deps: SceneDeps): HallScene {
   };
 
   const activate = (place: PlaceId): void => {
+    built.get(groupOf(active))?.setHover?.(null);
     active = place;
     const g = groupOf(place);
     built.forEach((set, id) => {
@@ -216,6 +224,7 @@ export function createHallScene(deps: SceneDeps): HallScene {
     if (warming) return;
     // Haze, sway and grain follow this clock; it holds when paused, seeking or under reduced motion.
     if (!reduceMotion) setLookTime(performance.now() / 1000);
+    built.get(groupOf(active))?.update?.(performance.now());
     frame();
     // A place that has been drawn has its pipelines, so a court opened by a deep link needs no recompile on the way back.
     compiledTier.set(groupOf(active), tier);
@@ -356,6 +365,14 @@ export function createHallScene(deps: SceneDeps): HallScene {
         bus: deps.bus,
         pickables: () => [...built.values()].flatMap((s) => s.pickables),
       });
+      // Hover (mouse and pen only): the shown place may light a pickable under the pointer.
+      onMove = (e: PointerEvent): void => {
+        if (e.pointerType === 'touch') return;
+        built.get(groupOf(active))?.setHover?.(picker ? picker.pick(e.clientX, e.clientY) : null);
+      };
+      onLeave = (): void => built.get(groupOf(active))?.setHover?.(null);
+      canvas.addEventListener('pointermove', onMove);
+      canvas.addEventListener('pointerleave', onLeave);
       resizeObserver = new ResizeObserver(resize);
       resizeObserver.observe(canvas);
       api.setCameraPose(endFrame('court'));
@@ -504,6 +521,8 @@ export function createHallScene(deps: SceneDeps): HallScene {
     dispose() {
       disposed = true;
       picker?.dispose();
+      if (onMove) canvasEl?.removeEventListener('pointermove', onMove);
+      if (onLeave) canvasEl?.removeEventListener('pointerleave', onLeave);
       resizeObserver?.disconnect();
       pipeline?.dispose();
       renderer?.setAnimationLoop(null);
@@ -511,6 +530,7 @@ export function createHallScene(deps: SceneDeps): HallScene {
         scene.remove(set.group);
         set.shadowLights.forEach((l) => l.shadow.map?.dispose());
         disposeTree(set.group);
+        set.dispose?.();
       });
       built.clear();
       renderer?.dispose();

@@ -1,148 +1,410 @@
-// Walk of Fame, greybox (M4-0): a grand hall at the real sizes with grey blocks, a red carpet and three
-// frames that pick their category. Every walk light visibly does something so the timing can be judged:
-// key = the key spot, fill = a sky and floor wash, rise = gold climbing the columns, drape = the banners
-// lowering, spot 1/2/3 = the only light on a frame, the end wall around it and a pool on the floor below it (frames are revealed, not lit by key or fill). The dressed look is M4-2.
-// At every level 0 the room renders fully black: lights are scaled to 0, nothing here is self-lit at 0,
-// the fog is black and there is no haze.
+// Walk of Fame, dressed (M4-2): a Royal hall with fluted red columns on gold bases, gold arches under a
+// barrel vault, a polished checker floor, a red carpet, six flags that carry the project titles, and three
+// gold frames that pick their category. Textures are painted at run time (0 asset bytes except the font).
+//
+// Every walk light visibly does something and all at 0 render the room fully black: lights are scaled to 0,
+// every self-lit term is multiplied by a level, there is no haze, and the fog is black.
+//   key   = the key spot (with shadows) and the red rim
+//   fill  = the sky-and-floor wash, plus a warm uplight on the walls and vault and a glint on the gold
+//   rise  = orange light climbing the columns and pooling on the floor at their feet
+//   drape = the flags unfurling from their rods
+//   spot 1/2/3 = the only light on a frame, the end wall around it, a cone above and a pool below.
+// Frames and the end wall ignore key and fill (revealed, not found lit); rise or fill adds a faint gold edge
+// so an unlit frame is never a black hole.
 import * as THREE from 'three/webgpu';
-import { float, length, positionLocal, smoothstep, uniform, uv, vec2, vec3 } from 'three/tsl';
-import type { WalkLight } from '../../types';
+import { float, length, max, min, mix, normalWorld, positionLocal, positionWorld, sin, smoothstep, texture, time, uniform, uv, vec2, vec3 } from 'three/tsl';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import type { PickTarget, QualityTier, WalkLight } from '../../types';
 import { frameSlots, FRAME_Z, HALL_BANNER, HALL_CARPET_WIDTH, HALL_COLUMN_X, HALL_COLUMN_Z, HALL_SIZE, type FrameSpot } from '../layout';
 import { clampLevel } from '../reveal';
-import { box, setPick, shell, std, type BuildContext, type BuiltSet } from './common';
+import { pickKey } from '../screenRect';
+import { WALK_LOOK as L } from '../walkLook';
+import { setPick, type BuildContext, type BuiltSet } from './common';
+import { FLAG_FONT, paintCarpet, paintFace, paintFlag, paintFloor, paintStone } from './projectsPaint';
 
-const KEY_INTENSITY = 900;
-const FILL_INTENSITY = 1.5;
-const COLUMN_HEIGHT = HALL_SIZE.height;
-const SLEEVE_HEIGHT = COLUMN_HEIGHT - 0.6;
-const BANNER_DROP = HALL_BANNER.top - HALL_BANNER.bottom;
-/** A zero scale is a degenerate matrix; level 0 uses this instead, with the material dark. */
-const TINY = 1e-3;
+type Level = ReturnType<typeof uniform<'float'>>;
 
-export function buildProjects({ palette }: BuildContext): BuiltSet {
+const { width: HALL_W, depth: HALL_D } = HALL_SIZE;
+const FLAG_H = HALL_BANNER.top - HALL_BANNER.bottom;
+const SPRING = 9.5; // the vault springs from the side walls here and peaks at the hall height
+const COL_BASE = 1;
+const COL_TOP = 9.4;
+const ARCH_Y = 10.3;
+const FLAG_COUNT = 6;
+const FONT_FAMILY = `"${FLAG_FONT}", Georgia, "Times New Roman", serif`;
+
+const v3 = (c: readonly [number, number, number]) => vec3(c[0], c[1], c[2]);
+const rgb = (hex: number) => {
+  const c = new THREE.Color(hex);
+  return vec3(c.r, c.g, c.b);
+};
+
+function canvasTexture(c: HTMLCanvasElement | null, repeat?: [number, number]): THREE.CanvasTexture | null {
+  if (!c) return null;
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 8;
+  if (repeat) {
+    t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    t.repeat.set(repeat[0], repeat[1]);
+  }
+  return t;
+}
+
+function additive(color: THREE.Node, opacity: unknown): THREE.MeshBasicNodeMaterial {
+  const m = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
+  m.fog = false;
+  m.colorNode = color as never;
+  m.opacityNode = opacity as never;
+  return m;
+}
+
+export function buildProjects({ exhibits }: BuildContext): BuiltSet {
   const group = new THREE.Group();
   const pickables: THREE.Mesh[] = [];
-  const { width, depth, height } = HALL_SIZE;
-  group.add(shell({ width, depth, height, floor: 0x4b4e53, wall: 0x75787d }));
+  const shaped: THREE.BufferGeometry[] = [];
+  const own = <T extends THREE.BufferGeometry>(g: T): T => (shaped.push(g), g);
 
-  const carpet = new THREE.Mesh(new THREE.PlaneGeometry(HALL_CARPET_WIDTH, depth), std(palette.field, 0.9));
-  carpet.rotation.x = -Math.PI / 2;
-  carpet.position.y = 0.01;
+  // Levels. Lights and eased values live in JS; shader terms read these uniforms, so no level recompiles anything.
+  const fill = uniform(0);
+  const rise = uniform(0);
+  const drape = uniform(0);
+  const edge = uniform(0);
+  const spots = new Map<FrameSpot, Level>([[1, uniform(0)], [2, uniform(0)], [3, uniform(0)]]);
+  const hover = new Map<FrameSpot, Level>([[1, uniform(0)], [2, uniform(0)], [3, uniform(0)]]);
+  const hoverGoal = new Map<FrameSpot, number>([[1, 0], [2, 0], [3, 0]]);
+  const state = { rise: 0, fill: 0 };
+  // Read by tests: the uniforms every shader term is built from.
+  group.userData.levels = { fill, rise, drape, edge, spots, hover };
+
+  // ---- Textures -----------------------------------------------------------------------------------------------
+  const floorTex = canvasTexture(paintFloor(256), [HALL_W / 2, HALL_D / 2]);
+  const carpetTex = canvasTexture(paintCarpet(256), [1, HALL_D / HALL_CARPET_WIDTH]);
+  const stoneTex = canvasTexture(paintStone(256), [6, 2]);
+  const vaultTex = canvasTexture(paintStone(256), [10, 8]);
+
+  // ---- Floor, carpet ------------------------------------------------------------------------------------------
+  const floor = new THREE.Mesh(
+    own(new THREE.PlaneGeometry(HALL_W, HALL_D).rotateX(-Math.PI / 2)),
+    new THREE.MeshStandardNodeMaterial({ color: floorTex ? 0xffffff : 0x5a2a24, map: floorTex, roughness: 0.28, metalness: 0.15 }),
+  );
+  floor.receiveShadow = true;
+  const carpet = new THREE.Mesh(
+    own(new THREE.PlaneGeometry(HALL_CARPET_WIDTH, HALL_D).rotateX(-Math.PI / 2).translate(0, 0.012, 0)),
+    new THREE.MeshStandardNodeMaterial({ color: carpetTex ? 0xffffff : 0xa5162c, map: carpetTex, roughness: 0.95 }),
+  );
   carpet.receiveShadow = true;
-  group.add(carpet);
+  group.add(floor, carpet);
 
-  // Columns: 5 pairs, one instanced draw. Rise: a gold sleeve per column that grows up from the floor.
-  const columnSlots = HALL_COLUMN_Z.flatMap((z) => [-HALL_COLUMN_X, HALL_COLUMN_X].map((x) => ({ x, z })));
-  const columns = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.45, 0.5, COLUMN_HEIGHT, 20), std(0x9a9da3, 0.7), columnSlots.length);
-  const sleeveMat = new THREE.MeshStandardNodeMaterial({ color: palette.accent, roughness: 0.4, metalness: 0.6, emissive: palette.accent, emissiveIntensity: 0 });
-  const sleeves = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.53, 0.58, SLEEVE_HEIGHT, 20).translate(0, SLEEVE_HEIGHT / 2, 0), sleeveMat, columnSlots.length);
-  const m = new THREE.Matrix4();
-  columnSlots.forEach((c, i) => columns.setMatrixAt(i, m.makeTranslation(c.x, COLUMN_HEIGHT / 2, c.z)));
-  const placeSleeves = (level: number): void => {
-    columnSlots.forEach((c, i) => sleeves.setMatrixAt(i, m.compose(new THREE.Vector3(c.x, 0, c.z), new THREE.Quaternion(), new THREE.Vector3(1, Math.max(level, TINY), 1))));
-    sleeves.instanceMatrix.needsUpdate = true;
-  };
-  placeSleeves(0);
-  columns.castShadow = columns.receiveShadow = true;
-  sleeves.castShadow = true;
-  // The instance matrices change at run time: a bounding sphere cached at level 0 would cull the grown sleeves.
-  columns.frustumCulled = sleeves.frustumCulled = false;
-  group.add(columns, sleeves);
+  // ---- Gold ---------------------------------------------------------------------------------------------------
+  const goldMat = new THREE.MeshStandardNodeMaterial({ color: L.gold.color, metalness: L.gold.metalness, roughness: L.gold.roughness });
+  goldMat.emissiveNode = rgb(L.gold.color).mul(fill.mul(L.gold.glow)) as never;
+  const trims = mergeGeometries([
+    new THREE.BoxGeometry(0.1, 0.03, HALL_D).translate(-HALL_CARPET_WIDTH / 2 + 0.05, 0.03, 0), // carpet edges
+    new THREE.BoxGeometry(0.1, 0.03, HALL_D).translate(HALL_CARPET_WIDTH / 2 - 0.05, 0.03, 0),
+    new THREE.BoxGeometry(0.3, 0.3, HALL_D).translate(-HALL_W / 2 + 0.15, SPRING, 0), // cornices under the vault
+    new THREE.BoxGeometry(0.3, 0.3, HALL_D).translate(HALL_W / 2 - 0.15, SPRING, 0),
+    new THREE.BoxGeometry(0.16, 0.1, HALL_D).translate(-HALL_W / 2 + 0.08, 1.15, 0), // a gold line at dado height
+    new THREE.BoxGeometry(0.16, 0.1, HALL_D).translate(HALL_W / 2 - 0.08, 1.15, 0),
+  ])!;
+  shaped.push(trims);
+  group.add(new THREE.Mesh(trims, goldMat));
 
-  // Banners: 3 pairs of flat planes hanging from y 9.5; drape lowers each one to y 5.5.
-  const bannerSlots = HALL_BANNER.z.flatMap((z) => [-HALL_BANNER.x, HALL_BANNER.x].map((x) => ({ x, z })));
-  const bannerMat = new THREE.MeshStandardNodeMaterial({ color: 0x8e2430, roughness: 0.85, side: THREE.DoubleSide, emissive: 0x8e2430, emissiveIntensity: 0 });
-  const banners = new THREE.InstancedMesh(new THREE.PlaneGeometry(HALL_BANNER.width, 1).translate(0, -0.5, 0), bannerMat, bannerSlots.length);
-  const placeBanners = (level: number): void => {
-    bannerSlots.forEach((b, i) =>
-      banners.setMatrixAt(i, m.compose(new THREE.Vector3(b.x, HALL_BANNER.top, b.z), new THREE.Quaternion(), new THREE.Vector3(1, Math.max(level * BANNER_DROP, TINY), 1))),
-    );
-    banners.instanceMatrix.needsUpdate = true;
-  };
-  placeBanners(0);
-  banners.castShadow = true;
-  banners.frustumCulled = false;
-  group.add(banners);
+  // ---- Walls, vault, end wall --------------------------------------------------------------------------------
+  const wallGeo = mergeGeometries([
+    new THREE.PlaneGeometry(HALL_D, SPRING).rotateY(Math.PI / 2).translate(-HALL_W / 2, SPRING / 2, 0),
+    new THREE.PlaneGeometry(HALL_D, SPRING).rotateY(-Math.PI / 2).translate(HALL_W / 2, SPRING / 2, 0),
+    new THREE.PlaneGeometry(HALL_W, SPRING).rotateY(Math.PI).translate(0, SPRING / 2, HALL_D / 2),
+  ])!;
+  shaped.push(wallGeo);
+  const wallMat = new THREE.MeshStandardNodeMaterial({ color: stoneTex ? L.stone.wall : 0x8a6a58, map: stoneTex, roughness: 0.88 });
+  wallMat.emissiveNode = v3(L.uplight.color).mul(smoothstep(L.uplight.height, 0, positionWorld.y)).mul(fill.mul(L.uplight.wall)) as never;
+  const walls = new THREE.Mesh(wallGeo, wallMat);
+  walls.receiveShadow = true;
+  group.add(walls);
 
-  // Frames are revealed, not found lit: the frames and the end wall around them ignore the key and the fill and
-  // show only what their own spot level gives them (self-lit materials), so the hall opens first and the frames
-  // come last. Each spot has one level uniform shared by its frame, its wall glow and its floor pool.
-  const spotLevel = new Map<FrameSpot, ReturnType<typeof uniform<'float'>>>();
+  const vaultGeo = new THREE.CylinderGeometry(HALL_W / 2, HALL_W / 2, HALL_D, 48, 1, true, Math.PI / 2, Math.PI);
+  vaultGeo.rotateX(Math.PI / 2);
+  vaultGeo.scale(1, (HALL_SIZE.height - SPRING) / (HALL_W / 2), 1);
+  vaultGeo.translate(0, SPRING, 0);
+  shaped.push(vaultGeo);
+  const vaultMat = new THREE.MeshStandardNodeMaterial({ color: vaultTex ? L.stone.vault : 0x7a5a4a, map: vaultTex, roughness: 0.9, side: THREE.BackSide });
+  vaultMat.emissiveNode = v3(L.uplight.color).mul(smoothstep(HALL_SIZE.height + 0.5, SPRING - 1, positionWorld.y)).mul(fill.mul(L.uplight.vault)) as never;
+  group.add(new THREE.Mesh(vaultGeo, vaultMat));
+
+  // End wall: self-lit by the three spots only, a rectangle with the vault's arch above it.
+  const lunette = new THREE.Shape();
+  lunette.moveTo(-HALL_W / 2, 0);
+  lunette.lineTo(HALL_W / 2, 0);
+  lunette.lineTo(HALL_W / 2, SPRING);
+  lunette.absellipse(0, SPRING, HALL_W / 2, HALL_SIZE.height - SPRING, 0, Math.PI, false, 0);
+  lunette.closePath();
+  const wallBase = new THREE.Color(0x8c5c3f);
+  const endMat = new THREE.MeshBasicNodeMaterial();
+  let wallGlow: ReturnType<typeof float> = float(0) as never;
   const slots = frameSlots();
-  for (const slot of slots) spotLevel.set(slot.spot, uniform(0));
-  const wallMat = new THREE.MeshBasicNodeMaterial();
-  const wallBase = new THREE.Color(0x75787d);
-  let glow: ReturnType<typeof float> = float(0) as never;
   for (const slot of slots) {
-    const d = length(vec2(positionLocal.x.sub(slot.x), positionLocal.y.add(height / 2).sub(slot.y).mul(0.7)));
-    glow = glow.add(float(1).sub(smoothstep(1.5, 5.5, d)).mul(spotLevel.get(slot.spot)!)) as never;
+    const d = length(vec2(positionLocal.x.sub(slot.x), positionLocal.y.sub(slot.y).mul(0.62)));
+    wallGlow = wallGlow.add(float(1).sub(smoothstep(L.wallGlow.inner, L.wallGlow.outer, d)).mul(spots.get(slot.spot)!)) as never;
   }
-  wallMat.colorNode = vec3(wallBase.r, wallBase.g, wallBase.b).mul(glow.clamp(0, 1)) as never;
-  const endWall = new THREE.Mesh(new THREE.PlaneGeometry(width, height), wallMat);
-  endWall.position.set(0, height / 2, -depth / 2 + 0.02);
+  // A faint warm stone texture keeps the wall from reading flat.
+  endMat.colorNode = vec3(wallBase.r, wallBase.g, wallBase.b).mul(wallGlow.clamp(0, 1)) as never;
+  const endGeo = new THREE.ShapeGeometry(lunette, 24);
+  shaped.push(endGeo);
+  const endWall = new THREE.Mesh(endGeo, endMat);
+  endWall.position.z = -HALL_D / 2 + 0.02;
   group.add(endWall);
 
-  const selfLit = (color: THREE.ColorRepresentation, level: ReturnType<typeof uniform<'float'>>, gain: number): THREE.MeshBasicNodeMaterial => {
-    const c = new THREE.Color(color);
-    const mat = new THREE.MeshBasicNodeMaterial();
-    mat.colorNode = vec3(c.r, c.g, c.b).mul(level.mul(gain)) as never;
-    mat.userData.level = level;
-    return mat;
-  };
-  const poolGeo = new THREE.PlaneGeometry(4.2, 4.2).rotateX(-Math.PI / 2);
-  for (const slot of slots) {
-    const target = { kind: 'category', category: slot.category } as const;
-    const level = spotLevel.get(slot.spot)!;
-    const frame = box(selfLit(0x8f9298, level, 0.85), slot.width, slot.height, 0.12, slot.x, slot.y, slot.z);
-    const face = box(selfLit(0xe4ded0, level, 1), slot.width - 0.3, slot.height - 0.3, 0.06, slot.x, slot.y, slot.z + 0.08);
-    for (const m of [frame, face]) {
-      m.castShadow = m.receiveShadow = false;
-      setPick(m, target);
+  // ---- Columns ------------------------------------------------------------------------------------------------
+  const colSlots = HALL_COLUMN_Z.flatMap((z) => [-HALL_COLUMN_X, HALL_COLUMN_X].map((x) => ({ x, z })));
+  const n = colSlots.length;
+  const shaftGeo = new THREE.CylinderGeometry(0.46, 0.52, COL_TOP - COL_BASE, 72, 1, true);
+  {
+    // Fluting: twenty shallow channels.
+    const p = shaftGeo.attributes.position!;
+    for (let i = 0; i < p.count; i++) {
+      const a = Math.atan2(p.getZ(i), p.getX(i));
+      const k = 1 - 0.075 * Math.abs(Math.cos(a * 10));
+      p.setX(i, p.getX(i) * k);
+      p.setZ(i, p.getZ(i) * k);
     }
-    group.add(frame, face);
-    pickables.push(frame, face);
-    const pool = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
-    pool.fog = false;
-    pool.colorNode = vec3(1, 0.82, 0.48) as never;
-    pool.opacityNode = float(1).sub(smoothstep(0.1, 0.5, length(uv().sub(0.5)))).mul(level).mul(0.7) as never;
-    const mesh = new THREE.Mesh(poolGeo, pool);
-    mesh.position.set(slot.x, 0.02, FRAME_Z + 2.4);
-    group.add(mesh);
+    shaftGeo.computeVertexNormals();
+    shaftGeo.translate(0, (COL_BASE + COL_TOP) / 2, 0);
   }
+  shaped.push(shaftGeo);
+  const shaftMat = new THREE.MeshStandardNodeMaterial({ color: L.column.red, roughness: 0.62, metalness: 0.0 });
+  {
+    const front = rise.mul(L.column.front);
+    const climb = float(1).sub(smoothstep(front.sub(L.column.soft), front, positionWorld.y)).mul(smoothstep(0, 0.6, rise));
+    const bottomHeavy = float(1).sub(positionWorld.y.div(COL_TOP).mul(0.55));
+    shaftMat.emissiveNode = mix(v3(L.column.glow), v3(L.column.gold), smoothstep(0, 5, front.sub(positionWorld.y)).mul(0.5)).mul(climb).mul(bottomHeavy).mul(L.column.strength) as never;
+  }
+  const shafts = new THREE.InstancedMesh(shaftGeo, shaftMat, n);
+  const plinthGeo = new THREE.BoxGeometry(1.5, 0.9, 1.5).translate(0, 0.45, 0);
+  shaped.push(plinthGeo);
+  const plinths = new THREE.InstancedMesh(plinthGeo, new THREE.MeshStandardNodeMaterial({ color: 0x5c1520, roughness: 0.5, metalness: 0.1 }), n);
+  const goldParts = mergeGeometries([
+    new THREE.TorusGeometry(0.62, 0.12, 12, 40).rotateX(Math.PI / 2).translate(0, 1.02, 0),
+    new THREE.CylinderGeometry(0.88, 0.56, 0.6, 40).translate(0, 9.7, 0),
+    new THREE.BoxGeometry(1.7, 0.3, 1.7).translate(0, 10.15, 0),
+    new THREE.TorusGeometry(0.5, 0.07, 10, 36).rotateX(Math.PI / 2).translate(0, 9.35, 0),
+  ])!;
+  shaped.push(goldParts);
+  const golds = new THREE.InstancedMesh(goldParts, goldMat, n);
+  const m4 = new THREE.Matrix4();
+  colSlots.forEach((c, i) => {
+    m4.makeTranslation(c.x, 0, c.z);
+    shafts.setMatrixAt(i, m4);
+    plinths.setMatrixAt(i, m4);
+    golds.setMatrixAt(i, m4);
+  });
+  for (const im of [shafts, plinths, golds]) {
+    im.castShadow = im.receiveShadow = true;
+    im.frustumCulled = false;
+  }
+  group.add(shafts, plinths, golds);
 
-  // Lights, always in the scene so a level never changes the shader; only intensity moves.
-  const key = new THREE.SpotLight(0xfff1d6, 0, 0, 0.85, 0.6, 2);
-  key.position.set(0, 11, 2);
-  key.target.position.set(0, 0, -8);
+  // Floor pools at the column feet (room:rise).
+  const poolGeo = new THREE.PlaneGeometry(L.pool.size, L.pool.size).rotateX(-Math.PI / 2).translate(0, 0.035, 0);
+  shaped.push(poolGeo);
+  const footPools = new THREE.InstancedMesh(
+    poolGeo,
+    additive(v3(L.pool.color), float(1).sub(smoothstep(0.05, 0.5, length(uv().sub(0.5)))).mul(rise).mul(L.pool.strength)),
+    n,
+  );
+  colSlots.forEach((c, i) => footPools.setMatrixAt(i, m4.makeTranslation(c.x - Math.sign(c.x) * 0.5, 0, c.z)));
+  footPools.frustumCulled = false;
+  group.add(footPools);
+
+  // ---- Arches under the vault: one gold rib across the hall above each column pair -----------------------------
+  const rib = new THREE.CatmullRomCurve3(
+    Array.from({ length: 41 }, (_, i) => {
+      const a = (i / 40) * Math.PI;
+      return new THREE.Vector3(Math.cos(a) * HALL_COLUMN_X, Math.sin(a) * 1.4, 0);
+    }),
+  );
+  const archGeo = new THREE.TubeGeometry(rib, 64, 0.2, 10, false);
+  shaped.push(archGeo);
+  const arches = new THREE.InstancedMesh(archGeo, goldMat, HALL_COLUMN_Z.length);
+  HALL_COLUMN_Z.forEach((z, i) => arches.setMatrixAt(i, m4.makeTranslation(0, ARCH_Y, z)));
+  arches.castShadow = true;
+  arches.frustumCulled = false;
+  // Stone beams carry the arches along each side, between the column tops.
+  const beamGeo = mergeGeometries([-1, 1].map((s) => new THREE.BoxGeometry(1, 0.5, HALL_COLUMN_Z[0]! - HALL_COLUMN_Z.at(-1)! + 1.7).translate(s * HALL_COLUMN_X, ARCH_Y - 0.1, 0)))!;
+  shaped.push(beamGeo);
+  const beams = new THREE.Mesh(beamGeo, wallMat);
+  group.add(arches, beams);
+
+  // ---- Flags --------------------------------------------------------------------------------------------------
+  const titles = exhibits.filter((e) => e.room === 'projects').slice(0, FLAG_COUNT).map((e) => e.title);
+  const flagSlots = HALL_BANNER.z.flatMap((z) => [-HALL_BANNER.x, HALL_BANNER.x].map((x) => ({ x, z }))).slice(0, FLAG_COUNT);
+  const flagGeo = new THREE.PlaneGeometry(HALL_BANNER.width, FLAG_H, 14, 28).translate(0, -FLAG_H / 2, 0);
+  shaped.push(flagGeo);
+  const flagTextures: Array<THREE.CanvasTexture | null> = [];
+  const flagNodes: Array<ReturnType<typeof texture> | null> = [];
+  const flagMats: THREE.MeshStandardNodeMaterial[] = [];
+  let flagWidth: number = L.texture.medium.flag;
+  const paintFlags = (): void => {
+    flagSlots.forEach((_, i) => {
+      flagTextures[i]?.dispose();
+      const t = canvasTexture(paintFlag(titles[i] ?? '', { width: flagWidth, family: FONT_FAMILY }));
+      flagTextures[i] = t;
+      const node = flagNodes[i];
+      if (node && t) node.value = t;
+    });
+  };
+  paintFlags();
+  flagSlots.forEach((slot, i) => {
+    const mat = new THREE.MeshStandardNodeMaterial({ side: THREE.DoubleSide, roughness: 0.9, alphaTest: 0.5 });
+    const t = flagTextures[i];
+    const node = t ? texture(t) : null;
+    flagNodes[i] = node;
+    mat.colorNode = (node ?? vec3(0.6, 0.08, 0.14)) as never;
+    mat.emissiveNode = (node ? node.rgb : vec3(0.6, 0.08, 0.14)).mul(drape.mul(L.flag.glow)) as never;
+    const p = positionLocal;
+    const y = max(p.y, drape.mul(-FLAG_H)); // unfurl: the cloth below the front collapses onto it
+    const sway = sin(p.x.mul(5).add(time.mul(1.1)).add(i)).mul(L.flag.sway).mul(y.div(-FLAG_H));
+    mat.positionNode = vec3(p.x, y, p.z.add(sway)) as never;
+    flagMats.push(mat);
+    const flag = new THREE.Mesh(flagGeo, mat);
+    flag.position.set(slot.x, HALL_BANNER.top, slot.z);
+    flag.frustumCulled = false;
+    group.add(flag);
+  });
+  const rodGeo = mergeGeometries([
+    new THREE.CylinderGeometry(0.05, 0.05, HALL_BANNER.width + 0.4, 12).rotateZ(Math.PI / 2),
+    new THREE.SphereGeometry(0.11, 12, 8).translate(-(HALL_BANNER.width + 0.4) / 2, 0, 0),
+    new THREE.SphereGeometry(0.11, 12, 8).translate((HALL_BANNER.width + 0.4) / 2, 0, 0),
+  ])!;
+  shaped.push(rodGeo);
+  const rods = new THREE.InstancedMesh(rodGeo, goldMat, flagSlots.length);
+  flagSlots.forEach((s, i) => rods.setMatrixAt(i, m4.makeTranslation(s.x, HALL_BANNER.top + 0.04, s.z)));
+  rods.frustumCulled = false;
+  group.add(rods);
+
+  // ---- Frames -------------------------------------------------------------------------------------------------
+  const faceTextures: Array<THREE.CanvasTexture | null> = [];
+  const faceNodes: Array<ReturnType<typeof texture> | null> = [];
+  let faceWidth: number = L.texture.medium.face;
+  const paintFaces = (): void => {
+    slots.forEach((_, i) => {
+      faceTextures[i]?.dispose();
+      const t = canvasTexture(paintFace(faceWidth));
+      faceTextures[i] = t;
+      const node = faceNodes[i];
+      if (node && t) node.value = t;
+    });
+  };
+  paintFaces();
+  const t = 0.22;
+  const frameMesh = (w: number, h: number): THREE.BufferGeometry => {
+    const g = mergeGeometries([
+      new THREE.BoxGeometry(w, t, 0.16).translate(0, h / 2 - t / 2, 0),
+      new THREE.BoxGeometry(w, t, 0.16).translate(0, -h / 2 + t / 2, 0),
+      new THREE.BoxGeometry(t, h - t * 2, 0.16).translate(-w / 2 + t / 2, 0, 0),
+      new THREE.BoxGeometry(t, h - t * 2, 0.16).translate(w / 2 - t / 2, 0, 0),
+      new THREE.BoxGeometry(w - t * 2, 0.07, 0.22).translate(0, h / 2 - t - 0.035, 0.02),
+      new THREE.BoxGeometry(w - t * 2, 0.07, 0.22).translate(0, -h / 2 + t + 0.035, 0.02),
+      new THREE.BoxGeometry(0.07, h - t * 2 - 0.14, 0.22).translate(-w / 2 + t + 0.035, 0, 0.02),
+      new THREE.BoxGeometry(0.07, h - t * 2 - 0.14, 0.22).translate(w / 2 - t - 0.035, 0, 0.02),
+    ])!;
+    shaped.push(g);
+    return g;
+  };
+  const haloGeo = (w: number, h: number): THREE.BufferGeometry => own(new THREE.PlaneGeometry(w + 2, h + 2));
+  const coneGeo = own(new THREE.CylinderGeometry(0.14, 1.5, 7, 32, 1, true));
+  const sharedPool = own(new THREE.PlaneGeometry(4.2, 4.2).rotateX(-Math.PI / 2));
+  const gold = rgb(L.gold.color);
+  const warm = vec3(1, 0.82, 0.48);
+
+  slots.forEach((slot, i) => {
+    const target = { kind: 'category', category: slot.category } as const;
+    const spot = spots.get(slot.spot)!;
+    const hv = hover.get(slot.spot)!;
+    const centre = slot.spot === 3;
+    const gain = centre ? L.frame.centre : L.frame.side;
+    // The faint edge shows while the walk is on (rise or fill) and never as a hole in the wall.
+    const edgeShow = max(spot, edge);
+
+    const frameMat = new THREE.MeshBasicNodeMaterial();
+    frameMat.colorNode = gold.mul(normalWorld.y.abs().mul(0.25).add(0.75)).mul(edgeShow.mul(gain).add(hv.mul(L.frame.hoverLift))) as never;
+    frameMat.userData.level = spot;
+    const frame = new THREE.Mesh(frameMesh(slot.width, slot.height), frameMat);
+    frame.position.set(slot.x, slot.y, slot.z);
+
+    const faceMat = new THREE.MeshBasicNodeMaterial();
+    const ft = faceTextures[i];
+    const fn = ft ? texture(ft) : null;
+    faceNodes[i] = fn;
+    faceMat.colorNode = (fn ? fn.rgb : rgb(0xe4ded0)).mul(min(spot.add(edge.mul(L.frame.face)), 1).mul(gain).add(hv.mul(L.frame.hoverLift))) as never;
+    faceMat.userData.level = spot;
+    const face = new THREE.Mesh(own(new THREE.PlaneGeometry(slot.width - t * 2, slot.height - t * 2)), faceMat);
+    face.position.set(slot.x, slot.y, slot.z + 0.04);
+    for (const m of [frame, face]) {
+      setPick(m, target);
+      group.add(m);
+      pickables.push(m);
+    }
+
+    // The resting glow that says "this opens", brighter under the pointer; one uniform, no recompile.
+    const halo = new THREE.Mesh(
+      haloGeo(slot.width, slot.height),
+      additive(
+        gold.mul(1.2),
+        float(1)
+          .sub(smoothstep(0.18, 0.5, length(uv().sub(0.5))))
+          .mul(spot.mul(sin(time.mul(1.3).add(i * 2)).mul(0.1).add(L.frame.halo)).add(hv.mul(L.frame.hover))),
+      ),
+    );
+    halo.position.set(slot.x, slot.y, slot.z - 0.1);
+    // A light cone from above and a pool on the floor, both shader effects.
+    const cone = new THREE.Mesh(coneGeo, additive(warm, uv().y.pow(1.4).mul(spot).mul(L.cone.strength)));
+    cone.material.side = THREE.DoubleSide;
+    cone.position.set(slot.x, slot.y + 3.7, slot.z + 1.2);
+    cone.rotation.x = 0.12;
+    const pool = new THREE.Mesh(sharedPool, additive(warm, float(1).sub(smoothstep(0.1, 0.5, length(uv().sub(0.5)))).mul(spot).mul(0.7)));
+    pool.position.set(slot.x, 0.04, FRAME_Z + 2.4);
+    group.add(halo, cone, pool);
+  });
+
+  // ---- Lights: always in the scene, only intensity moves -----------------------------------------------------
+  const key = new THREE.SpotLight(L.key.color, 0, 0, L.key.angle, L.key.penumbra, 2);
+  key.position.set(...L.key.at);
+  key.target.position.set(...L.key.to);
   key.shadow.bias = -0.0005;
-  key.shadow.normalBias = 0.02;
-  key.shadow.camera.near = 1;
-  key.shadow.camera.far = 40;
-  const fill = new THREE.HemisphereLight(0xdfe6f0, 0x8a7a6a, 0);
-  group.add(key, key.target, fill);
+  key.shadow.normalBias = 0.03;
+  key.shadow.camera.near = 2;
+  key.shadow.camera.far = 45;
+  const fillLight = new THREE.HemisphereLight(L.fill.sky, L.fill.ground, 0);
+  const rim = new THREE.PointLight(L.rim.color, 0, 0, 2);
+  rim.position.set(...L.rim.at);
+  group.add(key, key.target, fillLight, rim);
 
   const setWalkLevel = (light: WalkLight, raw: number): void => {
     const level = clampLevel(raw);
     switch (light) {
       case 'room:key':
-        key.intensity = KEY_INTENSITY * level;
+        key.intensity = L.key.intensity * level;
+        rim.intensity = L.rim.intensity * level;
         break;
       case 'room:fill':
-        fill.intensity = FILL_INTENSITY * level;
+        fillLight.intensity = L.fill.intensity * level;
+        fill.value = level;
+        state.fill = level;
+        edge.value = L.frame.edge * Math.max(state.rise, state.fill);
         break;
       case 'room:rise':
-        placeSleeves(level);
-        sleeveMat.emissiveIntensity = 1.4 * level;
+        rise.value = level;
+        state.rise = level;
+        edge.value = L.frame.edge * Math.max(state.rise, state.fill);
         break;
       case 'room:drape':
-        placeBanners(level);
-        bannerMat.emissiveIntensity = 0.25 * level;
+        drape.value = level;
         break;
       case 'room:spot:1':
       case 'room:spot:2':
       case 'room:spot:3': {
-        const spot = Number(light.slice(-1)) as FrameSpot;
-        const u = spotLevel.get(spot);
+        const u = spots.get(Number(light.slice(-1)) as FrameSpot);
         if (u) u.value = level;
         break;
       }
@@ -151,5 +413,45 @@ export function buildProjects({ palette }: BuildContext): BuiltSet {
     }
   };
 
-  return { group, pickables, shadowLights: [key], setWalkLevel };
+  // ---- Hover, quality, font ----------------------------------------------------------------------------------
+  const spotOf = new Map(slots.map((s) => [pickKey({ kind: 'category', category: s.category }), s.spot]));
+  const setHover = (target: PickTarget | null): void => {
+    const hit = target ? spotOf.get(pickKey(target)) : undefined;
+    for (const s of hoverGoal.keys()) hoverGoal.set(s, s === hit ? 1 : 0);
+  };
+  let last = 0;
+  const update = (now: number): void => {
+    const dt = last === 0 ? 0.016 : Math.min(0.1, (now - last) / 1000);
+    last = now;
+    const k = 1 - Math.exp(-dt * 10);
+    for (const [s, u] of hover) u.value += (hoverGoal.get(s)! - u.value) * k;
+  };
+  let tierSeen: QualityTier | null = null;
+  const onTier = (tier: QualityTier): void => {
+    if (tierSeen === tier) return;
+    tierSeen = tier;
+    flagWidth = L.texture[tier].flag;
+    faceWidth = L.texture[tier].face;
+    paintFlags();
+    paintFaces();
+  };
+
+  // The font loads in the background: flags are painted at once with the fallback and repainted when it arrives.
+  let ready: Promise<void> = Promise.resolve();
+  if (typeof document !== 'undefined' && typeof FontFace !== 'undefined' && document.fonts) {
+    const base = import.meta.env.BASE_URL ?? '/';
+    const face = new FontFace(FLAG_FONT, `url(${base}fonts/texturina-latin.woff2)`, { weight: '400 800' });
+    ready = face
+      .load()
+      .then((f) => {
+        document.fonts.add(f);
+        paintFlags();
+      })
+      .catch(() => {});
+  }
+
+  const dispose = (): void => {
+    for (const t of [floorTex, carpetTex, stoneTex, vaultTex, ...flagTextures, ...faceTextures]) t?.dispose();
+  };
+  return { group, pickables, shadowLights: [key], setWalkLevel, setHover, update, onTier, ready, dispose };
 }

@@ -245,7 +245,10 @@ export function buildArena({ exhibits, palette, palettes }: BuildContext): Built
     // Corridor shell, seen from inside: dark at the mouth, the room's colour glowing from the far end and along the floor.
     const shellMat = new THREE.MeshBasicNodeMaterial({ side: THREE.BackSide });
     const far = positionLocal.z.negate().div(DEPTH).clamp(0, 1);
-    shellMat.colorNode = col3.mul(smoothstep(0.4, 1, far).mul(0.7).add(smoothstep(0.7, 0, positionLocal.y).mul(far).mul(0.3)).mul(glowGate).add(0.012)) as never;
+    // The walk-in's deep red walls: they light from the mouth inward with the tunnel level and give way to the
+    // far-end glow above TUNNEL_STRIPS_FULL. The term is exactly 0 at level 1, so the standing court is unchanged.
+    const wallRed = stripFront.mul(1 + TUNNEL_FRONT).sub(far).div(TUNNEL_FRONT).clamp(0, 1).mul(float(1).sub(glowGate)).mul(smoothstep(0.3, 3.1, positionLocal.y).mul(0.5).add(0.6));
+    shellMat.colorNode = col3.mul(smoothstep(0.4, 1, far).mul(0.7).add(smoothstep(0.7, 0, positionLocal.y).mul(far).mul(0.3)).mul(glowGate).add(0.012).add(wallRed.mul(0.4).mul(float(1).sub(far.mul(0.55))))) as never;
     const spillMat = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
     spillMat.fog = false;
     const dist = positionLocal.z.div(SPILL.d);
