@@ -71,7 +71,7 @@ export function fakeScene(): FakeScene {
 }
 
 export interface Rig {
-  paths: PathApi;
+  paths: Required<PathApi>;
   clock: FakeClock;
   scene: FakeScene;
   door: { calls: number[]; followThrough(p: number): void };

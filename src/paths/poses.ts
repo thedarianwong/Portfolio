@@ -1,5 +1,5 @@
-// Camera keys for the intro, and the M2 standing poses. src/paths may import only src/types, so the
-// M2 end frames (src/scene/rig.ts) are copied here; tests/paths/poses.test.ts keeps them in step.
+// Camera keys for the intro, and the standing poses. src/paths may import only src/types, so the
+// end frames (src/scene/rig.ts) are copied here; tests/paths/poses.test.ts keeps them in step.
 // Lens: vertical FOV in degrees; mm is the full-frame equivalent (24 mm sensor height).
 import type { CameraPose, PlaceId, Vec3 } from '../types';
 import { REVEAL_TUNING, WALK_TUNING } from './tuning';
@@ -46,17 +46,22 @@ const copy = (p: CameraPose): CameraPose => ({ position: { ...p.position }, targ
 
 /**
  * Standing poses (copy of src/scene/rig.ts END_FRAMES, origins from src/scene/layout.ts). The court
- * is camera-dev's REVEAL_TUNING.end (M3-L), the Walk of Fame is WALK_TUNING.projects.end (M4-1); the
- * other rooms are the M2 frames.
+ * is REVEAL_TUNING.end, a room with a walk-in is its WALK_TUNING.<room>.end; the others are the M2 frames.
  */
 export const PLACE_POSES: Record<PlaceId, CameraPose> = {
   court: copy(REVEAL_TUNING.end),
   projects: inRoom('projects', WALK_TUNING.projects.end),
-  work: pose([80, 0], [0, 7.6], { x: 0, y: 1.4, z: -4 }, 72),
-  research: pose([0, 80], [0, 3.5], { x: 0, y: 1.5, z: -7.2 }, 55),
+  work: inRoom('work', WALK_TUNING.work.end),
+  research: inRoom('research', WALK_TUNING.research.end),
   education: pose([0, 0], [0, 4], { x: 0, y: 9, z: -6 }, 70),
   personal: pose([0, 0], [-5, 5.5], { x: 0, y: 0.5, z: 0 }, 60),
   press: pose([0, -80], [0, 5], { x: 0, y: 1.6, z: -4.5 }, 52),
+};
+
+/** A phone held upright stands somewhere else in these rooms (M5). The others keep their one pose. */
+export const TALL_POSES: Partial<Record<PlaceId, CameraPose>> = {
+  work: inRoom('work', WALK_TUNING.work.endTall),
+  research: inRoom('research', WALK_TUNING.research.endTall),
 };
 
 /** Reveal end: the court's standing visitor pose (FR-26). */
@@ -82,7 +87,7 @@ const LAND_POS: Vec3 = { ...TOP_POS, y: EYE_HEIGHT };
 
 /**
  * First 3D frame, under the crossfade: the door's last frame copied (REVEAL_TUNING.drop): the
- * ball dead centre from 1.98 m, 68.7 deg above the floor, south-south-west of it. 50 deg = 25.7 mm.
+ * ball dead centre from 3.0 m, 47 deg above the floor, south-south-west of it. 36 deg = 36.9 mm.
  */
 export const DROP_TOP: CameraPose = {
   position: TOP_POS,
@@ -90,7 +95,7 @@ export const DROP_TOP: CameraPose = {
   fov: D.fov,
 };
 
-/** Landed at eye height 1.6 m, eyes lifting off the ball to 40 deg below level. 58 deg = 21.7 mm. */
+/** Landed at eye height 1.6 m, eyes lifting off the ball to 28 deg below level. 50 deg = 25.7 mm. */
 export const DROP_LAND: CameraPose = {
   position: LAND_POS,
   target: mmVec(along(LAND_POS, FACING, D.landPitchDeg, D.lookDistance)),

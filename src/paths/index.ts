@@ -1,18 +1,21 @@
 // PathApi (FR-10, FR-11): the front-door follow-through and the reveal as GSAP timelines with beat
-// labels ending on `end`, and the walk-ins (M4): 'projects' plays The Induction, the other rooms stand
-// on their end frames until M5. back() is the way from a room to the court.
+// labels ending on `end`, the walk-ins (WALK_INS; a room without one stands on its end frame), turnTo() for
+// the standing visitor's head, and back(), the way from a room to the court.
 // Imports only src/types and gsap; the lead passes the scene in as a promise (FR-24, FR-19).
 import { gsap } from 'gsap';
 import type { CameraPose, CreatePaths, PathApi, PathDeps, PathId, PlaceId, RoomId } from '../types';
 import { copyPose } from './damp';
 import { createDirector, createGsapClock, type Clock, type DirectedScene } from './director';
 import { buildFrontdoor, FRONTDOOR_BEATS, HOLD_SWAY } from './frontdoor';
-import { DROP_LAND, PLACE_POSES } from './poses';
+import { DROP_LAND, PLACE_POSES, TALL_POSES } from './poses';
 import { buildBack, isTall } from './_template';
 import { buildProjects } from './projects';
+import { buildResearch } from './research';
 import { buildReveal } from './reveal';
 import { playSwap, type SwapRun } from './swapRun';
 import { labelsOf, LIT, makeState, type SwapTimeline, type Track } from './track';
+import { createTurn } from './turn';
+import { buildWork } from './work';
 
 type TimelineId = 'frontdoor' | 'reveal';
 
@@ -27,8 +30,8 @@ interface Run {
 }
 
 const isTimeline = (id: PathId): id is TimelineId => id === 'frontdoor' || id === 'reveal';
-/** The rooms that have a walk-in: 'projects' in M4, the rest in M5. */
-const WALK_INS = { projects: buildProjects };
+/** The rooms that have a walk-in. */
+const WALK_INS = { projects: buildProjects, work: buildWork, research: buildResearch };
 type WalkRoom = keyof typeof WALK_INS;
 const isWalk = (id: PathId): id is WalkRoom => id in WALK_INS;
 
@@ -38,7 +41,7 @@ export const createPaths: CreatePaths = (deps) => createPathsWithClock(deps, cre
 const windowAspect = (): number => window.innerWidth / Math.max(1, window.innerHeight);
 
 /** createPaths with an injectable frame clock (tests drive frames by hand). */
-export function createPathsWithClock(deps: PathDeps, clock: Clock, aspect: () => number = () => 16 / 10): PathApi {
+export function createPathsWithClock(deps: PathDeps, clock: Clock, aspect: () => number = () => 16 / 10): Required<PathApi> {
   const tracks: Record<TimelineId, Track> = {
     frontdoor: buildFrontdoor(deps.reducedMotion),
     reveal: buildReveal(deps.reducedMotion),
@@ -48,6 +51,7 @@ export function createPathsWithClock(deps: PathDeps, clock: Clock, aspect: () =>
   ) as Record<WalkRoom, { wide: SwapTimeline; tall: SwapTimeline }>;
   const walkIn = (room: WalkRoom): SwapTimeline => walkIns[room][isTall(aspect()) ? 'tall' : 'wide'];
   const director = createDirector({ frontDoor: deps.frontDoor, doorLayer: deps.doorLayer, clock });
+  const turn = createTurn(director, deps.reducedMotion);
   const swayEase = gsap.parseEase(HOLD_SWAY.ease);
   const returnEase = gsap.parseEase(HOLD_SWAY.returnEase);
 
@@ -76,8 +80,13 @@ export function createPathsWithClock(deps: PathDeps, clock: Clock, aspect: () =>
 
   const endOf = (id: TimelineId): number => tracks[id].tl.labels.end as number;
 
-  /** Ends the current run. jump = true lands every remaining timeline on `end` first. */
+  /** Ends the current run. jump = true lands every remaining timeline on `end`, or the turn on its goal, first. */
   function finish(jump: boolean): void {
+    if (turn.active()) {
+      if (jump) turn.land();
+      else turn.stop();
+      return;
+    }
     if (swap !== null) {
       if (jump) swap.skip();
       else {
@@ -213,15 +222,18 @@ export function createPathsWithClock(deps: PathDeps, clock: Clock, aspect: () =>
     director.snapAndApply();
   }
 
-  function back(from: RoomId): Promise<void> {
+  /** `pose` is where the visitor stands; a turn still running knows better than the caller. */
+  function back(from: RoomId, pose?: CameraPose): Promise<void> {
     if (swap?.active() && goingBack) return swap.done;
     if (isWalk(from)) {
       // Cut short before the swap, the visitor is still on the court: dim and rise from there.
-      const now = swap?.active() ? { state: swap.state(), from: swap.side() === 'before' ? 'court' as const : from } : null;
+      const now = swap?.active()
+        ? { state: swap.state(), from: swap.side() === 'before' ? 'court' as const : from }
+        : { state: makeState(turn.active() ? director.actual() : (pose ?? endPose(from)), LIT), from };
       finish(false);
-      return startSwap(buildBack(deps.reducedMotion, now?.from ?? from, now?.state), null);
+      return startSwap(buildBack(deps.reducedMotion, now.from, now.state), null);
     }
-    // The other rooms cut to the court until they get their walk-ins (M5).
+    // The other rooms cut to the court until they get their walk-ins.
     finish(false);
     const shown = sceneState === 'failed' ? Promise.resolve() : show('court');
     stand('reveal');
@@ -231,7 +243,7 @@ export function createPathsWithClock(deps: PathDeps, clock: Clock, aspect: () =>
   function endPose(id: PathId): CameraPose {
     if (id === 'frontdoor') return copyPose(deps.reducedMotion ? PLACE_POSES.court : DROP_LAND);
     if (id === 'reveal') return copyPose(PLACE_POSES.court);
-    return copyPose(PLACE_POSES[id as RoomId]);
+    return copyPose((isTall(aspect()) ? TALL_POSES[id] : undefined) ?? PLACE_POSES[id]);
   }
 
   function labels(id: PathId): string[] {
@@ -247,7 +259,7 @@ export function createPathsWithClock(deps: PathDeps, clock: Clock, aspect: () =>
         returnToCourt();
         return startSwap(walkIn(id), id);
       }
-      // The other rooms stand on their end frame until M5 adds their walk-ins.
+      // The other rooms stand on their end frame until they get their walk-ins.
       stand(id);
       return Promise.resolve();
     },
@@ -279,6 +291,11 @@ export function createPathsWithClock(deps: PathDeps, clock: Clock, aspect: () =>
     },
     skipToEnd() {
       finish(true);
+    },
+    turnTo(to, from) {
+      // Nothing to turn on the way in or out: the press that skips a walk-in must not also turn.
+      if (sceneState === 'failed' || run !== null || swap?.active()) return Promise.resolve();
+      return turn.to(to, from);
     },
     back,
     endPose,
