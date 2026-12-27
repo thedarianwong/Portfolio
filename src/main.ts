@@ -35,7 +35,7 @@ bus.on('shot:made', () => machine.send({ type: 'SHOT_MADE' }));
 const machine = createMachine({ content, mode, path: normalizePath(window.location.pathname), bus });
 const audio = createAudio({ bus, mode });
 /** Rooms with a real walk-in, in the order the court prepares them. The rest of M5 adds the others. */
-const WALK_ROOMS: readonly RoomId[] = ['projects'];
+const WALK_ROOMS: readonly RoomId[] = ['projects', 'work', 'research'];
 const ui = mountUi({ bus, machine, content, mode, audio, walkRooms: WALK_ROOMS, onTurn });
 startRouter({ machine, content });
 
@@ -157,7 +157,7 @@ function labelledRoom(state: HallState = machine.state()): RoomId | null {
 /** The stops of the room in `state` and the one faced; `current` is -1 when one view shows everything. */
 function stopsIn(active: SceneApi, state: HallState): { stops: readonly RoomStop[]; current: number } {
   const room = labelledRoom(state);
-  const stops = room === null ? [] : (active.roomStops?.(room) ?? []);
+  const stops = room === null ? [] : (active.roomStops(room));
   const id = state.name === 'exhibit' ? state.id : facing?.room === room ? (facing?.id ?? null) : null;
   const at = stops.findIndex((stop) => stop.id === id);
   return { stops, current: at >= 0 ? at : stops.findIndex((stop) => stop.id === null) };
@@ -181,11 +181,21 @@ function syncRoomView(): void {
   ui.setRoomTurn(stops.length > 0 ? { stops: stops.map((stop) => stop.id), current, turning: turnOwns } : null);
   if (turnOwns) return;
   const faced = stops[current]?.id;
-  ui.placeRoomLabels(
-    content.exhibits
-      .filter((exhibit) => exhibit.room === room)
-      .map(({ id }) => ({ id, rect: stops.length === 0 || id === faced ? active.screenRect({ kind: 'exhibit', id }) : null })),
-  );
+  const spots = content.exhibits
+    .filter((exhibit) => exhibit.room === room)
+    .map(({ id }) => ({ id, rect: stops.length === 0 || id === faced ? active.screenRect({ kind: 'exhibit', id }) : null }));
+  // Tab follows what is seen: the stops' order, or row by row and left to right.
+  if (stops.length > 0) {
+    const order = stops.map((stop) => stop.id);
+    spots.sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id));
+  } else spots.sort((a, b) => readingOrder(a.rect, b.rect));
+  ui.placeRoomLabels(spots);
+}
+
+function readingOrder(a: ScreenRect | null, b: ScreenRect | null): number {
+  if (a === null || b === null) return 0;
+  const down = a.y + a.height / 2 - (b.y + b.height / 2);
+  return Math.abs(down) > Math.min(a.height, b.height) / 2 ? down : a.x - b.x;
 }
 
 function onTurn(goal: { by: -1 | 1 } | { id: string }): void {
@@ -202,7 +212,7 @@ function onTurn(goal: { by: -1 | 1 } | { id: string }): void {
   turnOwns = true;
   syncRoomView();
   void loadWalks(active)
-    .then((run) => (seq === turnSeq ? run.paths.turnTo?.(to.pose, from.pose) : undefined))
+    .then((run) => (seq === turnSeq ? run.paths.turnTo(to.pose, from.pose) : undefined))
     .catch((error: unknown) => console.error(error))
     .then(() => {
       if (seq !== turnSeq || scene !== active) return;

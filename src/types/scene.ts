@@ -92,9 +92,9 @@ export interface SceneApi extends SceneLighting {
   screenRect(target: PickTarget): ScreenRect | null;
   /**
    * Where the visitor can turn, left to right, for the current screen shape (M5). Empty when one view
-   * shows everything. Optional only until the M5-A lanes are merged.
+   * shows everything.
    */
-  roomStops?(room: PlaceId): readonly RoomStop[];
+  roomStops(room: PlaceId): readonly RoomStop[];
   /** Render one frame now; resolves after it is on screen (used by window.__hall.seek). */
   renderNow(): Promise<void>;
   /**

@@ -23,10 +23,9 @@ export interface PathApi {
   skipToEnd(): void;
   /**
    * Turns the standing camera (M5). `from` is where it stands; ignored if a turn is already running, which
-   * carries on from where it is. Resolves when it settles; skipToEnd() lands it at once. Optional only
-   * until the M5-A lanes are merged.
+   * carries on from where it is. Resolves when it settles; skipToEnd() lands it at once.
    */
-  turnTo?(to: CameraPose, from: CameraPose): Promise<void>;
+  turnTo(to: CameraPose, from: CameraPose): Promise<void>;
   /**
    * Room to court in under 1 s, ending on endPose('reveal') with every light at 1 (M4). `pose` is where the
    * visitor stands now; left out, the room's end pose.

@@ -8,7 +8,7 @@ const fakePaths = (): PathApi => ({
   play: vi.fn(() => Promise.resolve()),
   playIntro: vi.fn(() => Promise.resolve()),
   seek: vi.fn(),
-  skipToEnd: vi.fn(),
+  skipToEnd: vi.fn(), turnTo: vi.fn(async () => undefined),
   back: vi.fn(() => Promise.resolve()),
   endPose: vi.fn((): CameraPose => ({ position: { x: 0, y: 0, z: 0 }, target: { x: 0, y: 0, z: -1 }, fov: 50 })),
   labels: vi.fn(() => ['end']),
