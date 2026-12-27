@@ -4,13 +4,15 @@ import * as THREE from 'three/webgpu';
 import { describe, expect, it } from 'vitest';
 import { PALETTES } from '../../src/data/palettes';
 import { LOCKER_RING, lockerBays } from '../../src/scene/lockerLayout';
-import { buildWork, jerseyColour, phonePlace, phoneShown } from '../../src/scene/rooms/work';
+import { buildWork, jerseyColour, phonePlace, phoneShown, plateBase, trimColour } from '../../src/scene/rooms/work';
+import { LOCKER_LOOK } from '../../src/scene/rooms/workLook';
+import { plateBox } from '../../src/scene/rooms/workShapes';
 import { WALK_LIGHTS } from '../../src/scene/walk';
 import type { Exhibit } from '../../src/types';
 import { FIXTURE_EXHIBITS } from './fixtures';
 
 type Uniform = { value: number };
-interface Levels { rise: Uniform; phoneGlow: Uniform; spot2: Uniform; spot3: Uniform; door: Uniform }
+interface Levels { rise: Uniform; phoneGlow: Uniform; spot2: Uniform; spot3: Uniform; door: Uniform; ring: Uniform }
 const base = FIXTURE_EXHIBITS.find((e) => e.id === 'w-1') as Exhibit;
 const roles = (work: number, lead: number): Exhibit[] => [
   ...Array.from({ length: work }, (_, i) => ({ ...base, id: `w${i}`, wall: 'work' as const })),
@@ -36,13 +38,13 @@ describe('Locker room', () => {
     const ids = new Set(set.pickables.map((p) => (p.userData.pick as { kind: string; id: string }).id));
     expect(ids).toEqual(new Set(['w0', 'w1', 'w2', 'w3', 'l0', 'l1']));
     for (const p of set.pickables) expect((p.userData.pick as { kind: string }).kind).toBe('exhibit');
-    // Two meshes a locker (the frame and the jersey); the plain lockers, divider and door have no pick.
-    expect(set.pickables).toHaveLength(12);
+    // One mesh a locker (the frame); the plate, jersey, plain lockers, divider and door have no pick of their own.
+    expect(set.pickables).toHaveLength(6);
     for (const m of meshes(set.group)) if (!set.pickables.includes(m)) expect(m.userData.pick).toBeUndefined();
   });
   it('lockers stand on the ring at radius 4.6, open face to the middle, in the bays the layout names', () => {
     const set = build();
-    const frames = set.pickables.filter((p) => p.geometry.type === 'BufferGeometry');
+    const frames = set.pickables;
     const bays = lockerBays(roles(4, 2));
     expect(frames).toHaveLength(6);
     frames.forEach((f, i) => {
@@ -53,19 +55,28 @@ describe('Locker room', () => {
       // local +z (the open face) points at the middle
       const face = new THREE.Vector3(0, 0, 1).applyQuaternion(parent.quaternion);
       expect(face.x * parent.position.x + face.z * parent.position.z).toBeLessThan(0);
-      expect(f.userData.screenBox).toEqual([-0.5, 0, 0, 0.5, 2.2, 0]);
+      expect(f.userData.screenBox).toEqual(plateBox()); // screenRect is the whole header plate
     });
   });
-  it('rough jerseys are neutral; company colours are read only when the look allows and the data has one', () => {
-    const e = { ...base, jersey: '#112233' };
-    expect(jerseyColour(base, false)).toBe(jerseyColour(e, false));
-    expect(jerseyColour(e, true)).toBe(0x112233);
-    expect(jerseyColour(base, true)).toBe(jerseyColour(base, false));
-    expect(jerseyColour({ ...base, jersey: 'blue' }, true)).toBe(jerseyColour(base, false));
-    const set = build(roles(4, 2).map((x) => ({ ...x, jersey: '#aa0000' })));
-    const colours = meshes(set.group).filter((m) => m.geometry.type === 'ShapeGeometry' && set.pickables.includes(m)).map((m) => (m.material as THREE.MeshStandardMaterial).color.getHex());
-    expect(new Set(colours).size).toBe(1);
-    expect(colours[0]).toBe(jerseyColour(base, false));
+  it('jersey and plate take the exhibit’s colours, the trim its second colour; with none they are neutral', () => {
+    const e = { ...base, jersey: '#112233', trim: '#abcdef' };
+    expect(jerseyColour(e)).toBe(0x112233);
+    expect(plateBase(e)).toBe(0x112233);
+    expect(trimColour(e)).toBe(0xabcdef);
+    expect(jerseyColour(base)).toBe(LOCKER_LOOK.colours.neutralJersey);
+    expect(plateBase(base)).toBe(LOCKER_LOOK.colours.neutralPlate);
+    expect(trimColour(base)).toBe(LOCKER_LOOK.colours.neutralTrim);
+    expect(jerseyColour({ ...base, jersey: 'blue' })).toBe(LOCKER_LOOK.colours.neutralJersey);
+  });
+  it('builds with the spec’s six companies, each with its own plate material, and a logo that may be missing', () => {
+    const table: Array<[string, string, string, string]> = [['bci', '#00365B', '#1BA1B4', 'bci.png'], ['translink', '#0179C1', '#FFFFFF', 'translink.png'], ['worksafebc', '#F79020', '#010101', 'worksafebc.png'], ['vancity', '#F04E39', '#FAF2E4', 'vancity.png'], ['malaysia-singaporean-club', '#BC292A', '#FEF6ED', 'mssc.png'], ['sfu-surge', '#3B4DB0', '#FFFFFF', 'surge.svg']];
+    const ex = table.map(([id, jersey, trim, logo], i) => ({ ...base, id, wall: i < 4 ? ('work' as const) : ('captain' as const), org: id, role: 'Analytics Solutions Engineer', jersey, trim, logo }));
+    const set = build(ex);
+    expect(set.pickables).toHaveLength(6);
+    expect(set.ready).toBeInstanceOf(Promise);
+    const plates = meshes(set.group).filter((m) => m.geometry.attributes.zone);
+    expect(plates).toHaveLength(6);
+    expect(new Set(plates.map((p) => p.material)).size).toBe(6);
   });
   it('is fully black with every walk light at 0, wherever the props are', () => {
     for (const m of [0, 0.5, 1]) {
@@ -74,7 +85,7 @@ describe('Locker room', () => {
       setAll(set, 0);
       for (const l of lights(set.group)) expect(l.intensity).toBe(0);
       const v = lv(set);
-      expect([v.rise.value, v.phoneGlow.value, v.spot2.value, v.spot3.value]).toEqual([0, 0, 0, 0]);
+      expect([v.rise.value, v.phoneGlow.value, v.spot2.value, v.spot3.value, v.ring.value]).toEqual([0, 0, 0, 0, 0]);
       for (const mesh of meshes(set.group)) {
         const e = (mesh.material as THREE.MeshStandardMaterial).emissive;
         if (e) expect(e.r + e.g + e.b).toBe(0);
@@ -93,6 +104,7 @@ describe('Locker room', () => {
     set.setWalkLevel!('room:fill', 1);
     expect(fill!.intensity).toBeGreaterThan(0);
     expect(hemi.intensity).toBeGreaterThan(0);
+    expect(v.ring.value).toBe(1); // the ceiling ring light comes with the fill
     set.setWalkLevel!('room:rise', 0.35);
     expect(v.rise.value).toBe(0.35);
     set.setMoveLevel!('room:move:1', 0.5); // the phone is up
@@ -120,15 +132,19 @@ describe('Locker room', () => {
   it('move 1: the phone is below the view at 0, held up and read at 0.5, and away again at 1', () => {
     expect(phonePlace(0).y).toBeLessThan(-0.55);
     const held = phonePlace(0.5);
-    expect(held.y).toBeCloseTo(-0.12, 2);
+    expect(held.y).toBeCloseTo(LOCKER_LOOK.phone3d.heldY, 2);
+    expect(held.x).toBeCloseTo(0, 6); // centred
     expect(held.z).toBe(-0.5);
     expect(phonePlace(1).y).toBeLessThan(-0.55);
-    // 0.155 m tall at 0.5 m is more than 25% of a 62 degree view, at both screen shapes (the lens is vertical)
-    const tall = 2 * Math.atan(0.155 / 2 / 0.5);
-    expect(tall / ((62 * Math.PI) / 180)).toBeGreaterThan(0.25);
+    // The lens is vertical, so one share holds at both screen shapes: 45% of the height at 62 degrees, 0.5 m away.
+    const share = LOCKER_LOOK.phone3d.height / (2 * 0.5 * Math.tan((31 * Math.PI) / 180));
+    expect(share).toBeGreaterThanOrEqual(0.45);
+    // On a 390 x 844 screen it still fits across (width of the view at 0.5 m is 0.278 m).
+    expect(LOCKER_LOOK.phone3d.width + 0.04).toBeLessThan(2 * 0.5 * Math.tan((31 * Math.PI) / 180) * (390 / 844));
   });
   it('the phone has two jolts on the way up: it moves between the positions the held pose alone would give', () => {
-    const quiet = (m: number) => -0.62 + (m / 0.5) ** 2 * (3 - 2 * (m / 0.5)) * 0.5;
+    const { away, heldY } = LOCKER_LOOK.phone3d;
+    const quiet = (m: number) => away + (m / 0.5) ** 2 * (3 - 2 * (m / 0.5)) * (heldY - away);
     const jolted = [0.22, 0.36].map((m) => Math.abs(phonePlace(m).y - quiet(m)));
     expect(Math.max(...jolted)).toBeGreaterThan(0.002);
     expect(Math.abs(phonePlace(0.05).y - quiet(0.05))).toBeLessThan(1e-9);
@@ -141,7 +157,7 @@ describe('Locker room', () => {
     cam.lookAt(80, 1.6, 0);
     cam.updateMatrixWorld();
     set.update!(0, cam);
-    const phone = set.group.children.find((c) => c.type === 'Group' && c.children.length === 3 && (c.children[0] as THREE.Mesh).geometry.type === 'BoxGeometry')!;
+    const phone = set.group.children.find((c) => c.type === 'Group' && c.children.length === 2 && (c.children[0] as THREE.Mesh).geometry.type === 'ExtrudeGeometry')!;
     const a = phone.position.clone();
     // A camera that lags a little (damping) puts it somewhere else: it follows the camera it is given.
     cam.position.set(80.04, 1.62, 5.9);
@@ -155,7 +171,7 @@ describe('Locker room', () => {
     expect(rel.z).toBeCloseTo(-0.5, 1);
     expect(rel.y).toBeLessThan(0);
   });
-  it('move 2 swings the door about its hinge at x = -0.6, into the room; move 3 lifts the plate out of the floor', () => {
+  it('move 2 swings the door about its hinge at x = -0.6, into the room; move 3 drops the whole plate in from above the ceiling', () => {
     const set = build();
     const pivot = set.group.children.find((c) => c.type === 'Group' && c.position.x === -0.6)!;
     expect(pivot.position.z).toBeCloseTo(4.37, 2);
@@ -168,17 +184,17 @@ describe('Locker room', () => {
     const tip = new THREE.Vector3(leaf.geometry.boundingBox!.max.x, 1, 0).applyEuler(pivot.rotation);
     expect(tip.z).toBeLessThan(-0.5);
     const plateLocker = set.pickables.find((p) => (p.userData.pick as { id: string }).id === 'w0')!.parent as THREE.Group;
-    const plate = plateLocker.children.find((c) => (c as THREE.Mesh).geometry?.type === 'BoxGeometry') as THREE.Mesh;
+    const plate = plateLocker.children.find((c) => (c as THREE.Mesh).geometry?.attributes.zone) as THREE.Mesh;
     set.setMoveLevel!('room:move:3', 0);
-    expect(plate.position.y + 0.13).toBeLessThan(0); // wholly under the floor, so out of view without visible = false
+    expect(plate.position.y).toBeGreaterThanOrEqual(LOCKER_RING.ceiling); // wholly above the ceiling, so out of view without visible = false
     set.setMoveLevel!('room:move:3', 1);
-    expect(plate.position.y).toBe(0.5);
+    expect(plate.position.y).toBe(LOCKER_LOOK.plate.bottomAt);
     expect(plate.visible).toBe(true);
   });
   it('the plate that slides in is the plate exhibit’s: the one in bay -1, at least 0.7 m wide', () => {
     const set = build();
     const bay1 = set.pickables.find((p) => (p.userData.pick as { id: string }).id === 'w0')!;
-    const plate = (bay1.parent as THREE.Group).children.find((c) => (c as THREE.Mesh).geometry?.type === 'BoxGeometry') as THREE.Mesh;
+    const plate = (bay1.parent as THREE.Group).children.find((c) => (c as THREE.Mesh).geometry?.attributes.zone) as THREE.Mesh;
     expect(plate).toBeDefined();
     plate.geometry.computeBoundingBox();
     expect(plate.geometry.boundingBox!.max.x - plate.geometry.boundingBox!.min.x).toBeGreaterThanOrEqual(0.7);
@@ -187,6 +203,13 @@ describe('Locker room', () => {
     const set = build();
     const hall = meshes(set.group).filter((m) => (m.material as THREE.MeshBasicNodeMaterial).isMeshBasicNodeMaterial && (m.material as THREE.MeshBasicNodeMaterial).colorNode);
     expect(hall.length).toBeGreaterThanOrEqual(2); // the hallway and the door leaf
+  });
+  it('the floor stops at the door wall: it never shares a plane with the hallway floor', () => {
+    const set = build();
+    const floor = meshes(set.group).find((m) => m.geometry.attributes.glow && m.geometry.attributes.position!.count > 100 && m.receiveShadow)!;
+    floor.geometry.computeBoundingBox();
+    expect(floor.geometry.boundingBox!.max.z).toBeLessThan(4.34);
+    expect(floor.geometry.boundingBox!.min.z).toBeLessThan(-5);
   });
   it('nothing is hidden with visible = false (the pre-warm skips hidden meshes)', () => {
     const set = build();
