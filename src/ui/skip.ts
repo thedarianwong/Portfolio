@@ -1,5 +1,5 @@
 // The skip link (ADR-002, FR-5): "Skip to the court", top left, visible from the first frame and during
-// the reveal, first in the tab order. During a walk-in (M4) the same link reads "Skip to the Walk of Fame". It is a real link to /court, so it
+// the reveal, first in the tab order. During a walk-in (M4, M5) the same link names the room: "Skip to the Walk of Fame", "Skip to the Locker room", "Skip to the Film room". It is a real link to /court, so it
 // also works as a plain page if the script has not run.
 import type { HallMachine, HallState, Mode } from '../types';
 
@@ -9,9 +9,13 @@ export interface Skip {
   sync(state: HallState, mode: Mode): void;
 }
 
-const WALK_TARGET: Partial<Record<string, string>> = { projects: 'the Walk of Fame' };
+const WALK_TARGET: Partial<Record<string, string>> = {
+  projects: 'the Walk of Fame',
+  work: 'the Locker room',
+  research: 'the Film room',
+};
 /** Where the link would go without the script: the room itself. */
-const ROOM_PATH: Partial<Record<string, string>> = { projects: '/projects' };
+const ROOM_PATH: Partial<Record<string, string>> = { projects: '/projects', work: '/work', research: '/research' };
 
 export function createSkip(machine: HallMachine): Skip {
   const link = document.createElement('a');

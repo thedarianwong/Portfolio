@@ -5,11 +5,25 @@ import './hall.css';
 import './rooms/projects.css';
 import { initialMode, readStoredMode, storeMode } from '../state/mode';
 import { normalizePath, pathFor, stateFor } from '../state/router';
-import type { EventBus, HallContent, HallMachine, HallState, Mode, ScreenRect } from '../types';
+import type {
+  EventBus,
+  HallContent,
+  HallMachine,
+  HallState,
+  Mode,
+  RoomId,
+  RoomLabelSpot,
+  RoomTurnView,
+  RoomViewDeps,
+  RoomViewUi,
+  ScreenRect,
+} from '../types';
 import { enhanceChips } from './chips';
 import { createCourtNav } from './courtNav';
 import type { FrameLabels, FrameLink } from './frameLabels';
 import { createJumbotron } from './jumbotron';
+import type { RoomLabels } from './roomLabels';
+import type { RoomTurn } from './roomTurn';
 import { createPanel } from './panel';
 import { createMute } from './mute';
 import { createShotControls, type ShotControls } from './shotControls';
@@ -17,7 +31,7 @@ import { createSkip } from './skip';
 import { applyMode, applyRoom, focusHeading, renderMain } from './simple';
 import { createToggle } from './toggles';
 
-export interface UiDeps {
+export interface UiDeps extends Partial<RoomViewDeps> {
   bus: EventBus;
   machine: HallMachine;
   content: HallContent;
@@ -27,7 +41,7 @@ export interface UiDeps {
   audio?: { setMuted(muted: boolean): void };
 }
 
-export interface Ui {
+export interface Ui extends RoomViewUi {
   /** The front-door HTML layer; the lead feeds `control` to createShotInput and calls bindInput. */
   shotControls: ShotControls;
   /** Removes the document listeners and the machine subscription (tests, hot reload). */
@@ -54,8 +68,8 @@ async function loadFrames(content: HallContent): Promise<FrameLink[]> {
   }));
 }
 
-/** Rooms with a real walk-in (M4); the rest end at once until M5. */
-const WALK_ROOMS: readonly string[] = ['projects'];
+/** Used when main.ts passes no `walkRooms`: only the Walk of Fame has a real walk-in (M4). */
+const DEFAULT_WALK_ROOMS: readonly RoomId[] = ['projects'];
 
 function required<T extends HTMLElement>(selector: string, make: () => T, place: (el: T) => void): T {
   const found = document.querySelector<T>(selector);
@@ -65,7 +79,7 @@ function required<T extends HTMLElement>(selector: string, make: () => T, place:
   return el;
 }
 
-export function mountUi({ bus, machine, content, mode: forced, audio }: UiDeps): Ui {
+export function mountUi({ bus, machine, content, mode: forced, audio, walkRooms = DEFAULT_WALK_ROOMS, onTurn }: UiDeps): Ui {
   const root = document.documentElement;
   const body = document.body;
 
@@ -106,6 +120,8 @@ export function mountUi({ bus, machine, content, mode: forced, audio }: UiDeps):
     // The frame names hide (and leave the Tab order) before the panel moves focus, and show again after.
     covered = open;
     frameLabels?.setCovered(open);
+    roomLabels?.setCovered(open);
+    roomTurn?.setCovered(open);
   });
   const shotControls = createShotControls({ bus });
   const skip = createSkip(machine);
@@ -128,11 +144,40 @@ export function mountUi({ bus, machine, content, mode: forced, audio }: UiDeps):
         frameLabelsLoading = null;
       });
   }
+  // Room labels and the turning controls (M5) work the same way: nothing loads until a room asks for them.
+  let roomLabels: RoomLabels | null = null;
+  let roomTurn: RoomTurn | null = null;
+  let roomViewLoading: Promise<void> | null = null;
+  let wantedSpots: readonly RoomLabelSpot[] | null = null;
+  let wantedTurn: RoomTurnView | null = null;
+  let wantedRoomFocus = false;
+  const turnTo: RoomViewDeps['onTurn'] = (goal) => onTurn?.(goal);
+  function syncRoomView(): void {
+    const on = mode === 'motion';
+    roomLabels?.setCovered(covered);
+    roomLabels?.setTurn(on ? wantedTurn : null);
+    roomLabels?.place(on ? wantedSpots : null, wantedRoomFocus);
+    roomTurn?.setCovered(covered);
+    roomTurn?.setView(on ? wantedTurn : null, wantedRoomFocus);
+  }
+  function withRoomView(): void {
+    if (roomViewLoading !== null) return;
+    roomViewLoading = Promise.all([import('./roomLabels'), import('./roomTurn')])
+      .then(([labels, turn]) => {
+        roomLabels = labels.createRoomLabels({ stage, exhibits: content.exhibits, onTurn: turnTo });
+        roomTurn = turn.createRoomTurn({ stage, onTurn: turnTo });
+        syncRoomView();
+      })
+      .catch(() => {
+        roomViewLoading = null;
+      });
+  }
   const mute = createMute({ onChange: (muted) => audio?.setMuted(muted) });
 
   let seq = 0;
   let afterWalk = false;
-  let wasInWalkRoom = false;
+  /** The room whose walk-in this visit last stood in (during it or after it), so `interrupted` names it. */
+  let lastWalkRoom: RoomId | null = null;
   let barKey: string | null = null;
   let quiet = false;
 
@@ -196,7 +241,7 @@ export function mountUi({ bus, machine, content, mode: forced, audio }: UiDeps):
     // A walk-in shows only Skip, Motion and Sound; focus starts on Skip. Only the Walk of Fame has a real
     // walk-in so far: the other rooms end at once, so they keep the Hall menu button as before.
     const walking = state.name === 'walkIn' && mode === 'motion';
-    const realWalk = walking && WALK_ROOMS.includes(state.room);
+    const realWalk = walking && walkRooms.includes(state.room);
     if (realWalk) {
       root.dataset['walk'] = 'on';
       afterWalk = true;
@@ -205,13 +250,14 @@ export function mountUi({ bus, machine, content, mode: forced, audio }: UiDeps):
       delete root.dataset['walk'];
       if (walking && !initial) header.querySelector<HTMLElement>('.jumbo-btn')?.focus({ preventScroll: true });
     }
-    // Leaving the Walk of Fame (back to the court, or another room) cuts the walk-in sound's tail.
-    const inWalkRoom = (state.name === 'room' || state.name === 'exhibit' || state.name === 'walkIn') && WALK_ROOMS.includes(state.room);
-    if (wasInWalkRoom && !inWalkRoom) {
-      bus.emit('walkin:beat', { room: 'projects', beat: 'interrupted', skipped: true });
+    // Leaving a room with a real walk-in (back to the court, or another room) cuts its walk-in sound's tail.
+    const inRoom = state.name === 'room' || state.name === 'exhibit' || state.name === 'walkIn';
+    const walkRoom = inRoom && walkRooms.includes(state.room) ? state.room : null;
+    if (lastWalkRoom !== null && walkRoom !== lastWalkRoom) {
+      bus.emit('walkin:beat', { room: lastWalkRoom, beat: 'interrupted', skipped: true });
       afterWalk = false;
     }
-    wasInWalkRoom = inWalkRoom;
+    lastWalkRoom = walkRoom;
 
     const route = routeFor(state, initial);
     const page = await content.page(route);
@@ -247,6 +293,7 @@ export function mountUi({ bus, machine, content, mode: forced, audio }: UiDeps):
       quiet = false;
     }
     bus.emit('mode:changed', { mode });
+    syncRoomView();
     void render(machine.state(), false, false);
   }
 
@@ -279,6 +326,8 @@ export function mountUi({ bus, machine, content, mode: forced, audio }: UiDeps):
       panel.destroy();
       skip.destroy();
       frameLabels?.destroy();
+      roomLabels?.destroy();
+      roomTurn?.destroy();
       courtNav.destroy();
       shotControls.destroy();
       mute.destroy();
@@ -291,6 +340,18 @@ export function mountUi({ bus, machine, content, mode: forced, audio }: UiDeps):
       wantedFocus = rects !== null && afterWalk;
       if (frameLabels !== null) frameLabels.place(mode === 'motion' ? rects : null, wantedFocus);
       else if (rects !== null) withFrameLabels();
+    },
+    placeRoomLabels(spots) {
+      wantedSpots = spots;
+      wantedRoomFocus = spots !== null && afterWalk;
+      if (roomLabels !== null) syncRoomView();
+      else if (spots !== null) withRoomView();
+    },
+    setRoomTurn(view) {
+      wantedTurn = view;
+      wantedRoomFocus = view !== null && afterWalk;
+      if (roomTurn !== null) syncRoomView();
+      else if (view !== null) withRoomView();
     },
     fallbackToSimple(text) {
       note.textContent = text;

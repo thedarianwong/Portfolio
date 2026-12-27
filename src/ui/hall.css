@@ -1003,3 +1003,153 @@ html[data-input='pointer'] .frame-label a:focus {
     display: none;
   }
 }
+
+/* ---------- Standing rooms (M5): labels under each exhibit, and the controls for turning the head ---------- */
+.room-labels,
+.room-turn {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  pointer-events: none;
+}
+.room-labels ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.room-label {
+  position: absolute;
+  transition: opacity 160ms var(--ease-settle);
+}
+.room-label[hidden] {
+  display: none;
+}
+.room-label a {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  min-height: 44px;
+  padding: var(--s-1) var(--s-2);
+  overflow: hidden;
+  background: color-mix(in srgb, var(--black) 88%, transparent);
+  border: 1px solid var(--line);
+  border-top: 3px solid var(--gold);
+  color: var(--text-1);
+  text-align: center;
+  text-decoration: none;
+  pointer-events: auto;
+}
+.room-label a:hover {
+  background: var(--ink-2);
+}
+.room-label-name {
+  font: 700 15px/1.15 var(--font-text);
+  overflow-wrap: anywhere;
+}
+.room-label-role {
+  margin-top: 2px;
+  color: var(--text-2);
+  font: 400 13px/1.15 var(--font-text);
+}
+/* Phone: one fixed plate. Every link sits in it; only the current exhibit's shows, and none while turning. */
+.room-labels[data-layout='plate'] .room-label {
+  opacity: 0;
+  pointer-events: none;
+}
+.room-labels[data-layout='plate'] .room-label a {
+  pointer-events: none;
+}
+.room-labels[data-layout='plate'][data-turning='false'] .room-label[data-current='true'] {
+  opacity: 1;
+}
+.room-labels[data-layout='plate'][data-turning='false'] .room-label[data-current='true'] a {
+  pointer-events: auto;
+}
+.room-labels[data-layout='plate'] .room-label-name,
+.room-labels[data-layout='plate'] .room-label-role {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.room-labels[data-layout='plate'] .room-label-name {
+  font-size: 16px;
+}
+.room-labels[data-layout='plate'] .room-label-role {
+  font-size: 14px;
+}
+.room-group {
+  position: absolute;
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0 var(--s-2);
+  display: flex;
+  align-items: center;
+  color: var(--gold-light);
+  font: 700 20px/1 var(--font-display);
+  transition: opacity 160ms var(--ease-settle);
+}
+.room-group[data-side='right'] {
+  justify-content: flex-end;
+}
+.room-hint {
+  position: absolute;
+  /* Under the bar's second row, where the Hall menu button drops to on a phone. */
+  top: calc(var(--bar-h) + 52px);
+  left: 50%;
+  margin: 0;
+  padding: var(--s-2) var(--s-3);
+  transform: translateX(-50%);
+  background: color-mix(in srgb, var(--black) 80%, transparent);
+  color: var(--text-1);
+  font: 400 14px/1.2 var(--font-text);
+  white-space: nowrap;
+  transition: opacity 160ms var(--ease-settle);
+}
+.room-labels[data-turning='true'] .room-group,
+.room-labels[data-turning='true'] .room-hint {
+  opacity: 0;
+}
+.room-look {
+  position: absolute;
+  top: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  margin-top: -22px;
+  padding: 0;
+  background: color-mix(in srgb, var(--black) 80%, transparent);
+  color: var(--text-1);
+  border: 1px solid var(--gold-light);
+  border-radius: 50%;
+  cursor: pointer;
+  pointer-events: auto;
+}
+.room-look[data-side='left'] {
+  left: var(--s-2);
+}
+.room-look[data-side='right'] {
+  right: var(--s-2);
+}
+.room-look svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.room-look[aria-disabled='true'] {
+  opacity: 0.4;
+  cursor: default;
+}
+@media (prefers-reduced-motion: reduce) {
+  .room-label,
+  .room-group,
+  .room-hint {
+    transition: none;
+  }
+}
