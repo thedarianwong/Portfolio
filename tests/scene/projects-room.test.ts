@@ -56,11 +56,11 @@ describe('Walk of Fame dressing', () => {
     expect(all.max.y).toBeCloseTo(12, 1);
   });
 
-  it('has five column pairs, five arches, six flags on rods, and floor pools at the column feet', () => {
+  it('has five column pairs, five arches, six flags on rods, and floor pools and streaks at the column feet', () => {
     const set = build();
     const counts = instanced(set).map((m) => m.count).sort((a, b) => a - b);
-    // arches 5; rods 6; shafts, plinths, gold parts and pools 10 each
-    expect(counts).toEqual([5, 6, 10, 10, 10, 10]);
+    // arches 5; rods 6; shafts, plinths, gold parts, pools and floor streaks 10 each
+    expect(counts).toEqual([5, 6, 10, 10, 10, 10, 10]);
     expect(flagsOf(set)).toHaveLength(6);
   });
 

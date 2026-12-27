@@ -12,7 +12,7 @@
 // Frames and the end wall ignore key and fill (revealed, not found lit); rise or fill adds a faint gold edge
 // so an unlit frame is never a black hole.
 import * as THREE from 'three/webgpu';
-import { float, length, max, min, mix, normalWorld, positionLocal, positionWorld, sin, smoothstep, texture, time, uniform, uv, vec2, vec3 } from 'three/tsl';
+import { abs, float, length, max, min, mix, normalWorld, positionLocal, positionWorld, sin, smoothstep, texture, time, uniform, uv, vec2, vec3 } from 'three/tsl';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { PickTarget, QualityTier, WalkLight } from '../../types';
 import { frameSlots, FRAME_Z, HALL_BANNER, HALL_CARPET_WIDTH, HALL_COLUMN_X, HALL_COLUMN_Z, HALL_SIZE, type FrameSpot } from '../layout';
@@ -148,7 +148,9 @@ export function buildProjects({ exhibits }: BuildContext): BuiltSet {
     wallGlow = wallGlow.add(float(1).sub(smoothstep(L.wallGlow.inner, L.wallGlow.outer, d)).mul(spots.get(slot.spot)!)) as never;
   }
   // A faint warm stone texture keeps the wall from reading flat.
-  endMat.colorNode = vec3(wallBase.r, wallBase.g, wallBase.b).mul(wallGlow.clamp(0, 1)) as never;
+  const endStone = canvasTexture(paintStone(256), [1, 1]);
+  const stoneRgb = endStone ? texture(endStone, positionLocal.xy.div(4.5)).rgb : vec3(1, 1, 1);
+  endMat.colorNode = vec3(wallBase.r, wallBase.g, wallBase.b).mul(stoneRgb.mul(1.15)).mul(wallGlow.clamp(0, 1)) as never;
   const endGeo = new THREE.ShapeGeometry(lunette, 24);
   shaped.push(endGeo);
   const endWall = new THREE.Mesh(endGeo, endMat);
@@ -172,12 +174,12 @@ export function buildProjects({ exhibits }: BuildContext): BuiltSet {
     shaftGeo.translate(0, (COL_BASE + COL_TOP) / 2, 0);
   }
   shaped.push(shaftGeo);
-  const shaftMat = new THREE.MeshStandardNodeMaterial({ color: L.column.red, roughness: 0.62, metalness: 0.0 });
+  const shaftMat = new THREE.MeshPhysicalNodeMaterial({ color: L.column.red, roughness: 0.55, metalness: 0.0, specularIntensity: 0.12 });
   {
     const front = rise.mul(L.column.front);
     const climb = float(1).sub(smoothstep(front.sub(L.column.soft), front, positionWorld.y)).mul(smoothstep(0, 0.6, rise));
-    const bottomHeavy = float(1).sub(positionWorld.y.div(COL_TOP).mul(0.55));
-    shaftMat.emissiveNode = mix(v3(L.column.glow), v3(L.column.gold), smoothstep(0, 5, front.sub(positionWorld.y)).mul(0.5)).mul(climb).mul(bottomHeavy).mul(L.column.strength) as never;
+    const bottomHeavy = float(1).sub(positionWorld.y.div(COL_TOP).mul(0.92)).pow(2);
+    shaftMat.emissiveNode = mix(v3(L.column.glow), v3(L.column.gold), smoothstep(0, 5, front.sub(positionWorld.y)).mul(0.2)).mul(climb).mul(bottomHeavy).mul(L.column.strength) as never;
   }
   const shafts = new THREE.InstancedMesh(shaftGeo, shaftMat, n);
   const plinthGeo = new THREE.BoxGeometry(1.5, 0.9, 1.5).translate(0, 0.45, 0);
@@ -214,7 +216,17 @@ export function buildProjects({ exhibits }: BuildContext): BuiltSet {
   );
   colSlots.forEach((c, i) => footPools.setMatrixAt(i, m4.makeTranslation(c.x - Math.sign(c.x) * 0.5, 0, c.z)));
   footPools.frustumCulled = false;
-  group.add(footPools);
+  // The polished floor mirrors each lit column: a streak running toward the visitor.
+  const streakGeo = new THREE.PlaneGeometry(1.1, 5).rotateX(-Math.PI / 2).translate(0, 0.037, 2.5);
+  shaped.push(streakGeo);
+  const streaks = new THREE.InstancedMesh(
+    streakGeo,
+    additive(v3(L.column.glow), uv().y.pow(1.6).mul(float(1).sub(abs(uv().x.mul(2).sub(1)).pow(1.4))).mul(rise).mul(0.42)),
+    n,
+  );
+  colSlots.forEach((c, i) => streaks.setMatrixAt(i, m4.makeTranslation(c.x, 0, c.z)));
+  streaks.frustumCulled = false;
+  group.add(footPools, streaks);
 
   // ---- Arches under the vault: one gold rib across the hall above each column pair -----------------------------
   const rib = new THREE.CatmullRomCurve3(
@@ -451,7 +463,7 @@ export function buildProjects({ exhibits }: BuildContext): BuiltSet {
   }
 
   const dispose = (): void => {
-    for (const t of [floorTex, carpetTex, stoneTex, vaultTex, ...flagTextures, ...faceTextures]) t?.dispose();
+    for (const t of [floorTex, carpetTex, stoneTex, vaultTex, endStone, ...flagTextures, ...faceTextures]) t?.dispose();
   };
   return { group, pickables, shadowLights: [key], setWalkLevel, setHover, update, onTier, ready, dispose };
 }

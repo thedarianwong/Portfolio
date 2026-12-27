@@ -12,7 +12,7 @@ export const WALK_LOOK = {
   stone: { wall: 0xa08470, vault: 0x8a6350, floor: 0xffffff },
   /** Warm uplight on the walls and vault, strongest at the floor: self-lit by room:fill, not a light. */
   uplight: { color: [1, 0.6, 0.38] as V3, wall: 0.22, vault: 0.2, height: 8.5 },
-  column: { red: 0x66091a, glow: [1, 0.42, 0.16] as V3, gold: [1, 0.78, 0.38] as V3, strength: 0.28, front: 9.4, soft: 4.5 },
+  column: { red: 0x66091a, glow: [1, 0.3, 0.09] as V3, gold: [1, 0.78, 0.38] as V3, strength: 0.55, front: 9.4, soft: 4.5 },
   gold: { color: 0xdca83e, metalness: 0.5, roughness: 0.3, glow: 0.14 },
   /** Floor pools of orange light at the column bases (room:rise). */
   pool: { color: [1, 0.5, 0.2] as V3, strength: 0.6, size: 3.4 },
