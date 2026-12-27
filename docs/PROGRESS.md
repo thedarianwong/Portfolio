@@ -62,6 +62,7 @@ Also: focusLoss.test.ts case 2 failed once in a camera-lane run, then passed eve
 
 ### Court goes round (Darian 2026-12-27, "in the future")
 - The arena should be a round bowl like a real stadium, with the tunnels at its edge, so the ways to the Walk of Fame and the Locker room stop looking awkward. Its own spec after M5 batch A; touches arena.ts, WALK_ROUTES, the reveal, court poses, the crowd and court-nav, so it needs Darian's yes on when.
+- On a phone, a swipe should look around the court (Darian 2026-12-27, "ideally"). Today a swipe travels straight to a room, so the two clash. Lead's proposal: swipe looks around and settles on each tunnel, a tap on the tunnel or its button enters; reuse the Locker room's turn. Spec it with the round court.
 
 ### M6 list: UI/UX revamp session (Darian 2026-12-25; start M6 with it, research and mockups before code)
 - Fonts and text sizes (still system fonts); phone layout, spacing and button placement as one pass.
