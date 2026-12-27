@@ -21,6 +21,6 @@ export const WALK_LOOK = {
   frame: { edge: 0.2, face: 0.2, side: 0.62, centre: 1, halo: 0.34, hover: 0.5, hoverLift: 0.2 },
   wallGlow: { inner: 1.8, outer: 7.2 },
   cone: { strength: 0.13 },
-  /** Texture widths in px per quality tier. */
-  texture: { low: { flag: 320, face: 256 }, medium: { flag: 512, face: 384 }, high: { flag: 768, face: 512 } },
+  /** Texture widths in px per quality tier; face is the width of a side frame's plaque (the centre one scales up with it). */
+  texture: { low: { flag: 320, face: 384 }, medium: { flag: 512, face: 576 }, high: { flag: 768, face: 768 } },
 } as const;

@@ -1,7 +1,10 @@
-// Canvas painting for the Walk of Fame: flags with the project titles, frame faces (a border only), the
+// Canvas painting for the Walk of Fame: flags with the project titles, frame faces (icon and name), the
 // checker floor, carpet and stone. Every function returns null where there is no DOM (unit tests, workers)
-// and the room falls back to plain colours. Lettering exists only on the flags and is decoration: the same
-// titles are HTML in the page.
+// and the room falls back to plain colours. Lettering exists on the flags (project titles) and on the frame
+// faces (the category name); the same words are HTML in the page.
+
+import type { Category } from '../../types';
+import { CATEGORY_NAMES } from '../../data/schema';
 
 export interface FittedTitle {
   size: number;
@@ -202,24 +205,263 @@ export function paintFlag(title: string, o: FlagPaint): HTMLCanvasElement | null
   return c;
 }
 
-/** A cream certificate face with a double red border and nothing else (labels are HTML). */
-export function paintFace(width: number): HTMLCanvasElement | null {
-  const w = width;
-  const h = Math.round(width * 1.5);
+// ---- Frame faces: an induction plaque with one engraved icon and the category name ----------------------------
+// Everything is drawn in a 400-unit-wide design space and scaled to the texture, so a tier only changes pixels.
+// The only text is the category name, taken from the page's own CATEGORY_NAMES; the icon is vector shapes.
+
+/** Ink (icon, name) and paper (behind them) of a face: exported so a test can keep the contrast above 4.5. */
+export const FACE_INK = '#5a0a16';
+export const FACE_PAPER = '#f4d58f';
+const FACE_W = 400;
+const MEDAL = 118; // medallion radius
+const FACE_LIP = 24; // the frame's inner lip covers about this much of each edge, in design units
+
+export type FaceIcon = 'people' | 'chart' | 'code';
+/** Which icon each frame carries. */
+export const FACE_ICON: Record<Category, FaceIcon> = { 'real-consumers': 'people', data: 'chart', software: 'code' };
+
+/** Draws one icon centred on the origin inside a unit circle, as an engraving: a light edge, then the ink. */
+function drawIcon(x: CanvasRenderingContext2D, icon: FaceIcon, size: number, medallion: string): void {
+  const paintPass = (ink: string, cut: boolean): void => {
+    x.fillStyle = ink;
+    x.strokeStyle = ink;
+    x.lineCap = 'round';
+    x.lineJoin = 'round';
+    if (icon === 'people') {
+      const person = (cx: number, cy: number, s: number, outline: boolean): void => {
+        x.beginPath();
+        x.ellipse(cx, cy + 0.66 * s, 0.46 * s, 0.6 * s, 0, Math.PI, Math.PI * 2);
+        x.closePath();
+        x.moveTo(cx + 0.21 * s, cy - 0.36 * s);
+        x.arc(cx, cy - 0.36 * s, 0.21 * s, 0, Math.PI * 2);
+        if (outline) {
+          x.save();
+          x.strokeStyle = medallion;
+          x.lineWidth = 0.075;
+          x.stroke();
+          x.restore();
+        }
+        x.fill();
+      };
+      person(-0.68, 0.14, 0.7, false);
+      person(0.68, 0.14, 0.7, false);
+      person(0, -0.06, 1, cut);
+    } else if (icon === 'chart') {
+      x.lineWidth = 0.09;
+      x.beginPath();
+      x.moveTo(-0.92, 0.78);
+      x.lineTo(0.92, 0.78);
+      x.stroke();
+      const tops: number[] = [];
+      [0.46, 0.8, 1.12, 1.46].forEach((h, i) => {
+        const bx = -0.66 + i * 0.44;
+        x.fillRect(bx - 0.14, 0.68 - h, 0.28, h);
+        tops.push(0.68 - h);
+      });
+      x.lineWidth = 0.07;
+      x.beginPath();
+      tops.forEach((t, i) => (i === 0 ? x.moveTo(-0.66, t - 0.26) : x.lineTo(-0.66 + i * 0.44, t - 0.26)));
+      x.stroke();
+      tops.forEach((t, i) => {
+        x.beginPath();
+        x.arc(-0.66 + i * 0.44, t - 0.26, 0.095, 0, Math.PI * 2);
+        x.fill();
+      });
+    } else {
+      x.lineWidth = 0.17;
+      x.beginPath();
+      x.moveTo(-0.5, -0.62);
+      x.lineTo(-0.98, 0);
+      x.lineTo(-0.5, 0.62);
+      x.moveTo(0.5, -0.62);
+      x.lineTo(0.98, 0);
+      x.lineTo(0.5, 0.62);
+      x.moveTo(0.2, -0.8);
+      x.lineTo(-0.2, 0.8);
+      x.stroke();
+    }
+  };
+  x.save();
+  x.scale(size, size);
+  x.save();
+  x.translate(0.022, 0.022);
+  paintPass('rgba(255,250,228,0.9)', false);
+  x.restore();
+  paintPass(FACE_INK, true);
+  x.restore();
+}
+
+function star(x: CanvasRenderingContext2D, cx: number, cy: number, r: number): void {
+  x.beginPath();
+  for (let i = 0; i < 10; i++) {
+    const a = -Math.PI / 2 + (i * Math.PI) / 5;
+    const rr = i % 2 ? r * 0.42 : r;
+    x.lineTo(cx + Math.cos(a) * rr, cy + Math.sin(a) * rr);
+  }
+  x.closePath();
+  x.fill();
+}
+
+function diamond(x: CanvasRenderingContext2D, cx: number, cy: number, rx: number, ry: number): void {
+  x.beginPath();
+  x.moveTo(cx, cy - ry);
+  x.lineTo(cx + rx, cy);
+  x.lineTo(cx, cy + ry);
+  x.lineTo(cx - rx, cy);
+  x.closePath();
+  x.fill();
+}
+
+export interface FacePaint {
+  /** Texture width in px. */
+  width: number;
+  /** Height over width of the face (the frame's inner opening). */
+  aspect: number;
+  family: string;
+  /** The name waits for the font: false paints the plaque and icon only. */
+  withName: boolean;
+}
+
+/**
+ * A frame face: cream plaque with a double border and corner studs, a medallion holding the category's
+ * engraved icon, a divider, and the category name in the Royal style. Null without a DOM.
+ */
+export function paintFace(category: Category, o: FacePaint): HTMLCanvasElement | null {
+  const w = Math.round(o.width);
+  const h = Math.round(o.width * o.aspect);
   const made = canvas(w, h);
   if (!made) return null;
   const { c, x } = made;
-  const g = x.createRadialGradient(w / 2, h / 2, w * 0.08, w / 2, h / 2, w * 0.95);
-  g.addColorStop(0, '#ffe9b4');
-  g.addColorStop(1, '#d7a24f');
-  x.fillStyle = g;
+  const k = w / FACE_W;
+  const W = FACE_W;
+  const H = h / k;
+  const bg = x.createRadialGradient(w / 2, h * 0.42, w * 0.05, w / 2, h * 0.45, w * 0.95);
+  bg.addColorStop(0, '#ffe9b0');
+  bg.addColorStop(0.55, FACE_PAPER);
+  bg.addColorStop(1, '#d3a24c');
+  x.fillStyle = bg;
   x.fillRect(0, 0, w, h);
-  noise(x, w, h, 0.05, 20000);
-  x.strokeStyle = '#7a0d16';
-  x.lineWidth = w * 0.02;
-  x.strokeRect(w * 0.07, w * 0.07, w * 0.86, h - w * 0.14);
-  x.lineWidth = w * 0.006;
-  x.strokeRect(w * 0.105, w * 0.105, w * 0.79, h - w * 0.21);
+  noise(x, w, h, 0.05, Math.round(w * 40));
+  x.scale(k, k);
+
+  const inkGold = x.createLinearGradient(0, 0, W, H);
+  for (const [t, col] of [[0, '#8a5a12'], [0.3, '#d9a63a'], [0.5, '#8a5a12'], [0.75, '#d9a63a'], [1, '#8a5a12']] as const) inkGold.addColorStop(t, col);
+  // Border: crimson, gold, crimson hairline.
+  x.strokeStyle = FACE_INK;
+  x.lineWidth = 6;
+  x.strokeRect(FACE_LIP, FACE_LIP, W - FACE_LIP * 2, H - FACE_LIP * 2);
+  x.strokeStyle = inkGold;
+  x.lineWidth = 2.6;
+  x.strokeRect(FACE_LIP + 9, FACE_LIP + 9, W - (FACE_LIP + 9) * 2, H - (FACE_LIP + 9) * 2);
+  x.strokeStyle = FACE_INK;
+  x.lineWidth = 1.4;
+  x.strokeRect(FACE_LIP + 16, FACE_LIP + 16, W - (FACE_LIP + 16) * 2, H - (FACE_LIP + 16) * 2);
+  // Corner studs and the diamonds mid-way along the top and bottom.
+  for (const [cx, cy] of [[FACE_LIP, FACE_LIP], [W - FACE_LIP, FACE_LIP], [FACE_LIP, H - FACE_LIP], [W - FACE_LIP, H - FACE_LIP]] as const) {
+    x.fillStyle = inkGold;
+    x.beginPath();
+    x.arc(cx, cy, 11, 0, Math.PI * 2);
+    x.fill();
+    x.strokeStyle = FACE_INK;
+    x.lineWidth = 2.4;
+    x.stroke();
+    x.fillStyle = FACE_INK;
+    x.beginPath();
+    x.arc(cx, cy, 3.4, 0, Math.PI * 2);
+    x.fill();
+  }
+  x.fillStyle = FACE_INK;
+  diamond(x, W / 2, FACE_LIP, 12, 9);
+  diamond(x, W / 2, H - FACE_LIP, 12, 9);
+
+  // Top finial: a star between two rules.
+  const topY = FACE_LIP + 52;
+  x.strokeStyle = FACE_INK;
+  x.lineWidth = 1.6;
+  for (const s of [-1, 1]) {
+    x.beginPath();
+    x.moveTo(W / 2 + s * 26, topY);
+    x.lineTo(W / 2 + s * 96, topY);
+    x.stroke();
+    x.fillStyle = FACE_INK;
+    diamond(x, W / 2 + s * 104, topY, 5, 5);
+  }
+  x.fillStyle = inkGold;
+  star(x, W / 2, topY, 14);
+  x.strokeStyle = FACE_INK;
+  x.lineWidth = 1.2;
+  x.stroke();
+
+  // Medallion.
+  const my = FACE_LIP + 52 + 24 + MEDAL;
+  const medal = x.createRadialGradient(W / 2, my - 24, 8, W / 2, my, MEDAL);
+  medal.addColorStop(0, '#ffeebd');
+  medal.addColorStop(1, '#e2b865');
+  x.fillStyle = medal;
+  x.beginPath();
+  x.arc(W / 2, my, MEDAL, 0, Math.PI * 2);
+  x.fill();
+  x.strokeStyle = inkGold;
+  x.lineWidth = 8;
+  x.beginPath();
+  x.arc(W / 2, my, MEDAL, 0, Math.PI * 2);
+  x.stroke();
+  x.strokeStyle = FACE_INK;
+  x.lineWidth = 1.6;
+  x.beginPath();
+  x.arc(W / 2, my, MEDAL - 9, 0, Math.PI * 2);
+  x.stroke();
+  x.fillStyle = FACE_INK;
+  for (let i = 0; i < 24; i++) {
+    const a = (i / 24) * Math.PI * 2;
+    x.beginPath();
+    x.arc(W / 2 + Math.cos(a) * (MEDAL + 7.5), my + Math.sin(a) * (MEDAL + 7.5), 1.8, 0, Math.PI * 2);
+    x.fill();
+  }
+  x.save();
+  x.translate(W / 2, my);
+  drawIcon(x, FACE_ICON[category], 74, '#f3d890');
+  x.restore();
+
+  // Divider.
+  const divY = my + MEDAL + 26;
+  x.strokeStyle = FACE_INK;
+  x.lineWidth = 1.6;
+  for (const s of [-1, 1]) {
+    x.beginPath();
+    x.moveTo(W / 2 + s * 18, divY);
+    x.lineTo(W / 2 + s * 120, divY);
+    x.stroke();
+    x.beginPath();
+    x.arc(W / 2 + s * 128, divY, 2.6, 0, Math.PI * 2);
+    x.fill();
+  }
+  x.fillStyle = inkGold;
+  diamond(x, W / 2, divY, 11, 8);
+  x.strokeStyle = FACE_INK;
+  x.lineWidth = 1.2;
+  x.stroke();
+
+  // Name, only once the font is in.
+  if (o.withName) {
+    const name = CATEGORY_NAMES[category];
+    const zoneTop = divY + 10;
+    const zoneBottom = H - FACE_LIP - 22;
+    x.textAlign = 'center';
+    x.textBaseline = 'middle';
+    const font = (size: number): string => `700 ${size}px ${o.family}`;
+    const fit = fitTitle((size, text) => ((x.font = font(size)), x.measureText(text).width), name, W - 2 * (FACE_LIP + 24), zoneBottom - zoneTop, 78, 30, 1.02);
+    const lineH = fit.size * 1.02;
+    const top = (zoneTop + zoneBottom) / 2 - (fit.lines.length * lineH) / 2 + lineH / 2;
+    x.font = font(fit.size);
+    fit.lines.forEach((line, j) => {
+      const y = top + j * lineH;
+      x.fillStyle = 'rgba(255,250,228,0.9)';
+      x.fillText(line, W / 2 + 1.4, y + 1.6);
+      x.fillStyle = FACE_INK;
+      x.fillText(line, W / 2, y);
+    });
+  }
   return c;
 }
 

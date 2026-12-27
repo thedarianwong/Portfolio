@@ -97,9 +97,9 @@ describe('the staged room', () => {
     expect(r.value.pickables.map((p) => p.userData.exhibitId)).toEqual(whole.pickables.map((p) => p.userData.exhibitId));
   });
 
-  it('paints each texture once for the tier it is built at, and the three faces and stones once', () => {
+  it('paints each texture once for the tier it is built at, and each frame's face and the stones once', () => {
     buildProjects({ ...ctx, tier: 'high' }).onTier?.('high');
-    expect(paints).toMatchObject({ base: 1, flag: 6, face: 1, stone: 1, floor: 1, carpet: 1 });
+    expect(paints).toMatchObject({ base: 1, flag: 6, face: 3, stone: 1, floor: 1, carpet: 1 });
   });
 
   it('repaints only when the tier really changes', () => {
@@ -108,7 +108,7 @@ describe('the staged room', () => {
     expect(paints.flag).toBe(6);
     set.onTier?.('high');
     expect(paints.flag).toBe(12);
-    expect(paints.face).toBe(2);
+    expect(paints.face).toBe(6);
   });
 });
 
