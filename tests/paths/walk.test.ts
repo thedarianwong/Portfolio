@@ -5,7 +5,7 @@ import { COURT_POSE, PLACE_POSES } from '../../src/paths/poses';
 import { buildBack, buildProjects, WALK_BEATS, WALK_SWAP } from '../../src/paths/projects';
 import { poseOf, type PathState, type SwapTimeline } from '../../src/paths/track';
 import { WALK_TUNING } from '../../src/paths/tuning';
-import { frameSlots, PLACE_ORIGIN } from '../../src/scene/layout';
+import { frameSlots, HALL_BANNER, PLACE_ORIGIN } from '../../src/scene/layout';
 import { stripLit } from '../../src/scene/walk';
 import type { CameraPose, Vec3 } from '../../src/types';
 import { distance, EVERY_LIGHT, flush, inFrame, ndc, pitchDeg, rig, viewAngleDeg, type Rig } from './support';
@@ -32,6 +32,7 @@ afterEach(async () => {
 const at = (w: SwapTimeline, t: number): PathState => w.sample(t, t < w.swapAt ? 'before' : 'after');
 const speed = (w: SwapTimeline, t: number, side: 'before' | 'after', dt = 0.01): number =>
   distance(poseOf(w.sample(t + dt, side)), poseOf(w.sample(t, side))) / dt;
+const SCREENS = [['desktop', WIDE, false], ['phone', TALL, true]] as const;
 const dark = (r: Rig): boolean => EVERY_LIGHT.every((l) => r.scene.levels[l] === 0);
 const lit = (r: Rig): void => {
   for (const l of EVERY_LIGHT) expect(r.scene.levels[l], l).toBe(1);
@@ -87,8 +88,8 @@ describe('beats', () => {
   });
 });
 
-describe('one move', () => {
-  const w = buildProjects(false);
+describe.each(SCREENS)('one move, %s', (_name, _aspect, tall) => {
+  const w = buildProjects(false, tall);
 
   it('only speeds up on the court and only slows down in the hall', () => {
     let prev = 0;
@@ -104,7 +105,7 @@ describe('one move', () => {
       prev = v;
     }
     // Still moving through hit, glide and into crown.
-    for (const [beat, min] of [['hit', 8], ['glide', 5], ['crown', 0.4]] as const) expect(speed(w, WALK_BEATS[beat], 'after')).toBeGreaterThan(min);
+    for (const [beat, min] of [['hit', 7], ['glide', 4], ['crown', 0.3]] as const) expect(speed(w, WALK_BEATS[beat], 'after')).toBeGreaterThan(min);
   });
 
   it('the speed either side of the swap differs by 15% or less, straight ahead on both', () => {
@@ -130,14 +131,14 @@ describe('one move', () => {
     }
   });
 
-  it('reaches the mouth on the tunnel beat and is out of the corridor, in the dark, by hold', () => {
+  it('reaches the mouth on the tunnel beat and is still in the corridor when its lights go', () => {
     const when = (x: number): number => {
       let t = 0;
       while (w.sample(t, 'before').px > x) t += 0.001;
       return t;
     };
     expect(Math.abs(when(-16.5) - WALK_BEATS.tunnel)).toBeLessThan(0.1);
-    expect(when(-24.5)).toBeLessThan(WALK_BEATS.hold);
+    expect(w.sample(WALK_BEATS.hold, 'before').px).toBeGreaterThan(-24.5);
     // Strips are lit in front of the camera all the way down.
     for (let t = when(-16.5); t < WALK_BEATS.tunnel + T.tunnel.out.at; t += 0.01) {
       const s = w.sample(t, 'before');
@@ -156,7 +157,7 @@ describe('one move', () => {
     }
   });
 
-  it('frames light left, right, then the centre', () => {
+  it('the hall and the flags come first; the frames light left, right, then the centre', () => {
     const on = (k: 'roomSpot1' | 'roomSpot2' | 'roomSpot3'): number => {
       let t = w.swapAt;
       while (w.sample(t, 'after')[k] < 0.5) t += 0.01;
@@ -164,11 +165,83 @@ describe('one move', () => {
     };
     const order = frameSlots().sort((a, b) => on(`roomSpot${a.spot}`) - on(`roomSpot${b.spot}`));
     expect(order.map((f) => Math.sign(f.x))).toEqual([-1, 1, 0]);
+    // Every frame is dark until the key, the columns and the flags are all the way up.
+    let t = w.swapAt;
+    while (w.sample(t, 'after').roomSpot1 === 0) t += 0.01;
+    const s = w.sample(t - 0.01, 'after');
+    expect([s.roomKey, s.roomRise, s.roomDrape]).toEqual([1, 1, 1]);
+    expect(t - WALK_BEATS.hit).toBeGreaterThan(1.5);
   });
 });
 
 const lights = (s: PathState): number[] =>
   Object.entries(s).filter(([k]) => /^(house|jumbotron|rafters|sign|crowd|tunnel|room)/.test(k)).map(([, v]) => v as number);
+
+describe.each(SCREENS)('the black, %s', (_name, aspect, tall) => {
+  it('is 0.4 s or less from the last tunnel light in view to the first light in the hall', () => {
+    const w = buildProjects(false, tall);
+    // The four corridor strips (arena.ts trim): across and height, from 0.2 to 7.8 m inside the mouth.
+    const strips = [[-1.2, 3.15], [1.2, 3.15], [-1.9, 0.03], [1.9, 0.03]] as const;
+    const seen = (t: number): boolean => {
+      const s = w.sample(t, 'before');
+      return strips.some(([z, y]) => {
+        for (let d = 0.2; d <= 7.8; d += 0.1) {
+          if (stripLit(d / 8, s.tunnel) * s.signProjects > 0.05 && inFrame(poseOf(s), aspect, [{ x: -16.5 - d, y, z: -6 + z }])) return true;
+        }
+        return false;
+      });
+    };
+    let last = w.swapAt;
+    while (!seen(last)) last -= 0.005;
+    let first = w.swapAt;
+    while (w.sample(first, 'after').roomKey < 0.05) first += 0.005;
+    // The swap itself comes out of the black, so this is what the visitor sees unless the room is late.
+    expect(first - last).toBeLessThanOrEqual(0.4);
+    expect(first - last).toBeGreaterThan(0.2);
+  });
+});
+
+describe('the walk on a phone', () => {
+  const w = buildProjects(false, true);
+  const { x, z, width, top, bottom } = HALL_BANNER;
+  const at0 = PLACE_ORIGIN.projects.x;
+  const inView = (t: number, bz: number, xs: number[], ys: number[]): boolean =>
+    inFrame(poseOf(w.sample(t, 'after')), TALL, [-1, 1].flatMap((side) => xs.flatMap((bx) => ys.map((y) => ({ x: at0 + side * bx, y, z: bz })))));
+
+  it('at least two pairs of flags hang in view, then pass out left and right before the camera settles', () => {
+    const passed = z.filter((bz) => {
+      let seen = -1;
+      for (let t = WALK_BEATS.hit; t < WALK_BEATS.end; t += 0.02) {
+        // The middle of both flags' lower edges, once they have mostly unfurled.
+        if (w.sample(t, 'after').roomDrape > 0.7 && inView(t, bz, [x], [bottom])) seen = t;
+      }
+      return seen > WALK_BEATS.hit && seen < WALK_BEATS.crown;
+    });
+    expect(passed.length).toBeGreaterThanOrEqual(2);
+  });
+
+  it('two whole pairs are in view at once for at least 0.8 s of the walk', () => {
+    let both = 0;
+    for (let t = WALK_BEATS.hit; t < WALK_BEATS.end; t += 0.02) {
+      const s = w.sample(t, 'after');
+      if (s.roomDrape > 0.9 && z.filter((bz) => inView(t, bz, [x - width / 2, x + width / 2], [top, bottom])).length >= 2) both += 0.02;
+    }
+    expect(both).toBeGreaterThan(0.8);
+  });
+
+  it('is an even walk: at most 5.5 m/s once the hall is lit, still over 2 m/s at the first frame', () => {
+    expect(speed(w, WALK_BEATS.hit + 0.5, 'after')).toBeLessThan(5.5);
+    expect(speed(w, WALK_BEATS.glide + T.glide.left.at, 'after')).toBeGreaterThan(2);
+  });
+
+  it('ends on the same pose as a desktop, which keeps its own move', async () => {
+    const [phone, desk] = [await rig({ aspect: TALL }), await rig({ aspect: WIDE })];
+    for (const r of [phone, desk]) r.paths.seek('projects', 'end');
+    expect(phone.scene.last()).toEqual(desk.scene.last());
+    for (const r of [phone, desk]) r.paths.seek('projects', 'glide');
+    expect(phone.scene.last()).not.toEqual(desk.scene.last());
+  });
+});
 
 describe('framing', () => {
   const w = buildProjects(false);
@@ -251,6 +324,24 @@ describe('a late or failing room', () => {
     expect(run.state).toBe('done');
     expect(r.beats).toHaveLength(8);
     expect(r.scene.last()).toEqual(r.paths.endPose('projects'));
+  });
+
+  it('the time a swap takes comes out of the black, not on top of it', async () => {
+    const r = await rig();
+    let shown!: () => void;
+    r.scene.show = () => new Promise((res) => (shown = res));
+    const run = track(r.paths.play('projects'));
+    await play(r, WALK_SWAP + 0.05);
+    expect(r.scene.shown).toHaveLength(1);
+    // Real time passes with no frames at all, as when a compile blocks the page.
+    await new Promise((res) => setTimeout(res, 260));
+    shown();
+    await flush();
+    // The black is used up: the hit is the next frame.
+    r.clock.frame(1 / 60);
+    expect(r.beats.at(-1)!.label).toBe('hit');
+    await play(r, WALK_BEATS.end - WALK_BEATS.hit);
+    expect(run.state).toBe('done');
   });
 
   it('a skip during the wait still lands on end, black until then', async () => {

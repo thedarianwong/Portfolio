@@ -123,21 +123,24 @@ export const WALK_TUNING = {
 
     /** Down the red corridor. */
     tunnel: {
-      duration: 0.7,
+      duration: 0.4,
       /** Seconds the strips start before the camera reaches the mouth: they run ahead, seen from the court. */
       lead: 0.8,
       /** 0.95: the far end stays black (WalkLight 'tunnel'). power1.in: each strip quicker than the last. */
       strips: { duration: 0.9, ease: 'power1.in', level: 0.95 },
       /** Opens to 80 deg = 14 mm through the mouth: the walls rush past, and a phone sees the strips. */
       lens: { at: -0.4, duration: 0.6, ease: 'sine.inOut', fov: 80 },
-      /** Strips and portal out as the camera leaves the far end. */
-      out: { at: 0.45, duration: 0.22, ease: 'power1.in' },
+      /** Strips and portal snap out together, before the last of them slides out of the frame. */
+      out: { at: 0.3, duration: 0.1, ease: 'power2.in' },
     },
 
-    /** Black. The place swaps halfway. */
+    /**
+     * Black, 0.3 s. The swap's own time (about 0.1 s for a new place) comes out of what is left of it;
+     * only a late room makes it longer.
+     */
     hold: {
-      duration: 0.5,
-      swapAt: 0.25,
+      duration: 0.3,
+      swapAt: 0.07,
     },
 
     /** The hall bursts open. */
@@ -148,20 +151,22 @@ export const WALK_TUNING = {
       /** Height the eyes aim at on the far wall as the light hits. */
       lookHeight: 9,
       key: { at: 0, duration: 0.25, ease: 'expo.out' },
-      rise: { at: 0.15, duration: 1.0, ease: 'power2.out' },
-      drape: { at: 0.3, duration: 1.1, ease: 'power2.out' },
-      fill: { at: 0, duration: 1.6, ease: 'sine.inOut', level: 0.6 },
+      rise: { at: 0.1, duration: 0.9, ease: 'power2.out' },
+      drape: { at: 0.1, duration: 0.8, ease: 'power2.out' },
+      /** Quick enough that a phone's first flags are lit as they pass. */
+      fill: { at: 0, duration: 1.1, ease: 'sine.out', level: 0.6 },
     },
 
     /** Slow and stately down the carpet. */
     glide: {
-      duration: 1.8,
+      duration: 2.4,
       /** The whole hall move, swap to settled. */
       ease: 'power2.out',
       /** The eyes come down from the vault to the frames. */
-      look: { at: -0.6, duration: 2.0, ease: 'sine.inOut' },
-      left: { at: 0.5, duration: 0.5, ease: 'expo.out' },
-      right: { at: 1.1, duration: 0.5, ease: 'expo.out' },
+      look: { at: -0.6, duration: 2.6, ease: 'sine.inOut' },
+      /** The hall and the flags come first; the frames are dark until their own light rises. */
+      left: { at: 1.1, duration: 0.7, ease: 'power2.out' },
+      right: { at: 1.7, duration: 0.7, ease: 'power2.out' },
     },
 
     /** The centre frame, last and brightest. */
@@ -169,8 +174,26 @@ export const WALK_TUNING = {
       duration: 1.2,
       /** Seconds into the beat when the camera has settled. */
       settle: 0.9,
-      centre: { at: 0, duration: 0.6, ease: 'expo.out' },
+      centre: { at: 0, duration: 0.8, ease: 'power2.out' },
       fill: { at: 0, duration: 1.0, ease: 'sine.inOut' },
+    },
+
+    /**
+     * Tall screens (a phone held upright) walk down the carpet instead of bursting in: an even pace, a
+     * wide lens so the flags pass left and right, and the eyes on the flags before they come down to the
+     * frames. Same beats, same lights, same end pose.
+     */
+    tall: {
+      /** Width over height below this is a tall screen. */
+      below: 1,
+      /** The even pace, swap to settled. */
+      ease: 'sine.out',
+      /** The tunnel's speed runs out over the first metres, mostly in the black. */
+      runIn: { distance: 1.6, duration: 0.9, ease: 'power3.out' },
+      /** 88 deg = 12 mm on the walk, closing to the end lens. `at` counts from `glide`. */
+      lens: { fov: 88, at: 0.2, duration: 2.9, ease: 'sine.inOut' },
+      lookHeight: 11,
+      look: { at: 0, duration: 2.6, ease: 'sine.inOut' },
     },
 
     /** Standing visitor view (hall coordinates); scene-dev copies it to END_FRAMES.projects. */

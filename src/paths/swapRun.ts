@@ -33,7 +33,7 @@ export interface SwapRun {
 }
 
 export function playSwap(timeline: SwapTimeline, { director, scene, onPlace, onBeat }: SwapRunDeps): SwapRun {
-  const { tl, swapAt, to } = timeline;
+  const { tl, swapAt, blackUntil, to } = timeline;
   const end = tl.labels.end as number;
   const beats = labelsOf(tl).map((label) => ({ label, at: tl.labels[label] as number }));
   let now = 0;
@@ -42,6 +42,8 @@ export function playSwap(timeline: SwapTimeline, { director, scene, onPlace, onB
   let phase: 'play' | 'black' | 'swap' | 'over' = 'play';
   let skipping = false;
   let blackFrames = 0;
+  /** When the wait for the swap began (ms). Real time: a compile blocks the frames that would count it. */
+  let blackSince = 0;
   let nextBeat = 0;
   let shown = timeline.sample(0, side);
   let live: DirectedScene | null = null;
@@ -102,6 +104,7 @@ export function playSwap(timeline: SwapTimeline, { director, scene, onPlace, onB
 
   async function swap(): Promise<void> {
     phase = 'swap';
+    blackSince = performance.now();
     // The camera is already in place for the first frame of the next place, every light still at 0.
     snapBlack(swapAt, 'after');
     try {
@@ -125,7 +128,7 @@ export function playSwap(timeline: SwapTimeline, { director, scene, onPlace, onB
     }
     if (over()) return;
     side = 'after';
-    now = swapAt;
+    now = Math.min(blackUntil, swapAt + (performance.now() - blackSince) / 1000);
     if (skipping) {
       land();
       return;

@@ -119,8 +119,11 @@ interface Rig extends Pick<PathState, 'tunnel' | 'signProjects' | 'roomFill' | '
   lens: number;
   /** Everything on the court but the red portal. */
   house: number;
-  /** Hall z, and the height the eyes aim at on the far wall. */
-  z: number;
+  /** The hall move: 0 where the camera comes in .. 1 settled; `runIn` is the tunnel's speed running out. */
+  walk: number;
+  runIn: number;
+  hallLens: number;
+  /** The height the eyes aim at on the far wall. */
   lookHeight: number;
 }
 
@@ -140,12 +143,14 @@ function courtPose(rig: Rig): CameraPose {
   };
 }
 
-function hallPose(rig: Rig): CameraPose {
-  const { position: p, target: t, lens } = T.end;
+function hallPose(rig: Rig, tall: boolean): CameraPose {
+  const { position: p, target: t } = T.end;
+  const runIn = tall ? T.tall.runIn.distance : 0;
+  const z = p.z + (T.hit.fromZ - p.z - runIn) * (1 - rig.walk) + runIn * (1 - rig.runIn);
   return {
-    position: { x: HALL_ORIGIN.x + p.x, y: HALL_ORIGIN.y + p.y, z: HALL_ORIGIN.z + rig.z },
+    position: { x: HALL_ORIGIN.x + p.x, y: HALL_ORIGIN.y + p.y, z: HALL_ORIGIN.z + z },
     target: { x: HALL_ORIGIN.x + t.x, y: HALL_ORIGIN.y + rig.lookHeight, z: HALL_ORIGIN.z + t.z },
-    fov: lens,
+    fov: rig.hallLens,
   };
 }
 
@@ -153,20 +158,25 @@ const ROOM_LIGHTS = Object.entries(LIGHT_CHANNELS).filter(([light]) => light.sta
 /** The court is lit again once it is off screen, so it is lit when the visitor comes back. */
 const COURT_LIT: Lights = Object.fromEntries(Object.keys(LIT).filter((k) => !(ROOM_LIGHTS as string[]).includes(k)).map((k) => [k, 1]));
 
-export function buildProjects(reducedMotion: boolean): SwapTimeline {
+/** Whether a screen of this shape gets the walk down the carpet (WALK_TUNING.projects.tall). */
+export const isTall = (aspect: number): boolean => aspect < T.tall.below;
+
+export function buildProjects(reducedMotion: boolean, tall = false): SwapTimeline {
   const { end } = T;
   const track = createTrack<Rig>({
     flight: 0, swing: 0, lookOn: 0, lens: COURT_POSE.fov, house: 1, signProjects: 1, tunnel: 1,
     // Reduced motion stands still on both sides of the black.
-    z: reducedMotion ? end.position.z : T.hit.fromZ,
-    lookHeight: reducedMotion ? end.target.y : T.hit.lookHeight,
+    walk: reducedMotion ? 1 : 0,
+    runIn: reducedMotion ? 1 : 0,
+    hallLens: tall && !reducedMotion ? T.tall.lens.fov : end.lens,
+    lookHeight: reducedMotion ? end.target.y : tall ? T.tall.lookHeight : T.hit.lookHeight,
     roomFill: 0, roomKey: 0, roomRise: 0, roomDrape: 0, roomSpot1: 0, roomSpot2: 0, roomSpot3: 0,
   });
   const beats: Record<WalkBeat, number> = reducedMotion ? T.reduced.beats : WALK_BEATS;
   const swapAt = reducedMotion ? T.reduced.swapAt : WALK_SWAP;
   for (const [name, at] of Object.entries(beats)) if (name !== 'end') track.label(name, at);
   if (reducedMotion) lightsOnly(track, beats);
-  else induction(track, beats, swapAt);
+  else induction(track, beats, swapAt, tall);
   track.end(beats.end);
 
   return {
@@ -174,12 +184,13 @@ export function buildProjects(reducedMotion: boolean): SwapTimeline {
     from: 'court',
     to: 'projects',
     swapAt,
+    blackUntil: beats.hit,
     sample(time, side) {
       track.tl.time(time);
       const rig = track.state;
       const { house, signProjects, tunnel, roomFill, roomKey, roomRise, roomDrape, roomSpot1, roomSpot2, roomSpot3 } = rig;
       const room: Lights = { roomFill, roomKey, roomRise, roomDrape: reducedMotion && side === 'after' ? 1 : roomDrape, roomSpot1, roomSpot2, roomSpot3 };
-      if (side === 'after') return makeState(hallPose(rig), { ...COURT_LIT, ...room });
+      if (side === 'after') return makeState(hallPose(rig, tall), { ...COURT_LIT, ...room });
       const court: Lights = { ...Object.fromEntries(Object.keys(COURT_LIT).map((k) => [k, house])), signProjects, tunnel };
       return makeState(courtPose(rig), { ...court, ...room });
     },
@@ -187,8 +198,8 @@ export function buildProjects(reducedMotion: boolean): SwapTimeline {
 }
 
 /** room:spot:1 is the left frame, 2 the right one, 3 the centre (scene-dev's frameSlots). */
-function induction(track: Track<Rig>, b: Record<WalkBeat, number>, swapAt: number): void {
-  const { turn, pull, tunnel, hit, glide, crown, end } = T;
+function induction(track: Track<Rig>, b: Record<WalkBeat, number>, swapAt: number, onTall: boolean): void {
+  const { turn, pull, tunnel, hit, glide, crown, tall, end } = T;
   // Court side: one flight, the eyes ahead of the feet.
   const drift = b.turn + turn.driftAt;
   track.to(drift, { flight: 1 }, swapAt - drift, pull.ease);
@@ -204,8 +215,13 @@ function induction(track: Track<Rig>, b: Record<WalkBeat, number>, swapAt: numbe
   track.to(b.tunnel + tunnel.out.at, { tunnel: 0, signProjects: 0 }, tunnel.out.duration, tunnel.out.ease);
 
   // Hall side: comes in at the court's speed and only ever slows down.
-  track.to(swapAt, { z: end.position.z }, b.crown + crown.settle - swapAt, glide.ease);
-  track.to(b.glide + glide.look.at, { lookHeight: end.target.y }, glide.look.duration, glide.look.ease);
+  track.to(swapAt, { walk: 1 }, b.crown + crown.settle - swapAt, onTall ? tall.ease : glide.ease);
+  const look = onTall ? tall.look : glide.look;
+  track.to(b.glide + look.at, { lookHeight: end.target.y }, look.duration, look.ease);
+  if (onTall) {
+    track.to(swapAt, { runIn: 1 }, tall.runIn.duration, tall.runIn.ease);
+    track.to(b.glide + tall.lens.at, { hallLens: end.lens }, tall.lens.duration, tall.lens.ease);
+  }
 
   track.to(b.hit + hit.key.at, { roomKey: 1 }, hit.key.duration, hit.key.ease);
   track.to(b.hit + hit.rise.at, { roomRise: 1 }, hit.rise.duration, hit.rise.ease);
@@ -255,6 +271,7 @@ export function buildBack(reducedMotion: boolean, from: 'court' | 'projects', no
     from,
     to: 'court',
     swapAt,
+    blackUntil: swapAt,
     sample(time, side) {
       track.tl.time(time);
       const s = track.state;

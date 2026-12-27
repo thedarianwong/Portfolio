@@ -135,6 +135,8 @@ export interface SwapTimeline {
   from: PlaceId;
   to: PlaceId;
   swapAt: number;
+  /** Black until here, so the time a swap takes is taken off the rest of the black. */
+  blackUntil: number;
   sample(time: number, side: 'before' | 'after'): PathState;
 }
 
