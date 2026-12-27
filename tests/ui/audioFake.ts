@@ -35,9 +35,19 @@ export interface FakeNode {
   Q: FakeParam;
   type: string;
   buffer: unknown;
+  threshold: FakeParam;
+  knee: FakeParam;
+  ratio: FakeParam;
+  attack: FakeParam;
+  release: FakeParam;
+  detune: FakeParam;
+  loop: boolean;
+  onended: (() => void) | null;
+  disconnected: boolean;
   started: number | null;
   stopped: number | null;
   connect(n: unknown): unknown;
+  disconnect(): void;
   start(t: number): void;
   stop(t: number): void;
 }
@@ -63,6 +73,18 @@ export class FakeContext {
       Q: param(1),
       type: '',
       buffer: null,
+      threshold: param(),
+      knee: param(),
+      ratio: param(),
+      attack: param(),
+      release: param(),
+      detune: param(),
+      loop: false,
+      onended: null,
+      disconnected: false,
+      disconnect() {
+        n.disconnected = true;
+      },
       started: null,
       stopped: null,
       connect: (x) => x,
@@ -84,6 +106,12 @@ export class FakeContext {
   }
   createBufferSource() {
     return this.node('source');
+  }
+  createDynamicsCompressor() {
+    return this.node('compressor');
+  }
+  createConvolver() {
+    return this.node('convolver');
   }
   createBiquadFilter() {
     return this.node('filter');
