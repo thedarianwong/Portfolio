@@ -18,6 +18,7 @@ import { bayPoint, LOCKER_DOOR, LOCKER_RING, lockerBays } from '../lockerLayout'
 import { clampLevel } from '../reveal';
 import { setPick, type BuildContext, type BuiltSet } from './common';
 import { paintPhoneFace, paintPlateText } from './workPaint';
+import { inverseAgxNode } from './workTone';
 import { faceLayout, jerseyOutline, offsetPolygon, parseHex, plateBox, plateInk, type Pt } from './workShapes';
 import { LOCKER_LOOK as L } from './workLook';
 
@@ -82,49 +83,94 @@ const shade = (colour: number, k: number): number => {
   return c.getHex();
 };
 
-/** The open locker's frame: back, sides, top, base and the rod the jersey hangs from; front face at z = 0, back at -depth. */
+const HL = L.lockerHeight;
+
+/**
+ * The open locker: back, sides, top, base, and a header set into the woodwork (a backing board, a frame round the plate and a
+ * ledge under it), with a hanger for the jersey. Front face at z = 0, back at -depth.
+ */
 function openShell(): THREE.BufferGeometry {
-  const H = R.height;
   const D = R.depth;
   const t = 0.04;
+  const F = P.frame;
+  const top = P.bottomAt + P.height + F.bar; // the frame's top edge: the locker's top
+  const wood = L.colours.wood;
+  const hy = L.jersey.hangs[1];
+  const arm = (side: number): THREE.BufferGeometry => {
+    // a hanger's arm from the hook to the shoulder, tilted
+    const g = new THREE.BoxGeometry(Math.hypot(0.25, 0.09), 0.012, 0.012).rotateZ(side * Math.atan2(-0.09, 0.25)).translate(side * 0.125, hy + 0.055, L.jersey.hangs[2] + 0.01).toNonIndexed();
+    return paint(g, 0x9a9aa4);
+  };
   return merge([
-    cbox(W - 0.04, H, 0.03, 0, H / 2, -D + 0.015, L.colours.interior),
-    cbox(t, H, D, -(W - 0.04) / 2 + t / 2, H / 2, -D / 2, L.colours.wood),
-    cbox(t, H, D, (W - 0.04) / 2 - t / 2, H / 2, -D / 2, L.colours.wood),
-    cbox(W - 0.04, 0.06, D, 0, H - 0.03, -D / 2, L.colours.wood),
+    cbox(W - 0.04, HL, 0.03, 0, HL / 2, -D + 0.015, L.colours.interior),
+    cbox(t, HL, D, -(W - 0.04) / 2 + t / 2, HL / 2, -D / 2, wood),
+    cbox(t, HL, D, (W - 0.04) / 2 - t / 2, HL / 2, -D / 2, wood),
+    cbox(W - 0.04, 0.06, D, 0, HL - 0.03, -D / 2, wood),
     cbox(W - 0.04, 0.1, D, 0, 0.05, -D / 2, L.colours.woodDark),
-    cbox(W - 0.1, 0.02, 0.02, 0, 0.99, -0.28, 0x9a9aa4),
     cbox(W - 0.1, 0.02, D - 0.1, 0, 0.11, -D / 2, shade(L.colours.interior, 0.7)),
+    // the header: a backing board, the frame (sides, top, bottom) standing proud of the plate, a ledge, and the rod below it
+    cbox(W - 0.04, P.height + 2 * F.bar, 0.04, 0, P.bottomAt + P.height / 2, -0.012, L.colours.woodDark),
+    cbox(F.side, P.height + 2 * F.bar, F.reach + 0.02, -(P.width + F.side) / 2, P.bottomAt + P.height / 2, (F.reach - 0.02) / 2, wood),
+    cbox(F.side, P.height + 2 * F.bar, F.reach + 0.02, (P.width + F.side) / 2, P.bottomAt + P.height / 2, (F.reach - 0.02) / 2, wood),
+    cbox(P.width + 2 * F.side, F.bar, F.reach + 0.03, 0, top - F.bar / 2, (F.reach - 0.03) / 2 + 0.005, shade(wood, 1.12)),
+    cbox(P.width + 2 * F.side, F.bar, F.reach + 0.03, 0, P.bottomAt - F.bar / 2, (F.reach - 0.03) / 2 + 0.005, shade(wood, 1.12)),
+    cbox(P.width + 2 * F.side + 0.02, 0.025, F.reach + 0.06, 0, P.bottomAt - F.bar - 0.0125, (F.reach - 0.06) / 2 + 0.01, shade(wood, 0.8)),
+    cbox(W - 0.1, 0.02, 0.02, 0, hy + 0.1, L.jersey.hangs[2], 0x9a9aa4),
+    arm(1),
+    arm(-1),
   ]);
 }
 
 /** A closed locker: a door with an inset panel, a handle and vent slits. `tone` shades the wood a little. */
 function closedLocker(m: THREE.Matrix4, tone: number): THREE.BufferGeometry[] {
-  const H = R.height;
   const D = R.depth;
   const wood = shade(L.colours.wood, tone);
   const dark = 0x15110e;
   return [
-    cbox(W - 0.03, H, D, 0, H / 2, -D / 2, wood, m),
-    cbox(W - 0.2, 1.55, 0.012, 0, 1.0, 0.006, shade(L.colours.wood, tone * 0.82), m),
+    cbox(W - 0.03, HL, D, 0, HL / 2, -D / 2, wood, m),
+    cbox(W - 0.2, 1.7, 0.012, 0, 0.98, 0.006, shade(L.colours.wood, tone * 0.82), m),
+    cbox(W - 0.2, 0.55, 0.012, 0, 2.08, 0.006, shade(L.colours.wood, tone * 0.82), m),
     cbox(0.03, 0.2, 0.03, 0.34, 1.1, 0.02, dark, m),
-    cbox(W - 0.3, 0.02, 0.02, 0, 2.0, 0.005, dark, m),
-    cbox(W - 0.3, 0.02, 0.02, 0, 1.94, 0.005, dark, m),
-    cbox(W - 0.3, 0.02, 0.02, 0, 1.88, 0.005, dark, m),
+    cbox(W - 0.3, 0.02, 0.02, 0, 2.4, 0.005, dark, m),
+    cbox(W - 0.3, 0.02, 0.02, 0, 2.34, 0.005, dark, m),
+    cbox(W - 0.3, 0.02, 0.02, 0, 2.28, 0.005, dark, m),
   ];
 }
 
-/** The middle bay: a tall dark panel with a slot of violet light, so the room's end reads as made, not left over. */
+/**
+ * The middle bay, the first thing a phone shows: a niche in dark woodwork, a basketball on a stand inside it and violet neon
+ * round the opening. The ball itself is a separate mesh (see buildWork). No lettering, not clickable.
+ */
 function middleBay(m: THREE.Matrix4): THREE.BufferGeometry[] {
-  const H = R.height;
-  const D = R.depth;
+  const N = L.niche;
+  const half = N.width / 2;
+  const side = (W - 0.03 - N.width) / 2;
+  const top = N.bottom + N.height;
+  const D = 0.4;
+  const dark = L.colours.woodDark;
+  const stand = (g: THREE.BufferGeometry, y: number): THREE.BufferGeometry => {
+    const t = plain(g);
+    t.translate(0, y, -0.17);
+    t.applyMatrix4(m);
+    return paint(t, 0x2a2623);
+  };
   return [
-    cbox(W - 0.03, H, D, 0, H / 2, -D / 2, L.colours.woodDark, m),
-    cbox(0.06, H - 0.3, 0.03, -(W - 0.03) / 2 + 0.1, H / 2, 0.014, L.colours.wood, m),
-    cbox(0.06, H - 0.3, 0.03, (W - 0.03) / 2 - 0.1, H / 2, 0.014, L.colours.wood, m),
-    cbox(0.08, 1.8, 0.02, 0, 1.1, 0.011, L.colours.accent, m, 1),
-    cbox(W - 0.03, 0.1, 0.05, 0, H - 0.05, 0.02, L.colours.wood, m),
-    cbox(W - 0.03, 0.1, 0.05, 0, 0.05, 0.02, L.colours.wood, m),
+    cbox(side, HL, D, -(half + side / 2), HL / 2, -D / 2, dark, m),
+    cbox(side, HL, D, half + side / 2, HL / 2, -D / 2, dark, m),
+    cbox(W - 0.03, HL - top, D, 0, (HL + top) / 2, -D / 2, dark, m),
+    cbox(W - 0.03, N.bottom, D, 0, N.bottom / 2, -D / 2, dark, m),
+    cbox(N.width, N.height, 0.02, 0, N.bottom + N.height / 2, -D + 0.01, 0x140d26, m),
+    cbox(N.width, 0.04, D - 0.04, 0, N.bottom + 0.02, -D / 2, L.colours.bench, m),
+    // the neon: round the opening and a strip in the niche's ceiling
+    cbox(0.03, N.height + 0.06, 0.02, -(half + 0.015), N.bottom + N.height / 2, 0.012, L.colours.accent, m, 1),
+    cbox(0.03, N.height + 0.06, 0.02, half + 0.015, N.bottom + N.height / 2, 0.012, L.colours.accent, m, 1),
+    cbox(N.width + 0.06, 0.03, 0.02, 0, top + 0.015, 0.012, L.colours.accent, m, 1),
+    cbox(N.width + 0.06, 0.03, 0.02, 0, N.bottom - 0.015, 0.012, L.colours.accent, m, 1),
+    cbox(N.width - 0.1, 0.02, 0.2, 0, top - 0.01, -0.12, L.colours.accent, m, 1),
+    // the stand: a foot, a stem and a ring the ball sits in
+    stand(new THREE.CylinderGeometry(0.13, 0.15, 0.03, 24), N.bottom + 0.055),
+    stand(new THREE.CylinderGeometry(0.018, 0.018, 0.33, 10), N.bottom + 0.22),
+    stand(new THREE.TorusGeometry(0.15, 0.014, 8, 28).rotateX(Math.PI / 2), N.bottom + 0.4),
   ];
 }
 
@@ -169,45 +215,80 @@ function rrect(w: number, h: number, r: number): THREE.Shape {
 
 const shapeOf = (pts: readonly Pt[]): THREE.Shape => new THREE.Shape(pts.map((p) => new THREE.Vector2(p[0], p[1])));
 
+/** Every triangle split in four, `n` times (non-indexed positions only). */
+function subdivide(g: THREE.BufferGeometry, n: number): THREE.BufferGeometry {
+  let pos = Array.from(g.attributes.position!.array as Float32Array);
+  for (let k = 0; k < n; k++) {
+    const out: number[] = [];
+    for (let i = 0; i < pos.length; i += 9) {
+      const a = pos.slice(i, i + 3);
+      const b = pos.slice(i + 3, i + 6);
+      const c = pos.slice(i + 6, i + 9);
+      const mid = (p: number[], q: number[]): number[] => [(p[0]! + q[0]!) / 2, (p[1]! + q[1]!) / 2, 0];
+      const ab = mid(a, b);
+      const bc = mid(b, c);
+      const ca = mid(c, a);
+      out.push(...a, ...ab, ...ca, ...ab, ...b, ...bc, ...ca, ...bc, ...c, ...ab, ...bc, ...ca);
+    }
+    pos = out;
+  }
+  const r = new THREE.BufferGeometry();
+  r.setAttribute('position', new THREE.BufferAttribute(new Float32Array(pos), 3));
+  g.dispose();
+  return r;
+}
+
 /**
- * One jersey in a locker's own coordinates: a back panel, trim piping, the body in the company colour and a hem stripe, all
- * curved a little so it hangs rather than lies flat. `sel` is 1 for the plate exhibit's jersey (lit by spot 3).
+ * One jersey in a locker's own coordinates, as a hanging garment: a back panel, trim piping round the outline and the body in
+ * the company colour, tessellated and displaced into a soft bulge, folds and a curl at the hem, with the shading baked into
+ * `shd`. The hem stripes are drawn by the material from `jy`. `sel` is 1 for the plate exhibit's jersey (lit by spot 3).
  */
 function jerseyParts(body: number, trim: number, sel: number, m: THREE.Matrix4): THREE.BufferGeometry[] {
   const J = L.jersey;
   const outer = jerseyOutline();
   const inner = offsetPolygon(outer, J.pipe);
   const hw = J.width / 2;
-  const bulge = (g: THREE.BufferGeometry, z: number): THREE.BufferGeometry => {
+  const surface = (x: number, y: number): number => {
+    const down = Math.min(1, Math.max(0, -y / J.height));
+    return J.bulge * Math.max(0, 1 - (x / hw) ** 2) + J.fold * Math.sin(x * 22 + y * 5) * (0.4 + 0.6 * down) + J.curl * down * down;
+  };
+  const shadeAt = (x: number, y: number): number => {
+    const down = Math.min(1, Math.max(0, -y / J.height));
+    return 0.86 + 0.14 * (0.5 + 0.5 * Math.sin(x * 22 + y * 5 + 1.3)) - 0.16 * down * down;
+  };
+  const layer = (pts: readonly Pt[], colour: number, stripe: number, z: number, level: number): THREE.BufferGeometry => {
+    const g = subdivide(plain(new THREE.ShapeGeometry(shapeOf(pts), 1)), level);
     const pos = g.attributes.position!;
-    for (let i = 0; i < pos.count; i++) {
+    const n = pos.count;
+    const c = hex(colour);
+    const t = hex(stripe);
+    const col = new Float32Array(n * 3);
+    const tc = new Float32Array(n * 3);
+    const shd = new Float32Array(n);
+    const jy = new Float32Array(n);
+    for (let i = 0; i < n; i++) {
       const x = pos.getX(i);
-      pos.setZ(i, z + J.bulge * Math.max(0, 1 - (x / hw) ** 2));
+      const y = pos.getY(i);
+      pos.setZ(i, z + surface(x, y));
+      col.set([c.r, c.g, c.b], i * 3);
+      tc.set([t.r, t.g, t.b], i * 3);
+      shd[i] = shadeAt(x, y);
+      jy[i] = y / J.height;
     }
+    g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    g.setAttribute('trimc', new THREE.BufferAttribute(tc, 3));
+    g.setAttribute('shd', new THREE.BufferAttribute(shd, 1));
+    g.setAttribute('jy', new THREE.BufferAttribute(jy, 1));
+    g.setAttribute('sel', new THREE.BufferAttribute(new Float32Array(n).fill(sel), 1));
     g.translate(J.hangs[0], J.hangs[1], J.hangs[2]);
     g.applyMatrix4(m);
     g.computeVertexNormals();
     return g;
   };
-  const layer = (pts: readonly Pt[], colour: number, z: number): THREE.BufferGeometry => {
-    const g = plain(new THREE.ShapeGeometry(shapeOf(pts), 1));
-    const c = hex(colour);
-    const n = g.attributes.position!.count;
-    const col = new Float32Array(n * 3);
-    for (let i = 0; i < n; i++) col.set([c.r, c.g, c.b], i * 3);
-    g.setAttribute('color', new THREE.BufferAttribute(col, 3));
-    g.setAttribute('sel', new THREE.BufferAttribute(new Float32Array(n).fill(sel), 1));
-    return bulge(g, z);
-  };
-  const sx = J.width / 0.51;
-  const sy = J.height / 0.58;
-  const hemW = 0.255 * sx - J.pipe - 0.002;
-  const stripe: Pt[] = [[-hemW, -0.5 * sy], [hemW, -0.5 * sy], [hemW, -0.53 * sy], [-hemW, -0.53 * sy]];
-  const stripe2: Pt[] = [[-hemW, -0.46 * sy], [hemW, -0.46 * sy], [hemW, -0.475 * sy], [-hemW, -0.475 * sy]];
-  return [layer(outer, shade(body, 0.55), -0.045), layer(outer, trim, 0), layer(inner, body, 0.003), layer(stripe, trim, 0.006), layer(stripe2, trim, 0.006)];
+  return [layer(outer, shade(body, 0.5), shade(body, 0.5), -0.05, 1), layer(outer, trim, trim, 0, J.subdivide), layer(inner, body, trim, 0.012, J.subdivide)];
 }
 
-/** The header plate's solid: a slab (zone 1 on its front face, 0 elsewhere), the lamp housing (3) and the bulb (2). */
+/** The header plate's solid: a thin slab (zone 1 on its front face, 0 elsewhere), the lamp housing (3) and the bulb (2). */
 function plateGeometry(): THREE.BufferGeometry {
   const slab = new THREE.BoxGeometry(P.width, P.height, P.depth).translate(0, P.height / 2, P.front - P.depth / 2).toNonIndexed();
   const zone = (g: THREE.BufferGeometry, fn: (i: number) => number): THREE.BufferGeometry => {
@@ -221,8 +302,9 @@ function plateGeometry(): THREE.BufferGeometry {
   zone(slab, (i) => (i >= 24 && i < 30 ? 1 : 0));
   const La = P.lamp;
   const hy = P.height - La.fromTop - La.height / 2;
-  const house = zone(new THREE.BoxGeometry(La.width, La.height, La.reach).translate(0, hy, P.front + La.reach / 2).toNonIndexed(), () => 3);
-  const bulb = zone(plain(new THREE.PlaneGeometry(La.width - 0.06, La.reach - 0.04).rotateX(Math.PI / 2).translate(0, hy - La.height / 2 - 0.001, P.front + La.reach / 2)), () => 2);
+  const z0 = P.front + P.frame.reach - P.front; // the housing starts at the frame's face
+  const house = zone(new THREE.BoxGeometry(La.width, La.height, La.reach).translate(0, hy, z0 + La.reach / 2).toNonIndexed(), () => 3);
+  const bulb = zone(plain(new THREE.PlaneGeometry(La.width - 0.06, La.reach - 0.04).rotateX(Math.PI / 2).translate(0, hy - La.height / 2 - 0.001, z0 + La.reach / 2)), () => 2);
   for (const g of [slab, house, bulb]) if (!g.attributes.normal) g.computeVertexNormals();
   return mergeGeometries([slab, house, bulb])!;
 }
@@ -282,7 +364,7 @@ export function buildWork({ exhibits, tier = 'medium' }: BuildContext): BuiltSet
   // ---- Ceiling, the band above the lockers, and the ring light ----------------------------------------------------------------
   mesh(new THREE.CircleGeometry(floorR, 56).rotateX(Math.PI / 2).translate(0, R.ceiling, 0), mat(new THREE.MeshStandardNodeMaterial({ color: L.colours.ceiling, roughness: 0.9 })));
   const band = mesh(
-    new THREE.CylinderGeometry(R.radius + 0.02, R.radius + 0.02, R.ceiling - R.height, 56, 1, true).translate(0, (R.ceiling + R.height) / 2, 0),
+    new THREE.CylinderGeometry(R.radius + 0.02, R.radius + 0.02, R.ceiling - HL, 56, 1, true).translate(0, (R.ceiling + HL) / 2, 0),
     mat(new THREE.MeshStandardNodeMaterial({ color: L.colours.band, roughness: 0.85, side: THREE.BackSide })),
   );
   band.receiveShadow = true;
@@ -318,6 +400,33 @@ export function buildWork({ exhibits, tier = 'medium' }: BuildContext): BuiltSet
   const woodMesh = mesh(merge(woodParts), wood);
   woodMesh.castShadow = true;
   woodMesh.receiveShadow = true;
+
+  // The ball in the middle niche, lit from itself (fill): orange with dark seams; and a violet halo on the niche's back wall.
+  {
+    const N = L.niche;
+    const p0 = bayPoint(0);
+    const nicheGroup = new THREE.Group();
+    nicheGroup.position.set(p0.x, 0, p0.z);
+    nicheGroup.rotation.y = p0.rotY;
+    group.add(nicheGroup);
+    const orange = vec3(...N.ballColour);
+    const ballMat = mat(new THREE.MeshBasicNodeMaterial());
+    const dir = positionLocal.normalize();
+    const seam = min(min(dir.x.abs(), dir.y.abs()), dir.x.abs().sub(0.6).abs());
+    const line = float(1).sub(smoothstep(0.012, 0.03, seam));
+    const rim = float(0.55).add(dir.z.mul(0.45)); // brighter facing out, so it reads round
+    ballMat.colorNode = inverseAgxNode(mix(orange.mul(rim), vec3(0.05, 0.02, 0.01), line).mul(ringLevel.mul(0.9)), 0.85, 8, L.tone.scale) as never;
+    const ball = mesh(new THREE.SphereGeometry(N.ball, 32, 20), ballMat, nicheGroup);
+    ball.position.set(0, N.bottom + 0.4 + Math.sqrt(N.ball ** 2 - 0.15 ** 2), -0.17);
+    ball.rotation.set(0.35, 0.6, 0.15);
+    const haloMat = mat(new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
+    const hr = length(uv().sub(0.5)).mul(2);
+    haloMat.colorNode = rgb([0.45, 0.28, 0.95]).mul(ringLevel.mul(1.1)) as never;
+    haloMat.opacityNode = float(1).sub(hr).max(0).pow(1.6) as never;
+    const halo = mesh(new THREE.PlaneGeometry(0.95, 1.2), haloMat, nicheGroup);
+    halo.position.set(0, N.bottom + N.height / 2, -0.37);
+    halo.frustumCulled = false;
+  }
 
   // ---- Exhibit lockers --------------------------------------------------------------------------------------------------------
   const shellGeo = own(openShell());
@@ -361,8 +470,8 @@ export function buildWork({ exhibits, tier = 'medium' }: BuildContext): BuiltSet
   };
 
   /** The header plate's material: face painted from the uv, the lamp's cone on the logo, everything else flat. */
-  const plateMaterial = (base: number, trim: number, logo: ReturnType<typeof logoOf>, lettering: THREE.Texture, lamp: unknown): THREE.MeshLambertNodeMaterial => {
-    const m = mat(new THREE.MeshLambertNodeMaterial());
+  const plateMaterial = (base: number, trim: number, logo: ReturnType<typeof logoOf>, lettering: THREE.Texture, lamp: unknown): THREE.MeshBasicNodeMaterial => {
+    const m = mat(new THREE.MeshBasicNodeMaterial());
     const baseV = vec3(...(hex(base).toArray() as [number, number, number]));
     const trimV = vec3(...(hex(trim).toArray() as [number, number, number]));
     const px = uv().x.mul(P.width);
@@ -395,14 +504,21 @@ export function buildWork({ exhibits, tier = 'medium' }: BuildContext): BuiltSet
     const lampE = (lamp as Level).mul(cone).mul(inBox.mul(P.cone.logoBoost).add(P.cone.strength)).mul(float(1).sub(inText));
     // The ring light's own share: the plate keeps its true colour under the warm key and fill (and is black at fill 0).
     const ringE = ringLevel.mul(P.selfLit);
+    // The pool of light round the logo: the lamp visibly lights it.
+    const haloE = (lamp as Level).mul(P.cone.halo).mul(exp(length(vec2(dx, dy)).div(P.cone.haloRadius).pow(2).negate())).mul(float(1).sub(inText));
     const zone = attribute('zone', 'float');
     const isFace = step(0.5, zone).mul(step(zone, 1.5));
     const isBulb = step(1.5, zone).mul(step(zone, 2.5));
     const isHouse = step(2.5, zone);
     const bulbV = vec3(1, 0.9, 0.7);
     const metalV = vec3(...(hex(L.colours.metal).toArray() as [number, number, number]));
-    m.colorNode = mix(mix(mix(trimV, face, isFace), bulbV.mul(0.2), isBulb), metalV, isHouse) as never;
-    m.emissiveNode = face.mul(lampE.add(ringE)).mul(isFace).add(bulbV.mul((lamp as Level).mul(3)).mul(isBulb)) as never;
+    // Drawn unlit, in the colour AgX turns back into the brand colour (workTone.ts); the lights only reach the wood around it.
+    // A thin shadow where the plate meets its frame: it sits in the woodwork.
+    const recess = float(1).sub(smoothstep(0.003, 0.014, edge)).mul(0.65);
+    const shown = face.mul(lampE.add(ringE).add(haloE)).mul(float(1).sub(recess));
+    const sideV = metalV.mul(ringLevel.mul(3));
+    const bulbOut = bulbV.mul((lamp as Level).mul(5));
+    m.colorNode = mix(mix(mix(sideV, inverseAgxNode(shown, 0.85, 8, L.tone.scale) as never, isFace), bulbOut, isBulb), metalV.mul(ringLevel.max(lamp as Level).mul(1.5)), isHouse) as never;
     return m;
   };
   const lampPlate = smoothstep(0, 0.5, spot3);
@@ -444,10 +560,13 @@ export function buildWork({ exhibits, tier = 'medium' }: BuildContext): BuiltSet
     jerseyParts_.push(...jerseyParts(jerseyColour(e), trim, b.plate ? 1 : 0, m4.clone()));
   }
   if (jerseyParts_.length) {
-    const jerseyMat = mat(new THREE.MeshLambertNodeMaterial({ vertexColors: true, side: THREE.DoubleSide }));
+    const jerseyMat = mat(new THREE.MeshBasicNodeMaterial({ side: THREE.DoubleSide }));
+    const jy = attribute('jy', 'float');
+    const stripes = max(step(-0.914, jy).mul(step(jy, -0.862)), step(-0.819, jy).mul(step(jy, -0.793)));
+    const jc = mix(attribute('color', 'vec3'), attribute('trimc', 'vec3'), stripes).mul(attribute('shd', 'float'));
     const sel = attribute('sel', 'float');
     const level = mix(spot2, smoothstep(0.45, 1, spot3), sel);
-    jerseyMat.emissiveNode = vertexColor().rgb.mul(level.mul(L.spot.jersey).add(ringLevel.mul(L.jersey.selfLit))) as never;
+    jerseyMat.colorNode = inverseAgxNode(jc.mul(ringLevel.mul(L.jersey.selfLit).add(level.mul(1 - L.jersey.selfLit))), 0.85, 8, L.tone.scale) as never;
     const jerseys = mesh(merge(jerseyParts_), jerseyMat);
     jerseys.castShadow = true;
   }

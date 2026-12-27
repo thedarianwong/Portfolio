@@ -79,15 +79,30 @@ describe('plate lettering', () => {
   });
 });
 
+describe('jersey and locker', () => {
+  it('the jersey is the hero: 0.75 m wide, 0.85 to 0.95 m tall, hung under the frame and clear of the bench', () => {
+    expect(L.jersey.width).toBeGreaterThanOrEqual(0.74);
+    expect(L.jersey.height).toBeGreaterThanOrEqual(0.85);
+    expect(L.jersey.height).toBeLessThanOrEqual(0.95);
+    expect(L.jersey.hangs[1] - L.jersey.height).toBeGreaterThan(L.bench.height); // above the bench
+    expect(L.jersey.hangs[1]).toBeLessThan(L.plate.bottomAt - L.plate.frame.bar); // under the header
+  });
+  it('lockers grow to 2.6 m and the ceiling is clear above them', () => {
+    expect(L.lockerHeight).toBeLessThanOrEqual(2.6);
+  });
+});
+
 describe('plate layout', () => {
-  it('the box for screenRect is the whole plate, in front of the locker, under its top and inside the bay', () => {
+  it('the box for screenRect is the whole plate (about 0.8 m tall), in front of the locker, under its top and inside the bay', () => {
     const b = plateBox();
     expect(b[3] - b[0]).toBeCloseTo(L.plate.width, 6);
     expect(b[4] - b[1]).toBeCloseTo(L.plate.height, 6);
     expect(b[2]).toBeGreaterThan(0);
     expect(b[2]).toBe(b[5]);
-    expect(b[4]).toBeLessThanOrEqual(2.2 + 1e-9);
-    expect(b[3] - b[0]).toBeLessThan(1.04);
+    expect(b[4] + L.plate.frame.bar).toBeCloseTo(L.lockerHeight, 6); // the frame's top bar is the locker's top
+    expect(b[3] - b[0] + 2 * L.plate.frame.side).toBeLessThanOrEqual(1.04); // plate and its frame fit the bay
+    expect(b[4] - b[1]).toBeGreaterThanOrEqual(0.75);
+    expect(b[4] - b[1]).toBeLessThanOrEqual(0.86);
   });
   it('logo box, lettering area, trim and lamp sit inside the plate without overlapping', () => {
     const F = faceLayout();

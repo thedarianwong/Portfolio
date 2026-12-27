@@ -31,7 +31,7 @@ export const LOCKER_LOOK = {
   /** A faint bounce of the ring light: a gradient, never the only light. */
   hemi: { sky: 0xffd9b0, ground: 0x4a3550, intensity: 1.2 },
   /** The soft ring light on the ceiling (room:fill). */
-  ring: { radius: 3.5, core: 0.22, halo: 0.8, colour: [1, 0.86, 0.66] as V3, strength: 0.28 },
+  ring: { radius: 3.5, core: 0.22, halo: 0.8, colour: [1, 0.86, 0.66] as V3, strength: 0.22 },
   /** The light under the door and the spill beyond it (room:rise). At 0.35 the line already reads. */
   rise: { color: [1, 0.55, 0.2] as V3, line: 2.8, hall: 1.1, reach: 2.8, fan: 0.4 },
   /** The phone's glow on the hallway (room:spot:1). */
@@ -41,29 +41,37 @@ export const LOCKER_LOOK = {
   /** The floor's violet inlay: a ring and a stripe to the middle bay. */
   inlay: { ringAt: 3.3, ringWidth: 0.16, stripeWidth: 0.16 },
   bench: { radius: 4.05, depth: 0.38, height: 0.4 },
+  /** Colours are shown at this share of their brightness before AgX is undone: a little deeper reads closer to the brand (workTone.ts). */
+  tone: { scale: 0.9 },
+  /** Lockers are taller than the ring's nominal 2.2 m: the extra is header, so the jersey stays a hero (LOCKER_RING.height is untouched, stops keep their poses). */
+  lockerHeight: 2.6,
   /**
-   * The header plate, in metres, from its bottom middle. The slab's front face is `front` m in front of the locker's opening.
-   * Logo box, then the company and title area, under the lamp.
+   * The header plate, in metres, from its bottom middle, set into a wooden frame at the top of the locker. The plate's front
+   * face is `front` m in front of the opening, the frame's `frame.reach` m. Logo box, then the company and title area.
    */
   plate: {
-    width: 0.98,
-    height: 1.2,
-    bottomAt: 1.0,
-    front: 0.02,
-    depth: 0.03,
-    trim: 0.035,
-    logo: { width: 0.4, height: 0.34, fromTop: 0.12, frame: 0.012 },
-    text: { width: 0.9, height: 0.65, bottom: 0.05 },
-    /** Lamp housing on the top edge. `reach` is how far it stands out of the plate. */
-    lamp: { width: 0.26, height: 0.05, reach: 0.1, fromTop: 0.025 },
-    /** Where the lamp's light fades: metres below the lamp, across the plate. */
-    cone: { fade: 0.62, spread: 0.12, widen: 0.45, strength: 0.5, logoBoost: 0.7 },
-    /** The plate waits above the ceiling and drops in: 2.4 m up is clear of the ceiling at 3.2. */
-    slide: 2.4,
-    /** Share of its own colour a plate shows under the ring light, so navy stays blue under warm key light. */
-    selfLit: 0.3,
+    width: 0.96,
+    height: 0.86,
+    bottomAt: 1.69,
+    front: 0.012,
+    depth: 0.02,
+    trim: 0.028,
+    logo: { width: 0.4, height: 0.24, fromTop: 0.08, frame: 0.01 },
+    text: { width: 0.9, height: 0.48, bottom: 0.04 },
+    /** The wooden frame round the plate and the ledge under it. */
+    frame: { side: 0.03, bar: 0.05, reach: 0.03 },
+    /** Lamp housing under the frame's top bar. `reach` is how far it stands out of the plate. */
+    lamp: { width: 0.3, height: 0.05, reach: 0.12, fromTop: 0 },
+    /** Where the lamp's light fades: metres below the lamp, across the plate; the pool round the logo. */
+    cone: { fade: 0.55, spread: 0.14, widen: 0.4, strength: 0.25, logoBoost: 0.18, halo: 0.55, haloRadius: 0.34 },
+    /** The plate waits above the ceiling and drops in: bottom at 3.3 m is clear of the ceiling at 3.2. */
+    slide: 1.6,
+    /** Share of its own colour a plate shows under the ring light: with tone mapping off, this is what makes it read as the brand colour. */
+    selfLit: 1,
   },
-  jersey: { width: 0.51, height: 0.58, hangs: [0, 0.97, -0.28] as V3, pipe: 0.018, bulge: 0, selfLit: 0.28 },
+  jersey: { width: 0.75, height: 0.9, hangs: [0, 1.52, -0.2] as V3, pipe: 0.024, bulge: 0.05, fold: 0.012, curl: 0.03, selfLit: 0.55, subdivide: 2 },
+  /** The middle bay: a lit niche with a basketball on a stand, violet neon round it. */
+  niche: { width: 0.72, bottom: 0.7, height: 1.2, depth: 0.3, ball: 0.2, ballColour: [0.95, 0.4, 0.1] as V3 },
   /** The phone, in metres. Held 0.5 m from the eyes, centred, it fills about half the screen height. */
   phone3d: { width: 0.152, height: 0.3, depth: 0.012, radius: 0.022, bezel: 0.008, heldY: -0.03, away: -0.7, distance: 0.5, tilt: -0.14 },
 } as const;

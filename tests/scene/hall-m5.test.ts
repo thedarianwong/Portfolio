@@ -128,17 +128,17 @@ describe('picking and screen rects', () => {
     for (let i = 1; i < rects.length; i++) expect(rects[i]!.x).toBeGreaterThanOrEqual(rects[i - 1]!.x + rects[i - 1]!.width - 2);
     s.dispose();
   });
-  it('on a phone at a stop the locker’s header plate is about 175 x 210 px and centred', async () => {
+  it('on a phone at a stop the locker’s header plate is about 165 x 150 px and centred', async () => {
     const s = await ready(390, 844);
     await s.attachRoom('work');
     const stop = s.roomStops!('work').find((x) => x.id === 'w1')!;
     s.setCameraPose(stop.pose);
     const r = s.screenRect({ kind: 'exhibit', id: 'w1' })!;
-    // screenRect is the whole header plate (0.98 x 1.2 m), 4.6 m away at lens 56
+    // screenRect is the whole header plate (0.96 x 0.86 m), 4.6 m away at lens 56
     expect(r.width).toBeGreaterThan(160);
     expect(r.width).toBeLessThan(190);
-    expect(r.height).toBeGreaterThan(195);
-    expect(r.height).toBeLessThan(225);
+    expect(r.height).toBeGreaterThan(135);
+    expect(r.height).toBeLessThan(165);
     expect(r.x + r.width / 2).toBeCloseTo(195, 0);
     s.dispose();
   });
