@@ -157,7 +157,7 @@ describe('Locker room', () => {
     cam.lookAt(80, 1.6, 0);
     cam.updateMatrixWorld();
     set.update!(0, cam);
-    const phone = set.group.children.find((c) => c.type === 'Group' && c.children.length === 2 && (c.children[0] as THREE.Mesh).geometry.type === 'ExtrudeGeometry')!;
+    const phone = set.group.children.find((c) => c.type === 'Group' && c.children.length === 2 && (c.children[0] as THREE.Mesh).geometry.type === 'PlaneGeometry')!;
     const a = phone.position.clone();
     // A camera that lags a little (damping) puts it somewhere else: it follows the camera it is given.
     cam.position.set(80.04, 1.62, 5.9);

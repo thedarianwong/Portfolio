@@ -26,8 +26,8 @@ export function layoutPlateText(measure: (size: number, text: string, kind: 'com
   const maxW = w * 0.96;
   const hasTitle = title.trim() !== '';
   const lineH = 1.04;
-  const c = fitTitle((s, t) => measure(s, t, 'company'), company, maxW, hasTitle ? h * 0.6 : h * 0.9, h * 0.36, h * 0.11, lineH);
-  const t = hasTitle ? fitTitle((s, x) => measure(s, x, 'title'), title, maxW, h * 0.34, h * 0.2, h * 0.08, lineH) : { size: 0, lines: [] as string[] };
+  const c = fitTitle((s, t) => measure(s, t, 'company'), company, maxW, hasTitle ? h * 0.62 : h * 0.9, h * 0.45, h * 0.11, lineH);
+  const t = hasTitle ? fitTitle((s, x) => measure(s, x, 'title'), title, maxW, h * 0.34, h * 0.24, h * 0.08, lineH) : { size: 0, lines: [] as string[] };
   const gap = hasTitle ? h * 0.06 : 0;
   const total = c.lines.length * c.size * lineH + gap + t.lines.length * t.size * lineH;
   let y = (h - total) / 2;
