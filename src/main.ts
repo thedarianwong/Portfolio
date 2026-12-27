@@ -10,7 +10,7 @@ import { createBus } from './state/events';
 import { createMachine } from './state/machine';
 import { initialMode, readStoredMode } from './state/mode';
 import { normalizePath, startRouter } from './state/router';
-import type { CameraPose, Category, FrontDoorApi, HallDebug, HallState, PathApi, PathId, PlaceId, RevealLight, RoomId, RoomMove, SceneApi, ScreenRect, ShotInputApi, WalkLight } from './types';
+import type { CameraPose, Category, FrontDoorApi, HallDebug, HallState, PathApi, PathId, PlaceId, RevealLight, RoomId, RoomMove, RoomStop, SceneApi, ScreenRect, ShotInputApi, WalkLight } from './types';
 import { mountUi } from './ui';
 
 const UNSUPPORTED_NOTE =
@@ -34,11 +34,11 @@ bus.on('shot:made', () => machine.send({ type: 'SHOT_MADE' }));
 
 const machine = createMachine({ content, mode, path: normalizePath(window.location.pathname), bus });
 const audio = createAudio({ bus, mode });
-const ui = mountUi({ bus, machine, content, mode, audio });
-startRouter({ machine, content });
-
 /** Rooms with a real walk-in, in the order the court prepares them. The rest of M5 adds the others. */
 const WALK_ROOMS: readonly RoomId[] = ['projects'];
+const ui = mountUi({ bus, machine, content, mode, audio, walkRooms: WALK_ROOMS, onTurn });
+startRouter({ machine, content });
+
 function hasWalk(room: RoomId): boolean {
   return WALK_ROOMS.includes(room);
 }
@@ -91,7 +91,7 @@ async function showPlace(state: HallState): Promise<void> {
   if (seq !== placeSeq || scene !== active) return;
   if (place !== 'court') courtOnCanvas = false;
   // During the reveal the camera paths own the camera.
-  if (state.name !== 'reveal') active.setCameraPose(active.endFrame(place));
+  if (state.name !== 'reveal') active.setCameraPose(standingPose(active, state));
   if ((state.name === 'frontDoor' || state.name === 'reveal') && warmedScene !== active) {
     // Behind the opaque door: compile the court's shaders before anything draws, so neither the aim
     // nor the follow-through stalls. A make while this runs waits here; the paths hold the door.
@@ -116,6 +116,7 @@ async function showPlace(state: HallState): Promise<void> {
     dropHeldDoor();
   }
   syncFrameLabels();
+  syncRoomView();
   prepareWalks(state);
 }
 
@@ -139,9 +140,104 @@ function syncFrameLabels(): void {
   ui.placeFrameLabels(rects.length === FRAMES.length ? rects : null);
 }
 
+// Standing in a room (M5): labels on its exhibits and, where one view can't show them all, turning the
+// head from one to the next. The scene says where the stops are, the paths turn, the HTML layer asks.
+/** The exhibit the visitor last faced, kept until they leave the room. */
+let facing: { room: RoomId; id: string | null } | null = null;
+/** True while a turn is playing: the camera is the paths' until it settles. */
+let turnOwns = false;
+let turnSeq = 0;
+
+/** The room the visitor stands in, if its labels are the general ones (the Walk of Fame has its own). */
+function labelledRoom(state: HallState = machine.state()): RoomId | null {
+  if (state.name !== 'room' && state.name !== 'exhibit') return null;
+  return state.room !== 'projects' && hasWalk(state.room) ? state.room : null;
+}
+
+/** The stops of the room in `state` and the one faced; `current` is -1 when one view shows everything. */
+function stopsIn(active: SceneApi, state: HallState): { stops: readonly RoomStop[]; current: number } {
+  const room = labelledRoom(state);
+  const stops = room === null ? [] : (active.roomStops?.(room) ?? []);
+  const id = state.name === 'exhibit' ? state.id : facing?.room === room ? (facing?.id ?? null) : null;
+  const at = stops.findIndex((stop) => stop.id === id);
+  return { stops, current: at >= 0 ? at : stops.findIndex((stop) => stop.id === null) };
+}
+
+function standingPose(active: SceneApi, state: HallState): CameraPose {
+  const { stops, current } = stopsIn(active, state);
+  return stops[current]?.pose ?? active.endFrame(placeFor(state));
+}
+
+function syncRoomView(): void {
+  const active = scene;
+  const room = labelledRoom();
+  if (active === null || walkOwns || room === null) {
+    ui.placeRoomLabels(null);
+    ui.setRoomTurn(null);
+    return;
+  }
+  const { stops, current } = stopsIn(active, machine.state());
+  // The controls first: after a walk-in on a phone, focus belongs to them and not to the first label.
+  ui.setRoomTurn(stops.length > 0 ? { stops: stops.map((stop) => stop.id), current, turning: turnOwns } : null);
+  if (turnOwns) return;
+  const faced = stops[current]?.id;
+  ui.placeRoomLabels(
+    content.exhibits
+      .filter((exhibit) => exhibit.room === room)
+      .map(({ id }) => ({ id, rect: stops.length === 0 || id === faced ? active.screenRect({ kind: 'exhibit', id }) : null })),
+  );
+}
+
+function onTurn(goal: { by: -1 | 1 } | { id: string }): void {
+  const state = machine.state();
+  const active = scene;
+  if (active === null || walkOwns || state.name !== 'room') return;
+  const { stops, current } = stopsIn(active, state);
+  const next = 'by' in goal ? current + goal.by : stops.findIndex((stop) => stop.id === goal.id);
+  const from = stops[current];
+  const to = stops[next];
+  if (from === undefined || to === undefined || next === current) return;
+  facing = { room: state.room, id: to.id };
+  const seq = ++turnSeq;
+  turnOwns = true;
+  syncRoomView();
+  void loadWalks(active)
+    .then((run) => (seq === turnSeq ? run.paths.turnTo?.(to.pose, from.pose) : undefined))
+    .catch((error: unknown) => console.error(error))
+    .then(() => {
+      if (seq !== turnSeq || scene !== active) return;
+      turnOwns = false;
+      // Also covers a paths chunk that never loaded: the view cuts to the stop.
+      active.setCameraPose(to.pose);
+      syncRoomView();
+    });
+}
+
+/** Ends a running turn on its stop. */
+function landTurn(): void {
+  turnSeq++;
+  if (!turnOwns) return;
+  walks?.paths.skipToEnd();
+  turnOwns = false;
+}
+
 // After the scene's own resize handling, which sets the camera's new shape.
 window.addEventListener('resize', () => {
-  if (inWalkOfFame()) requestAnimationFrame(() => requestAnimationFrame(syncFrameLabels));
+  if (!inWalkOfFame() && labelledRoom() === null) return;
+  landTurn();
+  requestAnimationFrame(() =>
+    requestAnimationFrame(() => {
+      const active = scene;
+      const state = machine.state();
+      if (active !== null && !walkOwns && !turnOwns && labelledRoom(state) !== null) {
+        // A new screen shape can have another standing pose and other stops.
+        active.setCameraPose(standingPose(active, state));
+        if (shouldPause(state)) active.renderNow().catch(onSceneError);
+      }
+      syncFrameLabels();
+      syncRoomView();
+    }),
+  );
 });
 
 // Any scene failure: free GPU resources, forget the scene so a later toggle retries, show simple mode.
@@ -154,6 +250,8 @@ function onSceneError(error: unknown): void {
   placeSeq++;
   walkSeq++;
   walkOwns = false;
+  turnSeq++;
+  turnOwns = false;
   walks = null;
   try {
     failed?.dispose();
@@ -492,7 +590,7 @@ async function loadWalks(active: SceneApi): Promise<Walks> {
         },
       }),
     };
-    const owns = (): boolean => walkOwns && walks === made && scene === active;
+    const owns = (): boolean => (walkOwns || turnOwns) && walks === made && scene === active;
     // The scene failed while the chunk loaded: a retried scene makes its own.
     if (scene !== active) throw new Error('the 3D scene is unavailable');
     walks = made;
@@ -577,7 +675,7 @@ function startBack(next: HallState, prev: HallState): boolean {
   walkOwns = true;
   active.setPaused(shouldPause(next));
   showing = run.paths
-    .back(prev.room)
+    .back(prev.room, standingPose(active, prev))
     .then(async () => {
       if (seq !== walkSeq) return;
       walkOwns = false;
@@ -617,7 +715,15 @@ machine.subscribe((next, prev) => {
   // Left before its end (browser back, Motion off): the walk-in's sound must stop with it.
   if (walkOwns && prev.name === 'walkIn') bus.emit('walkin:beat', { room: prev.room, beat: 'interrupted', skipped: true });
   stopWalk();
+  landTurn();
   if (!inWalkOfFame(next)) ui.placeFrameLabels(null);
+  if (labelledRoom(next) === null) {
+    ui.placeRoomLabels(null);
+    ui.setRoomTurn(null);
+  } else if (next.name === 'room' && prev.name === 'exhibit' && prev.room === next.room) {
+    // Closing an exhibit returns to its own stop, not to the middle.
+    facing = { room: prev.room, id: prev.id };
+  }
   syncFrontDoor(next);
   endTimelines(next);
   if (next.name === 'reveal' && ui.mode() === 'motion') {
@@ -627,7 +733,9 @@ machine.subscribe((next, prev) => {
     });
     void startIntro();
   }
-  if (startBack(next, prev)) return;
+  const back = startBack(next, prev);
+  if (labelledRoom(next) === null) facing = null;
+  if (back) return;
   showing = showPlace(next).catch(onSceneError);
   if (next.name === 'walkIn' && hasWalk(next.room)) void startWalk(next.room);
 });
@@ -641,6 +749,7 @@ bus.on('mode:changed', ({ mode: next }) => {
   // Showing the stage again resets the canvas; redraw once if paused behind an open exhibit.
   if (next === 'motion' && scene !== null && shouldPause()) scene.renderNow().catch(onSceneError);
   syncFrameLabels();
+  syncRoomView();
 });
 
 document.addEventListener('visibilitychange', () => {
