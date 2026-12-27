@@ -1,0 +1,62 @@
+/* Locker room: warm wood and violet (ADR-004, M5). Everything is scoped to body[data-room='work'], so no other room
+   changes. It restyles the panel, buttons and headings only: layout, control positions, chips, the focus ring, 44 px
+   targets and the system fonts stay as they are. The two palette colours still arrive as --room-field and
+   --room-accent from src/data/palettes.ts. */
+body[data-room='work'] {
+  --wood-1: #1c1209;
+  --wood-2: #2d1c10;
+  --wood-hi: #4a2f1a;
+  --violet-hi: #c6b3ff;
+  --cream: #f7ead6;
+
+  /* The room's tokens: the shared components in hall.css pick these up. */
+  --ink-1: var(--wood-1);
+  --ink-2: var(--wood-2);
+  --line: #7a5535;
+  --text-1: var(--cream);
+  --text-2: #dcc6a4;
+  --text-3: #b89d78;
+  --blue-bright: var(--violet-hi);
+  background:
+    radial-gradient(ellipse 90% 380px at 50% 0, color-mix(in srgb, var(--room-field) 38%, transparent), transparent),
+    var(--black);
+}
+
+/* Buttons: varnished wood with a violet lip. */
+body[data-room='work'] :is(.hall-btn, .back-to-court, .skip-court, main#simple .back a, main#simple p > a, .see-also a) {
+  background: linear-gradient(var(--wood-hi), var(--wood-2));
+  border: 1px solid var(--line);
+  border-bottom: 3px solid var(--room-accent);
+  color: var(--cream);
+}
+html[data-mode='motion'] body[data-room='work'] .back-to-court {
+  background: linear-gradient(var(--wood-hi), var(--wood-2));
+}
+body[data-room='work'] :is(.hall-btn, .back-to-court, .skip-court):hover,
+body[data-room='work'] :is(main#simple .back a, main#simple p > a, .see-also a):hover {
+  background: linear-gradient(#5d3b21, var(--wood-hi));
+}
+body[data-room='work'] .hall-btn[aria-pressed='true'] .state {
+  color: var(--violet-hi);
+}
+
+/* The panel: a locker door with a violet header stripe. */
+body[data-room='work'] main#simple {
+  background: linear-gradient(180deg, color-mix(in srgb, var(--room-field) 22%, var(--wood-1)), var(--wood-1) 160px);
+  border-top-color: var(--room-accent);
+}
+html[data-mode='motion'] body[data-room='work'] main#simple::before {
+  background: var(--room-accent);
+}
+
+/* Headings: cream on wood, outlined in violet. */
+body[data-room='work'] h1 {
+  color: var(--cream);
+  -webkit-text-stroke-color: var(--room-field);
+}
+body[data-room='work'] h2 {
+  color: var(--violet-hi);
+}
+body[data-room='work'] .exhibit .year {
+  color: var(--violet-hi);
+}

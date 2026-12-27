@@ -19,14 +19,20 @@
 import { WALK_TUNING } from '../paths/tuning';
 
 const T = WALK_TUNING.projects;
-type Ctx = BaseAudioContext;
+export type Ctx = BaseAudioContext;
+/** What the shared beats (turn, pull, tunnel, hold) read from a room's tuning. */
+export interface SharedTuning {
+  turn: { duration: number };
+  pull: { duration: number };
+  hold: { duration: number };
+}
 
 /** The fade a skip, an interruption, Sound Off or a hidden tab gets. */
 export const FADE_SECONDS = 0.1;
 export const SILENT_BY_SECONDS = 0.2;
 /** The brass swell is gone this long after it starts. */
 export const BRASS_SECONDS = 1.5;
-const FLOOR = 0.0001;
+export const FLOOR = 0.0001;
 
 /** Where the frame booms sit: E1, A1, B1, E2 (Hz). */
 const NOTE = { hit: 41.2, left: 55, right: 61.74, crown: 82.41 } as const;
@@ -73,7 +79,7 @@ export function prepareWalkBuffers(ctx: Ctx): { noise: AudioBuffer; hall: AudioB
 }
 
 /** Sets `param` to the first point at `at` plus its time, then ramps to each next point. Times are offsets. */
-function curve(param: AudioParam, at: number, points: ReadonlyArray<readonly [number, number]>, linear = false): void {
+export function curve(param: AudioParam, at: number, points: ReadonlyArray<readonly [number, number]>, linear = false): void {
   const [t0, v0] = points[0]!;
   param.setValueAtTime(Math.max(FLOOR, v0), at + t0);
   for (let i = 1; i < points.length; i++) {
@@ -90,11 +96,11 @@ export interface WalkOptions {
 
 /** One walk-in's sound: created at its first beat, released after its tail. */
 export class WalkVoice {
-  private readonly bus: GainNode;
+  protected readonly bus: GainNode;
   private readonly limiter: DynamicsCompressorNode;
   private readonly send: GainNode;
   private readonly hall: ConvolverNode;
-  private readonly live = new Set<AudioScheduledSourceNode>();
+  protected readonly live = new Set<AudioScheduledSourceNode>();
   private readonly nodes: AudioNode[] = [];
   private rumbleDuck: GainNode | null = null;
   private lateBed: { gain: GainNode; sources: AudioScheduledSourceNode[] } | null = null;
@@ -104,9 +110,10 @@ export class WalkVoice {
   private readonly played = new Set<string>();
 
   constructor(
-    private readonly ctx: Ctx,
+    protected readonly ctx: Ctx,
     out: AudioNode,
-    private readonly opts: WalkOptions = {},
+    protected readonly opts: WalkOptions = {},
+    private readonly t: SharedTuning = T,
   ) {
     const { hall } = prepareWalkBuffers(ctx);
     this.createdAt = ctx.currentTime;
@@ -151,18 +158,29 @@ export class WalkVoice {
       case 'hold':
         this.hold(at);
         break;
+      // The Walk of Fame's own booms: a room with beats of its own never plays them.
       case 'hit':
-        this.hit(at);
+        if (this.hasBooms) this.hit(at);
         break;
       case 'glide':
-        this.glide(at);
+        if (this.hasBooms) this.glide(at);
         break;
       case 'crown':
-        this.crown(at);
+        if (this.hasBooms) this.crown(at);
         break;
       default:
+        this.room(name, at);
         break;
     }
+  }
+
+  /** True for the Walk of Fame only: its hit, glide and crown booms. */
+  protected readonly hasBooms: boolean = true;
+
+  /** A room's own beats. The Walk of Fame has none beyond the ones above. */
+  protected room(name: string, at: number): void {
+    void name;
+    void at;
   }
 
   /** Fades the walk in 0.1 s and stops every source by 0.2 s. Safe to call twice. */
@@ -198,7 +216,7 @@ export class WalkVoice {
 
   // ---- building blocks -------------------------------------------------------------------------
 
-  private track<N extends AudioScheduledSourceNode>(node: N, start: number, end: number): N {
+  protected track<N extends AudioScheduledSourceNode>(node: N, start: number, end: number): N {
     node.start(start);
     node.stop(end);
     this.live.add(node);
@@ -209,7 +227,7 @@ export class WalkVoice {
     return node;
   }
 
-  private gain(to: AudioNode, wet = 0): GainNode {
+  protected gain(to: AudioNode, wet = 0): GainNode {
     const g = this.ctx.createGain();
     g.gain.value = 0;
     g.connect(to);
@@ -222,7 +240,7 @@ export class WalkVoice {
     return g;
   }
 
-  private osc(type: OscillatorType, from: number, to: number, at: number, glideTime: number, end: number, dest: AudioNode): OscillatorNode {
+  protected osc(type: OscillatorType, from: number, to: number, at: number, glideTime: number, end: number, dest: AudioNode): OscillatorNode {
     const o = this.ctx.createOscillator();
     o.type = type;
     o.frequency.setValueAtTime(from, at);
@@ -231,7 +249,7 @@ export class WalkVoice {
     return this.track(o, at, end);
   }
 
-  private noise(at: number, end: number, dest: AudioNode, loop = true): AudioBufferSourceNode {
+  protected noise(at: number, end: number, dest: AudioNode, loop = true): AudioBufferSourceNode {
     const s = this.ctx.createBufferSource();
     s.buffer = prepareWalkBuffers(this.ctx).noise;
     s.loop = loop;
@@ -239,7 +257,7 @@ export class WalkVoice {
     return this.track(s, at, end);
   }
 
-  private filter(type: BiquadFilterType, freq: number, q: number, to: AudioNode): BiquadFilterNode {
+  protected filter(type: BiquadFilterType, freq: number, q: number, to: AudioNode): BiquadFilterNode {
     const f = this.ctx.createBiquadFilter();
     f.type = type;
     f.frequency.value = freq;
@@ -252,7 +270,7 @@ export class WalkVoice {
 
   /** The arena murmur, two bands sliding down and out. */
   private turn(at: number): void {
-    const len = this.opts.compact ? 0.9 : T.turn.duration;
+    const len = this.opts.compact ? 0.9 : this.t.turn.duration;
     for (const [freq, end, level] of [[900, 300, 0.9], [380, 160, 0.7]] as const) {
       const g = this.gain(this.bus, 0.35);
       curve(g.gain, at, [[0, FLOOR], [0.04, level], [len, FLOOR]]);
@@ -265,7 +283,7 @@ export class WalkVoice {
 
   /** A low rumble that rises for the whole pull, with a thin riser over it. */
   private pull(at: number): void {
-    const len = this.opts.compact ? 0.25 : T.pull.duration;
+    const len = this.opts.compact ? 0.25 : this.t.pull.duration;
     const end = at + len + 0.6;
     const duck = this.gain(this.bus, 0.15);
     duck.gain.setValueAtTime(1, at);
@@ -305,7 +323,7 @@ export class WalkVoice {
     });
   }
 
-  private step(at: number, level: number): void {
+  protected step(at: number, level: number): void {
     const g = this.gain(this.bus, 0.5);
     curve(g.gain, at, [[0, FLOOR], [0.004, level], [0.11, FLOOR]]);
     this.osc('sine', 120, 52, at, 0.09, at + 0.14, g);
@@ -323,7 +341,7 @@ export class WalkVoice {
       duck.gain.setValueAtTime(1, at);
       duck.gain.linearRampToValueAtTime(0.02, at + 0.06);
     }
-    const planned = this.opts.compact ? 0.2 : T.hold.duration;
+    const planned = this.opts.compact ? 0.2 : this.t.hold.duration;
     const bed = this.gain(this.bus);
     const start = at + planned + 0.05;
     curve(bed.gain, start, [[0, FLOOR], [0.5, 0.1]], true);
@@ -446,38 +464,53 @@ export interface WalkSounds {
   dispose(): void;
 }
 
-export function createWalkSounds(opts: WalkOptions = {}): WalkSounds {
+/** Makes the voice for one walk-in. Each room with its own beats passes its own. */
+export type VoiceFactory = (ctx: Ctx, out: AudioNode, opts: WalkOptions) => WalkVoice;
+
+export function createWalkSounds(opts: WalkOptions = {}, make: VoiceFactory = (c, o, w) => new WalkVoice(c, o, w)): WalkSounds {
   let voice: WalkVoice | null = null;
   /** A walk that has ended naturally and is only ringing out its hall tail. */
   let tail: WalkVoice | null = null;
   let ctxOf: BaseAudioContext | null = null;
-  let release: ReturnType<typeof setTimeout> | undefined;
+  /** Every pending clean-up. A second stop must never cancel the first one's: its nodes would stay for good. */
+  const pending = new Set<ReturnType<typeof setTimeout>>();
+  function later(fn: () => void, ms: number): ReturnType<typeof setTimeout> {
+    const id = setTimeout(() => {
+      pending.delete(id);
+      fn();
+    }, ms);
+    pending.add(id);
+    return id;
+  }
   let tailRelease: ReturnType<typeof setTimeout> | undefined;
 
   function fadeTail(): void {
-    clearTimeout(tailRelease);
     const t = tail;
     tail = null;
     if (t === null) return;
+    // Its natural-end timer is replaced by the fade's own.
+    if (tailRelease !== undefined) {
+      clearTimeout(tailRelease);
+      pending.delete(tailRelease);
+    }
     t.stop();
-    tailRelease = setTimeout(() => t.dispose(), SILENT_BY_SECONDS * 1000 + 100);
+    later(() => t.dispose(), SILENT_BY_SECONDS * 1000 + 100);
   }
 
   function end(fade: boolean): void {
-    clearTimeout(release);
     const v = voice;
     voice = null;
     if (fade) fadeTail();
     if (v === null) return;
     if (fade) {
       v.stop();
-      release = setTimeout(() => v.dispose(), SILENT_BY_SECONDS * 1000 + 100);
+      later(() => v.dispose(), SILENT_BY_SECONDS * 1000 + 100);
     } else {
       // The natural end: the last boom's hall tail still rings, then the nodes go. Leaving the room, Sound
       // Off, a hidden tab or simple mode during the tail fades it like any other stop.
       fadeTail();
       tail = v;
-      tailRelease = setTimeout(() => {
+      tailRelease = later(() => {
         if (tail === v) tail = null;
         v.dispose();
       }, 5000);
@@ -504,7 +537,7 @@ export function createWalkSounds(opts: WalkOptions = {}): WalkSounds {
       }
       if (name === 'turn') fadeTail();
       if (voice === null || ctxOf !== ctx) {
-        voice = new WalkVoice(ctx, out, opts);
+        voice = make(ctx, out, opts);
         ctxOf = ctx;
       }
       voice.beat(name, ctx.currentTime + 0.02);
@@ -514,8 +547,8 @@ export function createWalkSounds(opts: WalkOptions = {}): WalkSounds {
       end(true);
     },
     dispose() {
-      clearTimeout(release);
-      clearTimeout(tailRelease);
+      for (const id of pending) clearTimeout(id);
+      pending.clear();
       voice?.dispose();
       tail?.dispose();
       voice = null;

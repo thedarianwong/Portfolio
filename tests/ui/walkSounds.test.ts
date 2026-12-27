@@ -183,13 +183,33 @@ describe('walk-in sound, check 14', () => {
     }
   });
 
-  it('only the Walk of Fame has walk-in sound so far', async () => {
+  it('a room with no walk-in sound plays nothing, and never the Walk of Fame beats', async () => {
     const { bus } = setup();
     audio?.setMuted(false);
     await vi.dynamicImportSettled();
     const before = sources().length;
-    bus.emit('walkin:beat', { room: 'work', beat: 'hit', skipped: false });
+    bus.emit('walkin:beat', { room: 'education', beat: 'hit', skipped: false });
+    // The Locker room has its own beats: the Walk of Fame's `hit` and `crown` are not among them.
+    for (const b of ['hit', 'glide', 'crown']) bus.emit('walkin:beat', { room: 'work', beat: b, skipped: false });
+    for (const b of ['hit', 'glide', 'crown']) bus.emit('walkin:beat', { room: 'research', beat: b, skipped: false });
     expect(sources().length).toBe(before);
+  });
+});
+
+describe('a second interrupted event', () => {
+  it('does not cancel the first one\'s clean-up: every node is released', async () => {
+    const { bus } = setup();
+    audio?.setMuted(false);
+    await vi.dynamicImportSettled();
+    beat(bus, 'turn');
+    beat(bus, 'pull');
+    const made = sources().length;
+    expect(made).toBeGreaterThan(0);
+    bus.emit('walkin:beat', { room: 'projects', beat: 'interrupted', skipped: true });
+    bus.emit('walkin:beat', { room: 'projects', beat: 'interrupted', skipped: true });
+    vi.advanceTimersByTime(1000);
+    const walkNodes = ctx().nodes.slice(1);
+    expect(walkNodes.some((n) => n.kind === 'compressor' && n.disconnected)).toBe(true);
   });
 });
 

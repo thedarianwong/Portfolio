@@ -78,23 +78,13 @@ describe('projects.css is scoped to the Walk of Fame', () => {
   });
 });
 
-describe('frame icons on the 3D faces', () => {
-  const hall = readFileSync(new URL('../../src/ui/hall.css', import.meta.url), 'utf8');
-  const crimson = /\.frame-icon \{[^}]*stroke:\s*(#[0-9a-f]{6})/i.exec(hall)?.[1]?.toLowerCase();
-  const gold = /\.frame-icon \.gold \{[^}]*stroke:\s*(#[0-9a-f]{6})/i.exec(hall)?.[1]?.toLowerCase();
-  const sheets = [...hall.matchAll(/--(?:sheet|sheet-hover|sheet-press):\s*(#[0-9a-f]{6})/gi)].map((m) => m[1]!.toLowerCase());
-  it('reads the colours from the stylesheet', () => {
-    expect(crimson).toBe('#4a0a12');
-    expect(gold).toBeDefined();
-    expect(sheets.length).toBeGreaterThanOrEqual(4);
+describe('the Walk of Fame frames after M5', () => {
+  it('the icon and name are painted in 3D, so no HTML icon or plaque colours remain', () => {
+    const hall = readFileSync(new URL('../../src/ui/hall.css', import.meta.url), 'utf8');
+    expect(hall).not.toMatch(/\.frame-icon|\.frame-plaque|\.frame-face/);
+    expect(css).not.toMatch(/\.frame-plaque/);
   });
-  it('the icons keep their contrast on every opaque parchment state, whatever the 3D light does', () => {
-    for (const sheet of sheets) {
-      expect(ratio(crimson!, sheet), sheet).toBeGreaterThanOrEqual(7);
-      expect(ratio(gold!, sheet), `gold on ${sheet}`).toBeGreaterThanOrEqual(3);
-    }
-  });
-  it('the plaque name is pale gold on red, at least 4.5:1 in every state', () => {
+  it('pale gold on the button red is still at least 4.5:1 in every state', () => {
     for (const bg of [red, hi, '#c02238']) expect(ratio(pale, bg)).toBeGreaterThanOrEqual(4.5);
   });
 });

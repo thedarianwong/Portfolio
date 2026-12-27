@@ -7,11 +7,12 @@ import { createMachine } from '../../src/state/machine';
 import { startRouter } from '../../src/state/router';
 import type { EventBus, HallMachine, Mode, RoomTurnView, RoomViewDeps } from '../../src/types';
 import { mountUi } from '../../src/ui/index';
-import { SWIPE_HINT, groupWords, isStacked, labelText, layoutEach, layoutPlate, layoutRow, overlaps } from '../../src/ui/roomLabels';
+import { SWIPE_HINT, groupWords, labelText, layoutPlate, linkBoxes, overlaps } from '../../src/ui/roomLabels';
 import { SWIPE_DRAGS_ROOM, canStep, stepForKey, stepForSwipe } from '../../src/ui/roomTurn';
 import { createFixtureContent, prerenderShell } from './fixtures';
 
 const content = createFixtureContent();
+const css = readFileSync('src/ui/hall.css', 'utf8');
 const flush = async () => {
   for (let i = 0; i < 8; i++) await new Promise((r) => setTimeout(r, 0));
 };
@@ -19,7 +20,6 @@ const flush = async () => {
 const IDS = ['bci', 'club', 'surge', 'sfu-msc'];
 const STOPS: Array<string | null> = ['bci', 'club', null, 'surge', 'sfu-msc'];
 const view = (current: number, turning = false, stops = STOPS): RoomTurnView => ({ stops, current, turning });
-const R = (x: number, y = 250, width = 180, height = 380) => ({ x, y, width, height });
 // On a phone the rects only decide where the plate may not go; on a desktop they place the row.
 const spots = IDS.map((id, i) => ({ id, rect: { x: 100 + i * 280, y: 200, width: 180, height: 330 } }));
 function viewport(width: number, height: number): void {
@@ -232,58 +232,61 @@ describe('check 10: swipe, buttons and arrow keys', () => {
   });
 });
 
-describe('check 13: a link for every exhibit, at least 44 px, clear of controls', () => {
+describe('check 13: a link for every exhibit, at least 44 px, none over a neighbour', () => {
   const view390 = { width: 390, height: 844 };
-  const bar = { left: 0, top: 0, width: 390, height: 60 };
-  const roomBtn = { left: 16, top: 784, width: 150, height: 44 };
+  const rect = (x: number, y: number, width: number, height: number) => ({ x, y, width, height });
 
-  it('desktop: one row under the lockers, all the same size, clear of the controls', () => {
-    const rects = [0, 1, 2, 3].map((i) => ({ x: 200 + i * 230, y: 220, width: 180, height: 330 }));
-    const boxes = layoutRow(rects, { width: 1280, height: 800 }, { obstacles: [{ left: 0, top: 0, width: 1280, height: 60 }, { left: 16, top: 740, width: 150, height: 44 }] });
-    expect(boxes).not.toBeNull();
-    for (const b of boxes!) {
-      expect(b.width).toBeGreaterThanOrEqual(44);
-      expect(b.height).toBeGreaterThanOrEqual(44);
-      expect(b.top).toBeGreaterThanOrEqual(550);
+  it('a plate or tape that is big enough keeps its own rect exactly', () => {
+    const [b] = linkBoxes([rect(300, 200, 206, 55)], { width: 1280, height: 800 });
+    expect(b).toEqual({ left: 300, top: 200, width: 206, height: 55 });
+  });
+  it('a small one grows around its centre to 44 px, kept on screen', () => {
+    const [b, edge] = linkBoxes([rect(100, 300, 122, 33), rect(0, 0, 30, 20)], view390);
+    expect(b!.height).toBe(44);
+    expect(b!.top + b!.height / 2).toBeCloseTo(316.5);
+    expect(b!.width).toBe(122);
+    expect(edge!.left).toBe(0);
+    expect(edge!.top).toBe(0);
+    expect(edge!.width).toBeGreaterThanOrEqual(44);
+  });
+  it('growth stops half way to a neighbour, so tapes in two rows and two columns never overlap', () => {
+    const tapes = [0, 1].flatMap((row) => [0, 1].map((col) => rect(40 + col * 142, 400 + row * 40, 122, 33)));
+    const boxes = linkBoxes(tapes, view390);
+    expect(boxes.some((a, i) => boxes.some((c, j) => i < j && overlaps(a, c)))).toBe(false);
+    for (const [i, box] of boxes.entries()) {
+      // Never smaller than the tape itself, and still centred on it.
+      expect(box.width).toBeGreaterThanOrEqual(tapes[i]!.width);
+      expect(box.top).toBeLessThanOrEqual(tapes[i]!.y + 0.01);
     }
-    expect(new Set(boxes!.map((b) => b.top)).size).toBe(1);
-    expect(boxes!.some((a, i) => boxes!.some((b, j) => i !== j && overlaps(a, b)))).toBe(false);
   });
-  it('shows nothing when a label would be under 44 px wide, or touch a control', () => {
-    const crowded = [0, 1, 2].map((i) => ({ x: 100 + i * 50, y: 200, width: 40, height: 100 }));
-    expect(layoutRow(crowded, view390)).toBeNull();
-    const rects = [{ x: 20, y: 200, width: 150, height: 300 }, { x: 220, y: 200, width: 150, height: 300 }];
-    expect(layoutRow(rects, view390, { obstacles: [{ left: 0, top: 480, width: 390, height: 100 }] })).toBeNull();
-    expect(layoutRow([{ x: 20, y: 700, width: 150, height: 300 }], view390)).toBeNull();
-  });
-  it('phone: the plate is at least 44 px, above the room button, and clear of the locker', () => {
-    for (const v of [view390, { width: 320, height: 640 }]) {
-      const top = v.height === 844 ? 232 : 100;
-      const plate = layoutPlate(v, { obstacles: [bar, { ...roomBtn, top: v.height - 60 }], exhibit: R((v.width - 180) / 2, top) });
-      expect(plate).not.toBeNull();
-      expect(plate!.width).toBeGreaterThanOrEqual(44);
-      expect(plate!.height).toBeGreaterThanOrEqual(44);
-      expect(plate!.left).toBeGreaterThanOrEqual(0);
-      expect(plate!.left + plate!.width).toBeLessThanOrEqual(v.width);
-      expect(plate!.top + plate!.height).toBeLessThanOrEqual(v.height - 60);
-      expect(plate!.top).toBeGreaterThanOrEqual(top + 380);
-    }
-    expect(layoutPlate({ width: 320, height: 568 }, { obstacles: [bar, { ...roomBtn, top: 508 }], exhibit: R(70, 232) })).toBeNull();
-  });
-  it('each label is a real link with the exhibit text, and no label names a room', async () => {
+  it('each link is a real invisible link over its rect, with the exhibit words for screen readers', async () => {
     viewport(1280, 800);
     const r = await setup('/work');
     r.ui.placeRoomLabels(spots);
     await flush();
     const links = [...document.querySelectorAll<HTMLAnchorElement>('.room-labels a')];
     expect(links.map((a) => a.pathname)).toEqual(IDS.map((id) => `/work/${id}`));
-    expect(links[0]!.textContent).toBe('BCIData Engineering Intern');
-    expect(links[3]!.querySelector('.room-label-name')?.textContent).toBe('SFU');
-    expect(document.querySelector('.room-labels')?.getAttribute('data-layout')).toBe('row');
+    expect(links[0]!.textContent).toBe('BCI, Data and Analytics Engineer');
+    expect(links[3]!.textContent).toBe('SFU, President');
+    expect(links[2]!.textContent).toBe('Surge');
+    const li = document.querySelectorAll<HTMLElement>('.room-label');
+    expect(li[0]!.style.left).toBe('100px');
+    expect(li[0]!.style.width).toBe('180px');
+    expect(li[0]!.style.height).toBe('330px');
+    expect(document.querySelector('.room-label-name')).toBeNull();
     for (const f of ['roomLabels.ts', 'roomTurn.ts']) {
       expect(readFileSync(`src/ui/${f}`, 'utf8')).not.toMatch(/locker room|film room|walk of fame/i);
     }
     expect(labelText({ title: 'T', org: undefined, role: undefined })).toEqual({ name: 'T', role: '' });
+  });
+  it('an exhibit with no rect on a wide view has no link, and with none at all no labels remain', async () => {
+    viewport(1280, 800);
+    const r = await setup('/work');
+    r.ui.placeRoomLabels([{ id: 'bci', rect: null }, { id: 'club', rect: spots[1]!.rect }]);
+    await flush();
+    expect(document.querySelectorAll('.room-labels a')).toHaveLength(1);
+    r.ui.placeRoomLabels([{ id: 'bci', rect: null }]);
+    expect(document.querySelector('.room-labels')).toBeNull();
   });
   it('labels hide while a panel is open, and removing them leaves nothing to tab to', async () => {
     viewport(1280, 800);
@@ -299,10 +302,54 @@ describe('check 13: a link for every exhibit, at least 44 px, clear of controls'
     r.ui.placeRoomLabels(null);
     expect(document.querySelector('.room-labels')).toBeNull();
   });
+  it('phone: every link sits over the one plate; only the current one is pressable', async () => {
+    const r = await setup('/work');
+    const here = { x: 105, y: 232, width: 180, height: 380 };
+    r.ui.setRoomTurn(view(3));
+    r.ui.placeRoomLabels(IDS.map((id) => ({ id, rect: id === 'surge' ? here : null })));
+    await flush();
+    const items = [...document.querySelectorAll<HTMLElement>('.room-label')];
+    expect(items).toHaveLength(4);
+    for (const li of items) {
+      expect([li.style.left, li.style.top, li.style.width, li.style.height]).toEqual(['105px', '232px', '180px', '380px']);
+      expect(li.hidden).toBe(false);
+    }
+    expect(items.map((li) => li.dataset['current'])).toEqual(['false', 'false', 'true', 'false']);
+    expect(css).toMatch(/\[data-layout='plate'\] \.room-label a \{\s*pointer-events: none/);
+    expect(css).toMatch(/data-current='true'\] a \{\s*pointer-events: auto/);
+    // A swipe may start on the plate link, which is marked for it.
+    expect(items[2]!.querySelector('a')!.hasAttribute('data-swipe-through')).toBe(true);
+  });
+  it('a swipe that starts on the plate turns, and the click after it does not open the exhibit', async () => {
+    const r = await setup('/work');
+    r.ui.setRoomTurn(view(3));
+    r.ui.placeRoomLabels(IDS.map((id) => ({ id, rect: id === 'surge' ? { x: 105, y: 232, width: 180, height: 380 } : null })));
+    await flush();
+    const a = document.querySelector<HTMLAnchorElement>('.room-label[data-current="true"] a')!;
+    const down = new PointerEvent('pointerdown', { pointerId: 1, clientX: 300, clientY: 400, isPrimary: true, pointerType: 'touch', bubbles: true });
+    a.dispatchEvent(down);
+    window.dispatchEvent(new PointerEvent('pointerup', { pointerId: 1, clientX: 120, clientY: 400, isPrimary: true, pointerType: 'touch' }));
+    expect(r.turns).toEqual([{ by: 1 }]);
+    let opened = false;
+    r.bus.on('exhibit:opened', () => (opened = true));
+    a.click();
+    await flush();
+    expect(opened).toBe(false);
+    expect(window.location.pathname).toBe('/work');
+  });
+  it('a plain tap on the plate link still opens the exhibit', async () => {
+    const r = await setup('/work');
+    r.ui.setRoomTurn(view(3));
+    r.ui.placeRoomLabels(IDS.map((id) => ({ id, rect: id === 'surge' ? { x: 105, y: 232, width: 180, height: 380 } : null })));
+    await flush();
+    document.querySelector<HTMLAnchorElement>('.room-label[data-current="true"] a')!.click();
+    await flush();
+    expect(r.machine.state()).toEqual({ name: 'exhibit', room: 'work', id: 'surge' });
+  });
   it('the phone shows the group words and the hint at the middle stop, the hint only until the first turn', async () => {
     const r = await setup('/work');
     r.ui.setRoomTurn(view(2));
-    r.ui.placeRoomLabels(spots);
+    r.ui.placeRoomLabels(spots.map((s) => ({ id: s.id, rect: null })));
     await flush();
     const words = () => [...document.querySelectorAll('.room-group')].map((p) => p.textContent);
     expect(words()).toEqual(['Work', 'Leadership']);
@@ -310,61 +357,34 @@ describe('check 13: a link for every exhibit, at least 44 px, clear of controls'
     r.ui.setRoomTurn(view(3, true));
     r.ui.setRoomTurn(view(3));
     expect(words()).toEqual([]);
-    expect(document.querySelector('.room-label[data-current="true"] .room-label-name')?.textContent).toBe('Surge');
+    expect(document.querySelector('.room-label[data-current="true"]')?.getAttribute('data-id')).toBe('surge');
     r.ui.setRoomTurn(view(2));
     expect(words()).toEqual(['Work', 'Leadership']);
     expect(document.querySelector('.room-hint')).toBeNull();
     expect(document.querySelector('.room-label[data-current="true"]')).toBeNull();
+    expect(document.querySelectorAll('.room-label')).toHaveLength(4);
   });
-  it('the plate is out of sight and out of reach while a turn runs, but its links stay in the page', async () => {
+  it('links stay in the page, and the old plate stays, while a turn runs', async () => {
     const r = await setup('/work');
-    r.ui.setRoomTurn(view(1, true));
-    r.ui.placeRoomLabels(spots);
+    r.ui.setRoomTurn(view(3));
+    r.ui.placeRoomLabels(IDS.map((id) => ({ id, rect: id === 'surge' ? { x: 105, y: 232, width: 180, height: 380 } : null })));
     await flush();
+    r.ui.setRoomTurn(view(4, true));
     const root = document.querySelector<HTMLElement>('.room-labels')!;
     expect(root.dataset['turning']).toBe('true');
     expect(document.querySelectorAll('.room-label[hidden]')).toHaveLength(0);
-    r.ui.setRoomTurn(view(1));
+    expect(document.querySelector<HTMLElement>('.room-label')!.style.left).toBe('105px');
+    r.ui.setRoomTurn(view(4));
     expect(root.dataset['turning']).toBe('false');
   });
   it('group words come from the walls', () => {
     expect(groupWords([{ wall: 'work' }, { wall: 'captain' }, { wall: 'captain' }])).toEqual(['Work', 'Leadership']);
     expect(groupWords([{}, {}])).toEqual([]);
   });
-});
-
-describe('stacked exhibits and tall labels', () => {
-  const tapes = (w: number, h: number, gapY: number) =>
-    [0, 1].flatMap((row) => [0, 1].map((col) => ({ x: 420 + col * (w + 20), y: 380 + row * (h + gapY), width: w, height: h })));
-  it('tapes in two columns and two rows get a label each, on the tape, at least 44 px high', () => {
-    const rects = tapes(206, 55, 8);
-    expect(isStacked(rects)).toBe(true);
-    const boxes = layoutEach(rects, { width: 1280, height: 800 }, { obstacles: [{ left: 0, top: 0, width: 1280, height: 60 }] });
-    expect(boxes).not.toBeNull();
-    boxes!.forEach((b, i) => {
-      expect(b.height).toBeGreaterThanOrEqual(44);
-      expect(b.width).toBeLessThanOrEqual(rects[i]!.width);
-      expect(b.left + b.width / 2).toBeCloseTo(rects[i]!.x + rects[i]!.width / 2);
-    });
-    expect(boxes!.some((a, i) => boxes!.some((b, j) => i < j && overlaps(a, b)))).toBe(false);
-  });
-  it('falls back to nothing when 44 px high labels would touch on a phone', () => {
-    const rects = tapes(122, 33, 4);
-    expect(isStacked(rects)).toBe(true);
-    expect(layoutEach(rects, { width: 800, height: 844 })).toBeNull();
-    expect(layoutEach(tapes(122, 33, 20), { width: 800, height: 844 })).not.toBeNull();
-  });
-  it('a plain row is not stacked', () => {
-    expect(isStacked(spots.map((s) => s.rect))).toBe(false);
-  });
-  it('the locker row keeps one height and fits above "In this room" at 1024x768, 1280x800 and 1440x900', () => {
-    for (const [w, h] of [[1024, 768], [1280, 800], [1440, 900]] as const) {
-      const rects = [0, 1, 2, 3, 4, 5].map((i) => ({ x: 80 + (i * (w - 240)) / 6, y: 150, width: 110, height: Math.round(h * 0.5) }));
-      const room = { left: 16, top: h - 60, width: 150, height: 44 };
-      const boxes = layoutRow(rects, { width: w, height: h }, { height: 100, obstacles: [room] });
-      expect(boxes, `${w}x${h}`).not.toBeNull();
-      expect(new Set(boxes!.map((b) => b.height))).toEqual(new Set([100]));
-    }
+  it('the layout band for the words is at least 44 px and above the room button', () => {
+    const band = layoutPlate(view390, { obstacles: [{ left: 12, top: 784, width: 126, height: 44 }] });
+    expect(band!.height).toBeGreaterThanOrEqual(44);
+    expect(band!.top + band!.height).toBeLessThanOrEqual(784);
   });
 });
 

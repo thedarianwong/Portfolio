@@ -48,8 +48,9 @@ export interface Ui extends RoomViewUi {
   destroy(): void;
   mode(): Mode;
   /**
-   * M4-3: the visible "Walk of Fame" heading and each frame's name written inside its face, as a link. Pass the frames' screen
-   * rects in the order Real Consumers, Data, Software (SceneApi.screenRect), or null to remove them.
+   * M4-3: the visible "Walk of Fame" heading and, over each frame, an invisible link named for it (the icon and name are
+   * painted in the 3D frame). Pass the frames' screen rects in the order Real Consumers, Data, Software
+   * (SceneApi.screenRect), or null to remove them.
    */
   placeFrameLabels(rects: readonly ScreenRect[] | null): void;
   /** FR-19: no usable renderer. Shows the note in a status region and switches to simple mode. */
@@ -70,6 +71,15 @@ async function loadFrames(content: HallContent): Promise<FrameLink[]> {
 
 /** Used when main.ts passes no `walkRooms`: only the Walk of Fame has a real walk-in (M4). */
 const DEFAULT_WALK_ROOMS: readonly RoomId[] = ['projects'];
+
+/** A room's own stylesheet loads the first time the visitor is in that room (ADR-004); the rest never download it. */
+const THEMES: Partial<Record<string, () => Promise<unknown>>> = {
+  work: () => import('./rooms/work.css'),
+  research: () => import('./rooms/research.css'),
+};
+function loadTheme(place: string): void {
+  void THEMES[place]?.().catch(() => undefined);
+}
 
 function required<T extends HTMLElement>(selector: string, make: () => T, place: (el: T) => void): T {
   const found = document.querySelector<T>(selector);
@@ -264,6 +274,7 @@ export function mountUi({ bus, machine, content, mode: forced, audio, walkRooms 
     if (mine !== seq || page === null) return;
 
     applyRoom(body, page.room, content.palettes);
+    loadTheme(page.room);
 
     if (barKey === null && header.querySelector('nav.jumbotron') !== null) {
       barKey = page.bar; // prerendered by the same renderer
