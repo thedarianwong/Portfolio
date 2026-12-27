@@ -1,11 +1,11 @@
 // Walk of Fame, greybox (M4-0): a grand hall at the real sizes with grey blocks, a red carpet and three
 // frames that pick their category. Every walk light visibly does something so the timing can be judged:
 // key = the key spot, fill = a sky and floor wash, rise = gold climbing the columns, drape = the banners
-// lowering, spot 1/2/3 = a glow on a frame face and a pool on the floor below it. The dressed look is M4-2.
+// lowering, spot 1/2/3 = the only light on a frame, the end wall around it and a pool on the floor below it (frames are revealed, not lit by key or fill). The dressed look is M4-2.
 // At every level 0 the room renders fully black: lights are scaled to 0, nothing here is self-lit at 0,
 // the fog is black and there is no haze.
 import * as THREE from 'three/webgpu';
-import { float, length, smoothstep, uniform, uv, vec3 } from 'three/tsl';
+import { float, length, positionLocal, smoothstep, uniform, uv, vec2, vec3 } from 'three/tsl';
 import type { WalkLight } from '../../types';
 import { frameSlots, FRAME_Z, HALL_BANNER, HALL_CARPET_WIDTH, HALL_COLUMN_X, HALL_COLUMN_Z, HALL_SIZE, type FrameSpot } from '../layout';
 import { clampLevel } from '../reveal';
@@ -64,22 +64,43 @@ export function buildProjects({ palette }: BuildContext): BuiltSet {
   banners.frustumCulled = false;
   group.add(banners);
 
-  // Frames: a grey border and a cream face; the face glows and a pool lights the floor under it with the spot level.
-  const faces = new Map<FrameSpot, THREE.MeshStandardNodeMaterial>();
-  const pools = new Map<FrameSpot, ReturnType<typeof uniform<'float'>>>();
-  const border = std(0x8f9298, 0.5, 0.4);
+  // Frames are revealed, not found lit: the frames and the end wall around them ignore the key and the fill and
+  // show only what their own spot level gives them (self-lit materials), so the hall opens first and the frames
+  // come last. Each spot has one level uniform shared by its frame, its wall glow and its floor pool.
+  const spotLevel = new Map<FrameSpot, ReturnType<typeof uniform<'float'>>>();
+  const slots = frameSlots();
+  for (const slot of slots) spotLevel.set(slot.spot, uniform(0));
+  const wallMat = new THREE.MeshBasicNodeMaterial();
+  const wallBase = new THREE.Color(0x75787d);
+  let glow: ReturnType<typeof float> = float(0) as never;
+  for (const slot of slots) {
+    const d = length(vec2(positionLocal.x.sub(slot.x), positionLocal.y.add(height / 2).sub(slot.y).mul(0.7)));
+    glow = glow.add(float(1).sub(smoothstep(1.5, 5.5, d)).mul(spotLevel.get(slot.spot)!)) as never;
+  }
+  wallMat.colorNode = vec3(wallBase.r, wallBase.g, wallBase.b).mul(glow.clamp(0, 1)) as never;
+  const endWall = new THREE.Mesh(new THREE.PlaneGeometry(width, height), wallMat);
+  endWall.position.set(0, height / 2, -depth / 2 + 0.02);
+  group.add(endWall);
+
+  const selfLit = (color: THREE.ColorRepresentation, level: ReturnType<typeof uniform<'float'>>, gain: number): THREE.MeshBasicNodeMaterial => {
+    const c = new THREE.Color(color);
+    const mat = new THREE.MeshBasicNodeMaterial();
+    mat.colorNode = vec3(c.r, c.g, c.b).mul(level.mul(gain)) as never;
+    mat.userData.level = level;
+    return mat;
+  };
   const poolGeo = new THREE.PlaneGeometry(4.2, 4.2).rotateX(-Math.PI / 2);
-  for (const slot of frameSlots()) {
+  for (const slot of slots) {
     const target = { kind: 'category', category: slot.category } as const;
-    const frame = box(border, slot.width, slot.height, 0.12, slot.x, slot.y, slot.z);
-    const faceMat = new THREE.MeshStandardNodeMaterial({ color: 0xe4ded0, roughness: 0.8, emissive: 0xfff0cf, emissiveIntensity: 0 });
-    const face = box(faceMat, slot.width - 0.3, slot.height - 0.3, 0.06, slot.x, slot.y, slot.z + 0.08);
-    setPick(frame, target);
-    setPick(face, target);
-    faces.set(slot.spot, faceMat);
+    const level = spotLevel.get(slot.spot)!;
+    const frame = box(selfLit(0x8f9298, level, 0.85), slot.width, slot.height, 0.12, slot.x, slot.y, slot.z);
+    const face = box(selfLit(0xe4ded0, level, 1), slot.width - 0.3, slot.height - 0.3, 0.06, slot.x, slot.y, slot.z + 0.08);
+    for (const m of [frame, face]) {
+      m.castShadow = m.receiveShadow = false;
+      setPick(m, target);
+    }
     group.add(frame, face);
     pickables.push(frame, face);
-    const level = uniform(0);
     const pool = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
     pool.fog = false;
     pool.colorNode = vec3(1, 0.82, 0.48) as never;
@@ -87,7 +108,6 @@ export function buildProjects({ palette }: BuildContext): BuiltSet {
     const mesh = new THREE.Mesh(poolGeo, pool);
     mesh.position.set(slot.x, 0.02, FRAME_Z + 2.4);
     group.add(mesh);
-    pools.set(slot.spot, level);
   }
 
   // Lights, always in the scene so a level never changes the shader; only intensity moves.
@@ -122,10 +142,8 @@ export function buildProjects({ palette }: BuildContext): BuiltSet {
       case 'room:spot:2':
       case 'room:spot:3': {
         const spot = Number(light.slice(-1)) as FrameSpot;
-        const face = faces.get(spot);
-        if (face) face.emissiveIntensity = 0.9 * level;
-        const pool = pools.get(spot);
-        if (pool) pool.value = level;
+        const u = spotLevel.get(spot);
+        if (u) u.value = level;
         break;
       }
       default:

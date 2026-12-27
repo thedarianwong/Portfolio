@@ -105,15 +105,31 @@ describe('Walk of Fame greybox', () => {
     set.setWalkLevel!('room:drape', 1);
     expect(scaleY(banners!)).toBeCloseTo(3.5, 5); // y 8.5 down to 5.0
     expect(scaleY(banners!)).toBeGreaterThan(hang * 1.9);
-    const faces = set.pickables.filter((p) => (p.geometry as THREE.BoxGeometry).parameters.depth === 0.06).map((f) => f.material as THREE.MeshStandardNodeMaterial);
-    expect(faces.map((f) => f.emissiveIntensity)).toEqual([0, 0, 0]);
+    const levels = set.pickables.filter((p) => (p.geometry as THREE.BoxGeometry).parameters.depth === 0.06).map((f) => (f.material as THREE.Material).userData.level as { value: number });
+    expect(levels.map((l) => l.value)).toEqual([0, 0, 0]);
     for (const [i, name] of (['room:spot:1', 'room:spot:3', 'room:spot:2'] as const).entries()) {
       // frames are built left, centre, right: the left is spot 1, the centre is spot 3, the right is spot 2
       set.setWalkLevel!(name, 1);
-      expect(faces.map((f) => f.emissiveIntensity > 0)).toEqual([0, 1, 2].map((j) => j <= i));
+      expect(levels.map((l) => l.value > 0)).toEqual([0, 1, 2].map((j) => j <= i));
     }
     setAll(set, 1);
     expect(key.intensity).toBe(900);
+  });
+
+  it('frames and the end wall ignore the key and the fill: they are self-lit and follow only their spot', () => {
+    const set = build();
+    for (const p of set.pickables) {
+      const mat = p.material as THREE.Material;
+      expect((mat as THREE.MeshBasicNodeMaterial).isMeshBasicNodeMaterial).toBe(true);
+      expect(p.castShadow || p.receiveShadow).toBe(false);
+    }
+    const wall = meshes(set.group).find((m) => (m.geometry as THREE.PlaneGeometry).parameters?.width === 14 && Math.abs(m.position.z + 17.98) < 1e-6)!;
+    expect((wall.material as THREE.MeshBasicNodeMaterial).isMeshBasicNodeMaterial).toBe(true);
+    // Key and fill at 1 with the spots at 0 change nothing a frame shows: every frame level stays 0.
+    setAll(set, 0);
+    set.setWalkLevel!('room:key', 1);
+    set.setWalkLevel!('room:fill', 1);
+    for (const p of set.pickables) expect(((p.material as THREE.Material).userData.level as { value: number }).value).toBe(0);
   });
 
   it('ignores the court and reveal lights, and clamps levels', () => {
