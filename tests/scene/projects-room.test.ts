@@ -103,7 +103,7 @@ describe('Walk of Fame greybox', () => {
     set.setWalkLevel!('room:drape', 0.5);
     const hang = scaleY(banners!);
     set.setWalkLevel!('room:drape', 1);
-    expect(scaleY(banners!)).toBeCloseTo(4, 5); // y 9.5 down to 5.5
+    expect(scaleY(banners!)).toBeCloseTo(3.5, 5); // y 8.5 down to 5.0
     expect(scaleY(banners!)).toBeGreaterThan(hang * 1.9);
     const faces = set.pickables.filter((p) => (p.geometry as THREE.BoxGeometry).parameters.depth === 0.06).map((f) => f.material as THREE.MeshStandardNodeMaterial);
     expect(faces.map((f) => f.emissiveIntensity)).toEqual([0, 0, 0]);
