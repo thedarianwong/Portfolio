@@ -7,6 +7,8 @@ export interface BuildContext {
   exhibits: readonly Exhibit[];
   palette: RoomPalette;
   palettes: Palettes;
+  /** The quality tier now, so a room paints its textures once, for the right size. */
+  tier?: QualityTier;
 }
 
 export interface BuiltSet {
@@ -29,6 +31,12 @@ export interface BuiltSet {
   /** Frees what disposeTree cannot reach: textures held by shader nodes. */
   dispose?: () => void;
 }
+
+/**
+ * A room built in stages. Each `yield` lets the page draw a frame; a yielded promise is waited for (briefly).
+ * The set exists only when the generator returns it, so a room is never seen half built.
+ */
+export type StagedBuild = Generator<Promise<void> | void, BuiltSet, void>;
 
 export function std(color: THREE.ColorRepresentation, roughness = 0.7, metalness = 0): THREE.MeshStandardNodeMaterial {
   return new THREE.MeshStandardNodeMaterial({ color, roughness, metalness });

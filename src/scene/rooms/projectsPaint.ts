@@ -70,7 +70,8 @@ function canvas(w: number, h: number): { c: HTMLCanvasElement; x: CanvasRenderin
   return x ? { c, x } : null;
 }
 
-function noise(x: CanvasRenderingContext2D, w: number, h: number, alpha: number, n: number): void {
+/** The noise as steps of `chunk` specks, so a caller can yield between them. */
+function* noiseSteps(x: CanvasRenderingContext2D, w: number, h: number, alpha: number, n: number, chunk: number): Generator<void, void, void> {
   // Deterministic, so a repaint (font loaded, tier changed) does not shimmer.
   let s = 1234567;
   const rnd = (): number => {
@@ -80,7 +81,12 @@ function noise(x: CanvasRenderingContext2D, w: number, h: number, alpha: number,
   for (let i = 0; i < n; i++) {
     x.fillStyle = `rgba(${rnd() < 0.5 ? '0,0,0' : '255,255,255'},${rnd() * alpha})`;
     x.fillRect(rnd() * w, rnd() * h, 1.5, 1.5);
+    if (i % chunk === chunk - 1 && i < n - 1) yield;
   }
+}
+
+function noise(x: CanvasRenderingContext2D, w: number, h: number, alpha: number, n: number): void {
+  for (const _ of noiseSteps(x, w, h, alpha, n, n)) void _;
 }
 
 function goldGradient(x: CanvasRenderingContext2D, y0: number, y1: number): CanvasGradient {
@@ -97,9 +103,19 @@ export interface FlagPaint {
   family: string;
 }
 
-/** A flag: deep red cloth, gold border, basketball crest, the title in gold, a swallow-tail cut at the foot. */
-export function paintFlag(title: string, o: FlagPaint): HTMLCanvasElement | null {
-  const w = o.width;
+// Every flag shares its cloth, border and crest; only the title differs. The shared part is painted once per
+// width (in steps, so a staged build can yield) and kept until `dropFlagBase`, which the room calls once the
+// font has settled.
+let flagBase: { width: number; c: HTMLCanvasElement } | null = null;
+
+export function dropFlagBase(): void {
+  flagBase = null;
+}
+
+/** Paints (or finds) the shared part of a flag at this width, yielding between steps. Null without a DOM. */
+export function* paintFlagBase(width: number): Generator<void, HTMLCanvasElement | null, void> {
+  if (flagBase?.width === width) return flagBase.c;
+  const w = width;
   const h = Math.round((w * 3.5) / 1.8);
   const k = w / 512;
   const made = canvas(w, h);
@@ -112,7 +128,7 @@ export function paintFlag(title: string, o: FlagPaint): HTMLCanvasElement | null
   for (const [t, col] of [[0, '#6a0c16'], [0.22, '#b3162a'], [0.5, '#8f101f'], [0.78, '#b81a2d'], [1, '#62090f']] as const) g.addColorStop(t, col);
   x.fillStyle = g;
   x.fillRect(0, 0, W, H);
-  noise(x, W, H, 0.07, 40000);
+  yield* noiseSteps(x, W, H, 0.07, 40000, 8000);
   x.strokeStyle = '#e2b04a';
   x.lineWidth = 12;
   x.strokeRect(24, -20, W - 48, H - 130);
@@ -137,6 +153,30 @@ export function paintFlag(title: string, o: FlagPaint): HTMLCanvasElement | null
   x.arc(112, 0, 78, Math.PI - 0.86, Math.PI + 0.86);
   x.stroke();
   x.restore();
+  flagBase = { width, c };
+  return c;
+}
+
+/** A flag: deep red cloth, gold border, basketball crest, the title in gold, a swallow-tail cut at the foot. */
+export function paintFlag(title: string, o: FlagPaint): HTMLCanvasElement | null {
+  let base = flagBase?.width === o.width ? flagBase.c : null;
+  if (!base) {
+    const steps = paintFlagBase(o.width);
+    let r = steps.next();
+    while (!r.done) r = steps.next();
+    base = r.value;
+  }
+  if (!base) return null;
+  const w = o.width;
+  const h = base.height;
+  const k = w / 512;
+  const made = canvas(w, h);
+  if (!made) return null;
+  const { c, x } = made;
+  x.drawImage(base, 0, 0);
+  x.scale(k, k);
+  const W = 512;
+  const H = h / k;
   // Title.
   x.textAlign = 'center';
   x.textBaseline = 'middle';
