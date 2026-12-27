@@ -18,10 +18,10 @@ export const END_FRAMES: Record<PlaceId, CameraPose> = {
   court: pose('court', [0, 8.8], { x: 0, y: 8.4, z: -10 }, 75),
   // Walk of Fame: standing on the carpet at the hall's door end, looking up the hall at the three frames (camera-dev's final pose, M4-1).
   projects: pose('projects', [0, 0.6], { x: 0, y: 3.4, z: -17.4 }, 62),
-  // Locker room: down the aisle between the two walls.
-  work: pose('work', [0, 7.6], { x: 0, y: 1.4, z: -4 }, 72),
-  // Film room: the tape shelf in the dark.
-  research: pose('research', [0, 3.5], { x: 0, y: 1.5, z: -7.2 }, 55),
+  // Locker room (M5, wide screens): inside the door, the ring of lockers from bay -4 to 4 in frame.
+  work: pose('work', [0, 3.2], { x: 0, y: 1.3, z: -4.6 }, 52),
+  // Film room (M5, wide screens): the screen, the tapes on their shelf and the whiteboard.
+  research: pose('research', [0, 0], { x: 0, y: 2.1, z: -6 }, 50),
   // Education hangs in the rafters: look up from the court.
   education: pose('education', [0, 4], { x: 0, y: 9, z: -6 }, 70),
   // Personal interests are played on the court floor: look at the ball at centre.
@@ -30,7 +30,16 @@ export const END_FRAMES: Record<PlaceId, CameraPose> = {
   press: pose('press', [0, 5], { x: 0, y: 1.6, z: -4.5 }, 52),
 };
 
-export function endFrame(place: PlaceId): CameraPose {
-  const p = END_FRAMES[place];
+/** Phones held upright get their own standing pose in these two rooms (M5). The Walk of Fame keeps its single pose. */
+export const END_FRAMES_TALL: Partial<Record<PlaceId, CameraPose>> = {
+  // Locker room: the middle, bay 0 and about half of bays -1 and 1.
+  work: pose('work', [0, 0], { x: 0, y: 1.25, z: -4.6 }, 56),
+  // Film room: further forward and wider, so the screen and all four tapes fit.
+  research: pose('research', [0, 1.7], { x: 0, y: 2.0, z: -6 }, 62),
+};
+
+/** `aspect` is width over height; below 1 the tall pose is used where there is one. */
+export function endFrame(place: PlaceId, aspect = Infinity): CameraPose {
+  const p = (aspect < 1 ? END_FRAMES_TALL[place] : undefined) ?? END_FRAMES[place];
   return { position: { ...p.position }, target: { ...p.target }, fov: p.fov };
 }

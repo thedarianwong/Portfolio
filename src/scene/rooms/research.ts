@@ -1,41 +1,245 @@
-// Film room: a tape shelf in the dark, one tape per study, each picks its exhibit.
+// Film room (M5-A rough): a dark screening room whose end wall holds the screen. The screen is the tape (researchTape.ts):
+// real geometry that flattens onto it at room:move:3. Tapes on a shelf pick their study. Plain shapes at real scale.
+//   key   = the floodlights on the tape (its brightness); the room itself is lit by fill, rise and spot 2
+//   fill  = the room's glow (a faint cool hemisphere)       rise  = the projector's beam, and a spot from it onto the shelf
+//   drape = the tape's colour draining                       spot1 = one white flash on the glass (0 to 1 flashes once)
+//   spot2 = the tapes light up                               spot3 = not used here
+//   move1 = the court slides, the runner closes  move2 = ball and hands to the glass  move3 = the tape flattens onto the screen
+// With every walk light at 0 the room renders fully black (the tape is unlit, scaled by key).
 import * as THREE from 'three/webgpu';
-import { ROOM_SIZE, TAPE_COLUMNS, TAPE_ROW_HEIGHT, tapeSlots } from '../layout';
-import { box, glow, placeLights, setPick, shell, std, type BuildContext, type BuiltSet } from './common';
+import { float, smoothstep, uniform, uv, vec3, vertexColor } from 'three/tsl';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import type { PickTarget, RoomMove, WalkLight } from '../../types';
+import { tapeSlots, TAPE_SHELF } from '../layout';
+import { clampLevel } from '../reveal';
+import { flashOf, TAPE } from '../tape';
+import { setPick, type BuildContext, type BuiltSet } from './common';
+import { FILM_LOOK as L } from './researchLook';
+import { buildTape } from './researchTape';
 
-export function buildResearch({ exhibits, palette }: BuildContext): BuiltSet {
+type Level = ReturnType<typeof uniform<'float'>>;
+const R = L.room;
+
+function cbox(w: number, h: number, d: number, x: number, y: number, z: number, colour: number): THREE.BufferGeometry {
+  const g = new THREE.BoxGeometry(w, h, d).translate(x, y, z).toNonIndexed();
+  return tint(g, colour);
+}
+function tint(g: THREE.BufferGeometry, colour: number): THREE.BufferGeometry {
+  const c = new THREE.Color(colour);
+  const n = g.attributes.position!.count;
+  const col = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++) col.set([c.r, c.g, c.b], i * 3);
+  g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  return g;
+}
+function merge(parts: THREE.BufferGeometry[]): THREE.BufferGeometry {
+  for (const p of parts) {
+    if (p.index) throw new Error('merge needs non-indexed parts');
+    p.deleteAttribute('uv');
+    if (!p.attributes.normal) p.computeVertexNormals();
+  }
+  const g = mergeGeometries(parts)!;
+  parts.forEach((p) => p.dispose());
+  return g;
+}
+const plain = (g: THREE.BufferGeometry): THREE.BufferGeometry => (g.index ? g.toNonIndexed() : g);
+
+export function buildResearch({ exhibits }: BuildContext): BuiltSet {
   const group = new THREE.Group();
   const pickables: THREE.Mesh[] = [];
-  group.add(shell({ ...ROOM_SIZE, floor: 0x0d0f14, wall: 0x14161c }));
+  const geos: THREE.BufferGeometry[] = [];
+  const mats: THREE.Material[] = [];
+  const own = <T extends THREE.BufferGeometry>(g: T): T => (geos.push(g), g);
+  const mat = <T extends THREE.Material>(m: T): T => (mats.push(m), m);
 
+  const spot2: Level = uniform(0);
+  const rise: Level = uniform(0);
+
+  // Everything but the tape and the lights. Before the tape flattens it is carried out of view (never hidden: a hidden mesh
+  // is skipped by the pre-warm), and it comes back at the same moment as the flat picture.
+  const room = new THREE.Group();
+  group.add(room);
+  const add = (g: THREE.BufferGeometry, m: THREE.Material): THREE.Mesh => {
+    const o = new THREE.Mesh(own(g), m);
+    room.add(o);
+    return o;
+  };
+  const vcolStd = (roughness = 0.85): THREE.MeshStandardNodeMaterial => mat(new THREE.MeshStandardNodeMaterial({ vertexColors: true, roughness }));
+
+  // ---- Shell: floor, ceiling, side and back walls in one draw; the screen wall with its opening in another ----------------
+  const depth = R.back - R.front;
+  const cz = (R.back + R.front) / 2;
+  const C = L.colours;
+  const shell = merge([
+    tint(plain(new THREE.PlaneGeometry(R.halfWidth * 2, depth).rotateX(-Math.PI / 2).translate(0, 0, cz)), C.floor),
+    tint(plain(new THREE.PlaneGeometry(R.halfWidth * 2, depth).rotateX(Math.PI / 2).translate(0, R.height, cz)), C.ceiling),
+    tint(plain(new THREE.PlaneGeometry(depth, R.height).rotateY(Math.PI / 2).translate(-R.halfWidth, R.height / 2, cz)), C.wall),
+    tint(plain(new THREE.PlaneGeometry(depth, R.height).rotateY(-Math.PI / 2).translate(R.halfWidth, R.height / 2, cz)), C.wall),
+    tint(plain(new THREE.PlaneGeometry(R.halfWidth * 2, R.height).rotateY(Math.PI).translate(0, R.height / 2, R.back)), C.wall),
+  ]);
+  add(shell, vcolStd()).receiveShadow = true;
+
+  const sw = TAPE.screen.width / 2;
+  const sh = TAPE.screen.height / 2;
+  const wall = new THREE.Shape();
+  wall.moveTo(-R.halfWidth, 0);
+  wall.lineTo(R.halfWidth, 0);
+  wall.lineTo(R.halfWidth, R.height);
+  wall.lineTo(-R.halfWidth, R.height);
+  wall.closePath();
+  const hole = new THREE.Path();
+  hole.moveTo(-sw, TAPE.eye.y - sh);
+  hole.lineTo(-sw, TAPE.eye.y + sh);
+  hole.lineTo(sw, TAPE.eye.y + sh);
+  hole.lineTo(sw, TAPE.eye.y - sh);
+  hole.closePath();
+  wall.holes.push(hole);
+  const endWall = add(new THREE.ShapeGeometry(wall).translate(0, 0, R.front), mat(new THREE.MeshStandardNodeMaterial({ color: C.wall, roughness: 0.9 })));
+  endWall.receiveShadow = true;
+  // A dark bezel round the opening.
+  const b = 0.12;
+  add(
+    merge([
+      cbox(sw * 2 + b * 2, b, 0.08, 0, TAPE.eye.y + sh + b / 2, R.front + 0.04, C.bezel),
+      cbox(sw * 2 + b * 2, b, 0.08, 0, TAPE.eye.y - sh - b / 2, R.front + 0.04, C.bezel),
+      cbox(b, sh * 2, 0.08, -sw - b / 2, TAPE.eye.y, R.front + 0.04, C.bezel),
+      cbox(b, sh * 2, 0.08, sw + b / 2, TAPE.eye.y, R.front + 0.04, C.bezel),
+    ]),
+    vcolStd(0.5),
+  );
+
+  // ---- The shelf and one tape per study -------------------------------------------------------------------------------------------
   const slots = tapeSlots(exhibits);
-  const rows = Math.max(1, Math.ceil(slots.length / TAPE_COLUMNS));
-  const wood = std(0x2b2a33, 0.8);
-  for (let r = 0; r < rows; r++) {
-    box(wood, TAPE_COLUMNS * 1.15 + 0.4, 0.08, 0.8, 0, 0.5 + r * TAPE_ROW_HEIGHT, -7.5, group);
-  }
-  const shellMat = std(0x1e2027, 0.5, 0.3);
-  const labelMat = glow(palette.field, 1.8);
+  const sp = TAPE_SHELF.spine;
+  const D = L.shelf.spine.depth;
+  const columns = new Set(slots.map((s) => s.x)).size;
+  const shelfW = Math.max(1, columns) * (sp.width + TAPE_SHELF.gap) + 0.3;
+  const zs = TAPE_SHELF.z;
+  const boards = [0.335, 0.875, 1.425];
+  add(
+    merge([
+      cbox(shelfW, 1.45, 0.04, 0, 0.725, zs - D / 2 - 0.1, 0x20222b),
+      ...boards.map((y) => cbox(shelfW, 0.04, D + 0.2, 0, y, zs - 0.0, 0x2c2f3a)),
+      cbox(0.05, 1.45, D + 0.2, -shelfW / 2, 0.725, zs, 0x2c2f3a),
+      cbox(0.05, 1.45, D + 0.2, shelfW / 2, 0.725, zs, 0x2c2f3a),
+    ]),
+    vcolStd(0.7),
+  );
+  const bodyGeo = own(merge([cbox(sp.width, sp.height, D, 0, 0, 0, 0x24262e), cbox(sp.width - 0.1, 0.05, 0.02, 0, sp.height / 2 - 0.1, D / 2 + 0.002, 0x14151a)]));
+  const bodyMat = vcolStd(0.55);
+  const labels: THREE.BufferGeometry[] = [];
   for (const s of slots) {
-    const tape = box(shellMat, 0.9, 0.55, 0.14, s.x, s.y, s.z + 0.2, group);
-    const label = box(labelMat, 0.6, 0.12, 0.02, s.x, s.y + 0.1, s.z + 0.28, group);
-    for (const m of [tape, label]) {
-      setPick(m, { kind: 'exhibit', id: s.id });
-      pickables.push(m);
-    }
+    const tape = new THREE.Mesh(bodyGeo, bodyMat);
+    tape.position.set(s.x, s.y, s.z);
+    tape.castShadow = true;
+    // The rect labels follow is the spine, not the box behind it.
+    tape.userData.screenBox = [-sp.width / 2, -sp.height / 2, D / 2, sp.width / 2, sp.height / 2, D / 2];
+    const target: PickTarget = { kind: 'exhibit', id: s.id };
+    setPick(tape, target);
+    room.add(tape);
+    pickables.push(tape);
+    labels.push(tint(plain(new THREE.PlaneGeometry(sp.width - 0.3, sp.height - 0.22)).translate(s.x, s.y - 0.04, s.z + D / 2 + 0.004), 0xd9d3c4));
   }
-  // A dim projector screen over the shelf for something to read in the haze.
-  box(glow(palette.keyLight, 0.5), 4, 1.4, 0.04, 0, 3.2, -7.9, group);
+  if (labels.length) {
+    const labelMat = mat(new THREE.MeshStandardNodeMaterial({ vertexColors: true, roughness: 0.8 }));
+    labelMat.emissiveNode = vec3(L.spot2.glow[0], L.spot2.glow[1], L.spot2.glow[2]).mul(vertexColor().rgb).mul(spot2.mul(L.spot2.strength)) as never;
+    add(merge(labels), labelMat);
+  }
 
-  const { group: lights, key } = placeLights(palette, {
-    keyAt: [0, 3.9, -1],
-    keyTo: [0, 1.2, -7.2],
-    keyIntensity: 70,
-    angle: 0.7,
-    rimAt: [0, 3, -5],
-    rimIntensity: 30,
-    ambient: 0.2,
-  });
-  group.add(lights);
-  return { group, pickables, shadowLights: [key] };
+  // ---- Whiteboard with X's and O's, left of the screen ---------------------------------------------------------------------------
+  const wb = L.whiteboard;
+  const wz = R.front + 0.03;
+  add(merge([cbox(wb.width + 0.1, wb.height + 0.1, 0.03, wb.x, wb.y, wz - 0.01, 0x4a4d57), cbox(wb.width, wb.height, 0.02, wb.x, wb.y, wz + 0.005, 0xdfe3ea)]), vcolStd(0.4));
+  const marks: THREE.BufferGeometry[] = [];
+  const ink = 0x1a1d29;
+  const o = (x: number, y: number): void => {
+    marks.push(tint(plain(new THREE.RingGeometry(0.075, 0.1, 20).translate(wb.x + x, wb.y + y, wz + 0.021)), ink));
+  };
+  const x = (px: number, py: number): void => {
+    for (const a of [Math.PI / 4, -Math.PI / 4]) marks.push(tint(plain(new THREE.PlaneGeometry(0.22, 0.03).rotateZ(a).translate(wb.x + px, wb.y + py, wz + 0.021)), ink));
+  };
+  o(-0.6, 0.3); o(-0.2, 0.15); o(0.35, 0.4); o(0.1, -0.3); o(0.6, -0.15);
+  x(-0.35, -0.2); x(0.0, 0.35); x(0.55, 0.12); x(-0.65, -0.35); x(0.25, -0.05);
+  add(merge(marks), mat(new THREE.MeshStandardNodeMaterial({ vertexColors: true, roughness: 0.6 })));
+
+  // ---- Projector and its beam ------------------------------------------------------------------------------------------------------
+  const P = new THREE.Vector3(...L.projector.at);
+  const T = new THREE.Vector3(...L.projector.target);
+  add(merge([cbox(0.5, 0.2, 0.4, P.x, P.y + 0.15, P.z, 0x15161c), cbox(0.14, 0.14, 0.14, P.x, P.y + 0.02, P.z - 0.24, 0x0a0a0d)]), vcolStd(0.5));
+  const dir = T.clone().sub(P);
+  const len = dir.length();
+  const beamGeo = new THREE.CylinderGeometry(0.06, sw * 0.62, len, 28, 1, true);
+  const beamMat = mat(new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }));
+  beamMat.fog = false;
+  beamMat.colorNode = vec3(L.beam.color[0], L.beam.color[1], L.beam.color[2]).mul(rise) as never;
+  beamMat.opacityNode = float(0.35).add(uv().y.mul(0.65)).mul(L.beam.strength).mul(smoothstep(0, 0.15, uv().y.oneMinus())) as never;
+  const beam = add(beamGeo, beamMat);
+  beam.quaternion.setFromUnitVectors(new THREE.Vector3(0, -1, 0), dir.clone().normalize());
+  beam.position.copy(P.clone().add(T).multiplyScalar(0.5));
+  beam.frustumCulled = false;
+
+  // ---- The tape and the lights -------------------------------------------------------------------------------------------------------
+  const tape = buildTape();
+  group.add(tape.group);
+  const lv = tape.levels;
+
+  const fill = new THREE.HemisphereLight(L.fill.sky, L.fill.ground, 0);
+  const projector = new THREE.SpotLight(L.rise.color, 0, 0, L.rise.angle, L.rise.penumbra, 2);
+  projector.position.set(...L.rise.at);
+  projector.target.position.set(...L.rise.to);
+  projector.shadow.bias = -0.0005;
+  projector.shadow.normalBias = 0.02;
+  projector.shadow.camera.near = 1;
+  projector.shadow.camera.far = 14;
+  group.add(fill, projector, projector.target);
+
+  const setWalkLevel = (light: WalkLight, raw: number): void => {
+    const level = clampLevel(raw);
+    switch (light) {
+      case 'room:key':
+        lv.key.value = level;
+        break;
+      case 'room:drape':
+        lv.drape.value = level;
+        break;
+      case 'room:spot:1':
+        lv.flash.value = flashOf(level);
+        break;
+      case 'room:fill':
+        fill.intensity = L.fill.intensity * level;
+        break;
+      case 'room:rise':
+        rise.value = level;
+        projector.intensity = L.rise.intensity * level;
+        break;
+      case 'room:spot:2':
+        spot2.value = level;
+        break;
+      default:
+        break; // spot 3 is not used here; 'tunnel' and the reveal lights belong to the court
+    }
+  };
+  const setMoveLevel = (move: RoomMove, raw: number): void => {
+    const level = clampLevel(raw);
+    if (move === 'room:move:1') lv.m1.value = level;
+    else if (move === 'room:move:2') lv.m2.value = level;
+    else {
+      lv.m3.value = level;
+      room.position.y = level < 0.5 ? -400 : 0;
+    }
+  };
+
+  group.userData.levels = { ...lv, spot2, rise };
+  return {
+    group,
+    pickables,
+    shadowLights: [projector],
+    setWalkLevel,
+    setMoveLevel,
+    dispose() {
+      tape.dispose();
+      geos.forEach((g) => g.dispose());
+      mats.forEach((m) => m.dispose());
+    },
+  };
 }
