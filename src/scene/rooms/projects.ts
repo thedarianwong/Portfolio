@@ -15,7 +15,7 @@ import * as THREE from 'three/webgpu';
 import { abs, cameraPosition, dot, float, length, max, min, mix, normalWorld, positionLocal, positionWorld, reflect, sin, smoothstep, texture, time, uniform, uv, vec2, vec3 } from 'three/tsl';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { PickTarget, QualityTier, WalkLight } from '../../types';
-import { frameSlots, FRAME_Z, HALL_BANNER, HALL_CARPET_WIDTH, HALL_COLUMN_X, HALL_COLUMN_Z, HALL_SIZE, type FrameSpot } from '../layout';
+import { frameSlots, FRAME_SIZE, FRAME_Z, HALL_BANNER, HALL_CARPET_WIDTH, HALL_COLUMN_X, HALL_COLUMN_Z, HALL_SIZE, type FrameSpot } from '../layout';
 import { clampLevel } from '../reveal';
 import { pickKey } from '../screenRect';
 import { WALK_LOOK as L } from '../walkLook';
@@ -31,6 +31,8 @@ const COL_BASE = 1;
 const COL_TOP = 9.4;
 const ARCH_Y = 10.3;
 const FLAG_COUNT = 6;
+const FACE_FRAME = 0.22; // the gold frame's border width, so the face is the opening inside it
+const FACE_SIDE_INNER = FRAME_SIZE.side.width - FACE_FRAME * 2;
 const FONT_FAMILY = `"${FLAG_FONT}", Georgia, "Times New Roman", serif`;
 
 const v3 = (c: readonly [number, number, number]) => vec3(c[0], c[1], c[2]);
@@ -354,20 +356,24 @@ export function* buildProjectsStaged({ exhibits, tier = 'medium' }: BuildContext
   const faceTextures: Array<THREE.CanvasTexture | null> = [];
   const faceNodes: Array<ReturnType<typeof texture> | null> = [];
   let faceWidth: number = L.texture[tier].face;
-  // The three faces are identical: one painted texture serves all of them.
-  let faceTex: THREE.CanvasTexture | null = null;
+  // One painted plaque per frame (icon and name differ). A name is painted only once the font is in, so no
+  // fallback font ever shows; a font that comes late repaints the faces once.
+  let facesWithName = false;
   const paintFaces = (): void => {
-    faceTex?.dispose();
-    faceTex = canvasTexture(paintFace(faceWidth));
-    slots.forEach((_, i) => {
-      faceTextures[i] = faceTex;
+    facesWithName = fontIn;
+    slots.forEach((slot, i) => {
+      faceTextures[i]?.dispose();
+      const inner = { w: slot.width - FACE_FRAME * 2, h: slot.height - FACE_FRAME * 2 };
+      // Same pixels per metre on every frame, so the centre one is larger and as sharp.
+      const t = canvasTexture(paintFace(slot.category, { width: faceWidth * (inner.w / FACE_SIDE_INNER), aspect: inner.h / inner.w, family: FONT_FAMILY, withName: fontIn }));
+      faceTextures[i] = t;
       const node = faceNodes[i];
-      if (node && faceTex) node.value = faceTex;
+      if (node && t) node.value = t;
     });
   };
   paintFaces();
   yield;
-  const t = 0.22;
+  const t = FACE_FRAME;
   const frameMesh = (w: number, h: number): THREE.BufferGeometry => {
     const g = mergeGeometries([
       new THREE.BoxGeometry(w, t, 0.16).translate(0, h / 2 - t / 2, 0),
@@ -512,6 +518,7 @@ export function* buildProjectsStaged({ exhibits, tier = 'medium' }: BuildContext
   // A font that arrives after the flags were painted repaints them once; the shared cloth is then released.
   const settled = ready.then(() => {
     if (!flagsWithFont && fontIn) paintFlags();
+    if (!facesWithName && fontIn) paintFaces();
     dropFlagBase();
   });
 
