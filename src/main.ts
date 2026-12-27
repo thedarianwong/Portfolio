@@ -715,7 +715,11 @@ machine.subscribe((next, prev) => {
   // Left before its end (browser back, Motion off): the walk-in's sound must stop with it.
   if (walkOwns && prev.name === 'walkIn') bus.emit('walkin:beat', { room: prev.room, beat: 'interrupted', skipped: true });
   stopWalk();
-  landTurn();
+  if (next.name === 'court') {
+    // The way back carries on from the live head angle, so a running turn is handed over, not landed.
+    turnSeq++;
+    turnOwns = false;
+  } else landTurn();
   if (!inWalkOfFame(next)) ui.placeFrameLabels(null);
   if (labelledRoom(next) === null) {
     ui.placeRoomLabels(null);
