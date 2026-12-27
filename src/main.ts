@@ -17,6 +17,8 @@ const UNSUPPORTED_NOTE =
   "This browser can't show the 3D hall, so you're seeing the simple version. Everything is here.";
 
 const bus = createBus();
+/** True from a press that skipped a timeline until the next press: lifting that finger must not pick what appeared under it. */
+let skipPressDown = false;
 const content = createContent();
 const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
 // Read once: the scene can load after a navigation has dropped the query (?quality=).
@@ -25,7 +27,9 @@ const mode = initialMode({ search: startSearch, reducedMotion, stored: readStore
 
 // Register bus listeners before createMachine: it emits room:entered / exhibit:opened for the
 // initial state as it is created, so any listener for those must exist first.
-bus.on('scene:picked', ({ target }) => machine.send({ type: 'PICK', target }));
+bus.on('scene:picked', ({ target }) => {
+  if (!skipPressDown) machine.send({ type: 'PICK', target });
+});
 bus.on('shot:made', () => machine.send({ type: 'SHOT_MADE' }));
 
 const machine = createMachine({ content, mode, path: normalizePath(window.location.pathname), bus });
@@ -329,6 +333,7 @@ function armSkip(onSkip: () => void): void {
 const TAP_MS = 1000;
 
 function swallowSkipClick(press: PointerEvent): void {
+  skipPressDown = true;
   const control = press.target instanceof Element ? press.target.closest('a, button') : null;
   const stop = (): void => {
     window.removeEventListener('click', onClick, { capture: true });
@@ -344,8 +349,9 @@ function swallowSkipClick(press: PointerEvent): void {
     event.stopImmediatePropagation();
   };
   window.addEventListener('click', onClick, { capture: true });
-  // Added while the skipping press is being dispatched, so it only hears the next one.
+  // Added while the skipping press is being dispatched, so they only hear the next one.
   window.addEventListener('pointerdown', stop, { capture: true });
+  window.addEventListener('pointerdown', () => (skipPressDown = false), { capture: true, once: true });
 }
 
 function startIntro(): Promise<IntroRun | null> {
