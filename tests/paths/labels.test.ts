@@ -33,7 +33,7 @@ describe.each([false, true])('labels (reducedMotion=%s)', (reducedMotion) => {
     const { paths } = await rig({ reducedMotion });
     expect(paths.labels('projects')).toEqual(['turn', 'pull', 'tunnel', 'hold', 'hit', 'glide', 'crown', 'end']);
     expect(paths.labels('work')).toEqual(['turn', 'pull', 'tunnel', 'hold', 'buzz', 'door', 'locker', 'end']);
-    expect(paths.labels('research')).toEqual(['turn', 'pull', 'tunnel', 'hold', 'sprint', 'pin', 'freeze', 'reveal', 'end']);
+    expect(paths.labels('research')).toEqual(['turn', 'pull', 'tunnel', 'hold', 'drive', 'layup', 'score', 'freeze', 'reveal', 'end']);
     for (const room of ['education', 'personal', 'press'] as const) {
       expect(paths.labels(room)).toEqual(['end']);
     }
