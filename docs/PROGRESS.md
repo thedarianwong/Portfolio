@@ -6,6 +6,9 @@ Keep it short: current state, not history. Finished milestones collapse to one l
 ## Now
 - Milestone: M4 Walk of Fame. M3 done (Darian signed off 2026-12-26). Spec docs/specs/m4-walk-of-fame.md and ADR-004 approved by Darian 2026-12-26 (Texturina everywhere, Data in the centre frame).
   - Integration branch feature/m4-walk-of-fame (worktree ../Portfolio-wt-m4). Lanes branch from it and the lead merges them back: feature/m4-0-groundwork (scene-dev, ../Portfolio-wt-m4-scene), feature/m4-1-greybox (camera-dev, ../Portfolio-wt-m4-camera), feature/m4-4-court-row (ui-dev, ../Portfolio-wt-m4-ui).
+  - 2026-12-26: all three lanes merged and wired in src/main.ts (8.7 s; full run, skip, back and interrupt played in headless Chromium). On the phone preview for Darian's timing notes; review running. camera-dev's branch is feature/m4-1-greybox-camera.
+  - Weak spots to raise with Darian: frames look small at `end` on desktop (needs its own desktop end pose); the last second barely moves; the tunnel is only four strips (red walls in M4-2).
+  - tests/e2e/court-nav.spec.ts:66-75 needs the new desktop row values (test-runner).
   - Then the lead wires src/main.ts, refreshes the phone preview and STOPS for Darian's timing notes. One PR at the greybox, one at the finished look.
 - Style decision (Darian 2026-12-26, mockups in artifacts/style-mockups/, not in git):
   - Walk of Fame = mockup A, Royal (red, gold), but brighter, more welcoming, better lit, and it must suit the walk-in animation.
