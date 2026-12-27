@@ -45,7 +45,7 @@ export const FIXTURE_EXHIBITS: readonly Exhibit[] = [
   ex('prediction-markets', 'research', 'Sentiment vs Prediction Markets', { status: 'Study' }),
   ex('agent-company', 'research', 'The Agent Company Question', { status: 'Study' }),
   ex('nutrition', 'research', 'Confidence Scored Nutrition', { status: 'Live' }),
-  ex('bci', 'work', 'BCI', { wall: 'work', status: 'Current', role: 'Data Engineering Intern', org: 'BCI' }),
+  ex('bci', 'work', 'BCI', { wall: 'work', status: 'Current', role: 'Data and Analytics Engineer', org: 'BCI' }),
   ex('club', 'work', 'Student Club', { wall: 'captain', captain: true, status: 'Past', role: 'President', org: 'Club' }),
   ex('surge', 'work', 'Surge', { wall: 'captain', status: 'Past' }),
   // Longest real title: it must wrap inside the plaque and never clip the chip (phone, 390 px).

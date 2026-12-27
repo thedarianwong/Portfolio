@@ -178,7 +178,10 @@ export class WalkVoice {
   protected readonly hasBooms: boolean = true;
 
   /** A room's own beats. The Walk of Fame has none beyond the ones above. */
-  protected room(_name: string, _at: number): void {}
+  protected room(name: string, at: number): void {
+    void name;
+    void at;
+  }
 
   /** Fades the walk in 0.1 s and stops every source by 0.2 s. Safe to call twice. */
   stop(at = this.ctx.currentTime): void {

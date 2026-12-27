@@ -266,7 +266,7 @@ describe('check 13: a link for every exhibit, at least 44 px, none over a neighb
     await flush();
     const links = [...document.querySelectorAll<HTMLAnchorElement>('.room-labels a')];
     expect(links.map((a) => a.pathname)).toEqual(IDS.map((id) => `/work/${id}`));
-    expect(links[0]!.textContent).toBe('BCI, Data Engineering Intern');
+    expect(links[0]!.textContent).toBe('BCI, Data and Analytics Engineer');
     expect(links[3]!.textContent).toBe('SFU, President');
     expect(links[2]!.textContent).toBe('Surge');
     const li = document.querySelectorAll<HTMLElement>('.room-label');

@@ -78,7 +78,7 @@ export function createFrameLabels({ stage, loadFrames, heading = 'Walk of Fame' 
 
   /**
    * The link sits over the canvas, so the canvas stops hearing the mouse there and the 3D frame would lose its
-   * hover glow. The link hands the pointer on, at the frame's face whichever part of the link the mouse is on,
+   * hover glow. The link hands the pointer on, at the frame's middle whichever part of the link the mouse is on,
    * and sends a pointerleave when the mouse goes. The scene's own listeners do the rest.
    */
   function bindHover(link: HTMLElement, li: HTMLElement): void {

@@ -48,8 +48,9 @@ export interface Ui extends RoomViewUi {
   destroy(): void;
   mode(): Mode;
   /**
-   * M4-3: the visible "Walk of Fame" heading and each frame's name written inside its face, as a link. Pass the frames' screen
-   * rects in the order Real Consumers, Data, Software (SceneApi.screenRect), or null to remove them.
+   * M4-3: the visible "Walk of Fame" heading and, over each frame, an invisible link named for it (the icon and name are
+   * painted in the 3D frame). Pass the frames' screen rects in the order Real Consumers, Data, Software
+   * (SceneApi.screenRect), or null to remove them.
    */
   placeFrameLabels(rects: readonly ScreenRect[] | null): void;
   /** FR-19: no usable renderer. Shows the note in a status region and switches to simple mode. */
