@@ -80,6 +80,34 @@ export function layoutRow(rects: readonly ScreenRect[], view: Viewport, { gap = 
   return boxes;
 }
 
+/** Pure: true when two exhibits share a column, so one row under all of them cannot work (tapes on a shelf). */
+export function isStacked(rects: readonly ScreenRect[]): boolean {
+  return rects.some((a, i) => rects.some((b, j) => j > i && Math.abs(a.x + a.width / 2 - (b.x + b.width / 2)) < Math.min(a.width, b.width) / 2));
+}
+
+export interface EachOptions {
+  margin?: number;
+  obstacles?: readonly Box[];
+}
+
+/**
+ * Pure: each label on its own exhibit, centred on it, no wider than it and at least 44 px high. Null when one would
+ * be under 44 px wide, leave the screen, touch a neighbour or touch a control.
+ */
+export function layoutEach(rects: readonly ScreenRect[], view: Viewport, { margin = 0, obstacles = [] }: EachOptions = {}): Box[] | null {
+  const boxes = rects.map((r) => {
+    const height = Math.max(MIN_TARGET, r.height);
+    return { left: r.x, top: r.y + r.height / 2 - height / 2, width: r.width, height };
+  });
+  for (const [i, b] of boxes.entries()) {
+    if (b.width < MIN_TARGET) return null;
+    if (b.left < margin || b.top < margin || b.left + b.width > view.width - margin || b.top + b.height > view.height - margin) return null;
+    if (boxes.some((o, j) => j > i && overlaps(b, o))) return null;
+    if (obstacles.some((o) => overlaps(b, o))) return null;
+  }
+  return boxes;
+}
+
 export interface PlateOptions {
   margin?: number;
   maxWidth?: number;
@@ -220,14 +248,36 @@ export function createRoomLabels({ stage, exhibits, onTurn, obstacles = pageObst
     let ok: boolean;
     if (turn === null) {
       const shown = known.filter((k) => k.rect !== null);
-      const boxes = layoutRow(shown.map((k) => k.rect!), v, { obstacles: obstacles() });
+      const rects = shown.map((k) => k.rect!);
+      const stacked = isStacked(rects);
+      const obs = obstacles();
+      let boxes = stacked ? layoutEach(rects, v, { obstacles: obs }) : layoutRow(rects, v, { obstacles: obs });
+      const place = (list: Box[] | null): void => {
+        known.forEach(({ e }, i) => {
+          const li = items[i]!;
+          const at = shown.findIndex((k) => k.e === e);
+          li.hidden = at < 0;
+          if (list !== null && at >= 0) box(li, list[at]!);
+        });
+      };
+      place(boxes);
+      if (boxes !== null && !stacked) {
+        // One row, as tall as the longest text needs and the same for every label.
+        let need = 0;
+        for (const li of items) {
+          if (li.hidden) continue;
+          li.style.height = 'auto';
+          (li.firstElementChild as HTMLElement).style.height = 'auto';
+          need = Math.max(need, li.offsetHeight);
+          (li.firstElementChild as HTMLElement).style.height = '';
+        }
+        if (need > boxes[0]!.height) {
+          boxes = layoutRow(rects, v, { obstacles: obs, height: Math.ceil(need) });
+          place(boxes);
+        }
+      }
       ok = boxes !== null;
-      known.forEach(({ e }, i) => {
-        const li = items[i]!;
-        const at = shown.findIndex((k) => k.e === e);
-        li.hidden = at < 0;
-        if (boxes !== null && at >= 0) box(li, boxes[at]!);
-      });
+      wrap.dataset['each'] = stacked ? 'true' : 'false';
       wrap.dataset['layout'] = 'row';
     } else {
       const stopId = turn.stops[turn.current] ?? null;
