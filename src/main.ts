@@ -591,6 +591,8 @@ function stopWalk(): void {
 machine.subscribe((next, prev) => {
   seekHold = false;
   if (next.name !== 'reveal') stopIntro();
+  // Left before its end (browser back, Motion off): the walk-in's sound must stop with it.
+  if (walkOwns && prev.name === 'walkIn') bus.emit('walkin:beat', { room: prev.room, beat: 'interrupted', skipped: true });
   stopWalk();
   if (!inWalkOfFame(next)) ui.placeFrameLabels(null);
   syncFrontDoor(next);
