@@ -375,9 +375,17 @@ body[data-room='projects'] .frame-heading {
   font: 700 clamp(22px, 2.6vw, 32px) / 1.05 var(--font-royal);
   text-shadow: 0 2px 0 #1c0204;
 }
-/* The engraved name: deep crimson Texturina on the cream backing (#4a0a12 on cream, checked in tests). */
-body[data-room='projects'] .frame-label .frame-name {
+/* The name plaque under each frame: red and gold, scooped corners. */
+body[data-room='projects'] .frame-plaque {
+  border: 2px solid transparent;
+  background: linear-gradient(var(--royal-hi), var(--royal-red)) padding-box, var(--royal-gild) border-box;
+  color: var(--royal-pale);
   font-family: var(--font-royal);
-  font-weight: 700;
-  text-shadow: 0 1px 0 rgb(255 255 255 / 0.5);
+  -webkit-mask: var(--scoop);
+  mask: var(--scoop);
+  --r: 9px;
+}
+body[data-room='projects'] .frame-label a:hover .frame-plaque,
+body[data-room='projects'] .frame-label a:focus-visible .frame-plaque {
+  background: linear-gradient(#c02238, var(--royal-hi)) padding-box, var(--royal-gild) border-box;
 }

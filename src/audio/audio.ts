@@ -3,7 +3,7 @@
 // while muted nothing is created: turning sound on (or a gesture with sound stored on) starts it.
 import type { EventBus, Mode } from '../types';
 import { playLanded, playWhoosh } from './sounds';
-import { createWalkSounds } from './walkSounds';
+import type { WalkSounds } from './walkSounds';
 
 import { readMuted } from '../state/mute';
 
@@ -37,9 +37,32 @@ export function createAudio({ bus, mode = 'motion', createContext, reducedMotion
   let ctx: AudioContext | null = null;
   let prepared = false;
   let master: GainNode | null = null;
-  const walk = createWalkSounds({
-    compact: reducedMotion ?? window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false,
-  });
+  // The walk-in sound is its own chunk (it is only for the Walk of Fame). It starts loading as soon as the
+  // context exists, which is when Sound is on and the visitor has acted, so the first beat finds it ready.
+  // A chunk that fails to load leaves the walk-in silent and the rest of the site as it was.
+  let walkSounds: WalkSounds | null = null;
+  let walkLoading = false;
+  let gone = false;
+  const compact = reducedMotion ?? window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
+  const walk = {
+    active: (): boolean => walkSounds?.active() ?? false,
+    stop: (): void => walkSounds?.stop(),
+    beat: (c: AudioContext, out: AudioNode, name: string, skipped: boolean, play: boolean): void =>
+      walkSounds?.beat(c, out, name, skipped, play),
+  };
+  function loadWalk(made: AudioContext): void {
+    if (walkSounds !== null || walkLoading) return;
+    walkLoading = true;
+    import('./walkSounds')
+      .then((m) => {
+        if (gone) return;
+        walkSounds = m.createWalkSounds({ compact });
+        walkSounds.prepare(made); // the noise and hall buffers, built here and never inside a beat
+      })
+      .catch(() => {
+        walkLoading = false; // silent: the next unmute tries again
+      });
+  }
 
   const level = () => (muted ? 0 : MASTER_VOLUME);
   const allowed = () => !simple && !document.hidden;
@@ -74,9 +97,7 @@ export function createAudio({ bus, mode = 'motion', createContext, reducedMotion
     }
     if (!prepared) {
       prepared = true;
-      const made = ctx;
-      // Noise and hall buffers for the walk-in, built now and off the beat, never during one.
-      setTimeout(() => walk.prepare(made), 0);
+      loadWalk(ctx);
     }
   }
 
@@ -176,7 +197,8 @@ export function createAudio({ bus, mode = 'motion', createContext, reducedMotion
       for (const type of GESTURES) window.removeEventListener(type, unlock, { capture: true });
       document.removeEventListener('visibilitychange', onVisibility);
       for (const off of offs) off();
-      walk.dispose();
+      gone = true;
+      walkSounds?.dispose();
       void ctx?.close().catch(() => undefined);
       ctx = null;
       master = null;

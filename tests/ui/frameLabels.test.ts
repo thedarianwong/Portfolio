@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createBus } from '../../src/state/events';
 import { createMachine } from '../../src/state/machine';
 import type { ScreenRect } from '../../src/types';
-import { FACE_INSET, createFrameLabels, faceBoxes } from '../../src/ui/frameLabels';
+import { FACE_INSET, createFrameLabels, faceBoxes, iconFor, layoutLabels } from '../../src/ui/frameLabels';
 import { createSkip } from '../../src/ui/skip';
 import { createFixtureContent } from './fixtures';
 
@@ -38,6 +38,20 @@ describe('faceBoxes', () => {
       expect(b.top + b.height).toBeLessThanOrEqual(view.height);
     }
   });
+  it('lays the plaques in one clean row under the lowest frame', () => {
+    const rects = [rect(588, 330, 105, 140), rect(466, 320, 104, 150), rect(710, 330, 104, 140)];
+    const boxes = layoutLabels(rects, { width: 1280, height: 800 });
+    expect(new Set(boxes.map((b) => b.top)).size).toBe(1);
+    expect(new Set(boxes.map((b) => b.height)).size).toBe(1);
+    expect(new Set(boxes.map((b) => Math.round(b.width))).size).toBe(1);
+    expect(boxes[0]!.top).toBeGreaterThan(470);
+    expect(boxes[0]!.height).toBeGreaterThanOrEqual(44);
+    const view = { width: 390, height: 844 };
+    for (const b of layoutLabels([rect(14, 340, 98, 135), rect(140, 330, 111, 145), rect(272, 340, 104, 135)], view)) {
+      expect(b.left).toBeGreaterThanOrEqual(8 - 0.01);
+      expect(b.left + b.width).toBeLessThanOrEqual(view.width - 8 + 0.01);
+    }
+  });
   it('gives the real side frames a face wide enough for "Consumers" at 14 px', () => {
     // Real sizes from the scene: about 90x125 at 1280x800 and 98x135 at 390x844.
     const [desktop] = faceBoxes([rect(466, 330, 90, 125)], { width: 1280, height: 800 });
@@ -61,7 +75,7 @@ describe('createFrameLabels', () => {
 
   it('shows a heading and three links named from the page list, left to right', async () => {
     const labels = createFrameLabels({ stage, loadFrames: async () => FRAMES });
-    labels.place(DESKTOP);
+    labels.place(DESKTOP, true);
     await flush();
     const links = [...stage.querySelectorAll<HTMLAnchorElement>('.frame-label a')];
     expect(links.map((a) => a.textContent)).toEqual(['Data', 'Real Consumers', 'Software']);
@@ -82,35 +96,49 @@ describe('createFrameLabels', () => {
     await flush();
     expect(document.activeElement).toBe(other);
   });
-  it('lays each link over its frame face and writes the name in a span', async () => {
+  it('makes one link per category: icon face, gap and plaque, named by the plaque', async () => {
     const labels = createFrameLabels({ stage, loadFrames: async () => FRAMES });
     labels.place(DESKTOP);
     await flush();
-    const items = [...stage.querySelectorAll<HTMLElement>('.frame-label')];
-    expect(items).toHaveLength(3);
-    for (const li of items) {
-      expect(li.querySelector('a > span.frame-name')).not.toBeNull();
-      expect(parseInt(li.style.width)).toBeGreaterThan(0);
+    const links = [...stage.querySelectorAll<HTMLAnchorElement>('.frame-label a')];
+    expect(links).toHaveLength(3); // one Tab stop per category, not two
+    for (const a of links) {
+      expect(a.querySelector('.frame-face svg.frame-icon[aria-hidden="true"]')).not.toBeNull();
+      expect(a.querySelector('.frame-plaque')?.textContent).toBe(a.textContent);
     }
-    // Data (the left frame, outer x 400) is first.
-    expect(items[0]!.querySelector('.frame-name')?.textContent).toBe('Data');
-    expect(parseInt(items[0]!.style.left)).toBe(Math.round(400 + 130 * FACE_INSET.x));
+    const first = links[0]!.closest('li') as HTMLElement;
+    const face = links[0]!.querySelector('.frame-face') as HTMLElement;
+    const plaque = links[0]!.querySelector('.frame-plaque') as HTMLElement;
+    // Data is the left frame. The link's box runs from the face top to the plaque bottom, so the gap is tappable.
+    expect(parseInt(first.style.top)).toBe(Math.round(330 + 170 * FACE_INSET.y));
+    expect(parseInt(first.style.height)).toBeGreaterThanOrEqual(parseInt(face.style.height) + parseInt(plaque.style.height));
+    expect(parseInt(plaque.style.height)).toBeGreaterThanOrEqual(44);
   });
-  it('hands the mouse on to the canvas, so the 3D frame keeps its hover glow', async () => {
+  it('gives each category its own icon in one style, hidden from screen readers', () => {
+    const svgs = ['/projects/real-consumers', '/projects/data', '/projects/software'].map(iconFor);
+    expect(new Set(svgs).size).toBe(3);
+    for (const svg of svgs) {
+      expect(svg).toContain('aria-hidden="true"');
+      expect(svg).toContain('viewBox="0 0 64 64"');
+    }
+  });
+  it('hands the mouse on to the canvas at the frame, from any part of the link, so the 3D glow stays lit', async () => {
     const canvas = document.createElement('canvas');
     stage.append(canvas);
-    const seen: Array<[string, number | undefined]> = [];
-    canvas.addEventListener('pointermove', (e) => seen.push(['move', e.clientX]));
-    canvas.addEventListener('pointerleave', () => seen.push(['leave', undefined]));
+    const seen: Array<[string, number | undefined, number | undefined]> = [];
+    canvas.addEventListener('pointermove', (e) => seen.push(['move', e.clientX, e.clientY]));
+    canvas.addEventListener('pointerleave', () => seen.push(['leave', undefined, undefined]));
     const labels = createFrameLabels({ stage, loadFrames: async () => FRAMES });
     labels.place(DESKTOP);
     await flush();
     const link = stage.querySelector('.frame-label a') as HTMLElement;
-    link.dispatchEvent(new MouseEvent('pointermove', { clientX: 430, clientY: 400 }));
+    const li = link.closest('li') as HTMLElement;
+    const plaque = link.querySelector('.frame-plaque') as HTMLElement;
+    plaque.dispatchEvent(new MouseEvent('pointermove', { clientX: 1, clientY: 2, bubbles: true }));
     link.dispatchEvent(new MouseEvent('pointerleave'));
     expect(seen).toEqual([
-      ['move', 430],
-      ['leave', undefined],
+      ['move', Number(li.dataset['fx']), Number(li.dataset['fy'])],
+      ['leave', undefined, undefined],
     ]);
   });
   it('removes everything on null and hides while a panel covers the room', async () => {

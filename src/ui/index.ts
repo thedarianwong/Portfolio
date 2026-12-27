@@ -8,7 +8,7 @@ import { normalizePath, pathFor, stateFor } from '../state/router';
 import type { EventBus, HallContent, HallMachine, HallState, Mode, ScreenRect } from '../types';
 import { enhanceChips } from './chips';
 import { createCourtNav } from './courtNav';
-import { createFrameLabels, type FrameLink } from './frameLabels';
+import type { FrameLabels, FrameLink } from './frameLabels';
 import { createJumbotron } from './jumbotron';
 import { createPanel } from './panel';
 import { createMute } from './mute';
@@ -34,7 +34,7 @@ export interface Ui {
   destroy(): void;
   mode(): Mode;
   /**
-   * M4-3: the visible "Walk of Fame" heading and one link plaque under each frame. Pass the frames' screen
+   * M4-3: the visible "Walk of Fame" heading and each frame's name written inside its face, as a link. Pass the frames' screen
    * rects in the order Real Consumers, Data, Software (SceneApi.screenRect), or null to remove them.
    */
   placeFrameLabels(rects: readonly ScreenRect[] | null): void;
@@ -53,6 +53,9 @@ async function loadFrames(content: HallContent): Promise<FrameLink[]> {
     href: a.getAttribute('href') ?? '',
   }));
 }
+
+/** Rooms with a real walk-in (M4); the rest end at once until M5. */
+const WALK_ROOMS: readonly string[] = ['projects'];
 
 function required<T extends HTMLElement>(selector: string, make: () => T, place: (el: T) => void): T {
   const found = document.querySelector<T>(selector);
@@ -99,14 +102,37 @@ export function mountUi({ bus, machine, content, mode: forced, audio }: UiDeps):
   const life = new AbortController();
   const jumbotron = createJumbotron(header, content.palettes, mode, life.signal);
   const toggle = createToggle((next) => setMode(next, true), mode);
-  const panel = createPanel(main, machine, life.signal);
+  const panel = createPanel(main, machine, life.signal, (open) => {
+    // The frame names hide (and leave the Tab order) before the panel moves focus, and show again after.
+    covered = open;
+    frameLabels?.setCovered(open);
+  });
   const shotControls = createShotControls({ bus });
   const skip = createSkip(machine);
   const courtNav = createCourtNav({ stage, header, setCourt: (on) => jumbotron.setCourt(on) });
-  const frameLabels = createFrameLabels({ stage, loadFrames: () => loadFrames(content) });
+  // The labels are for the Walk of Fame only, so their code loads on first use (a failure leaves them out).
+  let frameLabels: FrameLabels | null = null;
+  let frameLabelsLoading: Promise<void> | null = null;
+  let wantedRects: readonly ScreenRect[] | null = null;
+  let covered = false;
+  let wantedFocus = false;
+  function withFrameLabels(): void {
+    if (frameLabels !== null || frameLabelsLoading !== null) return;
+    frameLabelsLoading = import('./frameLabels')
+      .then((m) => {
+        frameLabels = m.createFrameLabels({ stage, loadFrames: () => loadFrames(content) });
+        frameLabels.setCovered(covered);
+        frameLabels.place(mode === 'motion' ? wantedRects : null, wantedFocus);
+      })
+      .catch(() => {
+        frameLabelsLoading = null;
+      });
+  }
   const mute = createMute({ onChange: (muted) => audio?.setMuted(muted) });
 
   let seq = 0;
+  let afterWalk = false;
+  let wasInWalkRoom = false;
   let barKey: string | null = null;
   let quiet = false;
 
@@ -167,14 +193,25 @@ export function mountUi({ bus, machine, content, mode: forced, audio }: UiDeps):
     skip.sync(state, mode);
     shotControls.sync(state, mode);
     courtNav.sync(state, mode);
-    // A walk-in shows only Skip, Motion and Sound; focus starts on Skip.
+    // A walk-in shows only Skip, Motion and Sound; focus starts on Skip. Only the Walk of Fame has a real
+    // walk-in so far: the other rooms end at once, so they keep the Hall menu button as before.
     const walking = state.name === 'walkIn' && mode === 'motion';
-    if (walking) {
+    const realWalk = walking && WALK_ROOMS.includes(state.room);
+    if (realWalk) {
       root.dataset['walk'] = 'on';
+      afterWalk = true;
       if (!initial) skip.el.focus({ preventScroll: true });
     } else {
       delete root.dataset['walk'];
+      if (walking && !initial) header.querySelector<HTMLElement>('.jumbo-btn')?.focus({ preventScroll: true });
     }
+    // Leaving the Walk of Fame (back to the court, or another room) cuts the walk-in sound's tail.
+    const inWalkRoom = (state.name === 'room' || state.name === 'exhibit' || state.name === 'walkIn') && WALK_ROOMS.includes(state.room);
+    if (wasInWalkRoom && !inWalkRoom) {
+      bus.emit('walkin:beat', { room: 'projects', beat: 'interrupted', skipped: true });
+      afterWalk = false;
+    }
+    wasInWalkRoom = inWalkRoom;
 
     const route = routeFor(state, initial);
     const page = await content.page(route);
@@ -192,7 +229,6 @@ export function mountUi({ bus, machine, content, mode: forced, audio }: UiDeps):
 
     renderMain(main, page);
     panel.update({ state, mode, route: page.route, initial });
-    frameLabels.setCovered(panel.isOpen());
     if (mode === 'simple' && moveFocus && !initial) focusHeading(main);
   }
 
@@ -242,7 +278,7 @@ export function mountUi({ bus, machine, content, mode: forced, audio }: UiDeps):
       unsubscribe();
       panel.destroy();
       skip.destroy();
-      frameLabels.destroy();
+      frameLabels?.destroy();
       courtNav.destroy();
       shotControls.destroy();
       mute.destroy();
@@ -250,7 +286,12 @@ export function mountUi({ bus, machine, content, mode: forced, audio }: UiDeps):
       note.remove();
     },
     mode: () => mode,
-    placeFrameLabels: (rects) => frameLabels.place(mode === 'motion' ? rects : null),
+    placeFrameLabels(rects) {
+      wantedRects = rects;
+      wantedFocus = rects !== null && afterWalk;
+      if (frameLabels !== null) frameLabels.place(mode === 'motion' ? rects : null, wantedFocus);
+      else if (rects !== null) withFrameLabels();
+    },
     fallbackToSimple(text) {
       note.textContent = text;
       setMode('simple', false);
