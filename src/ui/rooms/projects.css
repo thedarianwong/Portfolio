@@ -306,7 +306,12 @@ html[data-mode='motion'] body[data-room='projects'] main#simple {
   --r: 24px;
   border: 3px solid transparent;
   border-radius: 0;
+  /* The four rings trace the scooped corners, so the gilt rim runs round them as in mockup A. */
   background:
+    radial-gradient(circle at 0 0, #0000 var(--r), #e2b04a var(--r), #f3d27a calc(var(--r) + 3px), #0000 calc(var(--r) + 3.5px)) 0 0 / calc(var(--r) + 4px) calc(var(--r) + 4px) no-repeat border-box border-box,
+    radial-gradient(circle at 100% 0, #0000 var(--r), #e2b04a var(--r), #f3d27a calc(var(--r) + 3px), #0000 calc(var(--r) + 3.5px)) 100% 0 / calc(var(--r) + 4px) calc(var(--r) + 4px) no-repeat border-box border-box,
+    radial-gradient(circle at 0 100%, #0000 var(--r), #e2b04a var(--r), #f3d27a calc(var(--r) + 3px), #0000 calc(var(--r) + 3.5px)) 0 100% / calc(var(--r) + 4px) calc(var(--r) + 4px) no-repeat border-box border-box,
+    radial-gradient(circle at 100% 100%, #0000 var(--r), #e2b04a var(--r), #f3d27a calc(var(--r) + 3px), #0000 calc(var(--r) + 3.5px)) 100% 100% / calc(var(--r) + 4px) calc(var(--r) + 4px) no-repeat border-box border-box,
     radial-gradient(100% 60% at 50% 0, #5e0b16, #2d0509 60%, var(--royal-night)) padding-box,
     var(--royal-gild) border-box;
   outline: 1px solid rgb(226 176 74 / 0.5);
@@ -366,7 +371,8 @@ body[data-room='projects'] .frame-heading {
   -webkit-mask: var(--scoop);
   mask: var(--scoop);
   --r: 12px;
-  font: 700 clamp(24px, 4.4vw, 38px) / 1.05 var(--font-royal);
+  padding: var(--s-1) var(--s-5);
+  font: 700 clamp(22px, 2.6vw, 32px) / 1.05 var(--font-royal);
   text-shadow: 0 2px 0 #1c0204;
 }
 body[data-room='projects'] .frame-label a {
