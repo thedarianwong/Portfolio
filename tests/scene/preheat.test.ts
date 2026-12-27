@@ -8,27 +8,28 @@ import { FIXTURE_EXHIBITS } from './fixtures';
 
 let sceneSeen: THREE.Scene | null = null;
 let cameraSeen: THREE.Camera | null = null;
-const PASS_TARGET = { pass: true };
+const PASS_TARGET = { width: 100, height: 100, samples: 4, texture: { type: 1016 } };
 let target: unknown = null;
 const log: string[] = [];
-let release: (() => void) | null = null;
-let hold = false;
-const seen = { compile: [] as Array<{ visible: boolean[]; x: number }>, draws: [] as Array<{ target: unknown; visible: boolean[] }> };
+const seen = { compile: [] as Array<{ visible: boolean[]; x: number }>, draws: [] as Array<{ target: unknown; visible: boolean[]; x: number }> };
 const groups = (): boolean[] => (sceneSeen?.children ?? []).filter((c) => (c as THREE.Group).isGroup).map((c) => c.visible);
 
-const passCompile = vi.fn(() => {
-  seen.compile.push({ visible: groups(), x: cameraSeen?.position.x ?? NaN });
-  return hold ? new Promise<void>((resolve) => (release = resolve)) : Promise.resolve();
-});
+const hallCompile = vi.fn(() => Promise.resolve());
+const passCompile = vi.fn(() => Promise.resolve());
+let onDraw: ((n: number) => void) | null = null;
 const render = vi.fn(() => {
-  seen.draws.push({ target, visible: groups() });
+  seen.draws.push({ target, visible: groups(), x: cameraSeen?.position.x ?? NaN });
+  if (target !== null) onDraw?.(seen.draws.filter((d) => d.target !== null).length);
 });
 let loop: (() => void) | null = null;
 vi.mock('../../src/scene/renderer', () => ({
   createRenderer: async () => ({
     backend: 'WebGL2',
     renderer: {
-      compileAsync: () => Promise.resolve(),
+      compileAsync: (...a: unknown[]) => (hallCompile as unknown as (...x: unknown[]) => Promise<void>)(...a),
+      getDrawingBufferSize: (v: { set(x: number, y: number): unknown }) => (v.set(100, 100), v),
+      getOutputBufferType: () => 1016,
+      samples: 4,
       getRenderTarget: () => target,
       getMRT: () => null,
       contextNode: null,
@@ -68,6 +69,7 @@ async function ready(tier: 'low' | 'medium' | 'high' = 'medium') {
   await s.init(canvas, tier);
   s.setPaused(true);
   await s.warmUp();
+  hallCompile.mockClear();
   passCompile.mockClear();
   render.mockClear();
   seen.compile = [];
@@ -76,27 +78,27 @@ async function ready(tier: 'low' | 'medium' | 'high' = 'medium') {
 }
 
 beforeEach(() => {
-  hold = false;
-  release = null;
+  onDraw = null;
   target = null;
   log.length = 0;
 });
 
 describe('prepareRoom pre-warm', () => {
-  it('compiles and draws the hall off screen from inside it, then leaves the court as it was', async () => {
+  it('draws the hall off screen from inside it, then leaves the court as it was', async () => {
     const s = await ready();
     const before = cameraSeen!.position.clone();
     await s.prepareRoom('projects');
     await settle();
-    expect(passCompile).toHaveBeenCalledTimes(1);
-    // Compiled with only the hall visible and the camera standing in it.
-    expect(seen.compile[0]).toEqual({ visible: [false, true], x: endFrame('projects').position.x });
-    // Every draw went to the pass target with the court hidden; there were several slices.
-    expect(seen.draws.length).toBeGreaterThan(2);
-    for (const d of seen.draws) {
-      expect(d.target).toBe(PASS_TARGET);
+    const hall = seen.draws.filter((d) => d.target !== null);
+    expect(hall.length).toBeGreaterThan(2); // several slices
+    for (const d of hall) {
+      // Only the hall visible, the camera standing in it, a target of its own that matches the pass's.
       expect(d.visible).toEqual([false, true]);
+      expect(d.x).toBe(endFrame('projects').position.x);
+      expect(d.target).not.toBe(PASS_TARGET);
+      expect(d.target).toMatchObject({ width: 100, height: 100, samples: 4 });
     }
+    expect(hallCompile).not.toHaveBeenCalled(); // compileAsync overlaps court frames: never used
     expect(target).toBeNull();
     expect(groups()).toEqual([true, false]);
     expect(cameraSeen!.position.equals(before)).toBe(true);
@@ -104,22 +106,18 @@ describe('prepareRoom pre-warm', () => {
     s.dispose();
   });
 
-  it('never freezes the court: frames drawn while the compile is pending show the court', async () => {
+  it('the court keeps drawing between slices: whole, unhidden, to the canvas', async () => {
     const s = await ready();
     s.setPaused(false);
-    hold = true;
     await s.prepareRoom('projects');
-    await settle(50);
-    seen.draws = [];
-    loop?.();
-    loop?.();
-    expect(seen.draws.length).toBe(2);
-    for (const d of seen.draws) {
-      expect(d.visible).toEqual([true, false]);
-      expect(d.target).toBeNull();
+    for (let k = 0; k < 6; k++) {
+      loop?.();
+      await settle(15);
     }
-    release?.();
     await settle();
+    const court = seen.draws.filter((d) => d.target === null);
+    expect(court.length).toBeGreaterThanOrEqual(6);
+    for (const d of court) expect(d.visible).toEqual([true, false]);
     s.dispose();
   });
 
@@ -136,35 +134,41 @@ describe('prepareRoom pre-warm', () => {
     s.dispose();
   });
 
-  it('a visit that starts mid warm-up waits for the compile, stops the slices and finishes on its own', async () => {
+  it('a visit that starts mid warm-up stops the slices and finishes on its own', async () => {
     const s = await ready();
-    hold = true;
+    let visit: Promise<void> | null = null;
+    onDraw = (n) => {
+      if (n === 2) visit = s.showPlace('projects');
+    };
     await s.prepareRoom('projects');
-    await settle(30);
-    expect(passCompile).toHaveBeenCalledTimes(1);
-    const visit = s.showPlace('projects');
-    await settle(30);
-    expect(s.stats().active).toBe('court'); // still waiting for the compile in flight
-    hold = false;
-    release?.();
-    await visit;
-    expect(s.stats().active).toBe('projects');
-    expect(passCompile.mock.calls.length).toBeGreaterThanOrEqual(2); // its own compile ran after the pre-warm
     await settle();
+    await visit;
+    expect(seen.draws.filter((d) => d.target !== null).length).toBe(2); // no slice after the visit began
+    expect(s.stats().active).toBe('projects');
+    expect(passCompile).toHaveBeenCalled(); // its own warm-up ran
     expect(groups()).toEqual([false, true]);
     s.dispose();
   });
 
-  it('setQuality mid warm-up drops the old warm-up; the visit compiles for the new tier', async () => {
-    const s = await ready('medium');
-    hold = true;
+  it('never restarts behind a visit or for the place being shown', async () => {
+    const s = await ready();
+    const visit = s.showPlace('projects');
+    await visit;
+    render.mockClear();
     await s.prepareRoom('projects');
-    await settle(30);
-    s.setQuality('high');
-    hold = false;
-    release?.();
     await settle();
-    expect(seen.draws.filter((d) => d.target === PASS_TARGET).length).toBe(0);
+    expect(seen.draws.filter((d) => d.target !== null).length).toBe(0);
+    s.dispose();
+  });
+
+  it('setQuality mid warm-up drops the old warm-up; the visit warms for the new tier', async () => {
+    const s = await ready('medium');
+    onDraw = (n) => {
+      if (n === 2) queueMicrotask(() => s.setQuality('high'));
+    };
+    await s.prepareRoom('projects');
+    await settle();
+    expect(seen.draws.filter((d) => d.target !== null).length).toBe(2);
     passCompile.mockClear();
     await s.showPlace('projects');
     expect(passCompile).toHaveBeenCalled();
@@ -178,26 +182,22 @@ describe('prepareRoom pre-warm', () => {
     await settle();
     s.setQuality('high');
     await settle(100);
-    passCompile.mockClear();
     render.mockClear();
+    seen.draws = [];
     await s.prepareRoom('projects');
     await settle();
-    expect(passCompile).toHaveBeenCalledTimes(1);
-    expect(render).toHaveBeenCalled();
+    expect(seen.draws.filter((d) => d.target !== null).length).toBeGreaterThan(2);
     s.dispose();
   });
 
   it('dispose mid warm-up ends it without drawing or throwing', async () => {
     const s = await ready();
-    hold = true;
+    onDraw = (n) => {
+      if (n === 2) s.dispose();
+    };
     await s.prepareRoom('projects');
-    await settle(30);
-    s.dispose();
-    hold = false;
-    release?.();
-    render.mockClear();
     await settle();
-    expect(render).not.toHaveBeenCalled();
+    expect(seen.draws.filter((d) => d.target !== null).length).toBe(2);
   });
 
   it('the newest request wins over a pre-warm and an older showPlace', async () => {
@@ -217,7 +217,7 @@ describe('prepareRoom pre-warm', () => {
     await s.prepareRoom('projects');
     await s.prepareRoom('court');
     await settle(50);
-    expect(passCompile).not.toHaveBeenCalled();
+    expect(render).not.toHaveBeenCalled();
     s.dispose();
   });
 });

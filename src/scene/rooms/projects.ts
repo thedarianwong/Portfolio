@@ -19,8 +19,8 @@ import { frameSlots, FRAME_Z, HALL_BANNER, HALL_CARPET_WIDTH, HALL_COLUMN_X, HAL
 import { clampLevel } from '../reveal';
 import { pickKey } from '../screenRect';
 import { WALK_LOOK as L } from '../walkLook';
-import { setPick, type BuildContext, type BuiltSet } from './common';
-import { FLAG_FONT, paintCarpet, paintFace, paintFlag, paintFloor, paintStone } from './projectsPaint';
+import { setPick, type BuildContext, type BuiltSet, type StagedBuild } from './common';
+import { dropFlagBase, FLAG_FONT, paintCarpet, paintFace, paintFlag, paintFlagBase, paintFloor, paintStone } from './projectsPaint';
 
 type Level = ReturnType<typeof uniform<'float'>>;
 
@@ -59,7 +59,34 @@ function additive(color: THREE.Node, opacity: unknown): THREE.MeshBasicNodeMater
   return m;
 }
 
-export function buildProjects({ exhibits }: BuildContext): BuiltSet {
+/** The whole room at once: for tests and callers that cannot wait. */
+export function buildProjects(ctx: BuildContext): BuiltSet {
+  const steps = buildProjectsStaged(ctx);
+  let r = steps.next();
+  while (!r.done) r = steps.next();
+  return r.value;
+}
+
+/**
+ * The room in stages: each `yield` is a point where the caller may let the page draw a frame. A yielded
+ * promise (the font) is waited for, briefly. The set is complete only when the generator returns it.
+ */
+export function* buildProjectsStaged({ exhibits, tier = 'medium' }: BuildContext): StagedBuild {
+  // The font starts loading first, so it is usually in by the time the flags are painted.
+  let fontIn = false;
+  let ready: Promise<void> = Promise.resolve();
+  if (typeof document !== 'undefined' && typeof FontFace !== 'undefined' && document.fonts) {
+    const base = import.meta.env.BASE_URL ?? '/';
+    const face = new FontFace(FLAG_FONT, `url(${base}fonts/texturina-latin.woff2)`, { weight: '400 800' });
+    ready = face
+      .load()
+      .then((f) => {
+        document.fonts.add(f);
+        fontIn = true;
+      })
+      .catch(() => {});
+  } else fontIn = true;
+
   const group = new THREE.Group();
   const pickables: THREE.Mesh[] = [];
   const shaped: THREE.BufferGeometry[] = [];
@@ -79,9 +106,14 @@ export function buildProjects({ exhibits }: BuildContext): BuiltSet {
 
   // ---- Textures -----------------------------------------------------------------------------------------------
   const floorTex = canvasTexture(paintFloor(256), [HALL_W / 2, HALL_D / 2]);
+  yield;
   const carpetTex = canvasTexture(paintCarpet(256), [1, HALL_D / HALL_CARPET_WIDTH]);
-  const stoneTex = canvasTexture(paintStone(256), [6, 2]);
-  const vaultTex = canvasTexture(paintStone(256), [10, 8]);
+  yield;
+  // One painted stone serves the walls, the vault and the end wall (three textures, three repeats).
+  const stoneCanvas = paintStone(256);
+  const stoneTex = canvasTexture(stoneCanvas, [6, 2]);
+  const vaultTex = canvasTexture(stoneCanvas, [10, 8]);
+  yield;
 
   // ---- Floor, carpet ------------------------------------------------------------------------------------------
   const floor = new THREE.Mesh(
@@ -119,6 +151,7 @@ export function buildProjects({ exhibits }: BuildContext): BuiltSet {
   shaped.push(trims);
   group.add(new THREE.Mesh(trims, goldMat));
 
+  yield;
   // ---- Walls, vault, end wall --------------------------------------------------------------------------------
   const wallGeo = mergeGeometries([
     new THREE.PlaneGeometry(HALL_D, SPRING).rotateY(Math.PI / 2).translate(-HALL_W / 2, SPRING / 2, 0),
@@ -157,7 +190,7 @@ export function buildProjects({ exhibits }: BuildContext): BuiltSet {
     wallGlow = wallGlow.add(float(1).sub(smoothstep(L.wallGlow.inner, L.wallGlow.outer, d)).mul(spots.get(slot.spot)!)) as never;
   }
   // A faint warm stone texture keeps the wall from reading flat.
-  const endStone = canvasTexture(paintStone(256), [1, 1]);
+  const endStone = canvasTexture(stoneCanvas, [1, 1]);
   const stoneRgb = endStone ? texture(endStone, positionLocal.xy.div(4.5)).rgb : vec3(1, 1, 1);
   endMat.colorNode = vec3(wallBase.r, wallBase.g, wallBase.b).mul(stoneRgb.mul(1.15)).mul(wallGlow.clamp(0, 1)) as never;
   const endGeo = new THREE.ShapeGeometry(lunette, 24);
@@ -166,6 +199,7 @@ export function buildProjects({ exhibits }: BuildContext): BuiltSet {
   endWall.position.z = -HALL_D / 2 + 0.02;
   group.add(endWall);
 
+  yield;
   // ---- Columns ------------------------------------------------------------------------------------------------
   const colSlots = HALL_COLUMN_Z.flatMap((z) => [-HALL_COLUMN_X, HALL_COLUMN_X].map((x) => ({ x, z })));
   const n = colSlots.length;
@@ -238,6 +272,7 @@ export function buildProjects({ exhibits }: BuildContext): BuiltSet {
   streaks.frustumCulled = false;
   group.add(footPools, streaks);
 
+  yield;
   // ---- Arches under the vault: one gold rib across the hall above each column pair -----------------------------
   const rib = new THREE.CatmullRomCurve3(
     Array.from({ length: 41 }, (_, i) => {
@@ -265,17 +300,27 @@ export function buildProjects({ exhibits }: BuildContext): BuiltSet {
   const flagTextures: Array<THREE.CanvasTexture | null> = [];
   const flagNodes: Array<ReturnType<typeof texture> | null> = [];
   const flagMats: THREE.MeshStandardNodeMaterial[] = [];
-  let flagWidth: number = L.texture.medium.flag;
-  const paintFlags = (): void => {
-    flagSlots.forEach((_, i) => {
-      flagTextures[i]?.dispose();
-      const t = canvasTexture(paintFlag(titles[i] ?? '', { width: flagWidth, family: FONT_FAMILY }));
-      flagTextures[i] = t;
-      const node = flagNodes[i];
-      if (node && t) node.value = t;
-    });
+  let flagWidth: number = L.texture[tier].flag;
+  let flagsWithFont = false;
+  const paintFlagAt = (i: number): void => {
+    flagTextures[i]?.dispose();
+    const t = canvasTexture(paintFlag(titles[i] ?? '', { width: flagWidth, family: FONT_FAMILY }));
+    flagTextures[i] = t;
+    const node = flagNodes[i];
+    if (node && t) node.value = t;
   };
-  paintFlags();
+  const paintFlags = (): void => {
+    flagsWithFont = fontIn;
+    flagSlots.forEach((_, i) => paintFlagAt(i));
+  };
+  // First paint, staged: wait briefly for the font, paint the shared cloth in steps, then one flag per step.
+  if (!fontIn) yield ready;
+  flagsWithFont = fontIn;
+  yield* paintFlagBase(flagWidth);
+  for (let i = 0; i < flagSlots.length; i++) {
+    paintFlagAt(i);
+    yield;
+  }
   flagSlots.forEach((slot, i) => {
     const mat = new THREE.MeshStandardNodeMaterial({ side: THREE.DoubleSide, roughness: 0.9, alphaTest: 0.5 });
     const t = flagTextures[i];
@@ -304,20 +349,24 @@ export function buildProjects({ exhibits }: BuildContext): BuiltSet {
   rods.frustumCulled = false;
   group.add(rods);
 
+  yield;
   // ---- Frames -------------------------------------------------------------------------------------------------
   const faceTextures: Array<THREE.CanvasTexture | null> = [];
   const faceNodes: Array<ReturnType<typeof texture> | null> = [];
-  let faceWidth: number = L.texture.medium.face;
+  let faceWidth: number = L.texture[tier].face;
+  // The three faces are identical: one painted texture serves all of them.
+  let faceTex: THREE.CanvasTexture | null = null;
   const paintFaces = (): void => {
+    faceTex?.dispose();
+    faceTex = canvasTexture(paintFace(faceWidth));
     slots.forEach((_, i) => {
-      faceTextures[i]?.dispose();
-      const t = canvasTexture(paintFace(faceWidth));
-      faceTextures[i] = t;
+      faceTextures[i] = faceTex;
       const node = faceNodes[i];
-      if (node && t) node.value = t;
+      if (node && faceTex) node.value = faceTex;
     });
   };
   paintFaces();
+  yield;
   const t = 0.22;
   const frameMesh = (w: number, h: number): THREE.BufferGeometry => {
     const g = mergeGeometries([
@@ -448,7 +497,8 @@ export function buildProjects({ exhibits }: BuildContext): BuiltSet {
     const k = 1 - Math.exp(-dt * 10);
     for (const [s, u] of hover) u.value += (hoverGoal.get(s)! - u.value) * k;
   };
-  let tierSeen: QualityTier | null = null;
+  // The room was painted for the tier it was built at: only a different tier repaints.
+  let tierSeen: QualityTier | null = tier;
   const onTier = (tier: QualityTier): void => {
     if (tierSeen === tier) return;
     tierSeen = tier;
@@ -456,24 +506,17 @@ export function buildProjects({ exhibits }: BuildContext): BuiltSet {
     faceWidth = L.texture[tier].face;
     paintFlags();
     paintFaces();
+    dropFlagBase();
   };
 
-  // The font loads in the background: flags are painted at once with the fallback and repainted when it arrives.
-  let ready: Promise<void> = Promise.resolve();
-  if (typeof document !== 'undefined' && typeof FontFace !== 'undefined' && document.fonts) {
-    const base = import.meta.env.BASE_URL ?? '/';
-    const face = new FontFace(FLAG_FONT, `url(${base}fonts/texturina-latin.woff2)`, { weight: '400 800' });
-    ready = face
-      .load()
-      .then((f) => {
-        document.fonts.add(f);
-        paintFlags();
-      })
-      .catch(() => {});
-  }
+  // A font that arrives after the flags were painted repaints them once; the shared cloth is then released.
+  const settled = ready.then(() => {
+    if (!flagsWithFont && fontIn) paintFlags();
+    dropFlagBase();
+  });
 
   const dispose = (): void => {
     for (const t of [floorTex, carpetTex, stoneTex, vaultTex, endStone, ...flagTextures, ...faceTextures]) t?.dispose();
   };
-  return { group, pickables, shadowLights: [key], setWalkLevel, setHover, update, onTier, ready, dispose };
+  return { group, pickables, shadowLights: [key], setWalkLevel, setHover, update, onTier, ready: settled, dispose };
 }

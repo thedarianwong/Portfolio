@@ -44,6 +44,13 @@ const probe = { builds: 0, fail: false };
 vi.mock('../../src/scene/rooms/projects', async (importOriginal) => {
   const real = await importOriginal<typeof import('../../src/scene/rooms/projects')>();
   return {
+    get buildProjectsStaged() {
+      if (probe.fail) throw new Error('chunk failed to load');
+      return (ctx: Parameters<typeof real.buildProjectsStaged>[0]) => {
+        probe.builds++;
+        return real.buildProjectsStaged(ctx);
+      };
+    },
     get buildProjects() {
       if (probe.fail) throw new Error('chunk failed to load');
       return (ctx: Parameters<typeof real.buildProjects>[0]) => {
