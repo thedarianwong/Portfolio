@@ -1019,78 +1019,26 @@ html[data-input='pointer'] .frame-label a:focus {
 }
 .room-label {
   position: absolute;
-  transition: opacity 160ms var(--ease-settle);
 }
 .room-label[hidden] {
   display: none;
 }
+/* The names are painted on the 3D plates and tapes, so the link over each is invisible. It keeps its focus ring. */
 .room-label a {
+  display: block;
   box-sizing: border-box;
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
   width: 100%;
   height: 100%;
-  min-height: 44px;
-  padding: var(--s-1);
-  overflow: hidden;
-  background: color-mix(in srgb, var(--black) 88%, transparent);
-  border: 1px solid var(--line);
-  border-top: 3px solid var(--gold);
-  color: var(--text-1);
-  text-align: center;
-  text-decoration: none;
+  background: none;
+  border-radius: 4px;
   pointer-events: auto;
 }
-.room-label a:hover {
-  background: var(--ink-2);
-}
-.room-label-name {
-  font: 700 14px/1.15 var(--font-text);
-  overflow-wrap: normal;
-  hyphens: manual;
-}
-.room-labels[data-each='true'] .room-label a {
-  border-top-width: 1px;
-  padding: 0 var(--s-1);
-}
-.room-labels[data-each='true'] .room-label-name {
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-  font-size: 13px;
-}
-.room-label-role {
-  margin-top: 2px;
-  color: var(--text-2);
-  font: 400 13px/1.15 var(--font-text);
-}
-/* Phone: one fixed plate. Every link sits in it; only the current exhibit's shows, and none while turning. */
-.room-labels[data-layout='plate'] .room-label {
-  opacity: 0;
-  pointer-events: none;
-}
+/* Phone: every link sits over the one plate. Only the current exhibit's takes presses, and none while turning. */
 .room-labels[data-layout='plate'] .room-label a {
   pointer-events: none;
 }
-.room-labels[data-layout='plate'][data-turning='false'] .room-label[data-current='true'] {
-  opacity: 1;
-}
 .room-labels[data-layout='plate'][data-turning='false'] .room-label[data-current='true'] a {
   pointer-events: auto;
-}
-.room-labels[data-layout='plate'] .room-label-name,
-.room-labels[data-layout='plate'] .room-label-role {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.room-labels[data-layout='plate'] .room-label-name {
-  font-size: 16px;
-}
-.room-labels[data-layout='plate'] .room-label-role {
-  font-size: 14px;
 }
 .room-group {
   position: absolute;
@@ -1159,7 +1107,6 @@ html[data-input='pointer'] .frame-label a:focus {
   cursor: default;
 }
 @media (prefers-reduced-motion: reduce) {
-  .room-label,
   .room-group,
   .room-hint {
     transition: none;

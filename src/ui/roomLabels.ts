@@ -1,11 +1,11 @@
-// Labels for the exhibits of a standing room (M5): a real link for every locker or tape, made of the exhibit's own
-// text. Text is HTML, never drawn in the canvas. Nothing here names a room: group words ("Work", "Leadership") come
-// from each exhibit's `wall`, and the layout follows whether the turning controls are on.
-//   Row (one view shows everything): company and title under each exhibit, in one row.
-//   Plate (a phone, with turning): every stop puts its exhibit in the same place, so one fixed plate under it names
-//   the current one. It fades as a turn starts and returns with the new text. All links stay in the page,
-//   transparent but focusable; focusing one turns to its exhibit. The middle stop shows the group words.
-// If a label would be under 44 px or touch a control, no label is shown and "In this room" is all there is.
+// Links over the exhibits of a standing room (M5). The names are painted on the 3D plates and tapes; this file puts
+// one invisible link exactly over each, with the same words for screen readers and a visible focus ring. Nothing
+// here names a room: group words ("Work", "Leadership") come from each exhibit's `wall`.
+//   Everywhere: a link over its object's rect, grown to 44 px where smaller (linkBoxes).
+//   A phone (with turning): the current stop is the only link that takes presses, and a swipe may start on it. The
+//   other links stay focusable, and focusing one turns the view to its exhibit. The middle stop shows the group
+//   words and, until the first turn, the swipe hint.
+// A missing rect loses nothing: "In this room" is always on the page.
 import type { Exhibit, RoomLabelSpot, RoomTurnView, RoomViewDeps, ScreenRect } from '../types';
 
 export interface Box {
@@ -28,7 +28,7 @@ export const WALL_WORDS: Readonly<Record<string, string>> = { work: 'Work', capt
 
 export const SWIPE_HINT = 'Swipe to look around';
 
-/** Pure: the two lines of a label. The company (or the title when there is none) over the role. */
+/** Pure: the two lines of a link's words. The company (or the title when there is none) over the role. */
 export function labelText(e: Pick<Exhibit, 'title' | 'org' | 'role'>): { name: string; role: string } {
   return { name: e.org ?? e.title, role: e.role ?? '' };
 }
@@ -47,65 +47,36 @@ export function overlaps(a: Box, b: Box, pad = 0): boolean {
   return a.left < b.left + b.width + pad && b.left < a.left + a.width + pad && a.top < b.top + b.height + pad && b.top < a.top + a.height + pad;
 }
 
-export interface RowOptions {
-  gap?: number;
-  margin?: number;
-  maxWidth?: number;
-  height?: number;
-  /** Boxes of controls and bars that labels must stay clear of. */
-  obstacles?: readonly Box[];
-}
-
 /**
- * Pure: one row of labels, each centred under its own exhibit, all with the same width, height and top (just under
- * the lowest one), no wider than the gap between neighbours' centres. Null when a label would be under 44 px, would
- * cover an exhibit, or would touch a control.
+ * Pure: the box of each link. It starts as the exhibit's own rect (a plate or a tape) and grows around its centre to
+ * 44 px each way where it is smaller, kept on screen. Growth stops half way to a neighbour, so no two boxes touch.
+ * Where a gap is too small the box stays smaller than 44 px on that side: nothing is moved off its object.
  */
-export function layoutRow(rects: readonly ScreenRect[], view: Viewport, { gap = 8, margin = 8, maxWidth = 200, height = 60, obstacles = [] }: RowOptions = {}): Box[] | null {
-  const n = rects.length;
-  if (n === 0) return [];
-  const centres = rects.map((r) => r.x + r.width / 2);
-  const sorted = [...centres].sort((a, b) => a - b);
-  let pitch = Infinity;
-  for (let i = 1; i < n; i++) pitch = Math.min(pitch, sorted[i]! - sorted[i - 1]!);
-  const width = Math.min(maxWidth, pitch - gap, view.width - 2 * margin);
-  if (!(width >= MIN_TARGET) || height < MIN_TARGET) return null;
-  const lowest = Math.max(...rects.map((r) => r.y + r.height));
-  const top = Math.min(lowest + gap, view.height - margin - height);
-  if (top < lowest) return null;
-  const boxes = centres.map((c) => ({ left: Math.min(Math.max(c - width / 2, margin), view.width - margin - width), top, width, height }));
-  const order = boxes.map((_, i) => i).sort((a, b) => boxes[a]!.left - boxes[b]!.left);
-  for (let k = 1; k < n; k++) if (boxes[order[k]!]!.left < boxes[order[k - 1]!]!.left + width + 2) return null;
-  if (boxes.some((b) => obstacles.some((o) => overlaps(b, o)))) return null;
-  return boxes;
-}
-
-/** Pure: true when two exhibits share a column, so one row under all of them cannot work (tapes on a shelf). */
-export function isStacked(rects: readonly ScreenRect[]): boolean {
-  return rects.some((a, i) => rects.some((b, j) => j > i && Math.abs(a.x + a.width / 2 - (b.x + b.width / 2)) < Math.min(a.width, b.width) / 2));
-}
-
-export interface EachOptions {
-  margin?: number;
-  obstacles?: readonly Box[];
-}
-
-/**
- * Pure: each label on its own exhibit, centred on it, no wider than it and at least 44 px high. Null when one would
- * be under 44 px wide, leave the screen, touch a neighbour or touch a control.
- */
-export function layoutEach(rects: readonly ScreenRect[], view: Viewport, { margin = 0, obstacles = [] }: EachOptions = {}): Box[] | null {
-  const boxes = rects.map((r) => {
-    const height = Math.max(MIN_TARGET, r.height);
-    return { left: r.x, top: r.y + r.height / 2 - height / 2, width: r.width, height };
+export function linkBoxes(rects: readonly ScreenRect[], view: Viewport): Box[] {
+  // First each box grows and is moved onto the screen; then each is held back from its neighbours' grown boxes.
+  const grown = rects.map((r) => {
+    let left = Math.min(r.x, r.x + r.width / 2 - MIN_TARGET / 2);
+    let right = Math.max(r.x + r.width, r.x + r.width / 2 + MIN_TARGET / 2);
+    let top = Math.min(r.y, r.y + r.height / 2 - MIN_TARGET / 2);
+    let bottom = Math.max(r.y + r.height, r.y + r.height / 2 + MIN_TARGET / 2);
+    if (left < 0) [left, right] = [0, right - left];
+    if (right > view.width) [left, right] = [left - (right - view.width), view.width];
+    if (top < 0) [top, bottom] = [0, bottom - top];
+    if (bottom > view.height) [top, bottom] = [top - (bottom - view.height), view.height];
+    return { left: Math.max(0, left), right: Math.min(view.width, right), top: Math.max(0, top), bottom: Math.min(view.height, bottom) };
   });
-  for (const [i, b] of boxes.entries()) {
-    if (b.width < MIN_TARGET) return null;
-    if (b.left < margin || b.top < margin || b.left + b.width > view.width - margin || b.top + b.height > view.height - margin) return null;
-    if (boxes.some((o, j) => j > i && overlaps(b, o))) return null;
-    if (obstacles.some((o) => overlaps(b, o))) return null;
-  }
-  return boxes;
+  return rects.map((r, i) => {
+    const g = { ...grown[i]! };
+    for (const [j, o] of rects.entries()) {
+      const og = grown[j]!;
+      if (j === i || !(g.left < og.right && og.left < g.right && g.top < og.bottom && og.top < g.bottom)) continue;
+      if (r.y + r.height <= o.y) g.bottom = Math.min(g.bottom, (r.y + r.height + o.y) / 2);
+      else if (o.y + o.height <= r.y) g.top = Math.max(g.top, (o.y + o.height + r.y) / 2);
+      else if (r.x + r.width <= o.x) g.right = Math.min(g.right, (r.x + r.width + o.x) / 2);
+      else if (o.x + o.width <= r.x) g.left = Math.max(g.left, (o.x + o.width + r.x) / 2);
+    }
+    return { left: g.left, top: g.top, width: Math.max(0, g.right - g.left), height: Math.max(0, g.bottom - g.top) };
+  });
 }
 
 export interface PlateOptions {
@@ -120,8 +91,8 @@ export interface PlateOptions {
 }
 
 /**
- * Pure: the one fixed plate of a phone. Centred, just above the lowest control in the bottom half (or the bottom
- * edge). Null when it would be under 44 px, would cover the exhibit, or would touch a control.
+ * Pure: the band for the group words at a phone's middle stop. Centred, just above the lowest control in the bottom
+ * half (or the bottom edge). Null when it would be under 44 px, would cover the exhibit, or would touch a control.
  */
 export function layoutPlate(view: Viewport, { margin = 8, maxWidth = 280, height = 56, gap = 8, obstacles = [], exhibit = null }: PlateOptions = {}): Box | null {
   const width = Math.min(maxWidth, view.width - 2 * margin);
@@ -180,6 +151,7 @@ export function createRoomLabels({ stage, exhibits, onTurn, obstacles = pageObst
   let focusFirst = false;
   let turned = false;
   let middleAt = -1;
+  let lastPlate: Box | null = null;
 
   const byId = new Map(exhibits.map((e) => [e.id, e]));
 
@@ -189,8 +161,7 @@ export function createRoomLabels({ stage, exhibits, onTurn, obstacles = pageObst
     root.className = 'room-labels';
     const nav = document.createElement('nav');
     nav.setAttribute('aria-label', 'Exhibits');
-    const list = document.createElement('ul');
-    nav.append(list);
+    nav.append(document.createElement('ul'));
     root.append(nav);
     stage.append(root);
     return root;
@@ -209,10 +180,11 @@ export function createRoomLabels({ stage, exhibits, onTurn, obstacles = pageObst
     li.dataset['id'] = e.id;
     const a = document.createElement('a');
     a.href = `/${e.room}/${e.id}`;
+    // The words are for screen readers; the painted ones are what is seen.
     const { name, role } = labelText(e);
-    const top = Object.assign(document.createElement('span'), { className: 'room-label-name', textContent: name });
-    a.append(top);
-    if (role !== '') a.append(Object.assign(document.createElement('span'), { className: 'room-label-role', textContent: role }));
+    const words = Object.assign(document.createElement('span'), { className: 'sr-only', textContent: role === '' ? name : `${name}, ${role}` });
+    a.append(words);
+    a.dataset['swipeThrough'] = '';
     // On a phone a focused link is a request to look at that exhibit.
     a.addEventListener('focus', () => {
       if (turn === null) return;
@@ -229,82 +201,56 @@ export function createRoomLabels({ stage, exhibits, onTurn, obstacles = pageObst
   }
 
   function layout(): void {
-    if (spots === null || (turn === null && spots.every((s) => s.rect === null))) return remove();
+    if (spots === null) return remove();
     const known = spots.flatMap((s) => {
       const e = byId.get(s.id);
       return e === undefined ? [] : [{ e, rect: s.rect }];
     });
+    if (turn === null && known.every((k) => k.rect === null)) return remove();
     const v = view();
-    const hidden = covered;
     const wrap = build();
-    wrap.hidden = hidden;
+    wrap.hidden = covered;
     const list = wrap.querySelector('ul') as HTMLUListElement;
+    // A phone keeps every link; a wide view only those on screen.
+    const shown = known.filter((k) => turn !== null || k.rect !== null);
     const have = new Map([...list.children].map((li) => [(li as HTMLElement).dataset['id'], li as HTMLLIElement]));
-    const items = known.map(({ e }) => have.get(e.id) ?? link(e));
+    const items = shown.map(({ e }) => have.get(e.id) ?? link(e));
     // Moving a node drops focus, so the list is only touched when its order or members changed.
     if (items.length !== list.children.length || items.some((li, i) => list.children[i] !== li)) list.replaceChildren(...items);
     for (const old of wrap.querySelectorAll('.room-group, .room-hint')) old.remove();
 
-    let ok: boolean;
     if (turn === null) {
-      const shown = known.filter((k) => k.rect !== null);
-      const rects = shown.map((k) => k.rect!);
-      const stacked = isStacked(rects);
-      const obs = obstacles();
-      let boxes = stacked ? layoutEach(rects, v, { obstacles: obs }) : layoutRow(rects, v, { obstacles: obs });
-      const place = (list: Box[] | null): void => {
-        known.forEach(({ e }, i) => {
-          const li = items[i]!;
-          const at = shown.findIndex((k) => k.e === e);
-          li.hidden = at < 0;
-          if (list !== null && at >= 0) box(li, list[at]!);
-        });
-      };
-      place(boxes);
-      if (boxes !== null && !stacked) {
-        // One row, as tall as the longest text needs and the same for every label.
-        let need = 0;
-        for (const li of items) {
-          if (li.hidden) continue;
-          li.style.height = 'auto';
-          (li.firstElementChild as HTMLElement).style.height = 'auto';
-          need = Math.max(need, li.offsetHeight);
-          (li.firstElementChild as HTMLElement).style.height = '';
-        }
-        if (need > boxes[0]!.height) {
-          boxes = layoutRow(rects, v, { obstacles: obs, height: Math.ceil(need) });
-          place(boxes);
-        }
-      }
-      ok = boxes !== null;
-      wrap.dataset['each'] = stacked ? 'true' : 'false';
-      wrap.dataset['layout'] = 'row';
+      const boxes = linkBoxes(shown.map((k) => k.rect!), v);
+      items.forEach((li, i) => box(li, boxes[i]!));
+      wrap.dataset['layout'] = 'each';
+      delete wrap.dataset['turning'];
     } else {
       const stopId = turn.stops[turn.current] ?? null;
-      const here = known.find((k) => k.e.id === stopId);
-      const plate = layoutPlate(v, { obstacles: obstacles(), exhibit: here?.rect ?? null });
-      ok = plate !== null;
+      const here = shown.find((k) => k.rect !== null)?.rect ?? null;
+      // Every stop puts its exhibit in the same place, so one box serves all links. During a turn the old one stays.
+      if (here !== null) lastPlate = linkBoxes([here], v)[0]!;
+      const plate = lastPlate ?? { left: (v.width - MIN_TARGET) / 2, top: (v.height - MIN_TARGET) / 2, width: MIN_TARGET, height: MIN_TARGET };
       for (const li of items) {
-        li.hidden = false;
-        if (plate !== null) box(li, plate);
+        box(li, plate);
         li.dataset['current'] = li.dataset['id'] === stopId ? 'true' : 'false';
       }
       wrap.dataset['layout'] = 'plate';
       wrap.dataset['turning'] = turn.turning ? 'true' : 'false';
-      const middle = stopId === null;
       if (middleAt < 0) middleAt = turn.current;
       if (turn.turning || turn.current !== middleAt) turned = true;
-      if (plate !== null && middle) {
-        const words = groupWords(known.map((k) => k.e));
-        words.forEach((word, i) => {
-          const p = document.createElement('p');
-          p.className = 'room-group';
-          p.dataset['side'] = i === 0 ? 'left' : 'right';
-          p.setAttribute('aria-hidden', 'true');
-          p.textContent = word;
-          box(p, plate);
-          wrap.append(p);
-        });
+      if (stopId === null) {
+        const band = layoutPlate(v, { obstacles: obstacles() });
+        if (band !== null) {
+          groupWords(shown.map((k) => k.e)).forEach((word, i) => {
+            const p = document.createElement('p');
+            p.className = 'room-group';
+            p.dataset['side'] = i === 0 ? 'left' : 'right';
+            p.setAttribute('aria-hidden', 'true');
+            p.textContent = word;
+            box(p, band);
+            wrap.append(p);
+          });
+        }
         if (!turned) {
           const hint = document.createElement('p');
           hint.className = 'room-hint';
@@ -313,17 +259,11 @@ export function createRoomLabels({ stage, exhibits, onTurn, obstacles = pageObst
         }
       }
     }
-    wrap.dataset['fit'] = ok ? 'true' : 'false';
-    // No room for a label: the page's "In this room" button is all there is, and no link stays to tab to.
-    if (!ok) {
-      remove();
-      return;
-    }
 
-    if (!wasShown && !hidden) {
+    if (!wasShown && !covered) {
       wasShown = true;
       const active = document.activeElement;
-      const first = turn === null ? items.find((li) => !li.hidden) : undefined;
+      const first = turn === null ? items[0] : undefined;
       if (focusFirst && first !== undefined && (active === null || active === document.body || active.classList.contains('skip-court'))) {
         (first.firstElementChild as HTMLElement).focus({ preventScroll: true });
       }
@@ -338,6 +278,7 @@ export function createRoomLabels({ stage, exhibits, onTurn, obstacles = pageObst
         focusFirst = false;
         turned = false;
         middleAt = -1;
+        lastPlate = null;
         remove();
         return;
       }

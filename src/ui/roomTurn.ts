@@ -64,10 +64,22 @@ export function createRoomTurn({ stage, onTurn, now = () => performance.now() }:
     onTurn({ by });
   };
 
+  // A swipe may start and end on the link over a plate; the click the browser then sends must not open it.
+  let swipedAt = -Infinity;
+  const swallow = (e: MouseEvent): void => {
+    if (now() - swipedAt > 500) return;
+    if (e.target instanceof Element && e.target.closest('a[data-swipe-through]') !== null) {
+      e.preventDefault();
+      e.stopPropagation();
+    }
+  };
+  stage.addEventListener('click', swallow, true);
+
   const swipe = createCourtSwipe({
     surface: stage,
     now,
     onSwipe(direction) {
+      swipedAt = now();
       const by = stepForSwipe(direction);
       if (by !== null) step(by);
     },
@@ -159,6 +171,7 @@ export function createRoomTurn({ stage, onTurn, now = () => performance.now() }:
     },
     destroy() {
       document.removeEventListener('keydown', onKey);
+      stage.removeEventListener('click', swallow, true);
       swipe.dispose();
       root?.remove();
       root = null;

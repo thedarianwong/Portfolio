@@ -72,7 +72,10 @@ export function createCourtSwipe({ surface, onSwipe, now = () => performance.now
     if (e.pointerType !== 'touch' && e.pointerType !== 'pen') return;
     // The press that switched the court on (a skipped reveal) is not a swipe.
     if (stamp(e) < enabledAt) return;
-    if (e.target instanceof Element && e.target.closest(CONTROL) !== null) return;
+    // A control takes its own presses, except one that marks itself `data-swipe-through` (a link over a plate that
+    // sits in the middle of the swipe area): a swipe may start there, and a tap still reaches the link.
+    const control = e.target instanceof Element ? e.target.closest(CONTROL) : null;
+    if (control !== null && !control.hasAttribute('data-swipe-through')) return;
     pointer = e.pointerId;
     start = { x: e.clientX, y: e.clientY, t: stamp(e) };
   };
