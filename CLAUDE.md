@@ -23,7 +23,8 @@ background while the visitor aims.
 - Motion contract: every walk-in is a GSAP timeline with beat labels ending on the label `end`; any
   input skips to `end`; simple mode shows the same content at the same URL with no canvas;
   prefers-reduced-motion starts in simple mode.
-- Exhibit text is HTML, never drawn in the canvas.
+- Exhibit text is HTML, never drawn in the canvas. One exception (Darian 2026-12-26): project titles on the
+  Walk of Fame flags, which must also be in the page as HTML.
 - New exhibit = one entry in src/data/exhibits.ts + one content/<id>.md. No other file changes.
 - Deep links skip the shot and walk-ins.
 - Budgets: <=200 KB gz JS before the shot is playable; <=1.5 MB assets per room; LCP <=2.5 s;

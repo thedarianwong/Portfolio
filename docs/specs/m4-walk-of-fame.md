@@ -259,6 +259,9 @@ These existing tests encode the old behaviour and must be updated: `labels.test.
 - **Phone:** a walk down the carpet. At least two banner pairs clearly pass left and right on a 390x844 screen before the camera settles on the frames. Banners may hang closer to the carpet at every size.
 - **Banners are not clickable.** Only the three frames are.
 - Total stays under 9 s. The desktop end pose stays.
+- **Flags carry the project titles** (Darian: "put the 6 project names, even placeholder is fine for now"). Titles come from the exhibits data (`room: 'projects'`, first six, in order), one per flag, in Texturina. They are decoration: not clickable, and the same titles are HTML in the page. This replaces "no lettering in the 3D scene" and check 11 for the flags only; frame faces stay blank.
+- **Less darkness, more walking** (Darian, round 2 go-ahead): the tunnel gets visible deep red walls in M4-2, so it doesn't read as part of the black. The black itself measures 0.32 s, and 0.43 s on a first visit at 4x CPU slowdown.
+- **While a frame is unlit** it shows a faint gold edge, never a black hole. The centre frame ends clearly brighter than the sides.
 
 ## Questions for Darian
 1. **Lettering for this room?** Mockup A used Grenze Gotisch for titles, which can look medieval and is slower to read, and Texturina for buttons and text. **Recommendation:** Texturina for all of it. It keeps the royal feel, reads more easily and is one font file. See ADR-004.
