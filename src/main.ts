@@ -10,7 +10,7 @@ import { createBus } from './state/events';
 import { createMachine } from './state/machine';
 import { initialMode, readStoredMode } from './state/mode';
 import { normalizePath, startRouter } from './state/router';
-import type { CameraPose, Category, FrontDoorApi, HallDebug, HallState, PathApi, PathId, PlaceId, RevealLight, RoomId, SceneApi, ScreenRect, ShotInputApi, WalkLight } from './types';
+import type { CameraPose, Category, FrontDoorApi, HallDebug, HallState, PathApi, PathId, PlaceId, RevealLight, RoomId, RoomMove, SceneApi, ScreenRect, ShotInputApi, WalkLight } from './types';
 import { mountUi } from './ui';
 
 const UNSUPPORTED_NOTE =
@@ -37,9 +37,10 @@ const audio = createAudio({ bus, mode });
 const ui = mountUi({ bus, machine, content, mode, audio });
 startRouter({ machine, content });
 
-/** Rooms with a real walk-in. M5 adds the others. */
+/** Rooms with a real walk-in, in the order the court prepares them. The rest of M5 adds the others. */
+const WALK_ROOMS: readonly RoomId[] = ['projects'];
 function hasWalk(room: RoomId): boolean {
-  return room === 'projects';
+  return WALK_ROOMS.includes(room);
 }
 
 // Rooms without a walk-in end theirs at once (the motion contract's `end` label). The reveal plays the
@@ -393,7 +394,7 @@ function startIntro(): Promise<IntroRun | null> {
         setCameraPose: (pose: CameraPose): void => {
           if (intro === run) active.setCameraPose(pose);
         },
-        setLightLevel: (light: RevealLight | WalkLight, level: number): void => {
+        setLightLevel: (light: RevealLight | WalkLight | RoomMove, level: number): void => {
           if (intro === run) active.setLightLevel(light, level);
         },
         prepareRoom: (room: PlaceId): Promise<void> => active.prepareRoom(room),
@@ -472,7 +473,7 @@ async function loadWalks(active: SceneApi): Promise<Walks> {
           setCameraPose: (pose: CameraPose): void => {
             if (owns()) active.setCameraPose(pose);
           },
-          setLightLevel: (light: RevealLight | WalkLight, level: number): void => {
+          setLightLevel: (light: RevealLight | WalkLight | RoomMove, level: number): void => {
             if (owns()) active.setLightLevel(light, level);
           },
           prepareRoom: (room: PlaceId): Promise<void> => active.prepareRoom(room),
@@ -515,10 +516,18 @@ function prepareWalks(state: HallState): void {
     if (scene !== active) return;
     // Failures surface when the walk-in needs them; it retries.
     void loadWalks(active).catch(() => undefined);
-    if (onCourt) void active.prepareRoom('projects').catch(() => undefined);
+    if (onCourt) void prepareRooms(active);
   };
   if ('requestIdleCallback' in window) window.requestIdleCallback(run, { timeout: 2000 });
   else setTimeout(run, 200);
+}
+
+/** One room at a time, so building them never piles up on the court. */
+async function prepareRooms(active: SceneApi): Promise<void> {
+  for (const room of WALK_ROOMS) {
+    if (scene !== active) return;
+    await active.prepareRoom(room).catch(() => undefined);
+  }
 }
 
 function endWalk(room: RoomId): void {
@@ -684,15 +693,15 @@ function afterFirstPaintAndIdle(run: () => void): void {
 // The whole branch is dropped from the production bundle because both conditions are static.
 if (import.meta.env.DEV || import.meta.env.VITE_HALL_DEBUG === '1') {
   // Beat labels per timeline, read once from a paths instance that never plays.
-  let beatLabels: Partial<Record<PathId, string[]>> = {};
+  const beatLabels: Partial<Record<PathId, string[]>> = {};
   void import('./paths').then(({ createPaths }) => {
     const probe = createPaths({ scene: new Promise(() => undefined), frontDoor: null, doorLayer: null, reducedMotion });
-    beatLabels = { frontdoor: probe.labels('frontdoor'), reveal: probe.labels('reveal'), projects: probe.labels('projects') };
+    for (const id of ['frontdoor', 'reveal', ...WALK_ROOMS] as const) beatLabels[id] = probe.labels(id);
   }).catch((error: unknown) => console.error(error));
 
   const hall: HallDebug = {
     async seek(label, path = 'reveal') {
-      if (label !== 'end' && path === 'projects') {
+      if (label !== 'end' && path !== 'frontdoor' && path !== 'reveal' && hasWalk(path)) {
         // Walk-in beats: from the court this picks the room, then holds the walk-in on that beat.
         if (ui.mode() !== 'motion') throw new Error('beat labels play in motion mode only');
         if (machine.state().name === 'court') machine.send({ type: 'PICK', target: { kind: 'room', room: path } });

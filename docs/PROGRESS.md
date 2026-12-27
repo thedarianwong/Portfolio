@@ -10,10 +10,14 @@ Keep it short: current state, not history. Finished milestones collapse to one l
 Branch feature/m5-kickoff (main checkout), cut from feat/portfolio at 7d907b3; it holds only this file's update. Carry it into the first M5 PR.
 
 **Ask Darian first, one at a time:**
-1. Length of the other walk-ins. The PRD says 4 s, which does not fit a smooth turn-and-fly for the side tunnels (approach alone: locker 3.5 to 4.2 s, press 3.0 to 3.5, film 2.8 to 4.2). The lead recommends about 6 s.
-2. The Locker room treatment and theme (work and leadership). PRD idea: "Got Traded": the phone buzzes, tunnel walk, door opens, nameplate slides in. BUILD_PLAN batch A = locker room and film room, batch B = press room, rafters, shoot-around.
+1. DECIDED (Darian 2026-12-26): the other walk-ins run under 9 s, with build-up. Replaces the PRD's 4 s; amend the PRD with the M5 specs.
+2. DECIDED (Darian 2026-12-26): Locker room "Got Traded", first person, 7.5 to 8.5 s: 0-3.5 turn and move into the tunnel, crowd fades; 3.5-5 phone buzzes and lights up in the dark (traded); 5-6.5 door, short hold, swings open, warm light spills; 6.5-8.5 walk in, stop at Darian's locker, nameplate slides in with a click. Warm wood lockers, violet accent (ADR-002). Layout: work on the left, two leadership lockers on the right. Details left to the lead. Batch A = locker room and film room, batch B = press room, rafters, shoot-around.
 
-**Then:** write the `hall-director` skill from what worked on the Walk of Fame, write the M5 specs, STOP for approval, build.
+3. DECIDED (Darian 2026-12-26, go-ahead for the spec update and the rough versions of both rooms, Film walk-in as in its treatment): no captain's C; icons, not words, on the phone (swap arrows); no 3D lettering in either room. Locker room is circular, like a real NBA locker room: work on the left of the curve, leadership on the right. Each locker: company logo, jersey in the company colour, plate with company and title (HTML). Phone: swipe turns the head and settles on one locker at a time, starting in the middle, plus arrow buttons; desktop shows all.
+   Logos: Archive/my-portfolio/public/logos/ (bci, TransLink, WSBC, Vancity; Archive/ is gitignored), ../MSSC-website/client/public/logo.png, and SFU Surge from Darian's screenshot (~/.claude/uploads/ea863dfe-b3c7-4387-afc0-bc03ef806603/68e79dc8-image.png). Surge is purple, like its banner: white bolt in a circle.
+   Jobs confirmed (Darian 2026-12-26), add to exhibits.ts: TransLink, Software Test Analyst, Jan to Sep 2024; WorkSafeBC, Analytics Solutions Engineer, Jan to Dec 2025; Vancity, Data and People Analytics, May to Aug 2026. All Past. BCI stays Current; its title is still open (now "Data Engineering Intern", old site "Data and Analytics Engineer"), so leave it as it is until Darian says.
+
+**State:** branch feature/m5-a (integration for the batch, cut from feature/m5-kickoff). Contracts, main.ts and docs done. Lanes for the rough version: m5-a-content, m5-a-scene, m5-a-camera, m5-a-ui. Lead at the merge: add work and research to WALK_ROOMS, wire roomStops/turnTo/RoomViewUi, make the two optional methods required, the three small lead fixes.
 
 **How we work until M6 (Darian 2026-12-26: "push faster and do more testing later, finalize features first"):**
 - Per task: lint, typecheck, unit tests, build, only the browser checks for what changed, one look at captures, one review. No perf loops.

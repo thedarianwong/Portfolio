@@ -62,7 +62,7 @@ Education and personal interests never leave the court: look up for the rafters,
 
 ## Storyboard
 
-The visit is one continuous camera: shoot, wake the arena, then walk. Every timing below is a target for the greybox, not a promise; each walk-in stays under 4 seconds and can be skipped at any frame. Exception (Darian 2026-12-26): the Walk of Fame walk-in may run up to 9 seconds, to be cut later.
+The visit is one continuous camera: shoot, wake the arena, then walk. Every timing below is a target for the greybox, not a promise; each walk-in stays under 9 seconds (Darian 2026-12-26) and can be skipped at any frame.
 
 ### Point of view and the shape of every room
 
@@ -101,13 +101,13 @@ The front door is a lightweight 2D canvas with no 3D library, so it is playable 
 
 ### 5. Locker room (Work and Leadership)
 
-1. Walk-in, “Got Traded”: a phone buzzes with the news, cut to walking the tunnel, the locker-room door opens, a new nameplate slides into place.
-2. End frame: looking down the middle of the room. Left wall, **Work**: each paid role is a locker with Darian’s nameplate and the company logo on the chair. Right wall, **Captain’s wall**: each leadership role has the club crest on the chair and a captain’s “C” on the jersey.
+1. Walk-in, “Got Traded”: in the dark hallway a phone buzzes and shows a trade icon, the locker-room door opens, a new nameplate slides into place.
+2. End frame (Darian 2026-12-26): a round room, **Work** on the left of the curve, **Leadership** on the right. Each locker has the company logo, a jersey in the company colour, and a plate with company and title. A phone turns to one locker at a time.
 3. Tap a locker: it opens to the jersey with role, organization, years and one line. The shelf (highlights) stays empty for now.
 
 ### 6. Film room (Research)
 
-1. Walk-in: first-person chase-down block. Sprint, pin the ball on the glass, impact shake (about 3.6 s).
+1. Walk-in: first-person chase-down block. Sprint, pin the ball on the glass, impact shake (about 8 s in all).
 2. The camera pulls back fast: it was tape on the film-room screen all along. Projector glow, X’s and O’s on the whiteboard.
 3. End frame: a shelf of tapes, one per study. Tap a tape: it plays a short title card, then opens the exhibit.
 
@@ -132,7 +132,9 @@ All content lives in `src/data/exhibits.ts` (typed entries) plus one `content/<i
 | `room` | enum | `research` | projects, work, research, education, personal, press |
 | `category` | enum | `data` | Projects only: real-consumers, data, software |
 | `wall` | enum | `captain` | Locker room only: work, captain |
-| `captain` | boolean | `true` | Captain’s wall only: shows the “C” when Darian led the group |
+| `captain` | boolean | `true` | Captain’s wall only: Darian led the group; not shown |
+| `logo` | string | `bci.png` | Locker room only: file in `public/assets/work/`; optional |
+| `jersey` | string | `#4B2E83` | Locker room only: jersey colour; optional |
 | `year` | string | `2024–25` | Year or range |
 | `title` | string | Factor Research |  |
 | `status` | enum | Live | From the status list below |
@@ -173,9 +175,12 @@ All content lives in `src/data/exhibits.ts` (typed entries) plus one `content/<i
 | Film room | Tape | Sentiment vs Prediction Markets (2026) | Study |
 | Film room | Tape | The Agent Company Question (2026); see also Software Factory | Study |
 | Film room | Tape | Confidence-Scored Nutrition (2026); see also Munch | Study |
-| Locker room | Work wall | BCI, Data Engineering Intern (2026) | Current |
-| Locker room | Captain’s wall, with C | SFU Malaysia-Singaporean Club, President (2024–25) | Past |
-| Locker room | Captain’s wall, no C | SFU Surge, HR Coordinator (2023, two years) | Past |
+| Locker room | Work | BCI, Data Engineering Intern (2026) | Current |
+| Locker room | Work | Vancity, Data and People Analytics (May to Aug 2026) | Past |
+| Locker room | Work | WorkSafeBC, Analytics Solutions Engineer (Jan to Dec 2025) | Past |
+| Locker room | Work | TransLink, Software Test Analyst (Jan to Sep 2024) | Past |
+| Locker room | Leadership | SFU Malaysia-Singaporean Club, President (2024–25) | Past |
+| Locker room | Leadership | SFU Surge, HR Coordinator (2023, two years) | Past |
 | Rafters | Jersey | Simon Fraser University, BSc Math and Computing Science (June 2026) | Graduated |
 | Rafters | Jersey | Langara, then Capilano: the climb, one transfer at a time | Transferred |
 | Rafters | Rookie jersey | 2019: the move from Brunei to Canada | n/a: a story, not a school |
@@ -408,6 +413,8 @@ Darian directs; Claude is the crew. Accuracy comes from a stack of small control
 The GSAP timeline is the edit: every beat has a label, labels double as seek points for screenshots and as the words in notes. Reference clips are free; their timing can be measured with motiscope.
 
 ### Worked example: the chase-down (film room)
+
+An early example of the format. The final beats and times are in `docs/walkins/film-room/treatment.md`.
 
 | Beat | Time | Camera | Note |
 | --- | --- | --- | --- |

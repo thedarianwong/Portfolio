@@ -21,8 +21,17 @@ export interface PathApi {
   seek(id: PathId, label: string): void;
   /** Any input jumps the playing timeline to 'end'. */
   skipToEnd(): void;
-  /** Room to court in under 1 s, ending on endPose('reveal') with every light at 1 (M4). */
-  back(from: RoomId): Promise<void>;
+  /**
+   * Turns the standing camera (M5). `from` is where it stands; ignored if a turn is already running, which
+   * carries on from where it is. Resolves when it settles; skipToEnd() lands it at once. Optional only
+   * until the M5-A lanes are merged.
+   */
+  turnTo?(to: CameraPose, from: CameraPose): Promise<void>;
+  /**
+   * Room to court in under 1 s, ending on endPose('reveal') with every light at 1 (M4). `pose` is where the
+   * visitor stands now; left out, the room's end pose.
+   */
+  back(from: RoomId, pose?: CameraPose): Promise<void>;
   /** End frame, used by skip, repeat visits and deep links. */
   endPose(id: PathId): CameraPose;
   /** Beat labels in order; the last is always 'end'. */

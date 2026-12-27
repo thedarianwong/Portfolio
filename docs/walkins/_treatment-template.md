@@ -11,11 +11,13 @@ images named `01-<beat>.png`, `02-<beat>.png` ...
 - Sound beats: <e.g. sneaker squeak, crowd swell, phone buzz>
 
 ## Beats
-| Label | Time (s) | Camera height (m) | Lens (mm) | Move | Notes |
+One row per beat: movement, light, camera and sound.
+
+| Label | Time (s) | Movement | Light | Camera (height m, lens mm) | Sound |
 | --- | --- | --- | --- | --- | --- |
-| start | 0.0 | 1.8 | 24 | | |
+| turn, pull, tunnel, hold | 0.0 to ~3.5 | shared approach | court falls to black | 1.6 | crowd fades |
 | ... | | | | | |
-| end | <4.0 | | | settles | the clickable room |
+| end | <9.0 | still | the clickable room | | |
 
 ## End frame
 <What is on screen when the walk-in finishes: the still, clickable room.>

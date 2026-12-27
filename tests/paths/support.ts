@@ -1,7 +1,7 @@
 // Fake deps for GSAP-in-node path tests: a hand-driven frame clock, a recording scene and door.
 import type { Clock, DirectedScene } from '../../src/paths/director';
 import { createPathsWithClock } from '../../src/paths/index';
-import type { CameraPose, PathApi, PathId, PlaceId, RevealLight, Vec3, WalkLight } from '../../src/types';
+import type { CameraPose, PathApi, PathId, PlaceId, RevealLight, RoomMove, Vec3, WalkLight } from '../../src/types';
 
 export interface FakeClock extends Clock {
   /** Runs `seconds` of frames at `fps`. */
@@ -29,12 +29,12 @@ export function fakeClock(): FakeClock {
 
 export interface FakeScene extends DirectedScene {
   poses: CameraPose[];
-  levels: Partial<Record<RevealLight | WalkLight, number>>;
+  levels: Partial<Record<RevealLight | WalkLight | RoomMove, number>>;
   /** Rooms asked for, in order; `prepare` is what the load does (tests delay or fail it). */
   prepared: PlaceId[];
   prepare: (room: PlaceId) => Promise<void>;
   /** Places asked for, with the levels and the number of poses sent at that moment. */
-  shown: Array<{ place: PlaceId; levels: Partial<Record<RevealLight | WalkLight, number>>; poses: number }>;
+  shown: Array<{ place: PlaceId; levels: Partial<Record<RevealLight | WalkLight | RoomMove, number>>; poses: number }>;
   show: (place: PlaceId) => Promise<void>;
   last(): CameraPose;
 }
