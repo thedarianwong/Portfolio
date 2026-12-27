@@ -1,0 +1,39 @@
+{
+ "run": 0,
+ "spikes": [
+  {
+   "ph": "intro",
+   "gap": 183.4,
+   "at": 10306
+  }
+ ],
+ "worst": {
+  "aim": 16.8,
+  "shot": 16.8,
+  "intro": 183.4
+ },
+ "canvasAt": 101,
+ "sceneStart": 74,
+ "sceneEnd": 79,
+ "load": "4.6",
+ "traceBytes": 48423053,
+ "tag": "branch-medium-throttled-run0",
+ "align": 7.899999618530273,
+ "lt": [],
+ "loaf": [
+  {
+   "s": 10125,
+   "d": 198.39999961853027,
+   "rs": 10321.199999809265,
+   "bd": 0,
+   "sc": []
+  }
+ ],
+ "frames": [
+  [
+   "intro",
+   183.39999999999964,
+   10305.6
+  ]
+ ]
+}

@@ -1,12 +1,14 @@
 // Shared builders for primitive sets. All three.js code here is reachable only through src/scene/index.
 import * as THREE from 'three/webgpu';
-import type { Exhibit, Palettes, PickTarget, QualityTier, RoomPalette } from '../../types';
+import type { Exhibit, Palettes, PickTarget, QualityTier, RoomPalette, WalkLight } from '../../types';
 import type { RevealUniforms } from '../revealNodes';
 
 export interface BuildContext {
   exhibits: readonly Exhibit[];
   palette: RoomPalette;
   palettes: Palettes;
+  /** The quality tier now, so a room paints its textures once, for the right size. */
+  tier?: QualityTier;
 }
 
 export interface BuiltSet {
@@ -18,7 +20,23 @@ export interface BuiltSet {
   reveal?: RevealUniforms;
   /** Called with the quality tier on build and whenever it changes (caps, contact shadows). */
   onTier?: (tier: QualityTier) => void;
+  /** Walk-in light level, 0..1. Called for every WalkLight on build and on each change; a set ignores the ones it does not use. */
+  setWalkLevel?: (light: WalkLight, level: number) => void;
+  /** Resolves when the set's late assets (a font) are in. showPlace waits for it only briefly. */
+  ready?: Promise<void>;
+  /** The pointer is over this pickable, or over none (null). Mouse and pen only. */
+  setHover?: (target: PickTarget | null) => void;
+  /** Called every drawn frame with the time in ms, for eased effects such as the hover glow. */
+  update?: (nowMs: number) => void;
+  /** Frees what disposeTree cannot reach: textures held by shader nodes. */
+  dispose?: () => void;
 }
+
+/**
+ * A room built in stages. Each `yield` lets the page draw a frame; a yielded promise is waited for (briefly).
+ * The set exists only when the generator returns it, so a room is never seen half built.
+ */
+export type StagedBuild = Generator<Promise<void> | void, BuiltSet, void>;
 
 export function std(color: THREE.ColorRepresentation, roughness = 0.7, metalness = 0): THREE.MeshStandardNodeMaterial {
   return new THREE.MeshStandardNodeMaterial({ color, roughness, metalness });
@@ -119,6 +137,7 @@ export function disposeTree(root: THREE.Object3D): void {
   root.traverse((o) => {
     const mesh = o as THREE.Mesh;
     if (!mesh.isMesh) return;
+    if ((mesh as THREE.InstancedMesh).isInstancedMesh) (mesh as THREE.InstancedMesh).dispose();
     if (!seen.has(mesh.geometry)) {
       seen.add(mesh.geometry);
       mesh.geometry.dispose();

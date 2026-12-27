@@ -1,6 +1,6 @@
 // SceneApi implementation: one renderer, one camera, one scene graph. Sets build on first attach and stay cached.
 import * as THREE from 'three/webgpu';
-import type { CameraPose, PickTarget, PlaceId, QualityTier, RevealLight, SceneApi, SceneDeps, SceneLighting } from '../types';
+import type { CameraPose, PickTarget, PlaceId, QualityTier, RevealLight, SceneApi, SceneDeps, SceneLighting, ScreenRect } from '../types';
 import { buildArena } from './arena';
 import { groupOf, PLACE_ORIGIN, type GroupId } from './layout';
 import { createPicker, type Picker } from './picking';
@@ -10,11 +10,12 @@ import { TIER_SETTINGS } from './quality';
 import { createBloomPipeline, createRenderer, type BackendName, type BloomPipeline } from './renderer';
 import { clampLevel, REVEAL_LIGHTS, uniformLevels } from './reveal';
 import { endFrame } from './rig';
-import { buildProjects } from './rooms/projects';
 import { buildPress } from './rooms/press';
 import { buildResearch } from './rooms/research';
 import { buildWork } from './rooms/work';
-import { disposeTree, type BuildContext, type BuiltSet } from './rooms/common';
+import { disposeTree, type BuildContext, type BuiltSet, type StagedBuild } from './rooms/common';
+import { pickKey, screenRectOf, type ProjectedPoint } from './screenRect';
+import { isWalkLight, uniformWalkLevels, WALK_LIGHTS, type WalkLevels } from './walk';
 
 export interface SceneStats {
   backend: BackendName;
@@ -28,6 +29,8 @@ export interface SceneStats {
   active: PlaceId;
   /** Current reveal light levels, 0..1. */
   lights: Record<RevealLight, number>;
+  /** Current walk-in light levels (tunnel and room), 0..1. */
+  walk: WalkLevels;
 }
 
 /**
@@ -38,15 +41,26 @@ export interface HallScene extends SceneApi, SceneLighting {
   stats(): SceneStats;
 }
 
-const BUILDERS: Record<GroupId, (ctx: BuildContext) => BuiltSet> = {
-  court: buildArena,
-  projects: buildProjects,
-  work: buildWork,
-  research: buildResearch,
-  press: buildPress,
+// A room is built at once, or in stages (a generator): see StagedBuild.
+type Builder = (ctx: BuildContext) => BuiltSet | StagedBuild;
+
+// A room's code is loaded on first request. The Walk of Fame is its own chunk; the other rooms follow
+// when they are dressed.
+const LOADERS: Record<GroupId, () => Promise<Builder>> = {
+  court: () => Promise.resolve(buildArena),
+  projects: () => import('./rooms/projects').then((m) => m.buildProjectsStaged),
+  work: () => Promise.resolve(buildWork),
+  research: () => Promise.resolve(buildResearch),
+  press: () => Promise.resolve(buildPress),
 };
 
+// After a new place's compile and first draw, the renderer still finishes work asynchronously: a light level raised
+// in the same instant drew one black frame (measured: 0 ms fixes low and medium, high needs about 60 ms).
+// showPlace runs on a covered frame, so it waits this out before it resolves.
+const SETTLE_MS = 60;
+const READY_WAIT_MS = 700;
 const WARM_SLICE = 6; // renderables drawn per warm-up frame
+const HALL_SLICE = 2; // renderables per slice of a room's pre-warm: one slice is about one court frame's budget
 
 export function createHallScene(deps: SceneDeps): HallScene {
   const scene = new THREE.Scene();
@@ -60,6 +74,8 @@ export function createHallScene(deps: SceneDeps): HallScene {
   let pipeline: BloomPipeline | null = null;
   let picker: Picker | null = null;
   let resizeObserver: ResizeObserver | null = null;
+  let onMove: ((e: PointerEvent) => void) | null = null;
+  let onLeave: (() => void) | null = null;
   let canvasEl: HTMLCanvasElement | null = null;
   let backend: BackendName = 'WebGL2';
   let tier: QualityTier = 'medium';
@@ -78,6 +94,22 @@ export function createHallScene(deps: SceneDeps): HallScene {
   const pending = new Map<GroupId, Promise<void>>();
   // Every light starts lit, so deep links, skips and M2 behaviour stay lit until a reveal dims them.
   const levels = uniformLevels(1);
+  const walk = uniformWalkLevels(1);
+  // The tier each set's shaders were last compiled for; a set shown for the first time, or after a tier change, compiles first.
+  const compiledTier = new Map<GroupId, QualityTier>();
+  // showPlace calls run one after another, so the last request is the one that stays shown.
+  let swapChain: Promise<void> = Promise.resolve();
+  // Shared by attachRoom and showPlace: every request takes the next number, and a request that finds a
+  // newer one after any wait ends without activating, so the newest request always wins.
+  let request = 0;
+  // The hall pre-warm (prepareRoom): the places warmed for the current tier and pipeline, the one in flight,
+  // and a counter that stops its draw slices when a visit starts or the tier changes.
+  const preheated = new Map<GroupId, string>();
+  let preheating: Promise<void> | null = null;
+  let preheatEpoch = 0;
+  // The place a showPlace last asked for: its pre-warm is never restarted behind a visit (a walk-in's own
+  // prepareRoom calls arrive while the turn plays; the heavy work belongs in the black, not there).
+  let visiting: GroupId | null = null;
 
   const applyLevels = (set: BuiltSet): void => {
     if (!set.reveal) return;
@@ -89,8 +121,13 @@ export function createHallScene(deps: SceneDeps): HallScene {
     return renderer;
   };
 
-  const build = (id: GroupId): void => {
-    const set = BUILDERS[id]({ exhibits: deps.exhibits, palette: deps.palettes[id], palettes: deps.palettes });
+  const applyWalk = (set: BuiltSet): void => {
+    if (!set.setWalkLevel) return;
+    for (const l of WALK_LIGHTS) set.setWalkLevel(l, walk[l]);
+  };
+
+  // Adds a finished set to the scene, hidden. A staged room reaches here only when it is complete.
+  const finishBuild = (id: GroupId, set: BuiltSet): void => {
     const o = PLACE_ORIGIN[id];
     set.group.position.set(o.x, o.y, o.z);
     set.group.visible = false;
@@ -98,6 +135,53 @@ export function createHallScene(deps: SceneDeps): HallScene {
     built.set(id, set);
     applyShadows(set);
     applyLevels(set);
+    applyWalk(set);
+  };
+
+  // Runs a builder. A staged one yields between its steps: the page draws a frame in each gap, a yielded
+  // promise (a font) is waited for briefly, and a disposed scene or a set built meanwhile ends it. The set is
+  // not in the scene until it is whole.
+  const build = async (id: GroupId, builder: Builder): Promise<void> => {
+    const ctx: BuildContext = { exhibits: deps.exhibits, palette: deps.palettes[id], palettes: deps.palettes, tier };
+    const made = builder(ctx);
+    if ('group' in made) {
+      finishBuild(id, made);
+      return;
+    }
+    let step = made.next();
+    while (!step.done) {
+      await (step.value instanceof Promise
+        ? Promise.race([step.value, new Promise<void>((resolve) => window.setTimeout(resolve, READY_WAIT_MS))])
+        : nextFrame());
+      if (disposed || built.has(id)) {
+        made.return(undefined as never);
+        return;
+      }
+      step = made.next();
+    }
+    if (!disposed && !built.has(id)) finishBuild(id, step.value);
+  };
+
+  // Loads the set's code and builds it hidden. A request while one is loading shares it; a failure is not
+  // kept, so the next request tries again; a scene disposed meanwhile builds nothing.
+  const ensureBuilt = (id: GroupId): Promise<void> => {
+    if (built.has(id)) return Promise.resolve();
+    let job = pending.get(id);
+    if (!job) {
+      job = LOADERS[id]()
+        .then(async (builder) => {
+          if (!disposed && !built.has(id)) await build(id, builder);
+          // A late asset (the Walk of Fame's font) is waited for only briefly: its flags repaint when it arrives.
+          const late = built.get(id)?.ready;
+          if (late && !disposed) return Promise.race([late, new Promise<void>((resolve) => window.setTimeout(resolve, READY_WAIT_MS))]);
+          return undefined;
+        })
+        .finally(() => {
+          pending.delete(id);
+        });
+      pending.set(id, job);
+    }
+    return job;
   };
 
   const applyShadows = (set: BuiltSet): void => {
@@ -149,6 +233,7 @@ export function createHallScene(deps: SceneDeps): HallScene {
   };
 
   const activate = (place: PlaceId): void => {
+    built.get(groupOf(active))?.setHover?.(null);
     active = place;
     const g = groupOf(place);
     built.forEach((set, id) => {
@@ -173,7 +258,10 @@ export function createHallScene(deps: SceneDeps): HallScene {
     if (warming) return;
     // Haze, sway and grain follow this clock; it holds when paused, seeking or under reduced motion.
     if (!reduceMotion) setLookTime(performance.now() / 1000);
+    built.get(groupOf(active))?.update?.(performance.now());
     frame();
+    // A place that has been drawn has its pipelines, so a court opened by a deep link needs no recompile on the way back.
+    compiledTier.set(groupOf(active), tier);
   };
 
   // PassNode.compileAsync does not restore the render target, MRT or context node when the compile
@@ -239,7 +327,10 @@ export function createHallScene(deps: SceneDeps): HallScene {
   const warmJob = (r: THREE.WebGPURenderer, draw: boolean): Promise<void> =>
     (async () => {
       const epoch = drawEpoch;
+      const placeAtStart = groupOf(active);
       try {
+        // A pre-warm compile in flight must end first: two compiles never overlap.
+        if (preheating) await preheating;
         // A setQuality during the warm-up swaps the pipeline: warm the new one too (bounded).
         for (let i = 0; i < 3 && !disposed; i++) {
           const used = pipeline;
@@ -252,6 +343,8 @@ export function createHallScene(deps: SceneDeps): HallScene {
           if (epoch !== drawEpoch && !disposed) await warmOnce(r);
         }
         warmedEver = true;
+        // Only the place that was visible for the whole compile counts as compiled.
+        if (groupOf(active) === placeAtStart) compiledTier.set(placeAtStart, tier);
       } finally {
         warming = null;
         if (redrawAfterWarm && paused && framed && renderer && !disposed) frame();
@@ -259,9 +352,158 @@ export function createHallScene(deps: SceneDeps): HallScene {
       }
     })();
 
+  const nextFrame = (): Promise<void> =>
+    new Promise<void>((resolve) => {
+      const t = window.setTimeout(resolve, 50); // rAF does not fire in a hidden tab
+      requestAnimationFrame(() => {
+        window.clearTimeout(t);
+        resolve();
+      });
+    });
+
+  // Runs `fn` with only the place's group visible, its parts unculled and the camera standing inside it, then
+  // puts everything back. Synchronous, so no frame of the court ever sees the swap. The compile and the draws
+  // read the visible lights, the camera and the render context in this window, so they build exactly what the
+  // first real frame of that place needs.
+  const inPlace = <T>(id: GroupId, fn: (set: BuiltSet) => T): T | undefined => {
+    const set = built.get(id);
+    if (!set) return undefined;
+    const shown = new Map<BuiltSet, boolean>();
+    built.forEach((s) => {
+      shown.set(s, s.group.visible);
+      s.group.visible = s === set;
+    });
+    const unculled: THREE.Object3D[] = [];
+    set.group.traverse((o) => {
+      if (o.frustumCulled) {
+        o.frustumCulled = false;
+        unculled.push(o);
+      }
+    });
+    const savedPos = camera.position.clone();
+    const savedQuat = camera.quaternion.clone();
+    const savedFov = camera.fov;
+    const savedDensity = fog.density;
+    const pose = endFrame(id as PlaceId);
+    camera.position.set(pose.position.x, pose.position.y, pose.position.z);
+    camera.lookAt(pose.target.x, pose.target.y, pose.target.z);
+    camera.fov = pose.fov;
+    camera.updateProjectionMatrix();
+    camera.updateMatrixWorld();
+    fog.density = deps.palettes[id as PlaceId].fogDensity;
+    try {
+      return fn(set);
+    } finally {
+      camera.position.copy(savedPos);
+      camera.quaternion.copy(savedQuat);
+      camera.fov = savedFov;
+      camera.updateProjectionMatrix();
+      camera.updateMatrixWorld();
+      fog.density = savedDensity;
+      for (const o of unculled) o.frustumCulled = true;
+      shown.forEach((v, s) => {
+        s.group.visible = v;
+      });
+    }
+  };
+
+  // Draws the place once, off screen, in slices of two renderables while the visitor is still on the court.
+  // The draws build everything a first frame needs (shaders, pipelines, shadow and post states, buffer and
+  // texture uploads) a little at a time, from inside the place with its own lights, into a target that matches
+  // the scene pass's (size, samples, type, depth). compileAsync is not used: three keeps renderer state set
+  // across its awaits, so a court frame drawn meanwhile is invalid on WebGPU (measured: the output texture is
+  // written and sampled in one pass), and drawing into the pass's own texture is invalid too.
+  const preheatKey = (): string => `${tier}|${pipeline ? pipeline.key : 'direct'}`;
+  const preheat = async (id: GroupId, epoch: number): Promise<void> => {
+    const r = renderer;
+    const key = preheatKey();
+    const live = (): boolean => !disposed && renderer === r && epoch === preheatEpoch && preheatKey() === key;
+    if (!r || id === 'court' || !live()) return;
+    while (warming) await warming;
+    if (!live()) return;
+    const target = pipeline?.scenePass.renderTarget ?? null;
+    let drawTarget: THREE.RenderTarget | null = null;
+    if (target) {
+      const size = r.getDrawingBufferSize(new THREE.Vector2());
+      drawTarget = new THREE.RenderTarget(size.x, size.y, { type: target.texture.type, samples: target.samples });
+      drawTarget.texture.name = 'output';
+      drawTarget.depthTexture = new THREE.DepthTexture(size.x, size.y);
+      drawTarget.depthTexture.name = 'depth';
+    }
+    const parts: THREE.Object3D[] = [];
+    built.get(id)?.group.traverse((o) => {
+      if ((o as THREE.Mesh).isMesh || (o as THREE.Line).isLine || (o as THREE.Points).isPoints) parts.push(o);
+    });
+    const was = parts.map((o) => o.visible);
+    try {
+      for (let i = 0; i < parts.length; i += HALL_SLICE) {
+        await nextFrame();
+        if (!live() || warming) return;
+        inPlace(id, () => {
+          parts.forEach((o, j) => (o.visible = (was[j] as boolean) && j >= i && j < i + HALL_SLICE));
+          const saved = r.getRenderTarget();
+          r.setRenderTarget(drawTarget);
+          try {
+            r.render(scene, camera);
+          } finally {
+            r.setRenderTarget(saved);
+            parts.forEach((o, j) => (o.visible = was[j] as boolean));
+          }
+        });
+      }
+      if (live()) preheated.set(id, key);
+    } catch {
+      // the visit builds the rest lazily
+    } finally {
+      drawTarget?.dispose();
+      drawTarget?.depthTexture?.dispose();
+    }
+  };
+
+  const startPreheat = (id: GroupId): void => {
+    if (!renderer || disposed || id === 'court' || preheating || visiting === id || groupOf(active) === id || preheated.get(id) === preheatKey()) return;
+    const epoch = preheatEpoch;
+    const job = preheat(id, epoch)
+      .catch(() => undefined)
+      .finally(() => {
+        if (preheating === job) preheating = null;
+      });
+    preheating = job;
+  };
+
   const startLoop = (): void => {
     if (!paused) framed = true;
     need().setAnimationLoop(paused ? null : tick);
+  };
+
+  // Builds the place if needed, then swaps to it and compiles it before anything draws: `warming` stops the loop,
+  // resize and renderNow until the compile ends, so no frame shows a half-built room. A set whose shaders are
+  // already compiled for this tier swaps at once.
+  const show = async (place: PlaceId, mine: number): Promise<void> => {
+    const id = groupOf(place);
+    await ensureBuilt(id);
+    if (disposed || mine !== request) return;
+    const r = renderer;
+    if (!r) {
+      activate(place);
+      return;
+    }
+    // A visit stops the pre-warm's remaining draw slices; its compile in flight is waited for.
+    preheatEpoch++;
+    while (warming || preheating) await (warming ?? preheating);
+    if (disposed || !renderer || mine !== request) return;
+    activate(place);
+    if (compiledTier.get(id) === tier) return;
+    if (preheated.get(id) === preheatKey()) {
+      compiledTier.set(id, tier);
+      return;
+    }
+    warming = warmJob(r, true);
+    await warming;
+    if (disposed || !renderer || mine !== request) return;
+    // Draw the new place once here, on the covered frame, then let the renderer settle (see SETTLE_MS).
+    frame();
+    await new Promise<void>((resolve) => window.setTimeout(resolve, SETTLE_MS));
   };
 
   const api: HallScene = {
@@ -275,8 +517,8 @@ export function createHallScene(deps: SceneDeps): HallScene {
       renderer = made.renderer;
       backend = made.backend;
       tier = initialTier;
-      build('court');
-      activate('court');
+      if (!built.has('court')) void build('court', buildArena);
+      activate(active); // a showPlace that ran before init keeps its place
       applyTier();
       picker = createPicker({
         canvas,
@@ -284,6 +526,14 @@ export function createHallScene(deps: SceneDeps): HallScene {
         bus: deps.bus,
         pickables: () => [...built.values()].flatMap((s) => s.pickables),
       });
+      // Hover (mouse and pen only): the shown place may light a pickable under the pointer.
+      onMove = (e: PointerEvent): void => {
+        if (e.pointerType === 'touch') return;
+        built.get(groupOf(active))?.setHover?.(picker ? picker.pick(e.clientX, e.clientY) : null);
+      };
+      onLeave = (): void => built.get(groupOf(active))?.setHover?.(null);
+      canvas.addEventListener('pointermove', onMove);
+      canvas.addEventListener('pointerleave', onLeave);
       resizeObserver = new ResizeObserver(resize);
       resizeObserver.observe(canvas);
       api.setCameraPose(endFrame('court'));
@@ -292,18 +542,27 @@ export function createHallScene(deps: SceneDeps): HallScene {
 
     attachRoom(place) {
       const id = groupOf(place);
-      if (!built.has(id)) {
-        let job = pending.get(id);
-        if (!job) {
-          job = Promise.resolve().then(() => {
-            if (!disposed) build(id);
-          });
-          pending.set(id, job);
-        }
-        return job.then(() => activate(place));
+      const mine = ++request;
+      if (built.has(id)) {
+        activate(place);
+        return Promise.resolve();
       }
-      activate(place);
-      return Promise.resolve();
+      return ensureBuilt(id).then(() => {
+        if (!disposed && mine === request) activate(place);
+      });
+    },
+
+    prepareRoom(place) {
+      const id = groupOf(place);
+      return ensureBuilt(id).then(() => startPreheat(id));
+    },
+
+    showPlace(place) {
+      const mine = ++request;
+      visiting = groupOf(place);
+      const result = swapChain.then(() => show(place, mine));
+      swapChain = result.catch(() => {});
+      return result;
     },
 
     setQuality(next) {
@@ -314,6 +573,8 @@ export function createHallScene(deps: SceneDeps): HallScene {
       // Compile only: the canvas may be visible, so the sliced draw never runs here, and one already
       // running stops at its next slice (drawEpoch).
       drawEpoch++;
+      preheatEpoch++;
+      preheated.clear();
       if (renderer && warmedEver && !warming) warming = warmJob(renderer, false);
       deps.bus.emit('quality:changed', { tier });
     },
@@ -337,6 +598,7 @@ export function createHallScene(deps: SceneDeps): HallScene {
       while (warming) await warming;
       if (disposed || !renderer) return;
       frame();
+      compiledTier.set(groupOf(active), tier);
       await new Promise<void>((resolve) => {
         const t = window.setTimeout(resolve, 100); // rAF does not fire in a hidden tab
         requestAnimationFrame(() => {
@@ -361,9 +623,43 @@ export function createHallScene(deps: SceneDeps): HallScene {
     },
 
     setLightLevel(light, level) {
-      if (!(light in levels)) return;
-      levels[light] = clampLevel(level);
-      built.forEach(applyLevels);
+      if (light in levels) {
+        levels[light as RevealLight] = clampLevel(level);
+        built.forEach(applyLevels);
+      } else if (isWalkLight(light)) {
+        walk[light] = clampLevel(level);
+        built.forEach((set) => set.setWalkLevel?.(light, walk[light]));
+      }
+    },
+
+    screenRect(target: PickTarget): ScreenRect | null {
+      const set = built.get(groupOf(active));
+      if (!renderer || !canvasEl || !set) return null;
+      const key = pickKey(target);
+      const meshes = set.pickables.filter((m) => {
+        const t = m.userData.pick as PickTarget | undefined;
+        return t !== undefined && pickKey(t) === key && !(m.userData.pickProxy as boolean | undefined);
+      });
+      if (meshes.length === 0) return null;
+      set.group.updateWorldMatrix(true, true);
+      camera.updateMatrixWorld();
+      const box = new THREE.Box3();
+      for (const m of meshes) box.union(new THREE.Box3().setFromObject(m));
+      const points: ProjectedPoint[] = [];
+      const p = new THREE.Vector3();
+      for (const x of [box.min.x, box.max.x])
+        for (const y of [box.min.y, box.max.y])
+          for (const z of [box.min.z, box.max.z]) {
+            p.set(x, y, z);
+            const behind = p.clone().applyMatrix4(camera.matrixWorldInverse).z >= -camera.near;
+            p.project(camera);
+            points.push({ x: p.x, y: p.y, behind });
+          }
+      const bounds = canvasEl.getBoundingClientRect?.();
+      const view = bounds
+        ? { left: bounds.left, top: bounds.top, width: bounds.width, height: bounds.height }
+        : { left: 0, top: 0, width: canvasEl.clientWidth, height: canvasEl.clientHeight };
+      return screenRectOf(points, view);
     },
 
     setPaused(next) {
@@ -383,12 +679,15 @@ export function createHallScene(deps: SceneDeps): HallScene {
         built: [...built.keys()],
         active,
         lights: { ...levels },
+        walk: { ...walk },
       };
     },
 
     dispose() {
       disposed = true;
       picker?.dispose();
+      if (onMove) canvasEl?.removeEventListener('pointermove', onMove);
+      if (onLeave) canvasEl?.removeEventListener('pointerleave', onLeave);
       resizeObserver?.disconnect();
       pipeline?.dispose();
       renderer?.setAnimationLoop(null);
@@ -396,6 +695,7 @@ export function createHallScene(deps: SceneDeps): HallScene {
         scene.remove(set.group);
         set.shadowLights.forEach((l) => l.shadow.map?.dispose());
         disposeTree(set.group);
+        set.dispose?.();
       });
       built.clear();
       renderer?.dispose();

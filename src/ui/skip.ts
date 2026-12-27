@@ -1,5 +1,5 @@
-// The front-door skip link (ADR-002, FR-5): "Skip to the court", top left, visible from the
-// first frame and during the reveal, first in the tab order. It is a real link to /court, so it
+// The skip link (ADR-002, FR-5): "Skip to the court", top left, visible from the first frame and during
+// the reveal, first in the tab order. During a walk-in (M4) the same link reads "Skip to the Walk of Fame". It is a real link to /court, so it
 // also works as a plain page if the script has not run.
 import type { HallMachine, HallState, Mode } from '../types';
 
@@ -9,12 +9,17 @@ export interface Skip {
   sync(state: HallState, mode: Mode): void;
 }
 
+const WALK_TARGET: Partial<Record<string, string>> = { projects: 'the Walk of Fame' };
+/** Where the link would go without the script: the room itself. */
+const ROOM_PATH: Partial<Record<string, string>> = { projects: '/projects' };
+
 export function createSkip(machine: HallMachine): Skip {
   const link = document.createElement('a');
   link.className = 'skip-court';
   link.href = '/court';
   // Visible "Skip ›" (the arrow is CSS); the accessible name stays the full "Skip to the court".
   link.innerHTML = 'Skip<span class="sr-only"> to the court</span>';
+  const tail = link.querySelector('.sr-only') as HTMLElement;
   link.hidden = true;
   link.addEventListener('click', (event) => {
     // The machine moves to the court and the router writes the URL; no reload.
@@ -30,7 +35,11 @@ export function createSkip(machine: HallMachine): Skip {
     el: link,
     destroy: () => link.remove(),
     sync(state, mode) {
-      link.hidden = !(mode === 'motion' && (state.name === 'frontDoor' || state.name === 'reveal'));
+      const walking = state.name === 'walkIn';
+      link.hidden = !(mode === 'motion' && (state.name === 'frontDoor' || state.name === 'reveal' || walking));
+      const text = walking ? ` to ${WALK_TARGET[state.room] ?? 'the room'}` : ' to the court';
+      if (tail.textContent !== text) tail.textContent = text;
+      link.href = walking ? (ROOM_PATH[state.room] ?? '/court') : '/court';
     },
   };
 }

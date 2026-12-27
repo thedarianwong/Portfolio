@@ -1,7 +1,7 @@
 // Fake deps for GSAP-in-node path tests: a hand-driven frame clock, a recording scene and door.
 import type { Clock, DirectedScene } from '../../src/paths/director';
 import { createPathsWithClock } from '../../src/paths/index';
-import type { CameraPose, PathApi, RevealLight, Vec3 } from '../../src/types';
+import type { CameraPose, PathApi, PathId, PlaceId, RevealLight, Vec3, WalkLight } from '../../src/types';
 
 export interface FakeClock extends Clock {
   /** Runs `seconds` of frames at `fps`. */
@@ -29,7 +29,13 @@ export function fakeClock(): FakeClock {
 
 export interface FakeScene extends DirectedScene {
   poses: CameraPose[];
-  levels: Partial<Record<RevealLight, number>>;
+  levels: Partial<Record<RevealLight | WalkLight, number>>;
+  /** Rooms asked for, in order; `prepare` is what the load does (tests delay or fail it). */
+  prepared: PlaceId[];
+  prepare: (room: PlaceId) => Promise<void>;
+  /** Places asked for, with the levels and the number of poses sent at that moment. */
+  shown: Array<{ place: PlaceId; levels: Partial<Record<RevealLight | WalkLight, number>>; poses: number }>;
+  show: (place: PlaceId) => Promise<void>;
   last(): CameraPose;
 }
 
@@ -37,6 +43,18 @@ export function fakeScene(): FakeScene {
   const s: FakeScene = {
     poses: [],
     levels: {},
+    prepared: [],
+    prepare: () => Promise.resolve(),
+    shown: [],
+    show: () => Promise.resolve(),
+    prepareRoom(room) {
+      s.prepared.push(room);
+      return s.prepare(room);
+    },
+    showPlace(place) {
+      s.shown.push({ place, levels: { ...s.levels }, poses: s.poses.length });
+      return s.show(place);
+    },
     setCameraPose(p) {
       s.poses.push(structuredClone(p));
     },
@@ -58,12 +76,14 @@ export interface Rig {
   scene: FakeScene;
   door: { calls: number[]; followThrough(p: number): void };
   layer: { style: { opacity: string } };
+  /** Beats reported through onBeat. */
+  beats: Array<{ id: PathId; label: string; skipped: boolean }>;
   resolveScene(): Promise<void>;
   rejectScene(err?: unknown): Promise<void>;
 }
 
 /** sceneReady: resolve the scene promise before returning. */
-export async function rig({ reducedMotion = false, sceneReady = true } = {}): Promise<Rig> {
+export async function rig({ reducedMotion = false, sceneReady = true, aspect = 16 / 10 } = {}): Promise<Rig> {
   const clock = fakeClock();
   const scene = fakeScene();
   let resolve!: (s: DirectedScene) => void;
@@ -79,9 +99,17 @@ export async function rig({ reducedMotion = false, sceneReady = true } = {}): Pr
     },
   };
   const layer = { style: { opacity: '' } };
+  const beats: Rig['beats'] = [];
   const paths = createPathsWithClock(
-    { scene: promise, frontDoor: door, doorLayer: layer as unknown as HTMLElement, reducedMotion },
+    {
+      scene: promise,
+      frontDoor: door,
+      doorLayer: layer as unknown as HTMLElement,
+      reducedMotion,
+      onBeat: (id, label, skipped) => void beats.push({ id, label, skipped }),
+    },
     clock,
+    () => aspect,
   );
   const r: Rig = {
     paths,
@@ -89,6 +117,7 @@ export async function rig({ reducedMotion = false, sceneReady = true } = {}): Pr
     scene,
     door,
     layer,
+    beats,
     async resolveScene() {
       resolve(scene);
       await flush();
@@ -108,6 +137,12 @@ export const ALL_LIGHTS: RevealLight[] = [
   'house:1', 'house:2', 'house:3', 'house:4', 'jumbotron', 'rafters',
   'sign:projects', 'sign:work', 'sign:research', 'sign:press', 'crowd',
 ];
+
+export const WALK_LIGHTS: WalkLight[] = [
+  'tunnel', 'room:fill', 'room:key', 'room:rise', 'room:drape', 'room:spot:1', 'room:spot:2', 'room:spot:3',
+];
+
+export const EVERY_LIGHT: Array<RevealLight | WalkLight> = [...ALL_LIGHTS, ...WALK_LIGHTS];
 
 /** Angle in degrees between two poses' view directions. */
 export function viewAngleDeg(a: CameraPose, b: CameraPose): number {

@@ -32,8 +32,8 @@ function maskNode(part: RevealPart, u: RevealUniforms): FloatNode | LevelUniform
 
 type Masked = THREE.Material & { outputNode: unknown; userData: { revealPart?: RevealPart } };
 
-/** Applies the part's mask to every node material under root that has none yet. */
-export function tagReveal(root: THREE.Object3D, part: RevealPart, u: RevealUniforms): void {
+/** Applies the part's mask (times `extra`, if given) to every node material under root that has none yet. */
+export function tagReveal(root: THREE.Object3D, part: RevealPart, u: RevealUniforms, extra?: FloatNode): void {
   root.traverse((o) => {
     const mesh = o as THREE.Mesh;
     if (!mesh.isMesh) return;
@@ -41,7 +41,9 @@ export function tagReveal(root: THREE.Object3D, part: RevealPart, u: RevealUnifo
     for (const m of mats) {
       if (!('outputNode' in m) || m.userData.revealPart) continue;
       m.userData.revealPart = part;
-      const k = maskNode(part, u);
+      const base = maskNode(part, u);
+      // An extra mask (the tunnel strips) multiplies after the part's level; exactly 1 leaves the output as it was.
+      const k = extra ? base.mul(extra) : base;
       // Lit colour, emissive and fog together: at 0 the part is black, at 1 it is untouched.
       m.outputNode = vec4(output.rgb.mul(k), output.a);
     }

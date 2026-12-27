@@ -1,11 +1,15 @@
 // Dev-only harness (scene-harness.html). Fixture exhibits, a console bus, ?place=, ?quality=, ?stats=1,
-// ?lights=0|house|1 (reveal light levels: all dark, house sections only, all lit).
+// ?lights=0|house|1 (reveal light levels: all dark, house sections only, all lit),
+// ?real=1 (the real exhibits, for the flag titles),
+// ?walk=0|1|room:key:0.5,tunnel:0 (walk-in light levels: all, or a list of light:level).
 import { FIXTURE_EXHIBITS } from '../../tests/scene/fixtures';
+import { EXHIBITS } from '../data/exhibits';
 import { PALETTES } from '../data/palettes';
 import type { HallEventName, HallEvents, PlaceId } from '../types';
 import { createHallScene } from './hall';
 import { chooseTier, readSignals } from './quality';
 import { HOUSE_LIGHTS, REVEAL_LIGHTS } from './reveal';
+import { isWalkLight, WALK_LIGHTS } from './walk';
 
 const PLACES: readonly PlaceId[] = ['court', 'projects', 'work', 'research', 'education', 'personal', 'press'];
 const params = new URLSearchParams(window.location.search);
@@ -26,7 +30,7 @@ const canvas = document.createElement('canvas');
 canvas.style.cssText = 'display:block;width:100vw;height:100vh;touch-action:none';
 document.body.appendChild(canvas);
 
-const scene = createHallScene({ bus, exhibits: FIXTURE_EXHIBITS, palettes: PALETTES });
+const scene = createHallScene({ bus, exhibits: params.get('real') === '1' ? EXHIBITS : FIXTURE_EXHIBITS, palettes: PALETTES });
 const harness = { scene, events, async go(next: PlaceId) {
   await scene.attachRoom(next);
   scene.setCameraPose(scene.endFrame(next));
@@ -40,6 +44,15 @@ async function start(): Promise<void> {
   if (lights === '0' || lights === 'house') {
     for (const l of REVEAL_LIGHTS) scene.setLightLevel(l, 0);
     if (lights === 'house') for (const l of HOUSE_LIGHTS) scene.setLightLevel(l, 1);
+  }
+  const walk = params.get('walk');
+  if (walk === '0' || walk === '1') for (const l of WALK_LIGHTS) scene.setLightLevel(l, Number(walk));
+  else if (walk) {
+    for (const part of walk.split(',')) {
+      const at = part.lastIndexOf(':');
+      const name = part.slice(0, at);
+      if (isWalkLight(name)) scene.setLightLevel(name, Number(part.slice(at + 1)));
+    }
   }
   await harness.go(place);
   document.documentElement.dataset.ready = '1';

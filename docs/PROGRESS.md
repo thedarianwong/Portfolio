@@ -4,7 +4,43 @@ The lead updates this after every step. A new session reads it first and resumes
 Keep it short: current state, not history. Finished milestones collapse to one line.
 
 ## Now
-- Milestone: M3 Front door and reveal. In progress. Gate = court look round (M3-L) + perf audit + JS budget. (Type look pass moved to M6.)
+- Milestone: M4 Walk of Fame. M3 done (Darian signed off 2026-12-26). Spec docs/specs/m4-walk-of-fame.md and ADR-004 approved by Darian 2026-12-26 (Texturina everywhere, Data in the centre frame).
+  - Integration branch feature/m4-walk-of-fame (worktree ../Portfolio-wt-m4). Lanes branch from it and the lead merges them back: feature/m4-0-groundwork (scene-dev, ../Portfolio-wt-m4-scene), feature/m4-1-greybox (camera-dev, ../Portfolio-wt-m4-camera), feature/m4-4-court-row (ui-dev, ../Portfolio-wt-m4-ui).
+  - 2026-12-26: all three lanes merged and wired in src/main.ts (8.7 s; full run, skip, back and interrupt played in headless Chromium). On the phone preview for Darian's timing notes; review running. camera-dev's branch is feature/m4-1-greybox-camera.
+  - Darian's greybox notes, round 1 (2026-12-26, iPhone and desktop): the build-up is dramatic, "I like it a lot"; very smooth on the phone; feels good on desktop (so the desktop end pose stays).
+    1. The three frames appear too suddenly after the dark.
+    2. The black is a little too long (but OK).
+    3. On the phone it reads as a straight zoom to the frames. Darian wants a walk down the red carpet with the flags passing left and right, showing what they have built, before it settles.
+    4. Sound will help: it is M4-5, in this milestone.
+    Round 2 is with scene-dev (banner placement, frames dark until their light) and camera-dev (phone walk, shorter black).
+    Project names on the flags: yes (Darian 2026-12-26, placeholders are fine, final revision later). Exception written into CLAUDE.md.
+    Round 2 merged and on the phone preview: 8.8 s, a real walk on phones, black 0.32 s measured. Darian: "everything looks okay so far", less black, more walking. Go on to M4-2 (scene-dev) and M4-3 (ui-dev).
+    Darian on round 2 (2026-12-26): "way better, move on". Walk-in timing approved.
+    M4-2 (dress), M4-3 (vault, labels, Royal HTML) and M4-5 (sound) are merged and on the phone preview (2026-12-26). Running: scene-dev look round 2 (deep red columns, warmer frames, metal gold) and a pre-warm of the hall (first-visit black 0.85 s at 4x CPU, target 0.45). Then: review, test-runner (new e2e, court-nav update, one full e2e, report and sheets), PR, Darian. M4-6 pattern after the look is approved.
+    Look approved (Darian 2026-12-26): "everything looks good, everything is smooth, great work, we can move on". Frames, final wish: an icon inside each frame for its category, and the name on a plaque below it (ui-dev, feature/m4-3c-frame-names). Darian felt the first load as slow "on the court after I clicked Walk of Fame". Confirmed: a tap within about 1 s of the court appearing freezes for 0.8 to 0.9 s at 4x CPU while the hall is built in one block. Being fixed before the PR (scene-dev, feature/m4-2b-staged-build), no longer an M6 item. M4-6 pattern started (camera-dev).
+    M4-6 merged: src/paths/_template.ts (approach + buildWalkIn); the Walk of Fame is rebuilt on it and unchanged.
+    M5 decision for Darian: length of the other walk-ins. The PRD's 4 s does not fit a smooth turn-and-fly for the side tunnels (approach alone: locker 3.5 to 4.2 s, press 3.0 to 3.5, film 2.8 to 4.2). Lead recommends about 6 s in total.
+    Look round 2 and the pre-warm are merged: first-visit black 0.32 s at 4x CPU. Final review running. M6: building the hall blocks the court for about 0.8 s at 4x CPU, right after the court settles (ensureBuilt in hall.ts); build it in stages.
+    Final review (2026-12-26): three must-fixes. Skip on a slow load is fixed (lead); lost keyboard focus and the sound code in the entry chunk are with ui-dev, together with engraved frame names. After that: preview, PR, Darian's eye test and merge.
+    Can wait (review): hall textures are painted 2 to 3 times (projects.ts, wait for the tier first); an interrupted pre-warm runs again during `turn`; a hall chunk that fails after the visitor has left still drops the site to simple mode; no unit tests for the walk-in wiring in main.ts.
+    Icons and plaques approved (Darian 2026-12-26: "pretty good for now, we can move on"). Only the first-tap freeze and the WebGPU pre-warm errors are left (scene-dev, feature/m4-2b-staged-build), then the PR.
+    All merged into feature/m4-walk-of-fame, last review passed, PR opened. Report: artifacts/m4-walk-of-fame/report.md.
+    Next session, first small fixes (review, can wait): `await` the court build in hall.ts:520 so a failure falls back to simple mode; double font wait on an early tap; repeated `interrupted` event cancels sound cleanup; skip before the paths chunk loads shows the court; main 3D chunk 0.6 KB over its M4 limit.
+    Then M5: walk-in length for the other rooms (about 6 s recommended, not answered), a treatment and theme per room, write the hall-director skill, press room and shoot-around must show the place before the panel.
+    Tell Darian to /clear and paste the lead prompt again once the M4 PR is merged and the gate is signed off, not before.
+    Content waits for Darian ("let's not worry about the text for now, will revise later, I need time to complete what I want to show"). Do not ask about text or categories until they bring it up, at the latest in M7. Until then Munch and moodscapist have no category and no frame leads to them.
+  - Weak spots to raise with Darian: frames look small at `end` on desktop (needs its own desktop end pose); the last second barely moves; the tunnel is only four strips (red walls in M4-2).
+  - tests/e2e/court-nav.spec.ts:66-75 needs the new desktop row values (test-runner).
+  - Then the lead wires src/main.ts, refreshes the phone preview and STOPS for Darian's timing notes. One PR at the greybox, one at the finished look.
+- Style decision (Darian 2026-12-26, mockups in artifacts/style-mockups/, not in git):
+  - Walk of Fame = mockup A, Royal (red, gold), but brighter, more welcoming, better lit, and it must suit the walk-in animation.
+  - Every room gets its own colours and theme. Red and gold stay out of the court.
+  - The court keeps its current look for now. On desktop, its buttons take mockup B's layout: one row along the bottom.
+  - Not decided: the phone button layout, the court's lettering, "Hall of Fame" and "Darian Wong" lettering on the court. Leave all as they are.
+  - Clarity is a goal (Darian 2026-12-26): what the site shows must be clear, and clickable things must look clickable. Darian wants the frames to glow a little, and asked if the side banners should be clickable and how many projects to show, "the biggest things". Fine polish in M6.
+    - Decided (Darian 2026-12-26): the banners are not clickable; the three frames are the way in, and each opens a pop-up "vault" to browse what is in it. Keep it simple on phones. Frames glow softly (M4-2).
+    - Munch and moodscapist have no category, so no frame leads to them. Decide where they appear.
+  - `hall-director` skill: write it once the Walk of Fame pattern is approved, so it records what worked.
 
 ## Next
 1. Skill wave 2 installed 2026-12-24 on feature/m3-0-kickoff: game-feel, camera-systems, threejs-debug-profiler,
@@ -28,8 +64,19 @@ Keep it short: current state, not history. Finished milestones collapse to one l
    - M4-M6 look rounds: one key light per room, rest falls to shadow (fixes dark work room, tunnel legibility).
 
 ## Resume here (2026-12-25)
-- Merged: #18 (M3-W1), #19 (M3-N court nav), #20 (M3-L lighting spec + folder guard fix), #21 (M3-W2 intro), #22 (M3-F).
-- Run the full e2e suite before every PR; CI doesn't run it. #19 merged with 2 outdated e2e tests failing (now updated).
+- Merged: #18 (M3-W1), #19 (M3-N court nav), #20 (M3-L lighting spec + folder guard fix), #21 (M3-W2 intro), #22 (M3-F), #23 (M3-L court look, 2026-12-26).
+- Now: M3 gate audit (perf-auditor, worktree ../Portfolio-wt-m3-gate, branch feature/m3-gate). It must also explain the rare one-frame hitches listed in PR #23. Then: fixes, Darian's M3 sign-off, 2-3 style mockups, M4.
+- Pace (Darian 2026-12-26: "push faster and do more testing later, finalize features first"), until M6:
+  - Each task: lint, typecheck, unit tests, build, only the browser tests for what changed, one look at captures, one review. No perf loops.
+  - No full e2e at the M4 gate either (Darian 2026-12-26: "can't I do the eye test, then we merge? We can always have test cases to run later"). Darian's eye test on the phone plus unit tests, targeted browser checks and one review are the gate. The full e2e runs in M6, before launch at the latest.
+  - e2e debt: tests/e2e/court-nav.spec.ts:66-75 expects the old desktop buttons and will fail; new e2e for the walk-in, skip, back, vault and labels are not written yet.
+  - Deferred to M6: the one-frame hitch hunt (PR #23), frame rates, desktop Lighthouse, real-phone measurements.
+- M3 gate audit done (short form, artifacts/perf/2026-12-26-report.md): all measured budgets pass, accessibility 100 on all 27 routes in simple mode, nothing blocks the gate. Full e2e was clean at c4c72c4, the code merged in #23. Darian signed off M3 on 2026-12-26.
+  - Fix with the style build: exhibit titles too faint in motion mode on 12 pages (contrast 1.8 to 2.1, needs 3); desktop /work layout shift 0.081 of 0.1 (reserve the nav width); favicon.
+  - M6, scene-dev: build the bloom pipeline before the first warmDraw slice (one traced 900 ms frame while aiming). Intro hitches of similar size also occur on fa928e4, so they predate the court look.
+  - Open: does the 200 KB JS budget cover a /court deep link (276 KB)? It is written for the shot, so treated as not covered.
+- Style mockups started 2026-12-26 alongside the short M3 audit: artifacts/style-mockups/ in ../Portfolio-wt-m3-gate.
+- Older rule, replaced by Pace above: full e2e before every PR; CI doesn't run it. #19 merged with 2 outdated e2e tests failing (now updated).
 - M3-L court look, round 1 = lighting, spec docs/specs/m3-l-court-look.md: lanes feature/m3-l-scene (scene-dev) and feature/m3-l-camera (camera-dev), worktrees ../Portfolio-wt-m3-l-{scene,camera}. Both start from the lead's `'crowd'` commit; camera-dev's first commit adds the channel in src/paths/track.ts and scene-dev merges it. test-runner captures round 0 on feat/portfolio. Measure the vignette pass on medium/low plus beams on a phone. Run full e2e before every PR with `caffeinate -is` and `--workers=1`.
   - Round 1 (da2c269) shown to Darian 2026-12-26: "way better", lighting is heading the right way. Captures: feature/m3-l-tests, artifacts/m3-l-court-look/round-1/. 3D chunk +6.1 KB of 8.
   - Check 10 decided (Darian 2026-12-26): the Film room tunnel stays behind the camera at `end`; its button is the way in. Side signs out of frame at 390x844 too.

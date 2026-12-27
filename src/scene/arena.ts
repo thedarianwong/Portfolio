@@ -1,14 +1,15 @@
 // The court hub: floor, lines, hoops, tunnels with sign blocks, rafter jerseys, ball, jumbotron block.
 import * as THREE from 'three/webgpu';
-import { abs, float, fract, length, min, positionLocal, smoothstep, uv, vec2, vec3 } from 'three/tsl';
+import { abs, float, fract, length, max, min, positionLocal, smoothstep, step, uniform, uv, vec2, vec3 } from 'three/tsl';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import type { QualityTier, RoomId } from '../types';
+import type { QualityTier, RoomId, WalkLight } from '../types';
 import { TIER_SETTINGS } from './quality';
 import { jerseySlots } from './layout';
 import { signLight } from './reveal';
 import { buildEffects, floorMaterial } from './lighting';
 import { COURT_LOOK } from './look';
 import { createRevealUniforms, tagReveal } from './revealNodes';
+import { TUNNEL_FRONT, TUNNEL_STRIPS_FULL } from './walk';
 import { box, glow, placeLights, setPick, std, type BuildContext, type BuiltSet } from './rooms/common';
 
 export const COURT_LENGTH = 28;
@@ -180,6 +181,11 @@ export function buildArena({ exhibits, palette, palettes }: BuildContext): Built
   const group = new THREE.Group();
   const pickables: THREE.Mesh[] = [];
   const reveal = createRevealUniforms();
+  // The walk-in's 'tunnel' level (M4): strips light from the mouth inward, the far-end glow returns above
+  // TUNNEL_STRIPS_FULL. 1 leaves every output exactly as before. One uniform for all four corridors.
+  const tunnel = uniform(1);
+  const stripFront = tunnel.div(TUNNEL_STRIPS_FULL).clamp(0, 1);
+  const glowGate = smoothstep(TUNNEL_STRIPS_FULL, 1, tunnel);
 
   // Lit court floor on a dark arena floor.
   const floorMat = floorMaterial(reveal);
@@ -239,15 +245,28 @@ export function buildArena({ exhibits, palette, palettes }: BuildContext): Built
     // Corridor shell, seen from inside: dark at the mouth, the room's colour glowing from the far end and along the floor.
     const shellMat = new THREE.MeshBasicNodeMaterial({ side: THREE.BackSide });
     const far = positionLocal.z.negate().div(DEPTH).clamp(0, 1);
-    shellMat.colorNode = col3.mul(smoothstep(0.4, 1, far).mul(0.7).add(smoothstep(0.7, 0, positionLocal.y).mul(far).mul(0.3)).add(0.012)) as never;
+    // The walk-in's deep red walls: they light from the mouth inward with the tunnel level and give way to the
+    // far-end glow above TUNNEL_STRIPS_FULL. The term is exactly 0 at level 1, so the standing court is unchanged.
+    // Depth: brightest beside the light strips (ceiling x +-1.2, floor x +-1.9), darker toward the far end.
+    const nearStrip = max(
+      float(1).sub(smoothstep(0, 1.5, length(vec2(abs(positionLocal.x).sub(1.2), positionLocal.y.sub(3.15))))),
+      float(1).sub(smoothstep(0, 1.3, length(vec2(abs(positionLocal.x).sub(1.9), positionLocal.y.sub(0.03))))),
+    );
+    const wallRed = stripFront.mul(1 + TUNNEL_FRONT).sub(far).div(TUNNEL_FRONT).clamp(0, 1).mul(float(1).sub(glowGate)).mul(nearStrip.mul(0.8).add(0.2)).mul(float(1).sub(far.mul(0.7)));
+    shellMat.colorNode = col3.mul(smoothstep(0.4, 1, far).mul(0.7).add(smoothstep(0.7, 0, positionLocal.y).mul(far).mul(0.3)).mul(glowGate).add(0.012).add(wallRed.mul(0.75))) as never;
     const spillMat = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
     spillMat.fog = false;
     const dist = positionLocal.z.div(SPILL.d);
     const across = float(1).sub(smoothstep(0.25, 1, abs(positionLocal.x).div(float(2.1).add(positionLocal.z.mul(0.35)))));
     spillMat.colorNode = col3 as never;
     spillMat.opacityNode = float(1).sub(dist).clamp(0, 1).pow(1.7).mul(across).mul(0.55) as never;
-    lit.add(new THREE.Mesh(shell, shellMat), new THREE.Mesh(spillGeo, spillMat), new THREE.Mesh(trim, glow(palettes[t.fieldOf].field, 2.2)));
+    const trimMesh = new THREE.Mesh(trim, glow(palettes[t.fieldOf].field, 2.2));
+    lit.add(new THREE.Mesh(shell, shellMat), new THREE.Mesh(spillGeo, spillMat), trimMesh);
     g.add(lit);
+    // Corridor strips (z < 0) follow the tunnel level from the mouth inward; the portal trim (z > 0) does not.
+    const depthFar = positionLocal.z.negate().div(DEPTH).clamp(0, 1);
+    const strips = max(stripFront.mul(1 + TUNNEL_FRONT).sub(depthFar).div(TUNNEL_FRONT).clamp(0, 1), step(0, positionLocal.z));
+    tagReveal(trimMesh, { kind: 'light', light: signLight(t.fieldOf) }, reveal, strips as never);
     const sign = box(glow(palettes[t.fieldOf].field, 2.5), 3.2, 0.7, 0.2, 0, 3.9, 0.15, g);
     tagReveal(lit, { kind: 'light', light: signLight(t.fieldOf) }, reveal);
     tagReveal(sign, { kind: 'light', light: signLight(t.fieldOf) }, reveal);
@@ -326,5 +345,8 @@ export function buildArena({ exhibits, palette, palettes }: BuildContext): Built
     effects.setTier(tier);
     blobs.visible = TIER_SETTINGS[tier].shadowMapSize === 0;
   };
-  return { group, pickables, shadowLights: [key], reveal, onTier };
+  const setWalkLevel = (light: WalkLight, level: number): void => {
+    if (light === 'tunnel') tunnel.value = level;
+  };
+  return { group, pickables, shadowLights: [key], reveal, onTier, setWalkLevel };
 }

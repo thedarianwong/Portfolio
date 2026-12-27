@@ -21,6 +21,8 @@ export interface PathApi {
   seek(id: PathId, label: string): void;
   /** Any input jumps the playing timeline to 'end'. */
   skipToEnd(): void;
+  /** Room to court in under 1 s, ending on endPose('reveal') with every light at 1 (M4). */
+  back(from: RoomId): Promise<void>;
   /** End frame, used by skip, repeat visits and deep links. */
   endPose(id: PathId): CameraPose;
   /** Beat labels in order; the last is always 'end'. */
@@ -29,11 +31,13 @@ export interface PathApi {
 
 export interface PathDeps {
   /** Resolves with the scene once the court is ready; rejects if it fails. */
-  scene: Promise<Pick<SceneApi, 'setCameraPose'> & SceneLighting>;
+  scene: Promise<Pick<SceneApi, 'setCameraPose' | 'prepareRoom' | 'showPlace'> & SceneLighting>;
   /** null on routes that never show the front door. */
   frontDoor: Pick<FrontDoorApi, 'followThrough'> | null;
   doorLayer: HTMLElement | null;
   reducedMotion: boolean;
+  /** Each walk-in beat as it starts, once; `skipped` when a skip jumped to it (M4, for sound). */
+  onBeat?: (id: PathId, label: string, skipped: boolean) => void;
 }
 
 export type CreatePaths = (deps: PathDeps) => PathApi;

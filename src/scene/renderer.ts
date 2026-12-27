@@ -51,7 +51,7 @@ export interface PostOptions {
 export interface BloomPipeline {
   pipeline: THREE.RenderPipeline;
   /** The scene pass frames render through; its compileAsync warms the pass's own render target. */
-  scenePass: { compileAsync(renderer: THREE.WebGPURenderer): Promise<void> };
+  scenePass: { compileAsync(renderer: THREE.WebGPURenderer): Promise<void>; renderTarget?: THREE.RenderTarget };
   /** Changing any option rebuilds the pipeline (hall.ts compares keys). */
   key: string;
   /** RenderPipeline.dispose() frees only its quad, so the pass and bloom nodes are freed here. */

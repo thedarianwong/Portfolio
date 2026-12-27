@@ -2,7 +2,7 @@
 // M2 end frames (src/scene/rig.ts) are copied here; tests/paths/poses.test.ts keeps them in step.
 // Lens: vertical FOV in degrees; mm is the full-frame equivalent (24 mm sensor height).
 import type { CameraPose, PlaceId, Vec3 } from '../types';
-import { REVEAL_TUNING } from './tuning';
+import { REVEAL_TUNING, WALK_TUNING } from './tuning';
 
 export const EYE_HEIGHT = 1.6;
 /** The centre-court ball (src/scene/arena.ts): the 3D frame centres on it, as the door's last frame does. */
@@ -26,15 +26,32 @@ function pose(origin: [number, number], pos: [number, number], target: Vec3, fov
   };
 }
 
+/** The rooms with a tunnel, and where they stand in the scene (src/scene/layout.ts PLACE_ORIGIN). */
+export type TunnelRoom = 'projects' | 'work' | 'research' | 'press';
+const ROOM_ORIGIN: Record<TunnelRoom, Vec3> = {
+  projects: { x: -80, y: 0, z: 0 },
+  work: { x: 80, y: 0, z: 0 },
+  research: { x: 0, y: 0, z: 80 },
+  press: { x: 0, y: 0, z: -80 },
+};
+
+/** A pose given in a room's own coordinates. */
+export function inRoom(room: TunnelRoom, { position, target, lens }: { position: Vec3; target: Vec3; lens: number }): CameraPose {
+  const o = ROOM_ORIGIN[room];
+  const at = (v: Vec3): Vec3 => ({ x: o.x + v.x, y: o.y + v.y, z: o.z + v.z });
+  return { position: at(position), target: at(target), fov: lens };
+}
+
 const copy = (p: CameraPose): CameraPose => ({ position: { ...p.position }, target: { ...p.target }, fov: p.fov });
 
 /**
  * Standing poses (copy of src/scene/rig.ts END_FRAMES, origins from src/scene/layout.ts). The court
- * is camera-dev's REVEAL_TUNING.end (M3-L); the rooms are the M2 frames.
+ * is camera-dev's REVEAL_TUNING.end (M3-L), the Walk of Fame is WALK_TUNING.projects.end (M4-1); the
+ * other rooms are the M2 frames.
  */
 export const PLACE_POSES: Record<PlaceId, CameraPose> = {
   court: copy(REVEAL_TUNING.end),
-  projects: pose([-80, 0], [0, 7.2], { x: 0, y: 1.9, z: -7.5 }, 70),
+  projects: inRoom('projects', WALK_TUNING.projects.end),
   work: pose([80, 0], [0, 7.6], { x: 0, y: 1.4, z: -4 }, 72),
   research: pose([0, 80], [0, 3.5], { x: 0, y: 1.5, z: -7.2 }, 55),
   education: pose([0, 0], [0, 4], { x: 0, y: 9, z: -6 }, 70),
