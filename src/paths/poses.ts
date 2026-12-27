@@ -26,12 +26,20 @@ function pose(origin: [number, number], pos: [number, number], target: Vec3, fov
   };
 }
 
-/** The Walk of Fame hall's origin in the scene (src/scene/layout.ts PLACE_ORIGIN.projects). */
-export const HALL_ORIGIN: Vec3 = { x: -80, y: 0, z: 0 };
+/** The rooms with a tunnel, and where they stand in the scene (src/scene/layout.ts PLACE_ORIGIN). */
+export type TunnelRoom = 'projects' | 'work' | 'research' | 'press';
+const ROOM_ORIGIN: Record<TunnelRoom, Vec3> = {
+  projects: { x: -80, y: 0, z: 0 },
+  work: { x: 80, y: 0, z: 0 },
+  research: { x: 0, y: 0, z: 80 },
+  press: { x: 0, y: 0, z: -80 },
+};
 
-function inHall(end: { position: Vec3; target: Vec3; lens: number }): CameraPose {
-  const at = (v: Vec3): Vec3 => ({ x: HALL_ORIGIN.x + v.x, y: HALL_ORIGIN.y + v.y, z: HALL_ORIGIN.z + v.z });
-  return { position: at(end.position), target: at(end.target), fov: end.lens };
+/** A pose given in a room's own coordinates. */
+export function inRoom(room: TunnelRoom, { position, target, lens }: { position: Vec3; target: Vec3; lens: number }): CameraPose {
+  const o = ROOM_ORIGIN[room];
+  const at = (v: Vec3): Vec3 => ({ x: o.x + v.x, y: o.y + v.y, z: o.z + v.z });
+  return { position: at(position), target: at(target), fov: lens };
 }
 
 const copy = (p: CameraPose): CameraPose => ({ position: { ...p.position }, target: { ...p.target }, fov: p.fov });
@@ -43,7 +51,7 @@ const copy = (p: CameraPose): CameraPose => ({ position: { ...p.position }, targ
  */
 export const PLACE_POSES: Record<PlaceId, CameraPose> = {
   court: copy(REVEAL_TUNING.end),
-  projects: inHall(WALK_TUNING.projects.end),
+  projects: inRoom('projects', WALK_TUNING.projects.end),
   work: pose([80, 0], [0, 7.6], { x: 0, y: 1.4, z: -4 }, 72),
   research: pose([0, 80], [0, 3.5], { x: 0, y: 1.5, z: -7.2 }, 55),
   education: pose([0, 0], [0, 4], { x: 0, y: 9, z: -6 }, 70),

@@ -8,7 +8,8 @@ import { copyPose } from './damp';
 import { createDirector, createGsapClock, type Clock, type DirectedScene } from './director';
 import { buildFrontdoor, FRONTDOOR_BEATS, HOLD_SWAY } from './frontdoor';
 import { DROP_LAND, PLACE_POSES } from './poses';
-import { buildBack, buildProjects, isTall } from './projects';
+import { buildBack, isTall } from './_template';
+import { buildProjects } from './projects';
 import { buildReveal } from './reveal';
 import { playSwap, type SwapRun } from './swapRun';
 import { labelsOf, LIT, makeState, type SwapTimeline, type Track } from './track';
@@ -26,7 +27,10 @@ interface Run {
 }
 
 const isTimeline = (id: PathId): id is TimelineId => id === 'frontdoor' || id === 'reveal';
-const isWalk = (id: PathId): id is 'projects' => id === 'projects';
+/** The rooms that have a walk-in: 'projects' in M4, the rest in M5. */
+const WALK_INS = { projects: buildProjects };
+type WalkRoom = keyof typeof WALK_INS;
+const isWalk = (id: PathId): id is WalkRoom => id in WALK_INS;
 
 export const createPaths: CreatePaths = (deps) => createPathsWithClock(deps, createGsapClock(), windowAspect);
 
@@ -39,9 +43,10 @@ export function createPathsWithClock(deps: PathDeps, clock: Clock, aspect: () =>
     frontdoor: buildFrontdoor(deps.reducedMotion),
     reveal: buildReveal(deps.reducedMotion),
   };
-  /** The walk-ins built so far: 'projects' in M4, the rest in M5. */
-  const walks = { wide: buildProjects(deps.reducedMotion), tall: buildProjects(deps.reducedMotion, true) };
-  const walkNow = (): SwapTimeline => (isTall(aspect()) ? walks.tall : walks.wide);
+  const walkIns = Object.fromEntries(
+    Object.entries(WALK_INS).map(([room, build]) => [room, { wide: build(deps.reducedMotion), tall: build(deps.reducedMotion, true) }]),
+  ) as Record<WalkRoom, { wide: SwapTimeline; tall: SwapTimeline }>;
+  const walkIn = (room: WalkRoom): SwapTimeline => walkIns[room][isTall(aspect()) ? 'tall' : 'wide'];
   const director = createDirector({ frontDoor: deps.frontDoor, doorLayer: deps.doorLayer, clock });
   const swayEase = gsap.parseEase(HOLD_SWAY.ease);
   const returnEase = gsap.parseEase(HOLD_SWAY.returnEase);
@@ -230,7 +235,7 @@ export function createPathsWithClock(deps: PathDeps, clock: Clock, aspect: () =>
   }
 
   function labels(id: PathId): string[] {
-    if (isWalk(id)) return labelsOf(walks.wide.tl);
+    if (isWalk(id)) return labelsOf(walkIn(id).tl);
     return isTimeline(id) ? labelsOf(tracks[id].tl) : ['end'];
   }
 
@@ -240,7 +245,7 @@ export function createPathsWithClock(deps: PathDeps, clock: Clock, aspect: () =>
       finish(false);
       if (isWalk(id)) {
         returnToCourt();
-        return startSwap(walkNow(), id);
+        return startSwap(walkIn(id), id);
       }
       // The other rooms stand on their end frame until M5 adds their walk-ins.
       stand(id);
@@ -254,7 +259,7 @@ export function createPathsWithClock(deps: PathDeps, clock: Clock, aspect: () =>
       if (!names.includes(label)) throw new Error(`paths: no label "${label}" on "${id}" (${names.join(', ')})`);
       finish(false);
       if (isWalk(id)) {
-        const walk = walkNow();
+        const walk = walkIn(id);
         const at = walk.tl.labels[label] as number;
         const side = at < walk.swapAt ? 'before' : 'after';
         director.setDesired(walk.sample(at, side));
