@@ -10,7 +10,7 @@ import { createBus } from './state/events';
 import { createMachine } from './state/machine';
 import { initialMode, readStoredMode } from './state/mode';
 import { normalizePath, startRouter } from './state/router';
-import type { CameraPose, FrontDoorApi, HallDebug, HallState, PathApi, PathId, PlaceId, RevealLight, RoomId, SceneApi, ShotInputApi, WalkLight } from './types';
+import type { CameraPose, Category, FrontDoorApi, HallDebug, HallState, PathApi, PathId, PlaceId, RevealLight, RoomId, SceneApi, ScreenRect, ShotInputApi, WalkLight } from './types';
 import { mountUi } from './ui';
 
 const UNSUPPORTED_NOTE =
@@ -114,8 +114,34 @@ async function showPlace(state: HallState): Promise<void> {
     courtOnCanvas = place === 'court';
     dropHeldDoor();
   }
+  syncFrameLabels();
   prepareWalks(state);
 }
+
+// The Walk of Fame's frame titles are HTML over the 3D (M4-3): placed once the room stands still, again
+// on a resize, and removed as soon as the visitor leaves.
+const FRAMES = ['real-consumers', 'data', 'software'] as const satisfies readonly Category[];
+
+function inWalkOfFame(state: HallState = machine.state()): boolean {
+  return (state.name === 'room' || state.name === 'exhibit') && state.room === 'projects';
+}
+
+function syncFrameLabels(): void {
+  const active = scene;
+  const rects: ScreenRect[] = [];
+  if (active !== null && !walkOwns && inWalkOfFame()) {
+    for (const category of FRAMES) {
+      const rect = active.screenRect({ kind: 'category', category });
+      if (rect !== null) rects.push(rect);
+    }
+  }
+  ui.placeFrameLabels(rects.length === FRAMES.length ? rects : null);
+}
+
+// After the scene's own resize handling, which sets the camera's new shape.
+window.addEventListener('resize', () => {
+  if (inWalkOfFame()) requestAnimationFrame(() => requestAnimationFrame(syncFrameLabels));
+});
 
 // Any scene failure: free GPU resources, forget the scene so a later toggle retries, show simple mode.
 function onSceneError(error: unknown): void {
@@ -566,6 +592,7 @@ machine.subscribe((next, prev) => {
   seekHold = false;
   if (next.name !== 'reveal') stopIntro();
   stopWalk();
+  if (!inWalkOfFame(next)) ui.placeFrameLabels(null);
   syncFrontDoor(next);
   endTimelines(next);
   if (next.name === 'reveal' && ui.mode() === 'motion') {
@@ -588,6 +615,7 @@ bus.on('mode:changed', ({ mode: next }) => {
   scene?.setPaused(shouldPause());
   // Showing the stage again resets the canvas; redraw once if paused behind an open exhibit.
   if (next === 'motion' && scene !== null && shouldPause()) scene.renderNow().catch(onSceneError);
+  syncFrameLabels();
 });
 
 document.addEventListener('visibilitychange', () => {
