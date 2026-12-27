@@ -13,6 +13,7 @@ const shot = (stand: StandingPose): KeyedShot => ({
     { beat: 'hold', at: hold.swapAt, duration: buzz.walk.duration, ease: buzz.walk.ease, position: { z: buzz.walk.toZ } },
     { beat: 'buzz', ...buzz.dip, target: { y: buzz.dip.y } },
     { beat: 'door', ...door.gap, target: { y: door.gap.y } },
+    { beat: 'door', ...door.step, position: { z: door.step.toZ } },
     { beat: 'door', ...door.lift, target: { y: door.lift.y } },
     { beat: 'door', ...door.walk, position: { z: stand.position.z } },
     { beat: 'locker', ...locker.look },
@@ -28,7 +29,7 @@ const walk = buildWalkIn({
   end,
   endTall,
   // move:1 the phone (0.5 is up, 1 is away), move:2 the door, move:3 the plate. spot:1 the phone's glow,
-  // spot:3 the jersey over that plate, spot:2 the other lockers. The room has nothing on `drape`.
+  // spot:3 that plate's lamp and jersey, spot:2 the other lockers. The room has nothing on `drape`.
   cues: [
     { light: 'room:spot:1', beat: 'buzz', ...buzz.glow },
     { light: 'room:move:1', beat: 'buzz', ...buzz.phone },
@@ -39,7 +40,7 @@ const walk = buildWalkIn({
     { light: 'room:fill', beat: 'door', ...door.fill },
     { light: 'room:key', beat: 'locker', ...locker.key },
     { light: 'room:move:3', beat: 'locker', ...locker.plate },
-    { light: 'room:spot:3', beat: 'locker', ...locker.jersey },
+    { light: 'room:spot:3', beat: 'locker', ...locker.lampAndJersey },
     { light: 'room:spot:2', beat: 'locker', ...locker.others },
     { light: 'room:drape', beat: 'locker', ...locker.others },
     { light: 'room:fill', beat: 'locker', ...locker.fill },

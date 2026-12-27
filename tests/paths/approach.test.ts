@@ -204,7 +204,7 @@ describe('the pattern', () => {
     const { paths } = await rig();
     expect(paths.labels('projects')).toHaveLength(8);
     expect(paths.labels('work')).toHaveLength(8);
-    expect(paths.labels('research')).toHaveLength(9);
+    expect(paths.labels('research')).toHaveLength(10);
     expect(paths.labels('press')).toEqual(['end']);
   });
 });

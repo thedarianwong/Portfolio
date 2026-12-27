@@ -244,52 +244,56 @@ export const WALK_TUNING = {
     },
     hold: { duration: 0.3, swapAt: 0.07 },
 
-    /** A dark hallway, and only the phone's glow. */
+    /** A dark hallway, and only the phone's glow: YOU HAVE BEEN TRADED. */
     buzz: {
-      duration: 1.5,
+      duration: 1.8,
       fromZ: 8,
       /** 62 deg = 20 mm. */
       lens: 62,
-      /** Swap to the stop in front of the door. The eyes can still see the gap under it from here. */
-      walk: { duration: 2.33, ease: 'sine.out', toZ: 5.6 },
+      /** Swap to the `door` beat, slower and slower: almost still while the message is read. */
+      walk: { duration: 2.03, ease: 'power3.out', toZ: 6.4 },
       /** Height the eyes aim at on the far lockers, straight through the door: level, then down to the phone. */
       eyesFrom: 0.6,
-      dip: { at: 0.2, duration: 0.8, ease: 'sine.inOut', y: -1.6 },
-      /** The phone comes up (move:1 to 0.5), then it is held still to be read. */
-      phone: { at: 0, duration: 0.9, ease: 'power2.out', level: 0.5 },
+      dip: { at: 0, duration: 0.8, ease: 'sine.inOut', y: -1.1 },
+      /** The phone comes up (move:1 to 0.5) by 4.3 s, then it is held still for 1.0 s to be read. */
+      phone: { at: 0, duration: 0.8, ease: 'sine.out', level: 0.5 },
       glow: { at: 0, duration: 0.3, ease: 'sine.out' },
     },
 
-    /** The phone drops away, a line of light under the door, a held breath, then it swings open. */
+    /** The phone lowers and the eyes go down with it to a line of light under the door; a held breath; it swings open. */
     door: {
       duration: 1.5,
-      phone: { at: 0, duration: 0.5, ease: 'power2.in' },
-      /** The eyes follow the phone down and find the light under the door. */
-      gap: { at: 0, duration: 0.5, ease: 'sine.inOut', y: -2.9 },
-      line: { at: 0.1, duration: 0.4, ease: 'sine.out', level: 0.35 },
-      swing: { at: 0.7, duration: 0.6, ease: 'power2.inOut' },
-      spill: { at: 0.7, duration: 0.7, ease: 'sine.inOut' },
-      lift: { at: 0.7, duration: 0.6, ease: 'sine.inOut', y: 1.3 },
+      /** One move: the phone, the eyes and the last step share a length and a curve. */
+      phone: { at: 0, duration: 0.55, ease: 'sine.inOut' },
+      gap: { at: 0, duration: 0.55, ease: 'sine.inOut', y: -3.6 },
+      /** The stop, 1.7 m from the door: a phone sees most of the leaf and the light on the floor in front of it. */
+      step: { at: 0, duration: 0.55, ease: 'sine.inOut', toZ: 6 },
+      line: { at: 0.05, duration: 0.45, ease: 'sine.out', level: 0.35 },
+      /** The hold is what is left before this: 5.85 to 6.15 s. */
+      swing: { at: 0.85, duration: 0.6, ease: 'power2.inOut' },
+      spill: { at: 0.85, duration: 0.7, ease: 'sine.inOut' },
+      lift: { at: 0.85, duration: 0.6, ease: 'sine.inOut', y: 1.3 },
       /** Half the room's light, so the key and the plate land on something darker. */
-      fill: { at: 0.8, duration: 1.5, ease: 'sine.inOut', level: 0.5 },
-      /** Through the door to the standing pose: 6.0 to 8.2 s. */
-      walk: { at: 1.0, duration: 2.2, ease: 'sine.inOut' },
+      fill: { at: 0.95, duration: 1.5, ease: 'sine.inOut', level: 0.5 },
+      /** Through the door to the standing pose: 6.35 to 8.5 s. */
+      walk: { at: 1.05, duration: 2.15, ease: 'sine.inOut' },
     },
 
-    /** The new locker: the key, the plate, then its jersey, then everybody else's. */
+    /** The new locker: the key, the plate, its lamp and jersey, then everybody else's. */
     locker: {
       duration: 1.9,
-      /** Bay -1, the first one left of the middle: where the plate slides in. 36 deg = 37 mm. */
-      look: { at: -0.2, duration: 0.8, ease: 'sine.inOut', target: { x: -1.02, y: 1.15, z: -4.48 } },
-      lens: { at: -0.2, duration: 0.8, ease: 'sine.inOut', fov: 36 },
+      /** The header of bay -1, the first one left of the middle, where the plate slides in: a little over the centre, its jersey under it. 30 deg = 45 mm. */
+      look: { at: -0.05, duration: 0.65, ease: 'sine.inOut', target: { x: -1.02, y: 1.7, z: -4.48 } },
+      lens: { at: -0.2, duration: 0.8, ease: 'sine.inOut', fov: 30 },
       key: { at: 0.3, duration: 0.4, ease: 'power2.out' },
-      /** Accelerates in and stops dead at 7.5 s. */
+      /** Accelerates in and stops dead at 7.8 s. */
       plate: { at: 0.7, duration: 0.3, ease: 'power2.in' },
-      jersey: { at: 1.0, duration: 0.3, ease: 'power2.out' },
-      others: { at: 1.1, duration: 0.6, ease: 'sine.out' },
-      fill: { at: 1.1, duration: 0.7, ease: 'sine.inOut' },
+      /** One level for both: the lamp on its first half, the jersey on its second. */
+      lampAndJersey: { at: 1.0, duration: 0.5, ease: 'sine.out' },
+      others: { at: 1.25, duration: 0.5, ease: 'sine.out' },
+      fill: { at: 1.2, duration: 0.6, ease: 'sine.inOut' },
       /** Eyes and lens open out to the whole room, once the plate has landed. */
-      widen: { at: 1.15, duration: 0.65, ease: 'sine.inOut' },
+      widen: { at: 1.2, duration: 0.6, ease: 'sine.inOut' },
     },
 
     /** Standing visitor view; scene-dev copies both to rig.ts. 52 deg = 25 mm, 56 deg = 23 mm. */
@@ -306,9 +310,9 @@ export const WALK_TUNING = {
   },
 
   /**
-   * WALK_TUNING.research: the Film room walk-in, "The Chase-down" (docs/walkins/film-room/treatment.md).
-   * Room numbers are in the room's own coordinates. The tape's floor is 0.85 m below the room's, so an eye
-   * at y = 1.25 stands 2.1 m up on the tape. The camera waits at z = -3.9 and the court slides under it.
+   * WALK_TUNING.research: the Film room walk-in, "The Layup" (docs/walkins/film-room/treatment.md).
+   * Room numbers are in the room's own coordinates. The tape's floor is 0.25 m below the room's, so an eye
+   * at y = 1.55 stands 1.8 m up on the tape. The camera waits at z = -3.9 and the court slides under it.
    */
   research: {
     turn: { duration: 1.8, ease: 'sine.inOut', driftAt: 0.1, dim: { ease: 'sine.inOut', level: 0.2 }, strips: { at: 0, duration: 0.8, ease: 'sine.inOut' } },
@@ -322,44 +326,55 @@ export const WALK_TUNING = {
     },
     hold: { duration: 0.3, swapAt: 0.07 },
 
-    /** A fast break out of the black. */
-    sprint: {
-      duration: 1.8,
-      eye: { y: 1.25, z: -3.9 },
-      /** The screen's plane, and the height the eyes aim at on it while running. */
-      look: { y: 1.3, z: -6 },
+    /** Two dribbles out of the black. */
+    drive: {
+      duration: 1.6,
+      eye: { y: 1.55, z: -3.9 },
+      /** The screen's plane, and the height the eyes aim at on it: the hoop, far down the court. */
+      look: { y: 1.75, z: -6 },
       /** 53 deg = 24 mm. */
       lens: 53,
       key: { at: 0, duration: 0.4, ease: 'power2.out' },
-      /** 11 m of court under the runner, swap to 5.3 s. */
-      run: { duration: 2.13, ease: 'sine.in' },
-      handheld: { at: 0, duration: 1.75, metres: 0.025, hz: 2 },
+      /** 11 m of court under the runner, swap to the release at 5.6 s: the last of it goes by in the air. */
+      run: { duration: 2.43, ease: 'sine.inOut' },
+      /** The eyes come up with the hoop as it gets close. */
+      lookUp: { at: 1.0, duration: 0.6, ease: 'sine.inOut', y: 2.45 },
+      /** The knees bend before the jump. */
+      gather: { at: 1.35, duration: 0.25, ease: 'sine.inOut', y: 1.49 },
+      /** The only shake: soft, and gone at 6.4 s. */
+      handheld: { at: 0, duration: 3.0, metres: 0.02, hz: 2 },
     },
 
-    /** Up, and the ball is pinned on the glass at 5.55 s. */
-    pin: {
-      duration: 0.6,
-      /** The eyes find the glass before the feet leave the floor. */
-      lookUp: { at: -0.4, duration: 0.4, ease: 'sine.inOut', y: 1.95 },
-      /** 3.5 m on the tape, looking level: the eye the tape is flattened from. */
-      jump: { at: 0, duration: 0.4, ease: 'sine.out', y: 2.65 },
-      slam: { at: 0.05, duration: 0.3, ease: 'power2.in' },
-      flash: { at: 0.35, duration: 0.2, ease: 'sine.inOut' },
-      shake: { at: 0.35, duration: 0.25, metres: 0.06, hz: 6 },
+    /** Up quickly, and hanging by the time the ball is gone. */
+    layup: {
+      duration: 0.8,
+      /** 2.9 m on the tape at 5.7 s: the eye the tape is flattened from. */
+      jump: { at: 0, duration: 0.7, ease: 'power2.out', y: 2.65 },
+      look: { at: 0, duration: 0.4, ease: 'sine.out', y: 2.95 },
+      /** move:2, the right hand: it pushes the ball up and lets go at 5.6 s, at this level. */
+      lift: { at: 0, duration: 0.6, ease: 'power1.in', level: 0.375 },
+      /** move:2, the ball: on at the speed it left the hand, slowing into the net at 6.6 s. */
+      ball: { at: 0.6, duration: 1.0, ease: 'power1.out' },
+    },
+
+    /** Glass, rim, net. The eyes settle level with the hang. */
+    score: {
+      duration: 0.8,
+      level: { at: -0.4, duration: 1.0, ease: 'sine.inOut' },
     },
 
     /** Paused. */
     freeze: {
-      duration: 0.6,
-      drain: { at: 0, duration: 0.4, ease: 'sine.out' },
-      /** Crosses 0.5 at 6.2 s, with the camera still. */
-      flatten: { at: 0.39, duration: 0.02, ease: 'sine.inOut' },
+      duration: 0.4,
+      drain: { at: 0, duration: 0.25, ease: 'sine.out' },
+      /** Crosses 0.5 at 6.85 s, with the camera still. */
+      flatten: { at: 0.24, duration: 0.02, ease: 'sine.inOut' },
     },
 
     /** It was tape. */
     reveal: {
-      duration: 1.8,
-      back: { at: 0, duration: 1.5, ease: 'power3.inOut' },
+      duration: 1.7,
+      back: { at: 0, duration: 1.4, ease: 'power3.inOut' },
       beam: { at: 0.1, duration: 0.7, ease: 'power2.out' },
       fill: { at: 0.4, duration: 1.1, ease: 'sine.inOut' },
       tapes: { at: 1.0, duration: 0.5, ease: 'power2.out' },
@@ -370,7 +385,7 @@ export const WALK_TUNING = {
     endTall: { position: { x: 0, y: 1.6, z: 1.7 }, target: { x: 0, y: 2.0, z: -6 }, lens: 62 },
 
     reduced: {
-      beats: { turn: 0, pull: 0.35, tunnel: 0.6, hold: 0.8, sprint: 1.0, pin: 1.2, freeze: 1.4, reveal: 1.7, end: 2.4 },
+      beats: { turn: 0, pull: 0.35, tunnel: 0.6, hold: 0.8, drive: 1.0, layup: 1.2, score: 1.4, freeze: 1.6, reveal: 1.8, end: 2.4 },
       swapAt: 0.9,
       out: { duration: 0.75, ease: 'sine.inOut' },
       light: { duration: 0.6, ease: 'sine.inOut' },
