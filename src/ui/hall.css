@@ -217,6 +217,10 @@ h1 {
 h1:focus {
   outline: none;
 }
+/* Work pages: the outline round the title is the room's accent colour, so it reads on the panel (M4-3). */
+body[data-room='work'] h1 {
+  -webkit-text-stroke-color: var(--room-accent);
+}
 h2 {
   margin: var(--s-6) 0 var(--s-3);
   font-weight: 600;
@@ -867,5 +871,72 @@ html[data-mode='simple'] *::after {
   *::after {
     animation: none !important;
     transition-duration: 0.01ms !important;
+  }
+}
+
+/* M4-3: during a walk-in the bar offers only Skip, Motion and Sound. */
+html[data-walk] .back-to-court,
+html[data-walk] .jumbotron {
+  display: none;
+}
+/* A focus move the page makes for you shows no ring if you got here with a mouse or a finger. */
+html[data-input='pointer'] .skip-court:focus,
+html[data-input='pointer'] .frame-label a:focus {
+  outline: none;
+}
+
+/* The heading and the three frame labels over the room (src/ui/frameLabels.ts). Positions are inline,
+   in CSS px, from the scene's screenRect. Each label is a solid plate; the glow says "tap me". */
+.frame-labels {
+  position: fixed;
+  inset: 0;
+  z-index: 15;
+  pointer-events: none;
+}
+.frame-heading {
+  position: absolute;
+  left: 50%;
+  top: calc(var(--bar-h) + var(--s-3));
+  transform: translateX(-50%);
+  max-width: calc(100vw - var(--s-4) * 2);
+  margin: 0;
+  padding: var(--s-2) var(--s-5);
+  background: var(--ink-1);
+  border: 1px solid var(--line);
+  color: var(--text-1);
+  font: 700 28px/1.05 var(--font-display);
+  text-align: center;
+  white-space: nowrap;
+}
+.frame-label {
+  position: absolute;
+  margin: 0;
+  filter: drop-shadow(0 0 8px rgb(255 214 120 / 0.55));
+  animation: frame-glow 2.4s ease-in-out infinite alternate;
+}
+.frame-label a {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 48px;
+  padding: var(--s-2) var(--s-3);
+  background: var(--ink-2);
+  color: var(--text-1);
+  text-align: center;
+  pointer-events: auto;
+}
+@keyframes frame-glow {
+  from {
+    filter: drop-shadow(0 0 5px rgb(255 214 120 / 0.4));
+  }
+  to {
+    filter: drop-shadow(0 0 14px rgb(255 214 120 / 0.85));
+  }
+}
+@media (max-width: 760px), (orientation: portrait) {
+  .frame-heading {
+    top: calc(var(--bar-h) + 52px + var(--s-2));
   }
 }
