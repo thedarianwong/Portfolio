@@ -15,7 +15,8 @@ Keep it short: current state, not history. Finished milestones collapse to one l
     Round 2 is with scene-dev (banner placement, frames dark until their light) and camera-dev (phone walk, shorter black).
     Project names on the flags: yes (Darian 2026-12-26, placeholders are fine, final revision later). Exception written into CLAUDE.md.
     Round 2 merged and on the phone preview: 8.8 s, a real walk on phones, black 0.32 s measured. Darian: "everything looks okay so far", less black, more walking. Go on to M4-2 (scene-dev) and M4-3 (ui-dev).
-    Still open: do Munch and moodscapist go under Real Consumers?
+    Darian on round 2 (2026-12-26): "way better, move on". Walk-in timing approved.
+    Content waits for Darian ("let's not worry about the text for now, will revise later, I need time to complete what I want to show"). Do not ask about text or categories until they bring it up, at the latest in M7. Until then Munch and moodscapist have no category and no frame leads to them.
   - Weak spots to raise with Darian: frames look small at `end` on desktop (needs its own desktop end pose); the last second barely moves; the tunnel is only four strips (red walls in M4-2).
   - tests/e2e/court-nav.spec.ts:66-75 needs the new desktop row values (test-runner).
   - Then the lead wires src/main.ts, refreshes the phone preview and STOPS for Darian's timing notes. One PR at the greybox, one at the finished look.
