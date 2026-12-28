@@ -42,20 +42,18 @@ The hall is for Darian first: his identity, his vault, a place to show his work 
 
 ## Experience map
 
-The court is the hub: three tunnels and the press room lead off it, and two experiences happen on the court itself.
+The court is the hub of a round arena (Darian 2026-12-27): four tunnels under the seats, at 45 degrees from where the visitor stands, and two experiences on the court itself.
 
 ```
-                 [Press room]  contact, resume, socials
-                       ^
-[Front door] --make or skip--> [THE COURT (hub)]
-                                 jumbotron: navigation
-                                 rafters: education jerseys
-                                 floor: shoot-around, personal
-[Walk of Fame] <---------------------+---------------------> [Locker room]
- projects; ends at 3 frames:         |                        work wall | captain's wall
- Real Consumers, Data, Software      v
-                                [Film room]
-                                 research, a tape per study
+[Front door] --make or skip--> [THE COURT (hub)], facing the hoop
+
+  Walk of Fame  \      hoop      /  Locker room
+  projects       \   jumbotron  /   work | leadership
+                  \   rafters  /    
+                    [ visitor ]      swipe, drag or arrows turn; tap a tunnel to walk in
+                  /            \     rafters: education; ball: shoot-around, personal
+  Press room     /              \   Film room
+  contact       /                \  research, a tape per study
 ```
 
 Education and personal interests never leave the court: look up for the rafters, shoot from marked spots for interests. Every room returns to the court.
@@ -76,7 +74,7 @@ The visit is one continuous camera: shoot, wake the arena, then walk. Every timi
 1. Straight-on view: ball at the bottom, hoop up top, like a classic mobile basketball game. A small “Skip” link sits in a corner.
 2. Drag up to aim; a dotted arc shows the path. Release to shoot.
 3. Make: rim bounce or clean swish, net snaps, first sound plays (the swipe counts as the browser’s required gesture). Miss: the ball comes back. After two misses the make window quietly widens.
-4. On the make, the camera follows the ball through the net and drops to center court.
+4. On the make, the camera follows the ball through the net and drops to the top of the key.
 
 The front door is a lightweight 2D canvas with no 3D library, so it is playable almost instantly. Three.js and the court load in the background while the visitor aims; the make crossfades through the net into the 3D court. If the 3D isn’t ready yet, the net holds on a short swish beat until it is.
 
@@ -85,13 +83,13 @@ The front door is a lightweight 2D canvas with no 3D library, so it is playable 
 1. The arena is dark. Lights come on section by section, then the stands fill.
 2. The jumbotron flickers on; the rafters catch a spotlight.
 3. Tunnel signs light up one at a time: Walk of Fame, Locker Room, Film Room, Press Room.
-4. End frame: standing at center court in a full, lit arena, every destination visible.
+4. End frame: standing behind center court in a full, lit arena, facing the hoop, with the jumbotron and the rafters above it. Turning shows the four tunnels.
 
 ### 3. The court (hub)
 
-- **Jumbotron (navigation).** Lists every destination; tap one to go. Also the always-available way out of any room.
+- **Jumbotron (navigation).** Carries Darian’s name in lights. Its menu lists every destination; tap one to go. Also the always-available way out of any room.
 - **Rafters (Education).** Look up: jerseys hang in a row (SFU, Langara, Capilano, and a rookie jersey for the 2019 move from Brunei). Tap one and its retirement plays: spotlight, the jersey rises, its exhibit card opens.
-- **Shoot-around (Personal interests).** Tap the ball at center court: the house lights and the crowd fade to one key light, so you are alone again, shooting for fun; the camera drops to player eye height and the ball bounces into your hands. “Back to court” brings the lights and crowd back in under a second. Glowing spots on the floor (corner three, free-throw line, the logo) each hold one interest. Tap a spot to jog there in about a second, facing the hoop, then swipe to shoot. A make lights the jumbotron with that interest: a title, a picture or short clip, and one line on why. After two misses the jumbotron shows it anyway, and a “Just show me” button skips shooting. It reuses the front-door shot code. Simple mode lists the interests. Fallback if shooting feels like a chore: courtside seats, one object per interest, tap to open.
+- **Shoot-around (Personal interests).** Tap the ball at the top of the key: the house lights and the crowd fade to one key light, so you are alone again, shooting for fun; the camera drops to player eye height and the ball bounces into your hands. “Back to court” brings the lights and crowd back in under a second. Glowing spots on the floor (corner three, free-throw line, the logo) each hold one interest. Tap a spot to jog there in about a second, facing the hoop, then swipe to shoot. A make lights the jumbotron with that interest: a title, a picture or short clip, and one line on why. After two misses the jumbotron shows it anyway, and a “Just show me” button skips shooting. It reuses the front-door shot code. Simple mode lists the interests. Fallback if shooting feels like a chore: courtside seats, one object per interest, tap to open.
 
 ### 4. Walk of Fame (Projects)
 
@@ -434,7 +432,7 @@ Seven milestones, each closed by a gate Darian approves. Placeholder content fro
 3. **M3 Front door and reveal.** Wave 2 skills; the shot (FR-1 to FR-5), the reveal, first sounds and mute. Gate: most testers make the shot within three tries; the front door is playable within the JavaScript budget.
 4. **M4 Template walk-in.** Write `hall-director`; take the Walk of Fame walk-in and the three frames through treatment, greybox and dress. Gate: Darian approves the template.
 5. **M5 Other rooms.** Locker room (trade walk-in, two walls), film room (chase-down reveal), press room, rafters retirement, and shoot-around (reusing the M3 shot code). At most 2–3 in parallel. Gate: each passes greybox review, then look review.
-6. **M6 Polish.** Wave 3 skills, performance traces, Blender hero assets, sound pass, accessibility audit. Gate: every budget met on a mid-range phone.
+6. **M6 Polish.** Wave 3 skills, performance traces, Blender hero assets (the round court's come earlier, in M5-C), sound pass, accessibility audit. Gate: every budget met on a mid-range phone.
 7. **M7 Content and launch.** Darian’s full list becomes exhibits and stories; final status check against the honesty rules. Gate: Darian reads every exhibit and merges.
 
 ## Later, out of scope, and open questions
