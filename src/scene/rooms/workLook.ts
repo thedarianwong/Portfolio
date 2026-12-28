@@ -56,20 +56,23 @@ export const LOCKER_LOOK = {
     front: 0.012,
     depth: 0.02,
     trim: 0.028,
-    logo: { width: 0.4, height: 0.24, fromTop: 0.08, frame: 0.01 },
-    text: { width: 0.9, height: 0.48, bottom: 0.04 },
     /** The wooden frame round the plate and the ledge under it. */
     frame: { side: 0.03, bar: 0.05, reach: 0.03 },
     /** Lamp housing under the frame's top bar. `reach` is how far it stands out of the plate. */
     lamp: { width: 0.3, height: 0.05, reach: 0.12, fromTop: 0 },
     /** Where the lamp's light fades: metres below the lamp, across the plate; the pool round the logo. */
-    cone: { fade: 0.55, spread: 0.14, widen: 0.4, strength: 0.25, logoBoost: 0.18, halo: 0.55, haloRadius: 0.34 },
+    cone: { fade: 0.55, spread: 0.14, widen: 0.4, strength: 0.25 },
     /** The plate waits above the ceiling and drops in: bottom at 3.3 m is clear of the ceiling at 3.2. */
     slide: 1.6,
     /** Share of its own colour a plate shows under the ring light: with tone mapping off, this is what makes it read as the brand colour. */
     selfLit: 1,
   },
-  jersey: { width: 0.75, height: 0.9, hangs: [0, 1.52, -0.2] as V3, pipe: 0.024, bulge: 0.05, fold: 0.012, curl: 0.03, selfLit: 0.55, subdivide: 2 },
+  jersey: { width: 0.75, height: 0.9, hangs: [0, 1.52, -0.2] as V3, pipe: 0.024, bulge: 0.05, fold: 0.012, curl: 0.03, selfLit: 0.55, subdivide: 2,
+    /** The company logo sewn on the chest: a square box `size` wide, its centre `centreY` below the hanger line, `lift` off the cloth, with a stitched edge. */
+    logo: { size: 0.34, centreY: -0.43, lift: 0.014, edge: 0.01, radius: 0.026, segments: 12 },
+    /** The plate lamp's pool of light on the jersey: strength, centre (share of jersey height) and spread. */
+    lamp: { strength: 0.22, centre: -0.4, spread: 0.5 },
+  },
   /** The middle bay: a lit niche with a basketball on a stand, violet neon round it. */
   niche: { width: 0.72, bottom: 0.7, height: 1.2, depth: 0.3, ball: 0.2, ballColour: [0.95, 0.4, 0.1] as V3 },
   /** The phone, in metres. Held 0.5 m from the eyes, centred, it fills about half the screen height. */

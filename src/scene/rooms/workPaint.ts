@@ -16,59 +16,78 @@ function canvas(w: number, h: number): { c: HTMLCanvasElement; x: CanvasRenderin
   return x ? { c, x } : null;
 }
 
-export interface TextRow { text: string; size: number; y: number; kind: 'company' | 'title' }
+export interface TextRow { text: string; size: number; y: number; kind: 'company' | 'title' | 'dates' }
+
+/** Clear space kept on every side of the lettering, as a share of the plate's width and of its height (Darian: at least 8%). */
+export const PLATE_PAD = 0.1;
 
 /**
- * Where the company and the title go in a w x h area: the company as large as fits (never breaking a word), the title under
- * it, the pair centred. `measure(size, text, kind)` is the width in px. Pure, so tests can use any measure.
+ * Where the company, the title and the dates go on a w x h plate: three blocks in falling size (the company as large as it
+ * fits and may wrap, the title under it, the dates last), an even gap between blocks, the whole stack centred, all inside the
+ * plate minus PLATE_PAD on each side. `measure(size, text, kind)` is the width in px. Pure, so tests can use any measure.
+ * Rows are centre-lines: a row at y with size s fills y - s/2 .. y + s/2.
  */
-export function layoutPlateText(measure: (size: number, text: string, kind: 'company' | 'title') => number, company: string, title: string, w: number, h: number): TextRow[] {
-  const maxW = w * 0.96;
+export function layoutPlateText(measure: (size: number, text: string, kind: 'company' | 'title' | 'dates') => number, company: string, title: string, dates: string, w: number, h: number): TextRow[] {
+  const iw = w * (1 - 2 * PLATE_PAD);
+  const ih = h * (1 - 2 * PLATE_PAD);
+  const lineH = 1.08;
   const hasTitle = title.trim() !== '';
-  const lineH = 1.04;
-  const c = fitTitle((s, t) => measure(s, t, 'company'), company, maxW, hasTitle ? h * 0.62 : h * 0.9, h * 0.45, h * 0.11, lineH);
-  const t = hasTitle ? fitTitle((s, x) => measure(s, x, 'title'), title, maxW, h * 0.34, h * 0.24, h * 0.08, lineH) : { size: 0, lines: [] as string[] };
-  const gap = hasTitle ? h * 0.06 : 0;
-  const total = c.lines.length * c.size * lineH + gap + t.lines.length * t.size * lineH;
-  let y = (h - total) / 2;
+  const hasDates = dates.trim() !== '';
+  // A hyphenated name may break after the hyphen ("Malaysia-" / "Singaporean"), so a long one can be set larger.
+  const cf = fitTitle((s, t) => measure(s, t, 'company'), company.replace(/-(?=\S)/g, '- '), iw, ih * (hasTitle || hasDates ? 0.5 : 0.9), h * 0.24, h * 0.07, lineH);
+  const c = { size: cf.size, lines: cf.lines.map((l) => l.replace(/- /g, '-')) };
+  const tMax = Math.min(c.size * 0.75, h * 0.15);
+  const t = hasTitle ? fitTitle((s, x) => measure(s, x, 'title'), title, iw, ih * 0.3, tMax, h * 0.05, lineH) : { size: 0, lines: [] as string[] };
+  let ds = hasDates ? Math.min(hasTitle ? t.size * 0.9 : c.size * 0.5, h * 0.11) : 0;
+  while (hasDates && ds > h * 0.04 && measure(ds, dates, 'dates') > iw) ds -= 1;
+  const blocks = [
+    { kind: 'company' as const, size: c.size, lines: c.lines },
+    { kind: 'title' as const, size: t.size, lines: t.lines },
+    { kind: 'dates' as const, size: ds, lines: hasDates ? [dates] : [] },
+  ].filter((k) => k.lines.length > 0);
+  const gap = h * 0.055;
+  const stack = (k: number): number => blocks.reduce((n, b) => n + b.lines.length * b.size * lineH * k, 0) + (blocks.length - 1) * gap * k;
+  const k = Math.min(1, ih / stack(1)); // never taller than the padded box
+  let y = (h - stack(k)) / 2;
   const rows: TextRow[] = [];
-  for (const line of c.lines) {
-    rows.push({ text: line, size: c.size, y: y + (c.size * lineH) / 2, kind: 'company' });
-    y += c.size * lineH;
-  }
-  y += gap;
-  for (const line of t.lines) {
-    rows.push({ text: line, size: t.size, y: y + (t.size * lineH) / 2, kind: 'title' });
-    y += t.size * lineH;
+  for (const b of blocks) {
+    const size = b.size * k;
+    for (const line of b.lines) {
+      rows.push({ text: line, size, y: y + (size * lineH) / 2, kind: b.kind });
+      y += size * lineH;
+    }
+    y += gap * k;
   }
   return rows;
 }
 
 const css = (hex: number): string => `#${hex.toString(16).padStart(6, '0')}`;
 
-/** The plate's lettering on a transparent canvas, w x h px. */
-export function paintPlateText(company: string, title: string, ink: { company: number; title: number }, w: number, h: number): HTMLCanvasElement | null {
+/** The plate's lettering on a transparent canvas the size of the whole plate, w x h px. */
+export function paintPlateText(company: string, title: string, dates: string, ink: { company: number; title: number }, w: number, h: number): HTMLCanvasElement | null {
   const cv = canvas(w, h);
   if (!cv) return null;
   const { x, c } = cv;
   x.clearRect(0, 0, w, h);
   x.textAlign = 'center';
   x.textBaseline = 'middle';
-  const font = (size: number, kind: 'company' | 'title'): string => `${kind === 'company' ? 800 : 700} ${Math.round(size)}px ${PLATE_FONT}`;
+  const font = (size: number, kind: 'company' | 'title' | 'dates'): string => `${kind === 'company' ? 800 : kind === 'title' ? 700 : 600} ${Math.round(size)}px ${PLATE_FONT}`;
+  const shown = (text: string, kind: string): string => (kind === 'company' ? text.toUpperCase() : text);
   const rows = layoutPlateText(
     (size, text, kind) => {
       x.font = font(size, kind);
-      return x.measureText(kind === 'company' ? text.toUpperCase() : text).width;
+      return x.measureText(shown(text, kind)).width;
     },
     company,
     title,
+    dates,
     w,
     h,
   );
   for (const r of rows) {
     x.font = font(r.size, r.kind);
     x.fillStyle = css(r.kind === 'company' ? ink.company : ink.title);
-    x.fillText(r.kind === 'company' ? r.text.toUpperCase() : r.text, w / 2, r.y);
+    x.fillText(shown(r.text, r.kind), w / 2, r.y);
   }
   return c;
 }

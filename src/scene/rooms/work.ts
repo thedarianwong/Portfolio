@@ -19,7 +19,7 @@ import { clampLevel } from '../reveal';
 import { setPick, type BuildContext, type BuiltSet } from './common';
 import { paintPhoneFace, paintPlateText } from './workPaint';
 import { inverseAgxNode } from './workTone';
-import { faceLayout, jerseyOutline, offsetPolygon, parseHex, plateBox, plateInk, type Pt } from './workShapes';
+import { jerseyOutline, offsetPolygon, parseHex, plateBox, plateInk, type Pt } from './workShapes';
 import { LOCKER_LOOK as L } from './workLook';
 
 /** Where the visitor can turn in this room: loaded with the room, used by SceneApi.roomStops. */
@@ -221,6 +221,40 @@ function subdivide(g: THREE.BufferGeometry, n: number): THREE.BufferGeometry {
   return r;
 }
 
+/** How far the cloth stands out of its flat shape at (x, y) in jersey coordinates (0 at the hanger line, down is negative): bulge, folds, hem curl. */
+function jerseySurface(x: number, y: number): number {
+  const J = L.jersey;
+  const down = Math.min(1, Math.max(0, -y / J.height));
+  return J.bulge * Math.max(0, 1 - (x / (J.width / 2)) ** 2) + J.fold * Math.sin(x * 22 + y * 5) * (0.4 + 0.6 * down) + J.curl * down * down;
+}
+function jerseyShade(x: number, y: number): number {
+  const down = Math.min(1, Math.max(0, -y / L.jersey.height));
+  return 0.86 + 0.14 * (0.5 + 0.5 * Math.sin(x * 22 + y * 5 + 1.3)) - 0.16 * down * down;
+}
+
+/** The logo patch's cloth: a square grid on the chest that follows the same folds, in room coordinates by `m`. Carries `shd` and `jy`. */
+function patchGeometry(m: THREE.Matrix4): THREE.BufferGeometry {
+  const J = L.jersey;
+  const JL = J.logo;
+  const g = new THREE.PlaneGeometry(JL.size, JL.size, JL.segments, JL.segments);
+  const pos = g.attributes.position!;
+  const n = pos.count;
+  const shd = new Float32Array(n);
+  const jy = new Float32Array(n);
+  for (let i = 0; i < n; i++) {
+    const x = pos.getX(i);
+    const y = JL.centreY + pos.getY(i);
+    pos.setXYZ(i, x, y, 0.012 + JL.lift + jerseySurface(x, y));
+    shd[i] = jerseyShade(x, y);
+    jy[i] = y / J.height;
+  }
+  g.setAttribute('shd', new THREE.BufferAttribute(shd, 1));
+  g.setAttribute('jy', new THREE.BufferAttribute(jy, 1));
+  g.translate(J.hangs[0], J.hangs[1], J.hangs[2]);
+  g.applyMatrix4(m);
+  return g;
+}
+
 /**
  * One jersey in a locker's own coordinates, as a hanging garment: a back panel, trim piping round the outline and the body in
  * the company colour, tessellated and displaced into a soft bulge, folds and a curl at the hem, with the shading baked into
@@ -230,15 +264,8 @@ function jerseyParts(body: number, trim: number, sel: number, m: THREE.Matrix4):
   const J = L.jersey;
   const outer = jerseyOutline();
   const inner = offsetPolygon(outer, J.pipe);
-  const hw = J.width / 2;
-  const surface = (x: number, y: number): number => {
-    const down = Math.min(1, Math.max(0, -y / J.height));
-    return J.bulge * Math.max(0, 1 - (x / hw) ** 2) + J.fold * Math.sin(x * 22 + y * 5) * (0.4 + 0.6 * down) + J.curl * down * down;
-  };
-  const shadeAt = (x: number, y: number): number => {
-    const down = Math.min(1, Math.max(0, -y / J.height));
-    return 0.86 + 0.14 * (0.5 + 0.5 * Math.sin(x * 22 + y * 5 + 1.3)) - 0.16 * down * down;
-  };
+  const surface = jerseySurface;
+  const shadeAt = jerseyShade;
   const layer = (pts: readonly Pt[], colour: number, stripe: number, z: number, level: number): THREE.BufferGeometry => {
     const g = subdivide(plain(new THREE.ShapeGeometry(shapeOf(pts), 1)), level);
     const pos = g.attributes.position!;
@@ -418,7 +445,6 @@ export function buildWork({ exhibits, tier = 'medium' }: BuildContext): BuiltSet
   const shellOther = mat(new THREE.MeshStandardNodeMaterial({ vertexColors: true, roughness: 0.75 }));
   shellOther.emissiveNode = rgb(L.spot.shell).mul(vertexColor().rgb).mul(spot2.mul(L.spot.shellStrength)) as never;
   const exById = new Map(exhibits.map((e) => [e.id, e]));
-  const F = faceLayout();
   const blank = tex(new THREE.DataTexture(new Uint8Array([0, 0, 0, 0]), 1, 1));
   blank.needsUpdate = true;
   const loads: Array<Promise<void>> = [];
@@ -452,8 +478,8 @@ export function buildWork({ exhibits, tier = 'medium' }: BuildContext): BuiltSet
     return entry;
   };
 
-  /** The header plate's material: face painted from the uv, the lamp's cone on the logo, everything else flat. */
-  const plateMaterial = (base: number, trim: number, logo: ReturnType<typeof logoOf>, lettering: THREE.Texture, lamp: unknown): THREE.MeshBasicNodeMaterial => {
+  /** The header plate's material: colour, trim and the painted lettering from the uv; the lamp's cone falls on the plate too. */
+  const plateMaterial = (base: number, trim: number, lettering: THREE.Texture, lamp: unknown): THREE.MeshBasicNodeMaterial => {
     const m = mat(new THREE.MeshBasicNodeMaterial());
     const baseV = vec3(...(hex(base).toArray() as [number, number, number]));
     const trimV = vec3(...(hex(trim).toArray() as [number, number, number]));
@@ -463,32 +489,16 @@ export function buildWork({ exhibits, tier = 'medium' }: BuildContext): BuiltSet
     const border = float(1).sub(smoothstep(P.trim - 0.003, P.trim + 0.003, edge));
     const hair = smoothstep(0.046, 0.049, edge).mul(float(1).sub(smoothstep(0.052, 0.055, edge)));
     const trimMask = max(border, hair.mul(0.75));
-    // The logo, centred in its box at the picture's own shape.
-    const tw = min(float(F.logo.w), logo.aspect.mul(P.logo.height));
-    const th = tw.div(logo.aspect);
-    const dx = px.sub(F.logo.cx);
-    const dy = py.sub(F.logo.cy);
-    const inBox = step(dx.abs(), tw.mul(0.5)).mul(step(dy.abs(), th.mul(0.5)));
-    const inFrame = step(dx.abs(), tw.mul(0.5).add(P.logo.frame)).mul(step(dy.abs(), th.mul(0.5).add(P.logo.frame)));
-    const pic = texture(logo.texture, vec2(dx.div(tw).add(0.5), dy.div(th).add(0.5)));
-    const tile = mix(baseV.mul(0.55), mix(baseV, pic.rgb, pic.a), logo.has);
-    // The lettering.
-    const tu = px.sub(F.text.x0).div(F.text.x1 - F.text.x0);
-    const tv = py.sub(F.text.y0).div(F.text.y1 - F.text.y0);
-    const inText = step(0, tu).mul(step(tu, 1)).mul(step(0, tv)).mul(step(tv, 1));
-    const ink = texture(lettering, vec2(tu, tv));
-    let face = mix(baseV, trimV, inFrame.sub(inBox));
-    face = mix(face, tile, inBox);
-    face = mix(face, ink.rgb, ink.a.mul(inText));
+    // The lettering is painted over the whole plate (it keeps its own clear space).
+    const ink = texture(lettering, uv());
+    let face = mix(baseV, ink.rgb, ink.a);
     face = mix(face, trimV, trimMask);
     // The lamp's cone: from the top middle, widening and fading downward; the lettering is not lit by it.
     const t = float(P.height).sub(py);
     const cone = exp(t.div(P.cone.fade).pow(2).negate()).mul(exp(px.sub(P.width / 2).div(t.mul(P.cone.widen).add(P.cone.spread)).pow(2).negate()));
-    const lampE = (lamp as Level).mul(cone).mul(inBox.mul(P.cone.logoBoost).add(P.cone.strength)).mul(float(1).sub(inText));
+    const lampE = (lamp as Level).mul(cone).mul(P.cone.strength).mul(float(1).sub(ink.a));
     // The ring light's own share: the plate keeps its true colour under the warm key and fill (and is black at fill 0).
     const ringE = ringLevel.mul(P.selfLit);
-    // The pool of light round the logo: the lamp visibly lights it.
-    const haloE = (lamp as Level).mul(P.cone.halo).mul(exp(length(vec2(dx, dy)).div(P.cone.haloRadius).pow(2).negate())).mul(float(1).sub(inText));
     const zone = attribute('zone', 'float');
     const isFace = step(0.5, zone).mul(step(zone, 1.5));
     const isBulb = step(1.5, zone).mul(step(zone, 2.5));
@@ -498,7 +508,7 @@ export function buildWork({ exhibits, tier = 'medium' }: BuildContext): BuiltSet
     // Drawn unlit, in the colour AgX turns back into the brand colour (workTone.ts); the lights only reach the wood around it.
     // A thin shadow where the plate meets its frame: it sits in the woodwork.
     const recess = float(1).sub(smoothstep(0.003, 0.014, edge)).mul(0.65);
-    const shown = face.mul(lampE.add(ringE).add(haloE)).mul(float(1).sub(recess));
+    const shown = face.mul(lampE.add(ringE)).mul(float(1).sub(recess));
     const sideV = metalV.mul(ringLevel.mul(3));
     const bulbOut = bulbV.mul((lamp as Level).mul(5));
     m.colorNode = mix(mix(mix(sideV, inverseAgxNode(shown, 0.85, 8, L.tone.scale) as never, isFace), bulbOut, isBulb), metalV.mul(ringLevel.max(lamp as Level).mul(1.5)), isHouse) as never;
@@ -506,6 +516,32 @@ export function buildWork({ exhibits, tier = 'medium' }: BuildContext): BuiltSet
   };
   const lampPlate = smoothstep(0, 0.5, spot3);
   const lampOther = smoothstep(0, 0.6, spot2);
+  /** How lit a jersey is: the ring light, the room's lights on its turn, and the plate lamp's pool on the chest. `sel` is 1 for the plate exhibit. */
+  const jerseyLight = (sel: unknown, jy: unknown): Level => {
+    const level = mix(spot2, smoothstep(0.45, 1, spot3), sel as never);
+    const pool = mix(lampOther, lampPlate, sel as never).mul(exp((jy as Level).sub(L.jersey.lamp.centre).div(L.jersey.lamp.spread).pow(2).negate())).mul(L.jersey.lamp.strength);
+    return ringLevel.mul(L.jersey.selfLit).add(level.mul(1 - L.jersey.selfLit)).add(pool) as Level;
+  };
+  /** The sewn-on logo: a rounded patch with a stitched edge in the trim colour (a round logo on a clear ground sits straight on the cloth). */
+  const patchMaterial = (logo: ReturnType<typeof logoOf>, trim: number, sel: number, bare: boolean): THREE.MeshBasicNodeMaterial => {
+    const JL = L.jersey.logo;
+    const m = mat(new THREE.MeshBasicNodeMaterial({ alphaTest: 0.5 }));
+    const inner = JL.size - 2 * JL.edge;
+    const tw = min(float(inner), logo.aspect.mul(inner));
+    const th = tw.div(logo.aspect);
+    const p = uv().sub(0.5).mul(JL.size);
+    const sdf = (hw: unknown, hh: unknown, r: number): Level => {
+      const q = p.abs().sub(vec2(hw as never, hh as never)).add(r);
+      return length(max(q, 0)).add(min(max(q.x, q.y), 0)).sub(r) as Level;
+    };
+    const cut = (d: Level): Level => float(1).sub(smoothstep(-0.0008, 0.0008, d)) as Level;
+    const pic = texture(logo.texture, vec2(p.x.div(tw).add(0.5), p.y.div(th).add(0.5)));
+    const trimV = vec3(...(hex(trim).toArray() as [number, number, number]));
+    const shown = bare ? pic.rgb : mix(trimV, pic.rgb, cut(sdf(tw.mul(0.5), th.mul(0.5), JL.radius - JL.edge)));
+    m.opacityNode = (bare ? pic.a.mul(cut(sdf(tw.mul(0.5), th.mul(0.5), 0))) : cut(sdf(tw.mul(0.5).add(JL.edge), th.mul(0.5).add(JL.edge), JL.radius))).mul(logo.has) as never;
+    m.colorNode = inverseAgxNode(shown.mul(attribute('shd', 'float')).mul(jerseyLight(float(sel), attribute('jy', 'float'))), 0.85, 8, L.tone.scale) as never;
+    return m;
+  };
   const jerseyParts_: THREE.BufferGeometry[] = [];
   let slidingPlate: THREE.Mesh | null = null;
   const textW = tier === 'high' ? 1024 : tier === 'medium' ? 768 : 512;
@@ -529,27 +565,28 @@ export function buildWork({ exhibits, tier = 'medium' }: BuildContext): BuiltSet
     const trim = trimColour(e);
     const company = (e.org ?? e.title).trim();
     const title = (e.role ?? '').trim();
-    const canvas = paintPlateText(company, title, plateInk(body, trim), textW, Math.round(textW * (P.text.height / P.text.width)));
+    const canvas = paintPlateText(company, title, (e.year ?? '').trim(), plateInk(body, trim), textW, Math.round(textW * (P.height / P.width)));
     const lettering = canvas ? tex(new THREE.CanvasTexture(canvas)) : blank;
     if (canvas) {
       lettering.colorSpace = THREE.SRGBColorSpace;
       lettering.anisotropy = 8;
     }
-    const plate = mesh(plateGeo, plateMaterial(body, trim, logoOf(e.logo), lettering, b.plate ? lampPlate : lampOther), locker);
+    const plate = mesh(plateGeo, plateMaterial(body, trim, lettering, b.plate ? lampPlate : lampOther), locker);
     plate.position.y = P.bottomAt;
     if (b.plate) slidingPlate = plate;
 
     m4.makeRotationY(b.rotY).setPosition(b.x, 0, b.z);
     jerseyParts_.push(...jerseyParts(jerseyColour(e), trim, b.plate ? 1 : 0, m4.clone()));
+    // The company logo, sewn on the chest.
+    const patch = mesh(patchGeometry(m4), patchMaterial(logoOf(e.logo), trim, b.plate ? 1 : 0, /\.svg$/i.test(e.logo ?? '')));
+    patch.castShadow = false;
   }
   if (jerseyParts_.length) {
     const jerseyMat = mat(new THREE.MeshBasicNodeMaterial({ side: THREE.DoubleSide }));
     const jy = attribute('jy', 'float');
     const stripes = max(step(-0.914, jy).mul(step(jy, -0.862)), step(-0.819, jy).mul(step(jy, -0.793)));
     const jc = mix(attribute('color', 'vec3'), attribute('trimc', 'vec3'), stripes).mul(attribute('shd', 'float'));
-    const sel = attribute('sel', 'float');
-    const level = mix(spot2, smoothstep(0.45, 1, spot3), sel);
-    jerseyMat.colorNode = inverseAgxNode(jc.mul(ringLevel.mul(L.jersey.selfLit).add(level.mul(1 - L.jersey.selfLit))), 0.85, 8, L.tone.scale) as never;
+    jerseyMat.colorNode = inverseAgxNode(jc.mul(jerseyLight(attribute('sel', 'float'), jy)), 0.85, 8, L.tone.scale) as never;
     const jerseys = mesh(merge(jerseyParts_), jerseyMat);
     jerseys.castShadow = true;
   }

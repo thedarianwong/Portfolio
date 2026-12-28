@@ -96,21 +96,6 @@ export function plateInk(base: number, trim: number): Ink {
   return { company, title: stronger };
 }
 
-export interface FaceLayout {
-  /** The logo box centre and size on the face, metres from the plate's bottom middle (x from the left edge) and bottom (y). */
-  logo: { cx: number; cy: number; w: number; h: number };
-  /** The lettering area: x0..x1 across, y0..y1 up, from the plate's left and bottom edges. */
-  text: { x0: number; x1: number; y0: number; y1: number };
-}
-export function faceLayout(): FaceLayout {
-  const P = L.plate;
-  const cy = P.height - P.logo.fromTop - P.logo.height / 2;
-  return {
-    logo: { cx: P.width / 2, cy, w: P.logo.width, h: P.logo.height },
-    text: { x0: (P.width - P.text.width) / 2, x1: (P.width + P.text.width) / 2, y0: P.text.bottom, y1: P.text.bottom + P.text.height },
-  };
-}
-
 /** The plate's box in the locker's own coordinates (for SceneApi.screenRect): the whole plate. */
 export function plateBox(): [number, number, number, number, number, number] {
   const P = L.plate;
