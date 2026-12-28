@@ -203,6 +203,16 @@ export interface Wash {
 export function bowlMaterial(u: RevealUniforms, washes: readonly Wash[] = []): THREE.MeshBasicNodeMaterial {
   const mat = new THREE.MeshBasicNodeMaterial();
   const part = attribute('aPart', 'float') as unknown as N;
+  mat.colorNode = crowdPaint(u, washes, part, null) as never;
+  return mat;
+}
+
+/**
+ * The painted crowd and the tunnels' wash, by world position. `part`: 0 lower tier, 1 upper, above 1.5 no people (coded bowl's
+ * attribute). `seatBase`: the colour under the people (null: the coded bowl's flat seat colour). The Blender bowl passes its own seats,
+ * darkened, so people fill the rows and the seats show only in the gaps.
+ */
+export function crowdPaint(u: RevealUniforms, washes: readonly Wash[], part: N, seatBase: N | null): N {
   const people = float(1).sub(step(1.5, part)) as unknown as N;
   const upper = clamp(part, 0, 1) as unknown as N;
   const pick = (a: number, b: number): N => mix(float(a), float(b), upper) as unknown as N;
@@ -217,7 +227,7 @@ export function bowlMaterial(u: RevealUniforms, washes: readonly Wash[] = []): T
   const rEff = length(vec2(positionWorld.x, positionWorld.z)) as unknown as N;
   const TAU = Math.PI * 2;
 
-  const seat = col(L.crowd.seat);
+  const seat = seatBase ?? col(L.crowd.seat);
   let out: N = seat.mul(mix(float(1), hash(floor(t).mul(3.7).add(part)).mul(0.6).add(0.7), people)) as unknown as N;
   // From the back row a person can hide behind (j = 0) to the front one (3), so the nearer people paint last.
   for (let j = 0; j < 4; j++) {
@@ -262,6 +272,5 @@ export function bowlMaterial(u: RevealUniforms, washes: readonly Wash[] = []): T
     const k = float(1).sub(smoothstep(2, 12, d)).mul(low).mul(w.level as N).mul(0.28);
     out = out.add(vec3(w.rgb[0], w.rgb[1], w.rgb[2]).mul(k)) as unknown as N;
   }
-  mat.colorNode = out as never;
-  return mat;
+  return out;
 }

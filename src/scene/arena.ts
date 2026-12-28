@@ -2,7 +2,7 @@
 // seats, a truss ring, jerseys over the front hoop, a jumbotron and the ball at the top of the key. All numbers are
 // in courtLayout.ts. Plain shapes at real scale: no Blender yet.
 import * as THREE from 'three/webgpu';
-import { abs, attribute, clamp, float, fract, length, max, min, output, positionLocal, positionWorld, smoothstep, step, uniform, uv, vec2, vec3, vec4 } from 'three/tsl';
+import { abs, attribute, clamp, float, fract, length, max, min, output, positionLocal, positionWorld, smoothstep, step, texture as tslTexture, uniform, uv, vec2, vec3, vec4 } from 'three/tsl';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { QualityTier, RoomId, WalkLight } from '../types';
 import { TIER_SETTINGS } from './quality';
@@ -12,12 +12,12 @@ import { buildEffects, floorMaterial } from './lighting';
 import { COURT_LOOK } from './look';
 import { createRevealUniforms, tagReveal } from './revealNodes';
 import { TUNNEL_FRONT, TUNNEL_STRIPS_FULL } from './walk';
-import { alongAtWall, bowlGeometry, bowlMaterial } from './courtBowl';
+import { alongAtWall, bowlGeometry, bowlMaterial, crowdPaint } from './courtBowl';
 import {
   BALL_AT, BEAM_Y, CUT, OVAL_LONGER, rowIsCut, rowR, rowTread, FLOOR, HOOP, JERSEY_ROWS, JUMBO, LABEL, LOWER, PANEL, PORTAL, RIM_HEIGHT as RIM, TUNNELS, UPPER, WALKWAY,
   tunnelRotY, walkwayLength, type TunnelSpot,
 } from './courtLayout';
-import { paintJumbotron, paintLabels, paintScreens, type Atlas } from './courtPaint';
+import { paintJumbotron, paintLabels, paintLedBoard, paintScreens, type Atlas } from './courtPaint';
 import type { ModelSlot } from './modelSwap';
 import { box, glow, placeLights, setPick, std, type BuildContext, type BuiltSet } from './rooms/common';
 
@@ -561,13 +561,37 @@ export function buildArena({ exhibits, palette, palettes, roomNames, hallOf, tie
   };
   /** The court's side furniture (x is the visitor's right, the scorer's side): tables outside the sideline at half court, a bench each side. */
   const SIDE = { x: 9.4, benchX: 9.0, benchZ: 7.6 } as const;
-  /** The tables' lit panels glow a dim cool white, not a lamp: they sit in a dark arena. */
-  const dimGlow = (model: THREE.Object3D, k: number): void => {
+  /** The tables' lit panels glow a dim cool white, not a lamp: they sit in a dark arena. The scorer's front is an LED board with the name. */
+  const dimGlow = (model: THREE.Object3D, k: number, board = false): void => {
     const panel = new THREE.MeshBasicNodeMaterial({ name: 'glow', fog: false });
     panel.colorNode = vec3(0.55 * k, 0.7 * k, 1 * k) as never;
     model.traverse((o) => {
       const m = o as THREE.Mesh;
-      if (m.isMesh && (m.material as THREE.Material).name === 'glow') m.material = panel;
+      if (!m.isMesh || (m.material as THREE.Material).name !== 'glow') return;
+      if (board && hallOf) {
+        // Projected on the panel by its own box: x across (seen from the front, left is +x), y up.
+        // The board is the part of the glow mesh on its front plane (the mesh has other small lit parts above it).
+        const pos = m.geometry.getAttribute('position');
+        let zMin = Infinity;
+        let zMax = -Infinity;
+        for (let i = 0; i < pos.count; i++) {
+          zMin = Math.min(zMin, pos.getZ(i));
+          zMax = Math.max(zMax, pos.getZ(i));
+        }
+        const bb = new THREE.Box3();
+        for (let i = 0; i < pos.count; i++) if (pos.getZ(i) < zMin + (zMax - zMin) * 0.06) bb.expandByPoint(new THREE.Vector3(pos.getX(i), pos.getY(i), pos.getZ(i)));
+        const size = bb.getSize(new THREE.Vector3());
+        const tex = paintLedBoard([hallOf, 'Hall of Fame'], (size.x * m.scale.x) / Math.max(1e-3, size.y * m.scale.y));
+        if (tex) {
+          const led = new THREE.MeshBasicNodeMaterial({ name: 'glow', fog: false });
+          const at = positionLocal as unknown as ReturnType<typeof vec3>;
+          const puv = vec2(float(1).sub(at.x.sub(bb.min.x).div(size.x)), at.y.sub(bb.min.y).div(size.y));
+          led.colorNode = tslTexture(tex, puv).rgb.mul(1.5) as never;
+          m.material = led;
+          return;
+        }
+      }
+      m.material = panel;
     });
   };
   /** A model's lit parts take the house level (and a little emissive, so far rows are not black). */
@@ -585,11 +609,22 @@ export function buildArena({ exhibits, palette, palettes, roomNames, hallOf, tie
       name: 'bowl_half',
       apply(model) {
         // Right half as built, left half mirrored (a negative scale: the renderer flips the winding with it).
+        // The coded bowl's painted crowd goes on the model's own rows (by world position), over dark seats that show in the gaps.
+        const mat = new THREE.MeshBasicNodeMaterial();
+        const seatBase = attribute('color', 'vec4').xyz.mul(0.22) as unknown as N;
+        mat.colorNode = crowdPaint(reveal, washes, step(5.2, positionWorld.y) as unknown as N, seatBase) as never;
+        model.traverse((o) => {
+          const m = o as THREE.Mesh;
+          if (m.isMesh && (m.material as THREE.Material).name === 'vc') m.material = mat;
+        });
         const left = model.clone();
         left.scale.x = -1;
-        lit(model, 0.12);
+        tagReveal(model, { kind: 'house' }, reveal);
         group.add(model, left);
-        bowlMesh.visible = false;
+        // Gone, not hidden: a warm-up draw in flight cannot bring it back.
+        group.remove(bowlMesh);
+        bowlMesh.geometry.dispose();
+        (bowlMesh.material as THREE.Material).dispose();
       },
     },
     {
@@ -617,8 +652,8 @@ export function buildArena({ exhibits, palette, palettes, roomNames, hallOf, tie
       apply(model) {
         model.position.set(SIDE.x, 0, 0);
         model.rotation.y = Math.PI / 2;
-        dimGlow(model, 0.3);
-        lit(model);
+        dimGlow(model, 0.3, true);
+        lit(model, 0.5);
         group.add(model);
       },
     },
@@ -628,7 +663,7 @@ export function buildArena({ exhibits, palette, palettes, roomNames, hallOf, tie
         model.position.set(-SIDE.x, 0, 0);
         model.rotation.y = -Math.PI / 2;
         dimGlow(model, 0.3);
-        lit(model);
+        lit(model, 0.5);
         group.add(model);
       },
     },
@@ -642,7 +677,7 @@ export function buildArena({ exhibits, palette, palettes, roomNames, hallOf, tie
           m.scale.x = side === 1 ? -1 : 1;
           group.add(m);
         }
-        lit(model);
+        lit(model, 0.45);
       },
     },
     {
@@ -678,7 +713,12 @@ export function buildArena({ exhibits, palette, palettes, roomNames, hallOf, tie
               mat.colorNode = vec4(vcolour.x, vcolour.y, vcolour.z, 1) as never;
               m.material = mat;
               // The corridor glows in the room's colour with its sign level, whatever the house level.
-              tagReveal(m, { kind: 'house' }, reveal, undefined, corridorLight(at, tint as never).mul(inside).mul(level) as never);
+              // The bowl's wash on the low walls beside the mouth carries on over the portal's own side walls, so no edge shows between them.
+              const w = washes[TUNNELS.indexOf(t)] as (typeof washes)[number];
+              const near = length(vec2(positionWorld.x.sub(w.x), positionWorld.z.sub(w.z)));
+              const wash = float(1).sub(smoothstep(2, 12, near)).mul(float(1).sub(smoothstep(0.6, 3.2, positionWorld.y))).mul(w.level as unknown as N).mul(0.28);
+              const own = corridorLight(at, tint as never).mul(inside).mul(level).add(vec3(w.rgb[0], w.rgb[1], w.rgb[2]).mul(wash).mul(float(1).sub(inside)));
+              tagReveal(m, { kind: 'house' }, reveal, undefined, own as never);
             }
           });
           group.add(inst);

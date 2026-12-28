@@ -116,6 +116,8 @@ export function createHallScene(deps: SceneDeps): HallScene {
   const pending = new Map<GroupId, Promise<void>>();
   // Every light starts lit, so deep links, skips and M2 behaviour stay lit until a reveal dims them.
   const levels = uniformLevels(1);
+  // The court's lights as drawn are the levels times `shade`: 1 normally; the dress-up (below) takes it to 0 for a moment.
+  let shade = 1;
   const walk = uniformWalkLevels(1);
   const moves = uniformMoveLevels(1);
   // The tier each set's shaders were last compiled for; a set shown for the first time, or after a tier change, compiles first.
@@ -136,7 +138,7 @@ export function createHallScene(deps: SceneDeps): HallScene {
 
   const applyLevels = (set: BuiltSet): void => {
     if (!set.reveal) return;
-    for (const l of REVEAL_LIGHTS) set.reveal[l].value = levels[l];
+    for (const l of REVEAL_LIGHTS) set.reveal[l].value = levels[l] * shade;
   };
 
   const need = (): THREE.WebGPURenderer => {
@@ -270,7 +272,60 @@ export function createHallScene(deps: SceneDeps): HallScene {
   // or while every reveal light is dark (behind the front door, in a walk-in's black). Never in view.
   let swapper: Swapper | null = null;
   let faced: string | null = null;
-  const courtCovered = (): boolean => !framed || groupOf(active) !== 'court' || REVEAL_LIGHTS.every((l) => levels[l] <= 0.01);
+  // A deep link holds its first frame dark for up to HOLD_MS so the models are in before anyone sees the court. Models later than that
+  // go in during one short dip of the lights while the visitor stands still, or in the next covered moment, whichever is first.
+  const HOLD_MS = 1200;
+  const DIP_MS = 130;
+  const RISE_MS = 320;
+  let dress: { phase: 'idle' | 'hold' | 'dip' | 'rise'; at: number; started: boolean } = { phase: 'idle', at: 0, started: false };
+  const dark = (): boolean => REVEAL_LIGHTS.every((l) => levels[l] * shade <= 0.01);
+  const allIn = (): boolean => !!swapper && swapper.swapped().length + swapper.waiting() >= (built.get('court')?.models?.length ?? 0);
+  const courtCovered = (): boolean => {
+    if (warming) return false; // a warm-up in flight would put a hidden coded shape back
+    if (!framed || groupOf(active) !== 'court') return true;
+    if (dress.phase === 'hold') return allIn() || performance.now() - dress.at > HOLD_MS;
+    return dark();
+  };
+  const setShade = (k: number): void => {
+    shade = k;
+    built.forEach(applyLevels);
+  };
+  const dressTick = (now: number): void => {
+    const set = built.get('court');
+    if (!swapper || !set?.models || !framed || groupOf(active) !== 'court' || warming) return;
+    const done = swapper.swapped().length >= set.models.length;
+    if (dress.phase === 'idle') {
+      if (!dress.started && !done && REVEAL_LIGHTS.some((l) => levels[l] > 0.99)) {
+        dress = { phase: 'hold', at: now, started: true };
+        setShade(0);
+      } else if (!done && swapper.waiting() > 0 && calm() && REVEAL_LIGHTS.every((l) => levels[l] > 0.99) && !reduceMotion) {
+        dress = { phase: 'dip', at: now, started: true };
+      }
+      return;
+    }
+    if (dress.phase === 'hold') {
+      swapper.check();
+      if (done || now - dress.at > HOLD_MS || allIn()) {
+        swapper.check();
+        dress = { phase: 'rise', at: now, started: true };
+      }
+    } else if (dress.phase === 'dip') {
+      const k = 1 - (now - dress.at) / DIP_MS;
+      if (k > 0 && calm()) setShade(k);
+      else if (!calm()) {
+        setShade(1);
+        dress = { phase: 'idle', at: now, started: true };
+      } else {
+        setShade(0);
+        swapper.check();
+        dress = { phase: 'rise', at: now, started: true };
+      }
+    } else {
+      const k = Math.min(1, (now - dress.at) / RISE_MS);
+      setShade(k);
+      if (k >= 1) dress = { phase: 'idle', at: now, started: true };
+    }
+  };
   const startModels = (): void => {
     const set = built.get('court');
     if (!set?.models?.length || swapper) return;
@@ -304,6 +359,7 @@ export function createHallScene(deps: SceneDeps): HallScene {
     // Haze, sway and grain follow this clock; it holds when paused, seeking or under reduced motion.
     const now = performance.now();
     if (!reduceMotion) setLookTime(now / 1000);
+    dressTick(now);
     built.get(groupOf(active))?.update?.(now, camera);
     frame();
     if (coarse && renderer && lastTickAt > 0 && governor.feed(now - lastTickAt, calm()) !== null) applyTier();

@@ -51,7 +51,7 @@ export const UPPER: BowlPart = { r0: 24, y0: 6.5, rows: 8, depth: 0.8, rise: 0.7
 /** The fascia between the two bowls, at radius 24, from the top of the lower bowl to the upper one's first row. */
 export const FASCIA = { r: 24, from: LOWER.y0 + LOWER.rows * LOWER.rise, to: UPPER.y0 } as const;
 /** Ribbons on the fascia, a hair in front of it. */
-export const RIBBON = { r: 23.9, y: [5.4, 6.4] as readonly number[], height: 0.12 } as const;
+export const RIBBON = { r: 23.9, y: [5.75, 6.3] as readonly number[], height: 0.12 } as const;
 
 export const bowlOuterR = (p: BowlPart): number => p.r0 + p.rows * p.depth;
 export const bowlTop = (p: BowlPart): number => p.y0 + p.rows * p.rise;
