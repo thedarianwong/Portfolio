@@ -1,7 +1,8 @@
 // The courtside audience as instances: one chair mesh, and four figure variants of three parts each (skin, hair, clothes),
 // every instance tinted on its own. They idle with a slow sway in the vertex shader.
 import * as THREE from 'three/webgpu';
-import { attribute, float, instanceIndex, positionLocal, smoothstep, sin, time, vec3, vec4 } from 'three/tsl';
+import { attribute, float, instanceIndex, instancedBufferAttribute, mix, positionLocal, smoothstep, sin, step, time, vec3, vec4 } from 'three/tsl';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { QualityTier } from '../types';
 import { audienceSeats, type Seat } from './courtAudience';
 import { tagReveal, type RevealUniforms } from './revealNodes';
@@ -60,6 +61,19 @@ export function createAudience(tier: QualityTier, reveal: RevealUniforms): Audie
     if (swayAmount > 0) m.positionNode = positionLocal.add(sway(swayAmount)) as never;
     return m;
   };
+  const peopleMaterial = (skin: Float32Array, hair: Float32Array, cloth: Float32Array): THREE.MeshBasicNodeMaterial => {
+    const m = new THREE.MeshBasicNodeMaterial({ side: THREE.DoubleSide, fog: false });
+    const c = attribute('color', 'vec4');
+    const part = attribute('part', 'float');
+    const tint = (a: Float32Array): ReturnType<typeof vec3> => instancedBufferAttribute(new THREE.InstancedBufferAttribute(a, 3)) as never;
+    const base = mix(tint(skin), tint(hair), step(0.5, part));
+    const who = mix(base, tint(cloth), step(1.5, part));
+    // Clothes a little darker than skin and hair, so trousers (baked near black) and tops read apart in the dim.
+    const k = mix(float(0.4), float(0.42), step(1.5, part));
+    m.colorNode = vec4(vec3(c.x, c.y, c.z).mul(who).mul(k), 1) as never;
+    m.positionNode = positionLocal.add(sway(1)) as never;
+    return m;
+  };
   const tmp = new THREE.Object3D();
   const color = new THREE.Color();
   const place = (mesh: THREE.InstancedMesh, i: number, s: Seat, mirror: boolean): void => {
@@ -100,26 +114,37 @@ export function createAudience(tier: QualityTier, reveal: RevealUniforms): Audie
     people(model) {
       const group = new THREE.Group();
       const parts = meshesOf(model);
+      // One mesh per variant (its skin, hair and clothes merged, a `part` attribute telling them apart): three instance tints each.
       for (let v = 0; v < 4; v++) {
-        for (const kind of ['skin', 'hair', 'clothes'] as const) {
+        const kinds = ['skin', 'hair', 'clothes'] as const;
+        const geoms = kinds.flatMap((kind, k) => {
           const part = parts.find((p) => p.name === `p${v}_${kind}`);
-          if (!part) continue;
-          const seatOf: number[] = [];
-          seats.forEach((s, i) => {
-            if (s.person?.variant === v) seatOf.push(i);
-          });
-          if (!seatOf.length) continue;
-          const mesh = new THREE.InstancedMesh(bake(part, model), material(kind === 'clothes' ? 1 : 0.8, kind === 'clothes' ? 0.42 : 0.4), seatOf.length);
-          mesh.frustumCulled = false;
-          seatOf.forEach((si, j) => {
-            const s = seats[si] as Seat;
-            const p = s.person as NonNullable<Seat['person']>;
-            place(mesh, j, s, p.mirror);
-            mesh.setColorAt(j, color.setHex(kind === 'skin' ? p.skin : kind === 'hair' ? p.hair : p.cloth));
-          });
-          group.add(mesh);
-          meshes.push({ mesh, seatOf });
-        }
+          if (!part) return [];
+          const g = bake(part, model);
+          g.setAttribute('part', new THREE.BufferAttribute(new Float32Array(g.getAttribute('position').count).fill(k), 1));
+          return [g];
+        });
+        const seatOf: number[] = [];
+        seats.forEach((s, i) => {
+          if (s.person?.variant === v) seatOf.push(i);
+        });
+        if (!geoms.length || !seatOf.length) continue;
+        const skin = new Float32Array(seatOf.length * 3);
+        const hair = new Float32Array(seatOf.length * 3);
+        const cloth = new Float32Array(seatOf.length * 3);
+        const geometry = mergeGeometries(geoms) as THREE.BufferGeometry;
+        const mesh = new THREE.InstancedMesh(geometry, peopleMaterial(skin, hair, cloth), seatOf.length);
+        mesh.frustumCulled = false;
+        seatOf.forEach((si, j) => {
+          const s = seats[si] as Seat;
+          const p = s.person as NonNullable<Seat['person']>;
+          place(mesh, j, s, p.mirror);
+          color.setHex(p.skin).toArray(skin, j * 3);
+          color.setHex(p.hair).toArray(hair, j * 3);
+          color.setHex(p.cloth).toArray(cloth, j * 3);
+        });
+        group.add(mesh);
+        meshes.push({ mesh, seatOf });
       }
       tagReveal(group, { kind: 'house' }, reveal);
       apply();
