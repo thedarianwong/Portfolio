@@ -243,7 +243,7 @@ async function fixtureContent(ids: string[]): Promise<string> {
 describe('fillShell markup', () => {
   it('keeps attributes already on main (tabindex) and sets data-route and data-room', () => {
     const tabbed = shell.replace('<main id="simple">', '<main id="simple" tabindex="-1">');
-    const html = fillShell(tabbed, page({ route: '/work', room: 'work', title: 'Locker room | Hall of Fame', body: '<h1>Locker room</h1>' }));
+    const html = fillShell(tabbed, page({ route: '/work', room: 'work', title: 'Locker Room | Hall of Fame', body: '<h1>Locker Room</h1>' }));
     expect(html).toContain('<main id="simple" tabindex="-1" data-route="/work" data-room="work">');
     expect(html.match(/<main\b/g)?.length ?? 0).toBe(1);
   });

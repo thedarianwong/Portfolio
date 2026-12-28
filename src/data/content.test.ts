@@ -26,7 +26,7 @@ describe('createContent', () => {
 
   it('re-exports HALL_OF and ROOM_NAMES for the entry', async () => {
     expect(HALL_OF).toBe('Darian Wong');
-    expect(ROOM_NAMES.research).toBe('Film room');
+    expect(ROOM_NAMES.research).toBe('Film Study');
     const front = await content.page('/');
     expect(front?.body).toContain(`<h1>${HALL_OF}</h1>`);
   });

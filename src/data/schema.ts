@@ -25,7 +25,7 @@ export const ROOM_IDS = ['projects', 'work', 'research', 'education', 'personal'
 /** Walk of Fame frames. */
 export const CATEGORIES = ['real-consumers', 'data', 'software'] as const satisfies readonly Category[];
 
-/** Locker room walls. */
+/** Locker Room walls. */
 export const WALLS = ['work', 'captain'] as const satisfies readonly Wall[];
 
 /** The name on the front door and on the arena's jumbotron (Darian 2026-12-27). Shown as HTML too. */
@@ -34,20 +34,20 @@ export const HALL_OF = 'Darian Wong';
 /** Human names for the rooms, used by the prerender script and the court. */
 export const ROOM_NAMES: Record<RoomId, string> = {
   projects: 'Walk of Fame',
-  work: 'Locker room',
-  research: 'Film room',
-  education: 'Rafters',
-  personal: 'Shoot-around',
-  press: 'Press room',
+  work: 'Locker Room',
+  research: 'Film Study',
+  education: 'The Retirement',
+  personal: 'Shoot Around',
+  press: 'Press Conference',
 };
 
 /** Short meaning under each jumbotron sign (PRD storyboard headings). */
 export const ROOM_MEANINGS: Record<RoomId, string> = {
   projects: 'Projects',
-  work: 'Work and leadership',
+  work: 'Work and Leadership',
   research: 'Research',
   education: 'Education',
-  personal: 'Personal interests',
+  personal: 'Personal Interests',
   press: 'Contact',
 };
 

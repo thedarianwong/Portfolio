@@ -21,7 +21,7 @@ export function pageTitle(route: string, title: string): string {
 
 /** Shown in place of exhibits on rooms that have no content yet (the PRD says "to be supplied"). */
 const EMPTY_NOTE: Partial<Record<RoomId, string>> = {
-  personal: 'Personal interests, to be supplied.',
+  personal: `${ROOM_MEANINGS.personal}, to be supplied.`,
   press: 'Contact links, resume and socials, to be supplied.',
 };
 
