@@ -239,3 +239,25 @@ Added to the Blender list, after the portal, hoop, seats and jumbotron:
    - Limits (lead): low stays at 58 calls / 75k triangles; medium 68 / 110k; high 76 / 135k.
 4. **A lighting review of the whole court,** then the changes it finds: does the light look natural from every stop, where does it come from, what is too dark, flat or glaring. The mood stays: a dark arena with the house lights up.
 5. After this: the PR, then the Rafters, then the Press room.
+
+## Tunnels become part of the stands (Darian 2026-12-27)
+Darian: "Awesome! Natural now", but the tunnels look like portals; they should "blend and be as one with the chairs", and no one in the audience may have their view blocked by a hoop or a tunnel.
+
+**1. A cut in the stands, not a frame in front of them.** Today a free-standing frame 4.8 wide stands at the front wall in a gap 6.8 wide, with a dark metre on each side. Instead, as in a real arena:
+
+| Part | Numbers (metres; "behind" means from today's mouth, along the tunnel) |
+| --- | --- |
+| Cut | 4.8 wide, straight, from the front wall to the face. The seat rows end right at it on both sides |
+| Side walls | Concrete, stepping up with the rows, 0.15 to 0.3 above each tread, a handrail on top; the same material and light as the front wall and aisles |
+| Face (opening 4.0 x 3.2) | 4.3 behind, where row 6 (0-based) has its tread at 3.94. Rows 6 and 7 run on over the tunnel, with seats and people like their neighbours |
+| Sign | On the wall over the opening, between it and the row above: about 4.6 x 0.85, centre about 3.65. Slim, set into the wall, one colour rim, no housing |
+| Light | The room's colour comes from inside the tunnel and spills onto the side walls, the floor and the nearest seats, fading out. No glowing outline round the whole opening: a thin strip on the inner edge at most |
+
+- **The paths don't change.** Mouth, heading and distance stay; the camera walks through the cut, then under the seats. The corridor still reaches 8 behind the mouth or a little more, still goes black for the swap, and its strips still light from the mouth inward.
+- The sign's letters stay at least 12 px high from the tunnel stops at 390x844. Taps on the cut, the opening and the sign all enter the room.
+
+**2. Everyone can see.** From each seated head on the floor and in the first three rows of the stands, a straight line to the ball's spot (0, 1.0, -6.8) and to centre court (0, 1.0, 0) is not blocked by a hoop's stand or pad, a tunnel wall, a table or a bench. Whoever is blocked moves or goes; nobody sits right behind a hoop stand or against a tunnel wall. Boards and nets high up don't count. A unit test checks every seat.
+
+**3. Limits:** calls and triangles stay within 58 / 75k, 68 / 110k, 76 / 135k. Removing the frames, housings and dark panels should pay for the two rows on top.
+
+**Checks:** all five stops and both walk-ins from the front, both sizes, next to today's (artifacts/lead/v2d.jpg, v2p.jpg); no gap, dark slab or floating person at any of the four cuts; walk recordings unchanged. This also has to settle the thin black strips by Film Study.
