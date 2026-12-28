@@ -1,3 +1,5 @@
+import { existsSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import type { Exhibit, Palettes, RoomId, Status } from '../types';
 import { EXHIBITS } from './exhibits';
@@ -47,7 +49,7 @@ describe('status list', () => {
 
 describe('validateExhibits', () => {
   it('accepts the real exhibits', () => {
-    expect(EXHIBITS).toHaveLength(16);
+    expect(EXHIBITS).toHaveLength(19);
     expect(validateExhibits(EXHIBITS)).toEqual([]);
   });
 
@@ -176,6 +178,60 @@ describe('palettes', () => {
         const h = hue(c);
         expect(h < 70 || h > 190, `${c} hue ${h.toFixed(0)}`).toBe(true);
       }
+    }
+  });
+});
+
+describe('logo and jersey', () => {
+  it('accepts a work exhibit with a logo file name and a #RRGGBB jersey', () => {
+    expect(validateExhibits([exhibit({ id: 'a', room: 'work', logo: 'a.png', jersey: '#1A2B3C' })])).toEqual([]);
+  });
+
+  it('rejects a logo with a folder in it', () => {
+    const errors = validateExhibits([exhibit({ id: 'a', room: 'work', logo: 'assets/a.png' })]);
+    expect(errors).toEqual(['exhibit "a": logo must be a plain file name, e.g. "bci.png"']);
+  });
+
+  it('rejects a jersey that is not #RRGGBB', () => {
+    expect(validateExhibits([exhibit({ id: 'a', room: 'work', jersey: 'purple' })])).toEqual([
+      'exhibit "a": jersey must be #RRGGBB',
+    ]);
+  });
+
+  it('allows logo and jersey only on work', () => {
+    const errors = validateExhibits([exhibit({ id: 'a', room: 'education', logo: 'a.png', jersey: '#000000' })]);
+    expect(errors).toEqual([
+      'exhibit "a": logo is only allowed on work',
+      'exhibit "a": jersey is only allowed on work',
+    ]);
+  });
+
+  it('accepts a #RRGGBB trim on work and rejects a bad trim or a trim outside work', () => {
+    expect(validateExhibits([exhibit({ id: 'a', room: 'work', jersey: '#00365B', trim: '#1BA1B4' })])).toEqual([]);
+    expect(validateExhibits([exhibit({ id: 'a', room: 'work', trim: 'white' })])).toEqual([
+      'exhibit "a": trim must be #RRGGBB',
+    ]);
+    expect(validateExhibits([exhibit({ id: 'a', room: 'education', trim: '#FFFFFF' })])).toEqual([
+      'exhibit "a": trim is only allowed on work',
+    ]);
+  });
+
+  it('locker dates read as Darian gave them (Third note, 2026-12-27)', () => {
+    const years = Object.fromEntries(EXHIBITS.filter((e) => e.room === 'work').map((e) => [e.id, e.year]));
+    expect(years).toMatchObject({
+      bci: 'Sep 2026 - Present',
+      vancity: 'May 2026 - Aug 2026',
+      worksafebc: 'Jan 2025 - Dec 2025',
+      translink: 'Jan 2024 - Sep 2024',
+      'malaysia-singaporean-club': 'May 2024 - Apr 2025',
+      'sfu-surge': 'Sep 2023 - Oct 2025',
+    });
+  });
+
+  it('every named logo file exists in public/assets/work/', () => {
+    for (const e of EXHIBITS) {
+      if (e.logo === undefined) continue;
+      expect(existsSync(join(process.cwd(), 'public', 'assets', 'work', e.logo)), `${e.id}: ${e.logo}`).toBe(true);
     }
   });
 });

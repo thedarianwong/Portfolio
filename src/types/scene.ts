@@ -46,10 +46,22 @@ export type WalkLight =
   | 'room:fill' | 'room:key' | 'room:rise' | 'room:drape'
   | 'room:spot:1' | 'room:spot:2' | 'room:spot:3';
 
+/**
+ * Props that move in a walk-in (M5): 0 before, 1 finished. All are 1 after init, so deep links show the
+ * finished room. Not lights: black and the way back never touch them.
+ */
+export type RoomMove = 'room:move:1' | 'room:move:2' | 'room:move:3';
+
+/** One direction the standing visitor can face (M5). `id` is the exhibit faced; null is the middle, the room's end frame. */
+export interface RoomStop {
+  id: string | null;
+  pose: CameraPose;
+}
+
 /** Reveal (M3) and walk-in (M4) lighting. SceneApi extends it since the M3 wire step 2. */
 export interface SceneLighting {
   /** 0 dark .. 1 lit; every light is 1 after init, so deep links stay lit. */
-  setLightLevel(light: RevealLight | WalkLight, level: number): void;
+  setLightLevel(light: RevealLight | WalkLight | RoomMove, level: number): void;
 }
 
 /** CSS pixels, relative to the viewport. */
@@ -78,6 +90,11 @@ export interface SceneApi extends SceneLighting {
   pick(clientX: number, clientY: number): PickTarget | null;
   /** Where a pickable of the visible place is on screen, or null. HTML labels sit there (M4). */
   screenRect(target: PickTarget): ScreenRect | null;
+  /**
+   * Where the visitor can turn, left to right, for the current screen shape (M5). Empty when one view
+   * shows everything.
+   */
+  roomStops(room: PlaceId): readonly RoomStop[];
   /** Render one frame now; resolves after it is on screen (used by window.__hall.seek). */
   renderNow(): Promise<void>;
   /**

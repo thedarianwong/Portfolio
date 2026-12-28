@@ -1,0 +1,64 @@
+/* Film room: cool, dark, lit by the projector (ADR-004, M5). Everything is scoped to body[data-room='research'], so no
+   other room changes. It restyles the panel, buttons and headings only: layout, control positions, chips, the focus
+   ring, 44 px targets and the system fonts stay as they are. The two palette colours still arrive as --room-field and
+   --room-accent from src/data/palettes.ts. */
+body[data-room='research'] {
+  --night-1: #070d1a;
+  --night-2: #0d1830;
+  --night-hi: #16294a;
+  --beam: #dce6ff;
+
+  /* The room's tokens: the shared components in hall.css pick these up. */
+  --ink-1: var(--night-1);
+  --ink-2: var(--night-2);
+  --line: #3a5282;
+  --text-1: #eaf1ff;
+  --text-2: #b4c3dd;
+  --text-3: #8da0c0;
+  --blue-bright: #9fc2ff;
+  background:
+    linear-gradient(180deg, color-mix(in srgb, var(--beam) 10%, transparent), transparent 320px),
+    var(--black);
+}
+
+/* Buttons: dark glass with a thin line of projector light along the top. */
+body[data-room='research'] :is(.hall-btn, .back-to-court, .skip-court, main#simple .back a, main#simple p > a, .see-also a) {
+  background: linear-gradient(var(--night-hi), var(--night-2));
+  border: 1px solid var(--line);
+  border-top: 2px solid var(--beam);
+  color: var(--text-1);
+}
+html[data-mode='motion'] body[data-room='research'] .back-to-court {
+  background: linear-gradient(var(--night-hi), var(--night-2));
+}
+body[data-room='research'] :is(.hall-btn, .back-to-court, .skip-court):hover,
+body[data-room='research'] :is(main#simple .back a, main#simple p > a, .see-also a):hover {
+  background: linear-gradient(#1f3a68, var(--night-hi));
+}
+body[data-room='research'] .hall-btn[aria-pressed='true'] .state {
+  color: var(--beam);
+}
+
+/* The panel: the screen's glow falls from the top edge. */
+body[data-room='research'] main#simple {
+  background: linear-gradient(180deg, color-mix(in srgb, var(--beam) 9%, var(--night-1)), var(--night-1) 180px);
+  border-top-color: var(--beam);
+}
+html[data-mode='motion'] body[data-room='research'] main#simple::before {
+  background: var(--beam);
+}
+
+/* Headings: light on dark, with a faint glow instead of the jersey outline. */
+body[data-room='research'] h1 {
+  color: var(--text-1);
+  -webkit-text-stroke: 0;
+  paint-order: normal;
+  letter-spacing: 0;
+  text-shadow: 0 0 22px color-mix(in srgb, var(--beam) 35%, transparent);
+}
+body[data-room='research'] h2 {
+  color: var(--beam);
+}
+body[data-room='research'] .exhibit .year {
+  color: var(--beam);
+}

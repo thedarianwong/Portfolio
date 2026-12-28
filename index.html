@@ -4,6 +4,18 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Hall of Fame</title>
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <script>
+      // Same rule as src/state/mode.ts, before the first paint, so the layout never jumps when the app starts.
+      // If the app fails to load or to start, the page goes back to the simple version (main.ts sets data-started).
+      (function (root) {
+        var ok = /^(simple|motion)$/, mode = new URLSearchParams(location.search).get('mode');
+        try { if (!ok.test(mode)) mode = sessionStorage.getItem('hall:mode'); } catch (e) {}
+        if (!ok.test(mode)) mode = matchMedia('(prefers-reduced-motion: reduce)').matches ? 'simple' : 'motion';
+        root.dataset.mode = mode;
+        addEventListener('error', function () { if (!root.dataset.started) delete root.dataset.mode; }, true);
+      })(document.documentElement);
+    </script>
   </head>
   <body>
     <a class="skip-link" href="#simple">Skip to content</a>

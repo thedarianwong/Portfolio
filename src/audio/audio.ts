@@ -37,31 +37,53 @@ export function createAudio({ bus, mode = 'motion', createContext, reducedMotion
   let ctx: AudioContext | null = null;
   let prepared = false;
   let master: GainNode | null = null;
-  // The walk-in sound is its own chunk (it is only for the Walk of Fame). It starts loading as soon as the
-  // context exists, which is when Sound is on and the visitor has acted, so the first beat finds it ready.
-  // A chunk that fails to load leaves the walk-in silent and the rest of the site as it was.
-  let walkSounds: WalkSounds | null = null;
+  // Each walk-in's sound is its own chunk (the Walk of Fame's, and one shared by the Locker and Film rooms). They start
+  // loading as soon as the context exists, which is when Sound is on and the visitor has acted, so the first beat
+  // finds them ready. A chunk that fails to load leaves those walk-ins silent and the rest of the site as it was.
+  const walks: Partial<Record<string, WalkSounds>> = {};
   let walkLoading = false;
+  let roomsLoading = false;
   let gone = false;
   const compact = reducedMotion ?? window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
+  const all = (): WalkSounds[] => Object.values(walks).filter((w): w is WalkSounds => w !== undefined);
   const walk = {
-    active: (): boolean => walkSounds?.active() ?? false,
-    stop: (): void => walkSounds?.stop(),
-    beat: (c: AudioContext, out: AudioNode, name: string, skipped: boolean, play: boolean): void =>
-      walkSounds?.beat(c, out, name, skipped, play),
+    active: (): boolean => all().some((w) => w.active()),
+    stop: (): void => all().forEach((w) => w.stop()),
+    beat: (room: string, c: AudioContext, out: AudioNode, name: string, skipped: boolean, play: boolean): void => {
+      // A new walk-in starts clean: whatever another room's walk is still ringing out goes now.
+      if (name === 'turn') for (const [id, w] of Object.entries(walks)) if (id !== room) w?.stop();
+      walks[room]?.beat(c, out, name, skipped, play);
+    },
   };
   function loadWalk(made: AudioContext): void {
-    if (walkSounds !== null || walkLoading) return;
-    walkLoading = true;
-    import('./walkSounds')
-      .then((m) => {
-        if (gone) return;
-        walkSounds = m.createWalkSounds({ compact });
-        walkSounds.prepare(made); // the noise and hall buffers, built here and never inside a beat
-      })
-      .catch(() => {
-        walkLoading = false; // silent: the next unmute tries again
-      });
+    if (!walkLoading) {
+      walkLoading = true;
+      import('./walkSounds')
+        .then((m) => {
+          if (gone) return;
+          walks['projects'] = m.createWalkSounds({ compact });
+          walks['projects'].prepare(made); // the noise and hall buffers, built here and never inside a beat
+        })
+        .catch(() => {
+          // Silent for now; the next unmute or gesture tries again.
+          walkLoading = false;
+          prepared = false;
+        });
+    }
+    if (!roomsLoading) {
+      roomsLoading = true;
+      import('./roomSounds')
+        .then((m) => {
+          if (gone) return;
+          walks['work'] = m.createLockerSounds({ compact });
+          walks['research'] = m.createFilmSounds({ compact });
+          walks['work'].prepare(made);
+        })
+        .catch(() => {
+          roomsLoading = false;
+          prepared = false;
+        });
+    }
   }
 
   const level = () => (muted ? 0 : MASTER_VOLUME);
@@ -171,9 +193,9 @@ export function createAudio({ bus, mode = 'motion', createContext, reducedMotion
       }
     }),
     bus.on('walkin:beat', ({ room, beat, skipped }) => {
-      // Only the Walk of Fame has a walk-in sound so far; the other rooms end at once.
-      if (room !== 'projects' || ctx === null || master === null) return;
-      walk.beat(ctx, master, beat, skipped, playable());
+      // A room with no walk-in sound of its own (it ends at once) plays nothing, never another room's.
+      if (ctx === null || master === null) return;
+      walk.beat(room, ctx, master, beat, skipped, playable());
     }),
     bus.on('shot:taken', () => {
       if (playable() && ctx !== null && master !== null) playWhoosh(ctx, master);
@@ -198,7 +220,7 @@ export function createAudio({ bus, mode = 'motion', createContext, reducedMotion
       document.removeEventListener('visibilitychange', onVisibility);
       for (const off of offs) off();
       gone = true;
-      walkSounds?.dispose();
+      for (const w of all()) w.dispose();
       void ctx?.close().catch(() => undefined);
       ctx = null;
       master = null;

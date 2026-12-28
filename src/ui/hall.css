@@ -886,7 +886,7 @@ html[data-input='pointer'] .frame-label a:focus {
 }
 
 /* The heading and the three frame labels over the room (src/ui/frameLabels.ts). Positions are inline,
-   in CSS px, from the scene's screenRect. Each name is a link written on its frame's face (see .frame-label a). */
+   in CSS px, from the scene's screenRect. Each frame has an invisible link over it (see .frame-label a). */
 .frame-labels {
   position: fixed;
   inset: 0;
@@ -917,77 +917,21 @@ html[data-input='pointer'] .frame-label a:focus {
   position: absolute;
   margin: 0;
 }
-/* One link per category: an engraved icon on the frame's face (opaque parchment, so contrast is by
-   construction whatever the 3D light does), the gap, and a name plaque under it. All three are one target,
-   one Tab stop, and light up together. The face and plaque are placed inside the link by frameLabels.ts. */
-.frame-label {
-  --sheet: #e9d195;
-  --sheet-hover: #f6e6b6;
-  --sheet-press: #dcc17f;
-}
-.frame-label[data-tone='centre'] {
-  --sheet: #f1dda5;
-}
+/* One invisible link per category, exactly over its frame. The icon and name are painted in the 3D frame; the link is
+   the tap target, the one Tab stop and the focus ring. frameLabels.ts places it. */
 .frame-label a {
   position: absolute;
   inset: 0;
   display: block;
-  color: #4a0a12;
   text-decoration: none;
   pointer-events: auto;
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
 }
-.frame-face {
-  position: absolute;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  box-sizing: border-box;
-  background: var(--sheet);
-  /* The fine crimson rule hugs the face's edge. */
-  box-shadow: inset 0 0 0 1px rgb(122 16 30 / 0.55);
-  transition: background-color 120ms linear;
-}
-.frame-icon {
-  width: 76%;
-  height: 76%;
-  fill: none;
-  stroke: #4a0a12;
-  stroke-width: 3.4;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  transition: transform 120ms ease-out;
-}
-.frame-icon .gold {
-  stroke: #8c5610;
-  stroke-width: 2.6;
-}
-.frame-plaque {
-  position: absolute;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  box-sizing: border-box;
-  padding: var(--s-1) var(--s-2);
-  background: var(--ink-2);
-  color: var(--text-1);
-  text-align: center;
-  font: 700 clamp(17px, 1.5vw, 21px) / 1.1 var(--font-display);
-}
-.frame-label a:hover .frame-face,
-.frame-label a:focus-visible .frame-face {
-  background: var(--sheet-hover);
-}
-.frame-label a:active .frame-face {
-  background: var(--sheet-press);
-}
-.frame-label a:active .frame-icon {
-  transform: scale(0.96);
-}
 .frame-label a:focus-visible {
-  outline: 3px solid var(--orange);
-  outline-offset: 2px;
+  outline: 3px solid #ffffff;
+  outline-offset: 0;
+  box-shadow: 0 0 0 6px #000000;
 }
 @keyframes frames-in {
   from {
@@ -1001,5 +945,127 @@ html[data-input='pointer'] .frame-label a:focus {
   /* The room menu already names the room here, so the plate would say it twice. */
   .frame-heading {
     display: none;
+  }
+}
+
+/* ---------- Standing rooms (M5): labels under each exhibit, and the controls for turning the head ---------- */
+.room-labels,
+.room-turn {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  pointer-events: none;
+}
+.room-labels ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.room-label {
+  position: absolute;
+}
+.room-label[hidden] {
+  display: none;
+}
+/* The names are painted on the 3D plates and tapes, so the link over each is invisible. It keeps its focus ring. */
+.room-label a {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  background: none;
+  border-radius: 4px;
+  pointer-events: auto;
+}
+/* The link is invisible, so its ring must show on anything the 3D room puts behind it: a light ring with a dark one
+   outside it, so one of the two always has 3:1 or more against the background. */
+.room-label a:focus-visible {
+  outline: 3px solid #ffffff;
+  outline-offset: 0;
+  box-shadow: 0 0 0 6px #000000;
+}
+/* Phone: every link sits over the one plate. Only the current exhibit's takes presses, and none while turning. */
+.room-labels[data-layout='plate'] .room-label a {
+  pointer-events: none;
+}
+.room-labels[data-layout='plate'][data-turning='false'] .room-label[data-current='true'] a {
+  pointer-events: auto;
+}
+.room-group {
+  position: absolute;
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0 var(--s-2);
+  display: flex;
+  align-items: center;
+  color: var(--gold-light);
+  font: 700 20px/1 var(--font-display);
+  transition: opacity 160ms var(--ease-settle);
+}
+.room-group[data-side='right'] {
+  justify-content: flex-end;
+}
+.room-hint {
+  display: none; /* touch only: with a mouse the arrow buttons are enough */
+  position: absolute;
+  /* Under the bar's second row, where the Hall menu button drops to on a phone. */
+  top: calc(var(--bar-h) + 52px);
+  left: 50%;
+  margin: 0;
+  padding: var(--s-2) var(--s-3);
+  transform: translateX(-50%);
+  background: color-mix(in srgb, var(--black) 80%, transparent);
+  color: var(--text-1);
+  font: 400 14px/1.2 var(--font-text);
+  white-space: nowrap;
+  transition: opacity 160ms var(--ease-settle);
+}
+.room-labels[data-turning='true'] .room-group,
+.room-labels[data-turning='true'] .room-hint {
+  opacity: 0;
+}
+.room-look {
+  position: absolute;
+  top: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  margin-top: -22px;
+  padding: 0;
+  background: color-mix(in srgb, var(--black) 80%, transparent);
+  color: var(--text-1);
+  border: 1px solid var(--gold-light);
+  border-radius: 50%;
+  cursor: pointer;
+  pointer-events: auto;
+}
+.room-look[data-side='left'] {
+  left: var(--s-2);
+}
+.room-look[data-side='right'] {
+  right: var(--s-2);
+}
+.room-look svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.room-look[aria-disabled='true'] {
+  opacity: 0.4;
+  cursor: default;
+}
+@media (prefers-reduced-motion: reduce) {
+  .room-group,
+  .room-hint {
+    transition: none;
+  }
+}
+@media (pointer: coarse) {
+  .room-hint {
+    display: block;
   }
 }

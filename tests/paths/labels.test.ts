@@ -29,10 +29,12 @@ describe.each([false, true])('labels (reducedMotion=%s)', (reducedMotion) => {
     expect(fd + rv).toBeCloseTo(4.58, 2);
   });
 
-  it('the Walk of Fame has its walk-in; the other rooms stand on their end frame until M5', async () => {
+  it('three rooms have their walk-in; the others stand on their end frame', async () => {
     const { paths } = await rig({ reducedMotion });
     expect(paths.labels('projects')).toEqual(['turn', 'pull', 'tunnel', 'hold', 'hit', 'glide', 'crown', 'end']);
-    for (const room of ['work', 'research', 'education', 'personal', 'press'] as const) {
+    expect(paths.labels('work')).toEqual(['turn', 'pull', 'tunnel', 'hold', 'buzz', 'door', 'locker', 'end']);
+    expect(paths.labels('research')).toEqual(['turn', 'pull', 'tunnel', 'hold', 'drive', 'layup', 'score', 'freeze', 'reveal', 'end']);
+    for (const room of ['education', 'personal', 'press'] as const) {
       expect(paths.labels(room)).toEqual(['end']);
     }
   });

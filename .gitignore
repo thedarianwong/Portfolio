@@ -21,3 +21,4 @@ Archive/
 
 # macOS
 .DS_Store
+dist-preview/

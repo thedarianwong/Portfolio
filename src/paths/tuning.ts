@@ -1,6 +1,6 @@
-// REVEAL_TUNING: every value camera-dev tunes in the M3-L look rounds, in one place, so one
-// director note changes one number. Units: metres, seconds, degrees (vertical FOV), GSAP ease names.
-// Pure data; poses.ts, frontdoor.ts and reveal.ts read it.
+// REVEAL_TUNING (the reveal) and WALK_TUNING (the walk-ins): every value a director note may change, in
+// one place, so one note changes one number. Units: metres, seconds, degrees (vertical FOV), GSAP ease names.
+// Pure data.
 import type { CameraPose } from '../types';
 
 /** The court's standing visitor pose. scene-dev copies it to END_FRAMES.court (src/scene/rig.ts). */
@@ -85,7 +85,7 @@ export const REVEAL_TUNING = {
 /**
  * The way over the court to each tunnel, on the floor plan (x, z). `mouth` and `heading` (degrees, 0 =
  * north, + = right) are where the tunnel is (TUNNELS, src/scene/arena.ts); `bend` holds the curve's two
- * handles between the standing spot and the run-up to the mouth. Only projects is in use until M5.
+ * handles between the standing spot and the run-up to the mouth. press is not in use yet.
  */
 export const WALK_ROUTES = {
   /** West: the hoop slides past on the left. */
@@ -99,7 +99,7 @@ export const WALK_ROUTES = {
 } as const;
 
 /**
- * WALK_TUNING.projects: the Walk of Fame walk-in, "The Induction" (docs/specs/m4-walk-of-fame.md, M4-1).
+ * WALK_TUNING, one block per room. projects: the Walk of Fame walk-in, "The Induction" (docs/specs/m4-walk-of-fame.md, M4-1).
  * Every beat has a `duration`; a beat starts where the one before it ends, so a longer hold moves
  * everything after it by the same amount. A light cue's `at` counts from the start of its own beat; a
  * move or cue with no `duration` lasts its whole beat.
@@ -226,6 +226,172 @@ export const WALK_TUNING = {
 
   },
 
+  /**
+   * WALK_TUNING.work: the Locker room walk-in, "Got Traded" (docs/walkins/locker-room/treatment.md).
+   * Room numbers are in the room's own coordinates: its centre is 0, the door is at z = 4.34, the way in
+   * is towards -z, and the lockers stand on a ring of radius 4.6 (docs/specs/m5-a-locker-film.md).
+   * The court side is what each value means in `projects`, in 3.5 s.
+   */
+  work: {
+    turn: { duration: 1.1, ease: 'power2.inOut', driftAt: 0.1, dim: { ease: 'sine.inOut', level: 0.2 }, strips: { at: 0, duration: 0.8, ease: 'sine.inOut' } },
+    pull: { duration: 1.7, ease: 'sine.in', lens: 55, lensEase: 'sine.inOut', lookOn: { ease: 'power3.in' }, dim: { ease: 'power2.in' } },
+    tunnel: {
+      duration: 0.4,
+      lead: 0.8,
+      strips: { duration: 0.9, ease: 'power1.in', level: 0.95 },
+      lens: { at: -0.4, duration: 0.6, ease: 'sine.inOut', fov: 80 },
+      out: { at: 0.3, duration: 0.1, ease: 'power2.in' },
+    },
+    hold: { duration: 0.3, swapAt: 0.07 },
+
+    /** A dark hallway, and only the phone's glow: YOU HAVE BEEN TRADED. */
+    buzz: {
+      duration: 1.8,
+      fromZ: 8,
+      /** 62 deg = 20 mm. */
+      lens: 62,
+      /** Swap to the `door` beat, slower and slower: almost still while the message is read. */
+      walk: { duration: 2.03, ease: 'power3.out', toZ: 6.4 },
+      /** Height the eyes aim at on the far lockers, straight through the door: level, then down to the phone. */
+      eyesFrom: 0.6,
+      dip: { at: 0, duration: 0.8, ease: 'sine.inOut', y: -1.1 },
+      /** The phone comes up (move:1 to 0.5) by 4.3 s, then it is held still for 1.0 s to be read. */
+      phone: { at: 0, duration: 0.8, ease: 'sine.out', level: 0.5 },
+      glow: { at: 0, duration: 0.3, ease: 'sine.out' },
+    },
+
+    /** The phone lowers and the eyes go down with it to a line of light under the door; a held breath; it swings open. */
+    door: {
+      duration: 1.5,
+      /** One move: the phone, the eyes and the last step share a length and a curve. */
+      phone: { at: 0, duration: 0.55, ease: 'sine.inOut' },
+      gap: { at: 0, duration: 0.55, ease: 'sine.inOut', y: -3.6 },
+      /** The stop, 1.7 m from the door: a phone sees most of the leaf and the light on the floor in front of it. */
+      step: { at: 0, duration: 0.55, ease: 'sine.inOut', toZ: 6 },
+      line: { at: 0.05, duration: 0.45, ease: 'sine.out', level: 0.35 },
+      /** The hold is what is left before this: 5.85 to 6.15 s. */
+      swing: { at: 0.85, duration: 0.6, ease: 'power2.inOut' },
+      spill: { at: 0.85, duration: 0.7, ease: 'sine.inOut' },
+      lift: { at: 0.85, duration: 0.6, ease: 'sine.inOut', y: 1.3 },
+      /** Half the room's light, so the key and the plate land on something darker. */
+      fill: { at: 0.95, duration: 1.5, ease: 'sine.inOut', level: 0.5 },
+      /** Through the door to the standing pose: 6.35 to 8.5 s. */
+      walk: { at: 1.05, duration: 2.15, ease: 'sine.inOut' },
+    },
+
+    /** The new locker: the key, the plate, its lamp and jersey, then everybody else's. */
+    locker: {
+      duration: 1.9,
+      /** The header of bay -1, the first one left of the middle, where the plate slides in: a little over the centre, its jersey under it. 30 deg = 45 mm. */
+      look: { at: -0.05, duration: 0.65, ease: 'sine.inOut', target: { x: -1.02, y: 1.7, z: -4.48 } },
+      lens: { at: -0.2, duration: 0.8, ease: 'sine.inOut', fov: 30 },
+      key: { at: 0.3, duration: 0.4, ease: 'power2.out' },
+      /** Accelerates in and stops dead at 7.8 s. */
+      plate: { at: 0.7, duration: 0.3, ease: 'power2.in' },
+      /** One level for both: the lamp on its first half, the jersey on its second. */
+      lampAndJersey: { at: 1.0, duration: 0.5, ease: 'sine.out' },
+      others: { at: 1.25, duration: 0.5, ease: 'sine.out' },
+      fill: { at: 1.2, duration: 0.6, ease: 'sine.inOut' },
+      /** Eyes and lens open out to the whole room, once the plate has landed. */
+      widen: { at: 1.2, duration: 0.6, ease: 'sine.inOut' },
+    },
+
+    /** Standing visitor view; scene-dev copies both to rig.ts. 52 deg = 25 mm, 56 deg = 23 mm. */
+    end: { position: { x: 0, y: 1.6, z: 3.2 }, target: { x: 0, y: 1.3, z: -4.6 }, lens: 52 },
+    endTall: { position: { x: 0, y: 1.6, z: 0 }, target: { x: 0, y: 1.25, z: -4.6 }, lens: 56 },
+
+    reduced: {
+      beats: { turn: 0, pull: 0.35, tunnel: 0.6, hold: 0.8, buzz: 1.0, door: 1.4, locker: 1.8, end: 2.4 },
+      swapAt: 0.9,
+      out: { duration: 0.75, ease: 'sine.inOut' },
+      light: { duration: 0.6, ease: 'sine.inOut' },
+      fill: { duration: 1.2, ease: 'sine.inOut' },
+    },
+  },
+
+  /**
+   * WALK_TUNING.research: the Film room walk-in, "The Layup" (docs/walkins/film-room/treatment.md).
+   * Room numbers are in the room's own coordinates. The tape's floor is 0.25 m below the room's, so an eye
+   * at y = 1.55 stands 1.8 m up on the tape. The camera waits at z = -3.9 and the court slides under it.
+   */
+  research: {
+    turn: { duration: 1.8, ease: 'sine.inOut', driftAt: 0.1, dim: { ease: 'sine.inOut', level: 0.2 }, strips: { at: 0, duration: 0.8, ease: 'sine.inOut' } },
+    pull: { duration: 0.9, ease: 'sine.in', lens: 55, lensEase: 'sine.inOut', lookOn: { ease: 'power3.in' }, dim: { ease: 'power2.in' } },
+    tunnel: {
+      duration: 0.4,
+      lead: 0.8,
+      strips: { duration: 0.9, ease: 'power1.in', level: 0.95 },
+      lens: { at: -0.4, duration: 0.6, ease: 'sine.inOut', fov: 80 },
+      out: { at: 0.3, duration: 0.1, ease: 'power2.in' },
+    },
+    hold: { duration: 0.3, swapAt: 0.07 },
+
+    /** Two dribbles out of the black. */
+    drive: {
+      duration: 1.6,
+      eye: { y: 1.55, z: -3.9 },
+      /** The screen's plane, and the height the eyes aim at on it: the hoop, far down the court. */
+      look: { y: 1.75, z: -6 },
+      /** 53 deg = 24 mm. */
+      lens: 53,
+      key: { at: 0, duration: 0.4, ease: 'power2.out' },
+      /** 11 m of court under the runner, swap to the release at 5.6 s: the last of it goes by in the air. */
+      run: { duration: 2.43, ease: 'sine.inOut' },
+      /** The eyes come up with the hoop as it gets close. */
+      lookUp: { at: 1.0, duration: 0.6, ease: 'sine.inOut', y: 2.45 },
+      /** The knees bend before the jump. */
+      gather: { at: 1.35, duration: 0.25, ease: 'sine.inOut', y: 1.49 },
+      /** The only shake: soft, and gone at 6.4 s. */
+      handheld: { at: 0, duration: 3.0, metres: 0.02, hz: 2 },
+    },
+
+    /** Up quickly, and hanging by the time the ball is gone. */
+    layup: {
+      duration: 0.8,
+      /** 2.9 m on the tape at 5.7 s: the eye the tape is flattened from. */
+      jump: { at: 0, duration: 0.7, ease: 'power2.out', y: 2.65 },
+      look: { at: 0, duration: 0.4, ease: 'sine.out', y: 2.95 },
+      /** move:2, the right hand: it pushes the ball up and lets go at 5.6 s, at this level. */
+      lift: { at: 0, duration: 0.6, ease: 'power1.in', level: 0.375 },
+      /** move:2, the ball: on at the speed it left the hand, slowing into the net at 6.6 s. */
+      ball: { at: 0.6, duration: 1.0, ease: 'power1.out' },
+    },
+
+    /** Glass, rim, net. The eyes settle level with the hang. */
+    score: {
+      duration: 0.8,
+      level: { at: -0.4, duration: 1.0, ease: 'sine.inOut' },
+    },
+
+    /** Paused. */
+    freeze: {
+      duration: 0.4,
+      drain: { at: 0, duration: 0.25, ease: 'sine.out' },
+      /** Crosses 0.5 at 6.85 s, with the camera still. */
+      flatten: { at: 0.24, duration: 0.02, ease: 'sine.inOut' },
+    },
+
+    /** It was tape. */
+    reveal: {
+      duration: 1.7,
+      back: { at: 0, duration: 1.4, ease: 'power3.inOut' },
+      beam: { at: 0.1, duration: 0.7, ease: 'power2.out' },
+      fill: { at: 0.4, duration: 1.1, ease: 'sine.inOut' },
+      tapes: { at: 1.0, duration: 0.5, ease: 'power2.out' },
+    },
+
+    /** Standing visitor view; scene-dev copies both to rig.ts. 50 deg = 26 mm, 62 deg = 20 mm. */
+    end: { position: { x: 0, y: 1.6, z: 0 }, target: { x: 0, y: 2.1, z: -6 }, lens: 50 },
+    endTall: { position: { x: 0, y: 1.6, z: 1.7 }, target: { x: 0, y: 2.0, z: -6 }, lens: 62 },
+
+    reduced: {
+      beats: { turn: 0, pull: 0.35, tunnel: 0.6, hold: 0.8, drive: 1.0, layup: 1.2, score: 1.4, freeze: 1.6, reveal: 1.8, end: 2.4 },
+      swapAt: 0.9,
+      out: { duration: 0.75, ease: 'sine.inOut' },
+      light: { duration: 0.6, ease: 'sine.inOut' },
+    },
+  },
+
   /** Shared by every walk-in. */
   every: {
     /** Width over height below this is a tall screen. */
@@ -240,6 +406,16 @@ export const WALK_TUNING = {
       /** The court side lands with the same step, backwards onto the standing spot. */
       arrive: { distance: 1.25, ease: 'power2.out' },
       rise: { ease: 'sine.out' },
+    },
+
+    /** Turning the head to another locker. Degrees and seconds; a turn is as long as its angle needs. */
+    turn: {
+      /** One step, and any new goal while still turning, which has to keep its speed. Peaks at 3 x `speed`. */
+      step: { seconds: 0.45, speed: 45, ease: 'power2.out', upTo: 20, upToMoving: 45 },
+      /** Several steps at once (Tab). */
+      far: { seconds: 0.45, speed: 75, ease: 'sine.inOut' },
+      /** Close enough to land without a visible jump. */
+      settled: 0.05,
     },
   },
 } as const;

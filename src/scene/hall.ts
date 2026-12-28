@@ -1,6 +1,6 @@
 // SceneApi implementation: one renderer, one camera, one scene graph. Sets build on first attach and stay cached.
 import * as THREE from 'three/webgpu';
-import type { CameraPose, PickTarget, PlaceId, QualityTier, RevealLight, SceneApi, SceneDeps, SceneLighting, ScreenRect } from '../types';
+import type { CameraPose, Exhibit, PickTarget, PlaceId, QualityTier, RevealLight, RoomStop, SceneApi, SceneDeps, SceneLighting, ScreenRect } from '../types';
 import { buildArena } from './arena';
 import { groupOf, PLACE_ORIGIN, type GroupId } from './layout';
 import { createPicker, type Picker } from './picking';
@@ -11,11 +11,9 @@ import { createBloomPipeline, createRenderer, type BackendName, type BloomPipeli
 import { clampLevel, REVEAL_LIGHTS, uniformLevels } from './reveal';
 import { endFrame } from './rig';
 import { buildPress } from './rooms/press';
-import { buildResearch } from './rooms/research';
-import { buildWork } from './rooms/work';
 import { disposeTree, type BuildContext, type BuiltSet, type StagedBuild } from './rooms/common';
 import { pickKey, screenRectOf, type ProjectedPoint } from './screenRect';
-import { isWalkLight, uniformWalkLevels, WALK_LIGHTS, type WalkLevels } from './walk';
+import { isRoomMove, isWalkLight, ROOM_MOVES, uniformMoveLevels, uniformWalkLevels, WALK_LIGHTS, type MoveLevels, type WalkLevels } from './walk';
 
 export interface SceneStats {
   backend: BackendName;
@@ -31,6 +29,8 @@ export interface SceneStats {
   lights: Record<RevealLight, number>;
   /** Current walk-in light levels (tunnel and room), 0..1. */
   walk: WalkLevels;
+  /** Current walk-in prop levels, 0 before .. 1 finished. */
+  moves: MoveLevels;
 }
 
 /**
@@ -41,16 +41,21 @@ export interface HallScene extends SceneApi, SceneLighting {
   stats(): SceneStats;
 }
 
+let workStops: ((exhibits: readonly Exhibit[], aspect: number) => RoomStop[]) | null = null;
+
 // A room is built at once, or in stages (a generator): see StagedBuild.
 type Builder = (ctx: BuildContext) => BuiltSet | StagedBuild;
 
-// A room's code is loaded on first request. The Walk of Fame is its own chunk; the other rooms follow
-// when they are dressed.
+// A room's code is loaded on first request. The Walk of Fame, the Locker room and the Film room are their own chunks.
 const LOADERS: Record<GroupId, () => Promise<Builder>> = {
   court: () => Promise.resolve(buildArena),
   projects: () => import('./rooms/projects').then((m) => m.buildProjectsStaged),
-  work: () => Promise.resolve(buildWork),
-  research: () => Promise.resolve(buildResearch),
+  work: () =>
+    import('./rooms/work').then((m) => {
+      workStops = m.workStops; // the stops live with the room's code, out of the main chunk
+      return m.buildWork;
+    }),
+  research: () => import('./rooms/research').then((m) => m.buildResearch),
   press: () => Promise.resolve(buildPress),
 };
 
@@ -95,6 +100,7 @@ export function createHallScene(deps: SceneDeps): HallScene {
   // Every light starts lit, so deep links, skips and M2 behaviour stay lit until a reveal dims them.
   const levels = uniformLevels(1);
   const walk = uniformWalkLevels(1);
+  const moves = uniformMoveLevels(1);
   // The tier each set's shaders were last compiled for; a set shown for the first time, or after a tier change, compiles first.
   const compiledTier = new Map<GroupId, QualityTier>();
   // showPlace calls run one after another, so the last request is the one that stays shown.
@@ -122,8 +128,8 @@ export function createHallScene(deps: SceneDeps): HallScene {
   };
 
   const applyWalk = (set: BuiltSet): void => {
-    if (!set.setWalkLevel) return;
-    for (const l of WALK_LIGHTS) set.setWalkLevel(l, walk[l]);
+    if (set.setWalkLevel) for (const l of WALK_LIGHTS) set.setWalkLevel(l, walk[l]);
+    if (set.setMoveLevel) for (const m of ROOM_MOVES) set.setMoveLevel(m, moves[m]);
   };
 
   // Adds a finished set to the scene, hidden. A staged room reaches here only when it is complete.
@@ -258,7 +264,7 @@ export function createHallScene(deps: SceneDeps): HallScene {
     if (warming) return;
     // Haze, sway and grain follow this clock; it holds when paused, seeking or under reduced motion.
     if (!reduceMotion) setLookTime(performance.now() / 1000);
-    built.get(groupOf(active))?.update?.(performance.now());
+    built.get(groupOf(active))?.update?.(performance.now(), camera);
     frame();
     // A place that has been drawn has its pipelines, so a court opened by a deep link needs no recompile on the way back.
     compiledTier.set(groupOf(active), tier);
@@ -384,7 +390,7 @@ export function createHallScene(deps: SceneDeps): HallScene {
     const savedQuat = camera.quaternion.clone();
     const savedFov = camera.fov;
     const savedDensity = fog.density;
-    const pose = endFrame(id as PlaceId);
+    const pose = endFrame(id as PlaceId, camera.aspect);
     camera.position.set(pose.position.x, pose.position.y, pose.position.z);
     camera.lookAt(pose.target.x, pose.target.y, pose.target.z);
     camera.fov = pose.fov;
@@ -460,13 +466,22 @@ export function createHallScene(deps: SceneDeps): HallScene {
     }
   };
 
+  // Rooms asked for while one is being pre-warmed wait here, in order, and run one at a time (M5: three rooms are asked for
+  // in a row). A visit empties the queue: its own work comes first.
+  const preheatQueue: GroupId[] = [];
   const startPreheat = (id: GroupId): void => {
-    if (!renderer || disposed || id === 'court' || preheating || visiting === id || groupOf(active) === id || preheated.get(id) === preheatKey()) return;
+    if (!renderer || disposed || id === 'court' || visiting === id || groupOf(active) === id || preheated.get(id) === preheatKey()) return;
+    if (preheating) {
+      if (!preheatQueue.includes(id)) preheatQueue.push(id);
+      return;
+    }
     const epoch = preheatEpoch;
     const job = preheat(id, epoch)
       .catch(() => undefined)
       .finally(() => {
         if (preheating === job) preheating = null;
+        const next = preheatQueue.shift();
+        if (next !== undefined && !disposed) startPreheat(next);
       });
     preheating = job;
   };
@@ -490,6 +505,7 @@ export function createHallScene(deps: SceneDeps): HallScene {
     }
     // A visit stops the pre-warm's remaining draw slices; its compile in flight is waited for.
     preheatEpoch++;
+    preheatQueue.length = 0;
     while (warming || preheating) await (warming ?? preheating);
     if (disposed || !renderer || mine !== request) return;
     activate(place);
@@ -586,7 +602,12 @@ export function createHallScene(deps: SceneDeps): HallScene {
       camera.updateProjectionMatrix();
     },
 
-    endFrame,
+    endFrame: (place) => endFrame(place, camera.aspect),
+
+    roomStops(place): readonly RoomStop[] {
+      // Empty until the room's code is in: nobody stands in a room that is not built.
+      return place === 'work' && workStops ? workStops(deps.exhibits, camera.aspect) : [];
+    },
 
     pick(clientX, clientY): PickTarget | null {
       return picker ? picker.pick(clientX, clientY) : null;
@@ -597,6 +618,8 @@ export function createHallScene(deps: SceneDeps): HallScene {
       framed = true;
       while (warming) await warming;
       if (disposed || !renderer) return;
+      // Props that follow the camera (the Locker room's phone) are placed for the pose just set, so a capture sees them.
+      built.get(groupOf(active))?.update?.(performance.now(), camera);
       frame();
       compiledTier.set(groupOf(active), tier);
       await new Promise<void>((resolve) => {
@@ -629,6 +652,9 @@ export function createHallScene(deps: SceneDeps): HallScene {
       } else if (isWalkLight(light)) {
         walk[light] = clampLevel(level);
         built.forEach((set) => set.setWalkLevel?.(light, walk[light]));
+      } else if (isRoomMove(light)) {
+        moves[light] = clampLevel(level);
+        built.forEach((set) => set.setMoveLevel?.(light, moves[light]));
       }
     },
 
@@ -643,18 +669,28 @@ export function createHallScene(deps: SceneDeps): HallScene {
       if (meshes.length === 0) return null;
       set.group.updateWorldMatrix(true, true);
       camera.updateMatrixWorld();
-      const box = new THREE.Box3();
-      for (const m of meshes) box.union(new THREE.Box3().setFromObject(m));
+      // The corners of each mesh's own box (its screenBox when it names one: a locker's open face), moved to the world.
+      // Not the world box of a turned mesh, which grows with the turn and would overlap its neighbours.
       const points: ProjectedPoint[] = [];
       const p = new THREE.Vector3();
-      for (const x of [box.min.x, box.max.x])
-        for (const y of [box.min.y, box.max.y])
-          for (const z of [box.min.z, box.max.z]) {
-            p.set(x, y, z);
-            const behind = p.clone().applyMatrix4(camera.matrixWorldInverse).z >= -camera.near;
-            p.project(camera);
-            points.push({ x: p.x, y: p.y, behind });
-          }
+      const local = new THREE.Box3();
+      for (const m of meshes) {
+        const sb = m.userData.screenBox as number[] | undefined;
+        if (sb) local.set(new THREE.Vector3(sb[0], sb[1], sb[2]), new THREE.Vector3(sb[3], sb[4], sb[5]));
+        else {
+          if (!m.geometry.boundingBox) m.geometry.computeBoundingBox();
+          local.copy(m.geometry.boundingBox!);
+        }
+        m.updateWorldMatrix(true, false);
+        for (const x of [local.min.x, local.max.x])
+          for (const y of [local.min.y, local.max.y])
+            for (const z of [local.min.z, local.max.z]) {
+              p.set(x, y, z).applyMatrix4(m.matrixWorld);
+              const behind = p.clone().applyMatrix4(camera.matrixWorldInverse).z >= -camera.near;
+              p.project(camera);
+              points.push({ x: p.x, y: p.y, behind });
+            }
+      }
       const bounds = canvasEl.getBoundingClientRect?.();
       const view = bounds
         ? { left: bounds.left, top: bounds.top, width: bounds.width, height: bounds.height }
@@ -680,11 +716,13 @@ export function createHallScene(deps: SceneDeps): HallScene {
         active,
         lights: { ...levels },
         walk: { ...walk },
+        moves: { ...moves },
       };
     },
 
     dispose() {
       disposed = true;
+      preheatQueue.length = 0;
       picker?.dispose();
       if (onMove) canvasEl?.removeEventListener('pointermove', onMove);
       if (onLeave) canvasEl?.removeEventListener('pointerleave', onLeave);

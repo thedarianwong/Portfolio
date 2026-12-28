@@ -1,6 +1,6 @@
 // Shared builders for primitive sets. All three.js code here is reachable only through src/scene/index.
 import * as THREE from 'three/webgpu';
-import type { Exhibit, Palettes, PickTarget, QualityTier, RoomPalette, WalkLight } from '../../types';
+import type { Exhibit, Palettes, PickTarget, QualityTier, RoomMove, RoomPalette, WalkLight } from '../../types';
 import type { RevealUniforms } from '../revealNodes';
 
 export interface BuildContext {
@@ -22,12 +22,14 @@ export interface BuiltSet {
   onTier?: (tier: QualityTier) => void;
   /** Walk-in light level, 0..1. Called for every WalkLight on build and on each change; a set ignores the ones it does not use. */
   setWalkLevel?: (light: WalkLight, level: number) => void;
+  /** Walk-in prop level, 0 before .. 1 finished (M5). Called for every RoomMove on build and on each change. */
+  setMoveLevel?: (move: RoomMove, level: number) => void;
   /** Resolves when the set's late assets (a font) are in. showPlace waits for it only briefly. */
   ready?: Promise<void>;
   /** The pointer is over this pickable, or over none (null). Mouse and pen only. */
   setHover?: (target: PickTarget | null) => void;
-  /** Called every drawn frame with the time in ms, for eased effects such as the hover glow. */
-  update?: (nowMs: number) => void;
+  /** Called every drawn frame (and by renderNow) with the time in ms and the real camera, for eased effects and props that follow the eyes. */
+  update?: (nowMs: number, camera: THREE.Camera) => void;
   /** Frees what disposeTree cannot reach: textures held by shader nodes. */
   dispose?: () => void;
 }

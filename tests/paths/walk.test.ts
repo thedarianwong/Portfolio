@@ -493,8 +493,8 @@ describe('back, the other rooms', () => {
     expect(Math.abs(out - into) / Math.max(out, into)).toBeLessThanOrEqual(0.15);
   });
 
-  it('cut to the lit court at once until M5', async () => {
-    for (const room of ['work', 'research', 'education', 'personal', 'press'] as const) {
+  it('cut to the lit court at once', async () => {
+    for (const room of ['education', 'personal', 'press'] as const) {
       const r = await rig();
       await r.paths.play(room);
       expect(r.scene.last()).toEqual(r.paths.endPose(room));

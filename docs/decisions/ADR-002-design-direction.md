@@ -110,7 +110,7 @@ No room uses hues from 70 to 190 degrees (green through teal).
 - Durations: press 120ms, hover and highlight 200ms, panel open 320ms (opacity 200ms plus the top
   stripe drawing left to right with scaleX over 320ms), panel close 160ms, room accent crossfade
   480ms.
-- Walk-ins stay under 4s. HTML waits for the walk-in's `end` label, then lights. A skip jumps to
+- Walk-ins stay under 9s (Darian 2026-12-26). HTML waits for the walk-in's `end` label, then lights. A skip jumps to
   `end` with UI already on and no transition. The jumbotron flicker (three steps, 240ms) plays once,
   in the reveal only. Simple mode has no transforms, and opacity changes take 120ms at most.
 

@@ -1,6 +1,6 @@
 // Walk-in lighting (M4): the WalkLight list, its default levels and the pure curves that arena.ts
 // mirrors as shader nodes. No three.js import.
-import type { WalkLight } from '../types';
+import type { RoomMove, WalkLight } from '../types';
 import { clampLevel } from './reveal';
 
 export const WALK_LIGHTS: readonly WalkLight[] = [
@@ -42,4 +42,17 @@ export function stripLit(far: number, level: number): number {
 export function endGlow(level: number): number {
   const t = clamp01((level - TUNNEL_STRIPS_FULL) / (1 - TUNNEL_STRIPS_FULL));
   return t * t * (3 - 2 * t);
+}
+
+export const ROOM_MOVES: readonly RoomMove[] = ['room:move:1', 'room:move:2', 'room:move:3'];
+
+export type MoveLevels = Record<RoomMove, number>;
+
+/** Every move at the same level. 1 (finished) is the default after init, so deep links show the finished room. */
+export function uniformMoveLevels(level = 1): MoveLevels {
+  return Object.fromEntries(ROOM_MOVES.map((m) => [m, clampLevel(level)])) as MoveLevels;
+}
+
+export function isRoomMove(light: string): light is RoomMove {
+  return (ROOM_MOVES as readonly string[]).includes(light);
 }

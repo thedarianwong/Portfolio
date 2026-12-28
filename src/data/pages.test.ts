@@ -29,10 +29,10 @@ function exhibit(over: Partial<Exhibit> = {}): Exhibit {
 }
 
 describe('routes', () => {
-  it('lists 27 routes for the real content, with no duplicates', () => {
+  it('lists 30 routes for the real content, with no duplicates', () => {
     const list = routes(EXHIBITS);
-    expect(list).toHaveLength(27);
-    expect(new Set(list).size).toBe(27);
+    expect(list).toHaveLength(30);
+    expect(new Set(list).size).toBe(30);
     expect(list).toContain('/projects/real-consumers');
   });
 });

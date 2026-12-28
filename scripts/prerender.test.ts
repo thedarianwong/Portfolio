@@ -56,10 +56,10 @@ function fixture(over: Partial<Exhibit> = {}): Exhibit {
 }
 
 describe('renderSite', () => {
-  it('writes 27 route pages for the real content', async () => {
+  it('writes 30 route pages for the real content', async () => {
     const outDir = join(tmp, 'dist');
     const routes = await renderSite({ shell, exhibits: EXHIBITS, contentDir, outDir });
-    expect(routes).toHaveLength(27);
+    expect(routes).toHaveLength(30);
     expect(routes).toContain('/');
     expect(routes).toContain('/projects/real-consumers');
     expect(routes).toContain('/research/factor-research');
