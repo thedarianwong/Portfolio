@@ -796,9 +796,12 @@ export function* buildArenaStaged({ exhibits, palette, palettes, roomNames, hall
               m.frustumCulled = false;
               // The room's colour comes out of the opening: inside the corridor in full, then over the face, the walls of the cut and the
               // seats nearest it, fading out with distance and height, in the bowl's own wash so no edge shows where the wall meets the seats.
-              const near = length(vec2(positionWorld.x.sub(w.x), positionWorld.z.sub(w.z)));
-              const wash = float(1).sub(smoothstep(2, 12, near)).mul(float(1).sub(smoothstep(1.2, 4.6, positionWorld.y))).mul(w.level as unknown as N).mul(0.28);
-              const own = corridorLight(at, tint as never).mul(inside).mul(level).add(vec3(w.rgb[0], w.rgb[1], w.rgb[2]).mul(wash).mul(float(1).sub(inside)));
+              // The walls stay concrete: the room's colour is only a spill from the opening, strongest beside it and gone by about 3 m;
+              // a little of the concrete's own colour stays lit with the sign, so in the walk-in's dark the walls are dim concrete, not black.
+              const spill = length(vec3(positionWorld.x.sub(w.x), positionWorld.y.sub(1.6), positionWorld.z.sub(w.z)));
+              const wash = float(1).sub(smoothstep(0.4, 3.2, spill)).mul(w.level as unknown as N).mul(0.34);
+              const concrete = vec3(vcolour.x, vcolour.y, vcolour.z).mul(0.07).mul(level);
+              const own = corridorLight(at, tint as never).mul(inside).mul(level).add(vec3(w.rgb[0], w.rgb[1], w.rgb[2]).mul(wash).mul(float(1).sub(inside))).add(concrete.mul(float(1).sub(inside)));
               tagReveal(m, { kind: 'house' }, reveal, undefined, own as never);
             }
           });

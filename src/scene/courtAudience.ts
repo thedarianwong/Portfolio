@@ -1,6 +1,6 @@
 // The courtside audience: where the chairs stand and who sits in them. Pure data: the arena instances the models over it.
 import type { QualityTier } from '../types';
-import { FLOOR, HEAD_ABOVE, HOOP, LOWER, STAND, TUNNELS, courtSolids, inGap, ovalValue, sightBlocker } from './courtLayout';
+import { CUT, FLOOR, HEAD_ABOVE, HOOP, LOWER, STAND, TUNNELS, courtSolids, inGap, ovalValue, sightBlocker } from './courtLayout';
 
 export interface Seat {
   x: number;
@@ -58,79 +58,99 @@ function rng(seed: number): () => number {
 
 type Spot = Omit<Seat, 'person'>;
 
-function candidates(): Spot[] {
-  const out: Spot[] = [];
-  // Nobody sits where a hoop's stand, a table, a bench or a cut's wall hides the ball or centre court from their eyes.
+/** How the chairs of a tier are shared out: the cuts' mouths get the most, so no floor beside a tunnel is empty. */
+const ZONE_WEIGHT = { mouth: 0.64, hoop: 0.18, side: 0.18 } as const;
+
+/**
+ * Every free chair place of each zone, in the order it is filled: even rows, a pair at a time (one each side of the middle), so any
+ * prefix is a row or two of chairs and not scattered ones. A place a hoop's stand, a table or a wall would hide from is skipped, and
+ * the next one in line takes its place, so a blocked seat moves along the row instead of being dropped.
+ */
+function candidates(): Record<keyof typeof ZONE_WEIGHT, Spot[]> {
   const solids = courtSolids();
   const ok = (x: number, z: number): boolean =>
     !onFloor(x, z) && inBowl(x, z) && !inGap(x, z, 0.8) && walkDistance(x, z) >= WALK_CLEAR && sightBlocker(x, HEAD_ABOVE + 0.05, z, solids) === null;
-  // The side opposite the team benches (x < 0): two rows facing the court, the announcers' table in the middle of the first.
-  for (const x of [-9.2, -10.05]) {
-    for (let z = -13.4; z <= 13.4; z += CHAIR_PITCH) {
-      if (Math.abs(z) < 1.9 && x > -9.6) continue; // the table's own footprint
-      if (Math.abs(z) < 1.4) continue;
-      if (ok(x, z)) out.push({ x, z, yaw: face(1, 0), zone: 'side' });
-    }
-  }
-  // Behind both hoops: two rows looking at the court.
-  for (const sz of [-1, 1]) {
-    for (const d of [1.45, 2.35]) {
-      const z = sz * (HOOP.baseline + d);
-      for (let x = -6; x <= 6.01; x += CHAIR_PITCH) {
-        if (ok(x, z)) out.push({ x, z, yaw: face(0, -sz), zone: 'hoop' });
+  const keep = (list: Spot[]): Spot[] => list.filter((s) => ok(s.x, s.z));
+
+  // The side opposite the team benches (x < 0): two rows facing the court, outward from the announcers' table in both directions.
+  const side: Spot[] = [];
+  for (let k = 0; k < 20; k++) {
+    for (const x of [-9.2, -10.05]) {
+      for (const sg of [-1, 1]) {
+        const z = sg * (1.9 + CHAIR_PITCH * k);
+        if (Math.abs(z) < 1.9 && x > -9.6) continue; // the table's own footprint
+        if (Math.abs(z) <= 13.4) side.push({ x, z, yaw: face(1, 0), zone: 'side' });
       }
     }
   }
-  // Beside every tunnel mouth, on the court side of the bowl, looking at centre court.
-  for (const t of TUNNELS) {
+  // Behind both hoops: two rows looking at the court, outward from the middle, the two hoops in turn.
+  const hoopRows: Spot[][] = [1, -1].map((sz) => {
+    const out: Spot[] = [];
+    for (let k = 0; k < 12; k++) {
+      for (const d of [1.45, 2.35]) {
+        for (const sg of [-1, 1]) out.push({ x: sg * (0.32 + CHAIR_PITCH * k), z: sz * (HOOP.baseline + d), yaw: face(0, -sz), zone: 'hoop' });
+      }
+    }
+    return keep(out);
+  });
+  const hoop = interleave(hoopRows);
+  // Beside every tunnel's cut, on the court side of the bowl, two rows looking at centre court, a pair of chairs at a time outward from the walls.
+  const mouthRows: Spot[][] = TUNNELS.map((t) => {
     const r = Math.hypot(t.x, t.z);
     const ux = -t.x / r;
     const uz = -t.z / r;
-    for (const off of [1.7, 2.5]) {
-      for (const s of [-6.6, -5.9, -5.2, -4.5, 4.5, 5.2, 5.9, 6.6]) {
-        const x = t.x + ux * off - uz * s;
-        const z = t.z + uz * off + ux * s;
-        if (ok(x, z)) out.push({ x, z, yaw: face(ux, uz), zone: 'mouth' });
+    const out: Spot[] = [];
+    for (let k = 0; k < 10; k++) {
+      for (const off of [1.7, 2.5]) {
+        for (const sg of [-1, 1]) {
+          const s = sg * (CUT.halfW + CUT.wall + 0.9 + CHAIR_PITCH * k);
+          out.push({ x: t.x + ux * off - uz * s, z: t.z + uz * off + ux * s, yaw: face(ux, uz), zone: 'mouth' });
+        }
       }
     }
-  }
+    return keep(out);
+  });
+  return { mouth: interleave(mouthRows), hoop, side: keep(side) };
+}
+
+/** Takes the lists in turn, one chair from each, until all are used. */
+function interleave<T>(lists: readonly T[][]): T[] {
+  const out: T[] = [];
+  for (let i = 0; lists.some((l) => i < l.length); i++) for (const l of lists) if (i < l.length) out.push(l[i] as T);
   return out;
 }
 
 /**
- * The chairs for a tier, in an order where any prefix is spread over all three zones, and who sits in them
- * (nearly every chair is taken). Deterministic: the same chairs on every load.
+ * The chairs for a tier, in an order where any prefix is shared out like the whole (mouths 64%, hoops 18%, the far side 18%), in even rows,
+ * and who sits in them (nearly every chair is taken). Deterministic: the same chairs on every load.
  */
 export function audienceSeats(tier: QualityTier): Seat[] {
   const rand = rng(2026);
-  const all = candidates();
-  const zones = (['side', 'hoop', 'mouth'] as const).map((z) => all.filter((s) => s.zone === z));
-  // Within a zone, a fixed shuffle; across zones, a round robin weighted by the zone's size.
-  zones.forEach((list) => list.sort(() => rand() - 0.5));
+  const zones = candidates();
+  const lists = (Object.keys(ZONE_WEIGHT) as Array<keyof typeof ZONE_WEIGHT>).map((z) => ({ list: zones[z], weight: ZONE_WEIGHT[z], taken: 0 }));
+  const total = lists.reduce((n, l) => n + l.list.length, 0);
   const order: Spot[] = [];
-  const left = zones.map((l) => l.length);
-  const total = left.reduce((a, b) => a + b, 0);
-  const taken = zones.map(() => 0);
+  // Each chair goes to the zone furthest behind its share (largest deficit), so every prefix has the same mix.
   for (let i = 0; i < total; i++) {
-    let pick = -1;
-    let need = -1;
-    zones.forEach((l, k) => {
-      if ((taken[k] as number) >= l.length) return;
-      const behind = ((i + 1) * l.length) / total - (taken[k] as number);
+    let best = -1;
+    let need = -Infinity;
+    lists.forEach((l, k) => {
+      if (l.taken >= l.list.length) return;
+      const behind = (i + 1) * l.weight - l.taken;
       if (behind > need) {
         need = behind;
-        pick = k;
+        best = k;
       }
     });
-    const list = zones[pick] as Spot[];
-    order.push(list[taken[pick] as number] as Spot);
-    taken[pick] = (taken[pick] as number) + 1;
+    const l = lists[best] as (typeof lists)[number];
+    order.push(l.list[l.taken] as Spot);
+    l.taken++;
   }
   const spots = order.slice(0, SEATS_PER_TIER[tier]);
   const pick = <T,>(a: readonly T[]): T => a[Math.floor(rand() * a.length) % a.length]!;
   const near = (a: Spot, dx: number, dz: number): boolean => spots.some((b) => b !== a && Math.hypot(b.x - dx, b.z - dz) < 0.2);
   return spots.map((s, i) => {
-    if (i % 12 === 5) return { ...s, person: null }; // an empty chair here and there
+    if (i % 20 === 9) return { ...s, person: null }; // an empty chair here and there
     const cos = Math.cos(s.yaw);
     const sin = Math.sin(s.yaw);
     // The model's -x side in the world, and the +x side.

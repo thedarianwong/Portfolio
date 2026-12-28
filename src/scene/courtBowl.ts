@@ -273,7 +273,8 @@ export function crowdPaint(u: RevealUniforms, washes: readonly Wash[], part: N, 
   const low = float(1).sub(smoothstep(0.6, 3.2, positionWorld.y)) as unknown as N;
   for (const w of washes) {
     const d = length(vec2(positionWorld.x.sub(w.x), positionWorld.z.sub(w.z)));
-    const k = float(1).sub(smoothstep(2, 12, d)).mul(low).mul(w.level as N).mul(0.18);
+    // Only the first seats beside the cut and the front wall at its foot: none on the front wall further along.
+    const k = float(1).sub(smoothstep(0.8, 4.5, d)).mul(low).mul(w.level as N).mul(0.18);
     out = out.add(vec3(w.rgb[0], w.rgb[1], w.rgb[2]).mul(k)) as unknown as N;
   }
   return out;

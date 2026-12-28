@@ -114,7 +114,8 @@ function crowdSpots(): Spot[] {
         if (rnd(a * 91 + i * 7.1 + pi * 3.3) < 0.15) continue;
         const j = a - Math.PI + (rnd(a * 13 + i) - 0.5) * step * 0.3;
         const o = ovalAt(r, (j * 180) / Math.PI);
-        if (cut > -Infinity && inCut(o.x, o.z, cut, 0.4)) continue;
+        // The flat figures keep clear of a cut's wall tops (they would stand on its coping): a metre wider than the seats.
+        if (cut > -Infinity && inCut(o.x, o.z, cut, 1.1)) continue;
         if (inAisle(r, j)) continue;
         const heading = Math.atan2(o.x, -o.z);
         out.push({ x: o.x, y: rowTread(p, i) + SEAT_LIFT, z: o.z, a: heading, rotY: -heading });

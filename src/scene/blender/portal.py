@@ -10,6 +10,7 @@ Parts: front_body, front_strips (work), back_body, back_strips (research). `_bod
 corridor. The sign itself is not here: the scene paints it on a plane at the face, 0.02 in front of it, inside the bezel.
 Run: Blender --background --factory-startup --python portal.py -- <out dir>
 """
+import math
 import os
 import sys
 
@@ -20,6 +21,9 @@ from layout import (  # noqa: E402
 )
 
 WALL = rgb("#2a2e37")  # the same concrete as the bowl's treads
+JOINT = rgb("#14171c")
+PLINTH = rgb("#1b1e25")
+COPING = rgb("#3a404c")
 WALL_TOP = rgb("#343a47")
 FACE = rgb("#23272f")
 FRAME_DARK = rgb("#14171d")
@@ -28,7 +32,7 @@ CEIL = rgb("#15181e")
 CORR_WALL = rgb("#20242c")
 RIB = rgb("#2d323b")
 STEEL = rgb("#454b56")
-RAIL = rgb("#4c5260")
+RAIL = rgb("#5a6170")
 
 m = Model("portal", floor=False)
 m.material("vc", rough=0.7)
@@ -58,35 +62,50 @@ def skew_prism(part, pin, pout, color):
 
 
 def side_wall(t, part, side):
-    """The wall along one side of the cut: it steps up with the rows, 0.2 above each tread, from the front wall to the face."""
+    """The wall along one side of the cut: a plain wall with one straight coping that follows the pitch of the rows (0.2 above the treads'
+    front edges), panel joints on its inside face, and a continuous handrail on slim posts. The steps show only in the rows behind it."""
     rows = [i for i in range(LOWER["rows"]) if cross(t, LOWER["r0"] + i * LOWER["depth"], side * (CUT["halfW"] + CUT["wall"] / 2)) < CUT["face"]]
     face = CUT["face"]
-
-    def profile(across):
-        pts = [(cross(t, LOWER["r0"], across), 0.0)]
-        mids = []
-        for i in rows:
-            a = min(cross(t, LOWER["r0"] + i * LOWER["depth"], across), face)
-            b = min(cross(t, LOWER["r0"] + (i + 1) * LOWER["depth"], across), face)
-            h = tread(LOWER, i) + STEP_ABOVE
-            pts += [(a, h), (b, h)]
-            mids.append((a + b) / 2)
-        pts.append((face, 0.0))
-        return pts, mids
+    xm = side * (CUT["halfW"] + CUT["wall"] / 2)
+    # the pitch line: least squares through the rows' front edges (where each riser meets its tread), lifted 0.2
+    pts = [(cross(t, LOWER["r0"] + i * LOWER["depth"], xm), tread(LOWER, i) + STEP_ABOVE) for i in rows]
+    n = len(pts)
+    mx, my = sum(p[0] for p in pts) / n, sum(p[1] for p in pts) / n
+    k = sum((p[0] - mx) * (p[1] - my) for p in pts) / sum((p[0] - mx) ** 2 for p in pts)
+    top = lambda a: my + k * (a - mx)  # noqa: E731
 
     xin, xout = side * CUT["halfW"], side * (CUT["halfW"] + CUT["wall"])
-    pin, mids = profile(xin)
-    pout, _ = profile(xout)
-    skew_prism(part, [to_world(t, xin, y, -a) for a, y in pin], [to_world(t, xout, y, -a) for a, y in pout], WALL)
-    # handrail: a post in the middle of each step, one rail through their tops (it follows the stairs)
+    a_in, a_out = cross(t, LOWER["r0"], xin), cross(t, LOWER["r0"], xout)
+    pin = [(a_in, 0.0), (a_in, top(a_in)), (face, top(face)), (face, 0.0)]
+    pout = [(a_out, 0.0), (a_out, top(a_out)), (face, top(face)), (face, 0.0)]
+    # the wall itself, in the joint colour: the panels below stand a hair proud of it, so the gaps between them read as joints
+    skew_prism(part, [to_world(t, xin, y, -a) for a, y in pin], [to_world(t, xout, y, -a) for a, y in pout], JOINT)
+    # panels on the inside face, about 1.2 m wide, each a little different
+    length = face - a_in
+    count = max(2, round(length / 1.2))
+    for j in range(count):
+        u0, u1 = a_in + length * j / count + 0.015, a_in + length * (j + 1) / count - 0.015
+        tone = 0.94 + 0.12 * (((j * 7 + (3 if side > 0 else 0) + (5 if t[4] == "back" else 0)) % 5) / 4)
+        col = tuple(c * tone for c in WALL[:3]) + (1.0,)
+        h0, h1 = top(u0) - 0.03, top(u1) - 0.03
+        hm = (h0 + h1) / 2
+        # a box that follows the slope would be skewed: a flat box up to the lower top edge, and a wedge cap above it by two boxes is
+        # overkill for panels this narrow, so each panel is a box to its own mean height
+        box(t, part, (xin - side * 0.0075, hm / 2, -(u0 + u1) / 2), (0.015, hm, u1 - u0), col)
+    # a darker plinth along the foot of the wall
+    box(t, part, (xin - side * 0.012, 0.15, -(a_in + face) / 2), (0.024, 0.3, face - a_in), PLINTH)
+    # the coping: one slab along the pitch line, a little wider than the wall; the rail above it, with slim posts
+    ang = math.degrees(math.atan(k))
+    ln = math.hypot(face - a_in, top(face) - top(a_in))
+    mid_a = (a_in + face) / 2
     xc = side * (CUT["halfW"] + CUT["wall"] / 2)
-    tops = []
-    for i, a in zip(rows, mids):
-        h = tread(LOWER, i) + STEP_ABOVE
-        part.beam(to_world(t, xc, h, -a), to_world(t, xc, h + 0.95, -a), 0.05, 0.05, RAIL, bevel=0)
-        tops.append(to_world(t, xc, h + 0.95, -a))
-    for a, b in zip(tops, tops[1:]):
-        part.beam(a, b, 0.045, 0.045, RAIL, bevel=0)
+    part.box(to_world(t, xc, top(mid_a) + 0.025, -mid_a), (0.32, 0.05, ln), COPING, bevel=0.012, segs=1, r=(ang, yaw_deg(t), 0))
+    rail_h = 0.95
+    part.box(to_world(t, xc, top(mid_a) + 0.05 + rail_h, -mid_a), (0.05, 0.05, ln), RAIL, bevel=0.01, segs=1, r=(ang, yaw_deg(t), 0))
+    npost = max(3, round(ln / 1.5) + 1)
+    for j in range(npost):
+        a = a_in + 0.12 + (face - a_in - 0.24) * j / (npost - 1)
+        part.box(to_world(t, xc, (top(a) + 0.05 + rail_h / 2), -a), (0.04, rail_h, 0.04), RAIL, bevel=0.006, segs=1, r=(0, yaw_deg(t), 0))
 
 
 def build(t):

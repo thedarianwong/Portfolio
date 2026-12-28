@@ -85,7 +85,7 @@ describe('court models', () => {
     const b = bounds(await read('portal'));
     expect(b.min[0]).toBeGreaterThan(5); // right half only
     expect(b.max[1]).toBeGreaterThan(FACE.h); // the face, and the handrails above the wall tops
-    expect(b.max[1]).toBeLessThan(FACE.h + 1.2);
+    expect(b.max[1]).toBeLessThan(FACE.h + 1.6);
     for (const [part, room] of [['front', 'work'], ['back', 'research']] as const) {
       const t = TUNNELS.find((x) => x.room === room)!;
       const pb = bounds(await read('portal'), `${part}_body`);

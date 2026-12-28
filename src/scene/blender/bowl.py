@@ -138,14 +138,17 @@ def seat(r, deg, top, seat_col, back_col):
         quad(seats, [corner(s * hw, fb, yc), corner(s * hw, bk, yc), corner(s * hw, bk + lean, yb1), corner(s * hw, fb + lean, yb1)], (s * tx, 0, s * tz), back_col)
 
 
-def strip(r, a, b, top, seat_col, back_col):
-    """A continuous cushion and back for the rows further from the court."""
+def strip(r, a, b, top, seat_col, back_col, simple=False):
+    """A continuous cushion and back for the rows further from the court. `simple` (the upper tier, far from every stop) keeps only the
+    cushion's top and the back's face: half the triangles."""
     y0, yc = top + 0.40, top + 0.48
     fr, bk = r + 0.30, r + 0.72
     ina = tuple(-v for v in normal_at(r, (a + b) / 2))
     quad(seats, [P(fr, a, yc), P(fr, b, yc), P(bk, b, yc), P(bk, a, yc)], (0, 1, 0), seat_col)
-    quad(seats, [P(fr, a, y0), P(fr, b, y0), P(fr, b, yc), P(fr, a, yc)], (ina[0], 0, ina[1]), seat_col)
     quad(seats, [P(bk - 0.05, a, yc), P(bk - 0.05, b, yc), P(bk - 0.02, b, yc + 0.44), P(bk - 0.02, a, yc + 0.44)], (ina[0], 0.3, ina[1]), back_col)
+    if simple:
+        return
+    quad(seats, [P(fr, a, y0), P(fr, b, y0), P(fr, b, yc), P(fr, a, yc)], (ina[0], 0, ina[1]), seat_col)
     quad(seats, [P(bk - 0.02, a, yc + 0.44), P(bk - 0.02, b, yc + 0.44), P(bk + 0.03, b, yc + 0.44), P(bk + 0.03, a, yc + 0.44)], (0, 1, 0), back_col)
 
 
@@ -233,11 +236,11 @@ def build_tier(p, tier, seg, shaped_rows, cut_rows, seat_col, back_col):
                     if tier == "lower" and i < 3 and abs(x) < 0.5 and abs(z) > 15:
                         continue
                     if not aisle:
-                        strip(r, a, b, top, seat_col, back_col)
+                        strip(r, a, b, top, seat_col, back_col, simple=tier == "upper")
 
 
 build_tier(LOWER, "lower", 2.4, {0}, True, SEAT_LOW, SEAT_BACK)
-build_tier(UPPER, "upper", 4.0, set(), False, SEAT_FAR, SEAT_FAR_BACK)
+build_tier(UPPER, "upper", 5.5, set(), False, SEAT_FAR, SEAT_FAR_BACK)
 
 
 def back_wall(p, height):
