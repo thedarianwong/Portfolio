@@ -17,7 +17,7 @@ import {
   BALL_AT, BEAM_Y, CUT, OVAL_LONGER, rowIsCut, rowR, rowTread, FLOOR, HOOP, JERSEY_ROWS, JUMBO, LABEL, LOWER, PANEL, PORTAL, RIM_HEIGHT as RIM, TUNNELS, UPPER, WALKWAY,
   tunnelRotY, walkwayLength, type TunnelSpot,
 } from './courtLayout';
-import { paintJumbotron, paintLabels, type Atlas } from './courtPaint';
+import { paintJumbotron, paintLabels, paintScreens, type Atlas } from './courtPaint';
 import type { ModelSlot } from './modelSwap';
 import { box, glow, placeLights, setPick, std, type BuildContext, type BuiltSet } from './rooms/common';
 
@@ -31,6 +31,8 @@ export const COURT_LENGTH = FLOOR.length;
 export const COURT_WIDTH = FLOOR.width;
 export const RIM_HEIGHT = RIM;
 const LINE_Y = 0.006;
+/** The jumbotron model's origin is its body's centre less this: its body (screens, ring, speakers) spans -1.55 to 1.45 about it. */
+const JUMBO_MODEL_DY = -0.2;
 const LINE_W = 0.07;
 
 function plane(w: number, d: number, x: number, z: number): THREE.PlaneGeometry {
@@ -534,7 +536,39 @@ export function buildArena({ exhibits, palette, palettes, roomNames, hallOf, tie
   };
   // Models that replace coded shapes while the court is covered. Picking, the contact blobs and the reveal stay as they are:
   // the model joins the house levels, and the coded ball stays (hidden) as the pick target.
+  // The jumbotron's ring screen names the court stop faced: the room's name, or the hall's for the hoop.
+  let ringWords = 'Hall of Fame';
+  let screens: ReturnType<typeof paintScreens> = null;
+  const setFaced = (id: string | null): void => {
+    ringWords = id === null ? 'Hall of Fame' : (roomNames?.[id as RoomId] ?? 'Hall of Fame');
+    screens?.setRing(ringWords);
+  };
   const models: ModelSlot<THREE.Group>[] = [
+    {
+      name: 'jumbotron',
+      apply(model) {
+        screens = hallOf ? paintScreens(hallOf, ringWords) : null;
+        model.position.set(JUMBO.x, JUMBO.y + JUMBO_MODEL_DY, JUMBO.z);
+        const lit: THREE.Mesh[] = [];
+        model.traverse((o) => {
+          const m = o as THREE.Mesh;
+          if (!m.isMesh) return;
+          if (m.name.startsWith('screen_') && screens) {
+            const map = m.name === 'screen_ring' ? screens.ring : m.name === 'screen_e' || m.name === 'screen_w' ? screens.tall : screens.wide;
+            const mat = new THREE.MeshBasicNodeMaterial({ fog: false });
+            mat.map = map;
+            mat.color.setScalar(1.5);
+            m.material = mat;
+          }
+          if (m.name.startsWith('screen_') || m.name === 'light_bar') lit.push(m);
+        });
+        // The screens and the light bar follow the jumbotron's level (its flicker is in the level); the frame and speakers the house.
+        for (const m of lit) tagReveal(m, { kind: 'light', light: 'jumbotron' }, reveal);
+        tagReveal(model, { kind: 'house' }, reveal);
+        group.add(model);
+        jumbo.visible = false;
+      },
+    },
     {
       name: 'hoop',
       apply(model) {
@@ -559,5 +593,5 @@ export function buildArena({ exhibits, palette, palettes, roomNames, hallOf, tie
       },
     },
   ];
-  return { group, pickables, shadowLights: [key], reveal, onTier, setWalkLevel, models };
+  return { group, pickables, shadowLights: [key], reveal, onTier, setWalkLevel, models, setFaced };
 }

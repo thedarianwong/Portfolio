@@ -110,6 +110,28 @@ describe('the arena slots', () => {
     expect(set.pickables).toContain(ball);
   });
 
+  it('the jumbotron model: coded jumbotron hidden, screens on the jumbotron level, frame on the house', () => {
+    const set = make();
+    const slot = set.models!.find((m) => m.name === 'jumbotron')!;
+    const model = new THREE.Group();
+    const names = ['jumbo_frame', 'light_bar', 'screen_n', 'screen_ring'];
+    for (const n of names) {
+      const m = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshStandardNodeMaterial());
+      m.name = n;
+      model.add(m);
+    }
+    const before = set.group.children.filter((o) => o.visible).length;
+    slot.apply(model);
+    expect(set.group.children.filter((o) => o.visible).length).toBe(before);
+    const part = (n: string): unknown => ((model.getObjectByName(n) as THREE.Mesh).material as THREE.Material).userData.revealPart;
+    expect(part('screen_n')).toEqual({ kind: 'light', light: 'jumbotron' });
+    expect(part('light_bar')).toEqual({ kind: 'light', light: 'jumbotron' });
+    expect(part('jumbo_frame')).toEqual({ kind: 'house' });
+    expect(model.position.y).toBeCloseTo(7 - 0.2, 6);
+    set.setFaced!('work');
+    set.setFaced!(null);
+  });
+
   it('model materials take the house level from the reveal', () => {
     const set = make();
     const model = fake();
