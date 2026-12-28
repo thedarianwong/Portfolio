@@ -59,6 +59,7 @@ class Part:
         self.uv = self.bm.loops.layers.uv.new("UVMap") if uv else None
         self.kind = self.bm.faces.layers.int.new("kind")  # 1 = bevel surface
         self.smooth_all = False
+        self.default_segs = 2  # a part may cap its bevels at 1 segment to save triangles
 
     def _paint(self, faces, color, kind=0):
         for f in faces:
@@ -96,7 +97,8 @@ class Part:
         return new
 
     # -- primitives (glTF coordinates) -------------------------------------------------------------
-    def box(self, c, s, color, bevel=0.01, segs=2, r=(0, 0, 0)):
+    def box(self, c, s, color, bevel=0.01, segs=None, r=(0, 0, 0)):
+        segs = self.default_segs if segs is None else min(segs, self.default_segs)
         before = set(self.bm.faces)
         res = bmesh.ops.create_cube(self.bm, size=1.0, matrix=mat_t(c, r, s))
         bev = self._bevel(res["verts"], min(bevel, min(s) * 0.45), segs)
@@ -157,6 +159,21 @@ class Part:
             for lp, uv in zip(f.loops, uvs):
                 lp[self.uv].uv = uv
         return f
+
+    def prism(self, profile, x0, x1, color):
+        """A solid from a polygon given as (z, y) points, extruded from x0 to x1. Flat shaded, one piece (no seams between steps)."""
+        a = [self.bm.verts.new(Vector((x0, y, z))) for z, y in profile]
+        b = [self.bm.verts.new(Vector((x1, y, z))) for z, y in profile]
+        n = len(profile)
+        faces = [self.bm.faces.new(a), self.bm.faces.new(list(reversed(b)))]
+        for i in range(n):
+            j = (i + 1) % n
+            faces.append(self.bm.faces.new((a[i], a[j], b[j], b[i])))
+        self._paint(faces, color)
+        for f in faces:
+            f.smooth = False
+        bmesh.ops.recalc_face_normals(self.bm, faces=faces)
+        return faces
 
     def mesh(self, verts, faces, color, smooth=True):
         """Raw triangles or quads. `color` may be a function of the face centre returning RGBA."""
