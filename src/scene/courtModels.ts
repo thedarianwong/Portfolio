@@ -25,7 +25,8 @@ export function courtMaterial(src: THREE.Material, hasColour = true): THREE.Mate
       const g = new THREE.MeshStandardNodeMaterial({ name: 'glass', transparent: true, depthWrite: false, side: THREE.DoubleSide });
       g.color.copy(m.color);
       g.opacity = m.opacity;
-      g.roughness = m.roughness;
+      // Rough, so the key light shows as a faint wide sheen: a sharp highlight went through bloom as a lamp and hid the painted square.
+      g.roughness = Math.max(m.roughness, 0.85);
       g.metalness = 0;
       return g;
     }
