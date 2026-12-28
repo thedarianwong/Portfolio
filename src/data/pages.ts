@@ -3,7 +3,7 @@
 // Markup contract: docs/specs/m2-c-content.md. Every text value is HTML-escaped.
 import { Marked, type Token } from 'marked';
 import type { Category, Exhibit, PageHtml, PlaceId, RoomId } from '../types';
-import { CATEGORIES, CATEGORY_NAMES, PLACEHOLDER, ROOM_IDS, ROOM_MEANINGS, ROOM_NAMES } from './schema';
+import { CATEGORIES, CATEGORY_NAMES, HALL_OF, PLACEHOLDER, ROOM_IDS, ROOM_MEANINGS, ROOM_NAMES } from './schema';
 import { categoryPath, exhibitPath, normaliseRoute, roomPath, routes } from './routes';
 
 export { routes };
@@ -203,10 +203,15 @@ function roomBuilt(room: 'research' | 'education' | 'personal' | 'press', exhibi
   };
 }
 
+/** The main heading of the front door and the court: the name, then the Hall of Fame line. Exactly one h1. */
+function hallHeading(): string {
+  return `<h1>${escapeHtml(HALL_OF)}</h1>\n<p class="hall-of">Hall of Fame</p>`;
+}
+
 /** Builds the page for one normalised route, or null when the route is unknown. */
 function build(route: string, exhibits: readonly Exhibit[], stories: ReadonlyMap<string, string>): Built | null {
-  if (route === '/') return { room: 'court', title: 'Hall of Fame', body: '<h1>Hall of Fame</h1>' };
-  if (route === '/court') return { room: 'court', title: 'Court', body: '<h1>Court</h1>' };
+  if (route === '/') return { room: 'court', title: 'Hall of Fame', body: hallHeading() };
+  if (route === '/court') return { room: 'court', title: 'Court', body: hallHeading() };
   if (route === roomPath('projects')) return projectsBuilt(exhibits);
   const category = CATEGORIES.find((c) => route === categoryPath(c));
   if (category) return categoryBuilt(category, exhibits);
