@@ -19,6 +19,7 @@ import {
 } from './courtLayout';
 import { paintJumbotron, paintLabels, paintLedBoard, paintScreens, type Atlas } from './courtPaint';
 import type { ModelSlot } from './modelSwap';
+import { createAudience } from './courtAudienceMesh';
 import { box, glow, placeLights, setPick, std, type BuildContext, type BuiltSet, type StagedBuild } from './rooms/common';
 
 /** What the court needs beyond a room: the words painted over the tunnels and on the jumbotron (both optional: plain boards without). */
@@ -559,7 +560,9 @@ export function* buildArenaStaged({ exhibits, palette, palettes, roomNames, hall
   group.add(blobs);
   // Everything not claimed above belongs to a house section by where it sits on the court.
   tagReveal(group, { kind: 'house' }, reveal);
+  const audience = createAudience(tier ?? 'high', reveal);
   const onTier = (tier: QualityTier): void => {
+    audience.setTier(tier);
     effects.setTier(tier);
     blobs.visible = TIER_SETTINGS[tier].shadowMapSize === 0;
   };
@@ -703,6 +706,18 @@ export function* buildArenaStaged({ exhibits, palette, palettes, roomNames, hall
         dimGlow(model, 0.3);
         lit(model, 0.5);
         group.add(model);
+      },
+    },
+    {
+      name: 'courtside_chair',
+      apply(model) {
+        group.add(audience.chairs(model));
+      },
+    },
+    {
+      name: 'courtside_people',
+      apply(model) {
+        group.add(audience.people(model));
       },
     },
     {
