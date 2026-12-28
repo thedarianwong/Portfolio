@@ -17,7 +17,6 @@ async function open(vp, touch, path, extra = {}) {
 }
 const st = (p) => p.evaluate(() => window.__hall.state());
 const nm = async (p) => { const s = await st(p); return s.name + (s.room ? ':' + s.room : '') + (s.id ? ':' + s.id : ''); };
-async function warm() { /* scene preload */ }
 // 1. skip at two beats per room, then back mid-walk
 for (const room of ['work', 'research']) {
   for (const t of [1800, 5800]) {

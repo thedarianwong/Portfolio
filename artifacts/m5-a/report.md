@@ -44,3 +44,8 @@ None in any script, either renderer.
 
 ## Scripts added
 tests/e2e/m5a-checks.mjs, tests/e2e/m5a-axe.mjs. Run: node <script> https://localhost:<port>, built with VITE_HALL_DEBUG=1 HALL_OUT_DIR=dist-e2e.
+
+## Lead's notes after the check (2026-12-27)
+- **Scene chunk:** built from 7d907b3 (M4) it is 247.60 KB gzip, now 249.55: this batch added 1.95 KB. The "244.0" in the spec was not measured the same way. Accepted; splitting the chunk stays on the M6 list.
+- **Lint:** one unused function in tests/e2e/m5a-checks.mjs failed lint after the report was written. Removed; lint is clean.
+- **Added after the check:** the jersey logo sits lower and is 9% bigger (fe7f6d8). Lint, types and 1068 unit tests rerun; browser checks not repeated.
