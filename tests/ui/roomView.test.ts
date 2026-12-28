@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 // M5 lane A3: room labels, the turning controls and the walk-in link names, checks 10, 11 (ui part) and 13.
 import { readFileSync } from 'node:fs';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, beforeAll } from 'vitest';
 import { createBus } from '../../src/state/events';
 import { createMachine } from '../../src/state/machine';
 import { startRouter } from '../../src/state/router';
@@ -10,6 +10,7 @@ import { mountUi } from '../../src/ui/index';
 import { SWIPE_HINT, groupWords, labelText, layoutPlate, linkBoxes, overlaps } from '../../src/ui/roomLabels';
 import { SWIPE_DRAGS_ROOM, canStep, stepForKey, stepForSwipe } from '../../src/ui/roomTurn';
 import { createFixtureContent, prerenderShell } from './fixtures';
+import { preloadLazyChunks } from './lazyChunks';
 
 const content = createFixtureContent();
 const css = readFileSync('src/ui/hall.css', 'utf8');
@@ -84,6 +85,10 @@ const swipe = (x0: number, y0: number, x1: number, y1: number) => {
   touch('pointerdown', x0, y0);
   touch('pointerup', x1, y1);
 };
+
+beforeAll(async () => {
+  await preloadLazyChunks();
+});
 
 describe('turning: the steps', () => {
   it('one constant sets the swipe direction: the finger drags the room', () => {

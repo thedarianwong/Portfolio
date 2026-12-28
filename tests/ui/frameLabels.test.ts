@@ -1,11 +1,12 @@
 // @vitest-environment happy-dom
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, beforeAll } from 'vitest';
 import { createBus } from '../../src/state/events';
 import { createMachine } from '../../src/state/machine';
 import type { ScreenRect } from '../../src/types';
 import { createFrameLabels, frameBoxes } from '../../src/ui/frameLabels';
 import { createSkip } from '../../src/ui/skip';
 import { createFixtureContent } from './fixtures';
+import { preloadLazyChunks } from './lazyChunks';
 
 const FRAMES = [
   { name: 'Real Consumers', href: '/projects/real-consumers' },
@@ -18,6 +19,10 @@ const flush = async () => {
 const rect = (x: number, y: number, width: number, height: number): ScreenRect => ({ x, y, width, height });
 // The order the lead passes: Real Consumers, Data, Software. On screen Data is left, Real Consumers centre.
 const DESKTOP = [rect(560, 300, 160, 200), rect(400, 330, 130, 170), rect(750, 330, 130, 170)];
+
+beforeAll(async () => {
+  await preloadLazyChunks();
+});
 
 describe('frameBoxes', () => {
   it('puts each link exactly over its frame when the frame is big enough', () => {

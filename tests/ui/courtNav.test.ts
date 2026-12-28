@@ -2,7 +2,7 @@
 // M5-C: the court's controls around the turn: the menu and the desktop row, the faced tunnel, Tab to turn, the status,
 // the hint and the mini map. The turning itself (swipe, drag, arrows, look buttons) is also checked here, through mountUi.
 import { readFileSync } from 'node:fs';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi, beforeAll } from 'vitest';
 import { PALETTES } from '../../src/data/palettes';
 import { createBus } from '../../src/state/events';
 import { createMachine } from '../../src/state/machine';
@@ -12,6 +12,7 @@ import { TUNNEL_MOUTHS, bearingOf } from '../../src/ui/courtMap';
 import { mountUi } from '../../src/ui/index';
 import type { HallMachine, HallState, Mode, RoomTurnView, RoomViewDeps } from '../../src/types';
 import { createFixtureContent, prerenderShell } from './fixtures';
+import { preloadLazyChunks, controlsReady } from './lazyChunks';
 
 const content = createFixtureContent();
 const css = readFileSync('src/ui/hall.css', 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
@@ -55,6 +56,7 @@ async function setup(route: string, mode: Mode): Promise<Rig> {
 async function court(mode: Mode = 'motion'): Promise<Rig> {
   const rig = await setup('/court', mode);
   rig.ui.setRoomTurn(view(2));
+  await controlsReady();
   await flush();
   return rig;
 }
@@ -92,6 +94,10 @@ afterEach(() => {
   active = null;
   vi.useRealTimers();
   vi.unstubAllGlobals();
+});
+
+beforeAll(async () => {
+  await preloadLazyChunks();
 });
 
 describe('court layout', () => {
