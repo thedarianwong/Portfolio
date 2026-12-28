@@ -135,14 +135,17 @@ describe('plate layout', () => {
     expect(b[4] - b[1]).toBeGreaterThanOrEqual(0.75);
     expect(b[4] - b[1]).toBeLessThanOrEqual(0.86);
   });
-  it('the jersey logo patch is 0.3 to 0.35 m wide, on the chest below the neck and above the hem stripes, inside the jersey', () => {
+  it('the jersey logo patch is 0.3 to 0.375 m wide, centred between the neckline and the top hem stripe with clear space both sides, inside the jersey', () => {
     const JL = L.jersey.logo;
     expect(JL.size).toBeGreaterThanOrEqual(0.3);
-    expect(JL.size).toBeLessThanOrEqual(0.35);
+    expect(JL.size).toBeLessThanOrEqual(0.375);
     const top = JL.centreY + JL.size / 2;
     const bottom = JL.centreY - JL.size / 2;
     expect(top).toBeLessThan(-0.16 * (L.jersey.height / 0.58)); // under the neck scoop
     expect(bottom).toBeGreaterThan(-0.793 * L.jersey.height); // above the first hem stripe
     expect(JL.size).toBeLessThan(L.jersey.width * 0.6);
+    const mid = (-0.16 * (L.jersey.height / 0.58) + -0.793 * L.jersey.height) / 2;
+    expect(Math.abs(JL.centreY - mid)).toBeLessThan(0.02);
+    expect(top + 0.16 * (L.jersey.height / 0.58)).toBeLessThan(-0.03); // clear space under the neckline
   });
 });
