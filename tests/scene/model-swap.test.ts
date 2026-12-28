@@ -128,13 +128,14 @@ describe('the arena slots', () => {
     expect(set.pickables.filter((p) => p.userData.pick?.kind === 'room').length).toBeGreaterThanOrEqual(4);
   });
 
-  it('the bowl is two halves, the left mirrored, and the coded bowl is hidden', () => {
+  it('the bowl is two halves, the left mirrored, and the coded bowl is gone', () => {
     const set = make();
     const before = set.group.children.length;
     set.models!.find((m) => m.name === 'bowl_half')!.apply(fake());
-    const added = set.group.children.slice(before);
+    // Two halves in, the coded bowl out (removed, so a warm-up draw cannot show it again).
+    expect(set.group.children.length).toBe(before + 1);
+    const added = set.group.children.slice(-2);
     expect(added.map((o) => o.scale.x).sort()).toEqual([-1, 1]);
-    expect(set.group.children.some((o) => o.type === 'Mesh' && !o.visible)).toBe(true);
   });
 
   it('the jersey model hangs at every coded jersey, which stay as the pick targets', () => {

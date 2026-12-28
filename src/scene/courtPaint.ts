@@ -108,6 +108,10 @@ export function paintJumbotron(name: string): Atlas | null {
 /** Where the ring screen's four sides are centred along its u (0..1 once round the ring; the model's own layout, see blender/jumbotron.py). */
 export const RING_U = { south: 0.834, north: 0.334 } as const;
 
+/** The ring band's bottom edge over its top edge along a long side (the model's: 4.6 m over 5.2 m), and the flat frame the words are drawn in (px; 247 px per metre both ways, 5.2 x 0.82 m). */
+export const RING_TAPER = 0.885;
+const WORLD = { w: 1284, h: 203 } as const;
+
 export interface Screens {
   /** The two long faces. */
   wide: THREE.CanvasTexture;
@@ -118,12 +122,39 @@ export interface Screens {
   setRing(text: string): void;
 }
 
+/** The scorer's table front: a dark LED board, the lines in lit letters (name big, the title under it). `aspect` is width over height. */
+export function paintLedBoard(lines: readonly string[], aspect: number): THREE.CanvasTexture | null {
+  const w = 1024;
+  const h = Math.max(64, Math.round(w / aspect));
+  const b = canvas(w, h);
+  if (!b) return null;
+  const { g } = b;
+  g.fillStyle = '#05070c';
+  g.fillRect(0, 0, w, h);
+  g.fillStyle = 'rgba(255, 170, 70, 0.05)';
+  for (let y = 0; y < h; y += 4) g.fillRect(0, y, w, 1);
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  const sizes = [0.5, 0.3];
+  lines.slice(0, 2).forEach((t, i) => {
+    const px = fit(g, [t.toUpperCase()], w * 0.86, h * (sizes[i] as number));
+    g.font = `800 ${px}px ${FONT}`;
+    g.shadowColor = '#ff9a3c';
+    g.shadowBlur = px * 0.35;
+    g.fillStyle = i === 0 ? '#ffe3b8' : '#ffb25e';
+    g.fillText(t.toUpperCase(), w / 2, h * (lines.length > 1 ? (i === 0 ? 0.36 : 0.76) : 0.5));
+  });
+  const t = texture(b.c);
+  return t;
+}
+
 /** The model jumbotron's screens: the name on the main faces (one line on the long ones, two on the ends) and the ring screen's words. */
 export function paintScreens(name: string, ringText: string): Screens | null {
   const long = canvas(1024, 369);
   const end = canvas(512, 553);
   const ring = canvas(4096, 128);
-  if (!long || !end || !ring) return null;
+  const world = canvas(WORLD.w, WORLD.h);
+  if (!long || !end || !ring || !world) return null;
   const text = name.toUpperCase();
   const words = text.split(/\s+/);
   drawBoard(long.g, { x: 0, y: 0, w: 1024, h: 369 }, [text]);
@@ -136,15 +167,26 @@ export function paintScreens(name: string, ringText: string): Screens | null {
     g.fillRect(0, 6, 4096, 6);
     g.fillRect(0, 116, 4096, 6);
     const t = words2.toUpperCase();
-    const px = fit(g, [t], 1500, 76);
-    g.font = `800 ${px}px ${FONT}`;
-    g.textAlign = 'center';
-    g.textBaseline = 'middle';
-    g.shadowColor = '#7fb2ff';
-    g.shadowBlur = px * 0.2;
-    g.fillStyle = '#eaf4ff';
-    for (const u of [RING_U.south, RING_U.north]) g.fillText(t, u * 4096, 66);
-    g.shadowBlur = 0;
+    // The band is a trapezoid (its bottom edge is shorter than its top by RING_TAPER), and only 5.2 m of each long side is straight.
+    // So the words are drawn upright in a flat frame of that straight side, then laid onto the texture a row at a time, each row
+    // stretched by what the band's width is at that height: the letters stand upright and even in the world.
+    const w = world.g;
+    w.clearRect(0, 0, WORLD.w, WORLD.h);
+    const px = fit(w, [t], WORLD.w * 0.92, WORLD.h * 0.5);
+    w.font = `800 ${px}px ${FONT}`;
+    w.textAlign = 'center';
+    w.textBaseline = 'middle';
+    w.shadowColor = '#7fb2ff';
+    w.shadowBlur = px * 0.2;
+    w.fillStyle = '#eaf4ff';
+    w.fillText(t, WORLD.w / 2, WORLD.h / 2);
+    w.shadowBlur = 0;
+    for (let r = 0; r < 128; r++) {
+      const f = RING_TAPER + (1 - RING_TAPER) * (1 - (r + 0.5) / 128);
+      for (const u of [RING_U.south, RING_U.north]) {
+        g.drawImage(world.c, 0, (r * WORLD.h) / 128, WORLD.w, WORLD.h / 128, u * 4096 - WORLD.w / (2 * f), r, WORLD.w / f, 1);
+      }
+    }
     ringTexture.needsUpdate = true;
   };
   const ringTexture = texture(ring.c);
