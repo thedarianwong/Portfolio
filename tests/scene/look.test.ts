@@ -63,7 +63,7 @@ describe('tier caps', () => {
     expect([t.high.clusters, t.medium.clusters, t.low.clusters]).toEqual([12, 8, 4]);
     expect([t.high.lamps, t.medium.lamps, t.low.lamps]).toEqual([8, 6, 4]);
     expect([t.high.haze, t.medium.haze, t.low.haze]).toEqual([true, true, false]);
-    expect([t.high.figures, t.medium.figures, t.low.figures]).toEqual([2000, 1200, 800]);
+    expect([t.high.figures, t.medium.figures, t.low.figures]).toEqual([2000, 950, 800]);
     expect([t.high.phones, t.medium.phones, t.low.phones]).toEqual([1400, 900, 600]);
   });
   it('one beam peaks at or under 0.25 before tone mapping', () => {

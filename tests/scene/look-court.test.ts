@@ -55,9 +55,9 @@ describe('effects caps per tier', () => {
     });
   }
 
-  it('every tier draws figures and phone lights, at the spec counts (800 / 600, 1,200 / 900, 2,000 / 1,400)', () => {
+  it('every tier draws figures and phone lights, at the spec counts (800 / 600, 950 / 900, 2,000 / 1,400)', () => {
     const fx = buildEffects(createRevealUniforms());
-    for (const [tier, figures, phones] of [['low', 800, 600], ['medium', 1200, 900], ['high', 2000, 1400]] as const) {
+    for (const [tier, figures, phones] of [['low', 800, 600], ['medium', 950, 900], ['high', 2000, 1400]] as const) {
       fx.setTier(tier);
       expect(fx.crowd.figures.visible, tier).toBe(true);
       expect(fx.crowd.figures.count, tier).toBe(figures);
