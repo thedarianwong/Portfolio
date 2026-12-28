@@ -1,5 +1,4 @@
-/* global process, URL, window, Buffer, console */
-// Loads each court GLB once in a small three.js page, headless, in dark arena light, and saves three-quarter renders.
+/* global process, URL, window, Buffer, console */// Loads each court GLB once in a small three.js page, headless, in dark arena light, and saves three-quarter renders.
 // Proves the export loads (GLTFLoader + MeshoptDecoder) and prints draw calls and triangles as the renderer counts them.
 // Not a vitest test (no .test suffix). Run: node tests/scene/glb-preview.mjs <glb dir> <out dir> name[:hung] ...
 import { createServer } from 'node:http';
@@ -35,7 +34,7 @@ window.run = async (name, hung, views) => {
   }
   gltf.scene.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
   const R = Math.max(size.x, size.y, size.z);
-  const key = new THREE.SpotLight(0xffe9d0, 9 * (R * 3.2) ** 2, 0, 0.55, 0.7, 2);
+  const key = new THREE.SpotLight(0xffe9d0, 7 * (R * 3.2) ** 2, 0, 0.55, 0.7, 2);
   key.position.set(mid.x - R * 0.6, box.max.y + R * 1.6, mid.z - R * 1.2); key.target.position.copy(mid);
   key.castShadow = true; key.shadow.mapSize.set(2048, 2048); key.shadow.bias = -0.0005;
   const rim = new THREE.DirectionalLight(0x4a78ff, 0.8); rim.position.set(mid.x + R, mid.y + R * 0.5, mid.z + R * 1.5);
@@ -83,10 +82,11 @@ const VIEWS = [[-0.75, 0.35, 1.9], [0.8, 0.3, 1.9], [Math.PI + 0.5, 0.3, 1.9]];
 const PORTAL_VIEWS = [[Math.PI + 0.6, 0.12, 1.5], [0, 1.6, 9, 0, 2.2, 0], [0.9, 1.5, 0.6, -0.3, 1.4, -8]];
 // the bowl half, from the visitor's standing spot: the front-right gap, the side, the back-right gap
 const BOWL_VIEWS = [[0, 1.6, 2, 9.6, 3.2, -17.9], [0, 1.6, 2, 18, 3.5, -2], [0, 1.6, 2, 9.6, 3.2, 17.9]];
+const FRONT_VIEWS = [[-0.35, 0.08, 2.4], [0.5, 0.05, 2.4], [0, 0, 2.2]]; // a flat hanging thing seen face on
 const HUNG_VIEWS = [[-0.75, -0.3, 1.7], [0.8, -0.45, 1.5], [Math.PI + 0.5, 0.25, 1.9]]; // hung things are seen from below
 for (const spec of names) {
   const [name, flag] = spec.split(':');
-  const r = await page.evaluate(([n, h, v]) => window.run(n, h, v), [name, flag === 'hung', flag === 'hung' ? HUNG_VIEWS : flag === 'portal' ? PORTAL_VIEWS : flag === 'bowl' ? BOWL_VIEWS : VIEWS]);
+  const r = await page.evaluate(([n, h, v]) => window.run(n, h, v), [name, flag === 'hung' || flag === 'front', flag === 'front' ? FRONT_VIEWS : flag === 'hung' ? HUNG_VIEWS : flag === 'portal' ? PORTAL_VIEWS : flag === 'bowl' ? BOWL_VIEWS : VIEWS]);
   r.shots.forEach((s, i) => writeFileSync(join(outDir, `${name}-${i}.png`), Buffer.from(s.split(',')[1], 'base64')));
   console.log(`${name}: drawCalls ${r.info.calls} (per view, shadow pass included), triangles ${r.info.triangles}, bbox ${r.info.size.join(' x ')}`);
 }

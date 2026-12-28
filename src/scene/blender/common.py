@@ -335,4 +335,4 @@ class Model:
 
 
 def finish(model, folder=None):
-    return model.export(folder or out_dir())
+    return model.export(folder or out_dir())  # one file per Model; a script may build several in turn
