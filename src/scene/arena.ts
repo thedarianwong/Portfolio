@@ -600,13 +600,13 @@ export function* buildArenaStaged({ exhibits, palette, palettes, roomNames, hall
   /** The court's side furniture (x is the visitor's right, the scorer's side): tables outside the sideline at half court, a bench each side. */
   const SIDE = { x: 9.4, benchX: 9.0, benchZ: 7.6 } as const;
   /** The tables' lit panels glow a dim cool white, not a lamp: they sit in a dark arena. The scorer's front is an LED board with the name. */
-  const dimGlow = (model: THREE.Object3D, k: number, board = false): void => {
+  const dimGlow = (model: THREE.Object3D, k: number, board: readonly string[] | null = null): void => {
     const panel = new THREE.MeshBasicNodeMaterial({ name: 'glow', fog: false });
     panel.colorNode = vec3(0.55 * k, 0.7 * k, 1 * k) as never;
     model.traverse((o) => {
       const m = o as THREE.Mesh;
       if (!m.isMesh || (m.material as THREE.Material).name !== 'glow') return;
-      if (board && hallOf) {
+      if (board) {
         // Projected on the panel by its own box: x across (seen from the front, left is +x), y up.
         // The board is the part of the glow mesh on its front plane (the mesh has other small lit parts above it).
         const pos = m.geometry.getAttribute('position');
@@ -619,7 +619,7 @@ export function* buildArenaStaged({ exhibits, palette, palettes, roomNames, hall
         const bb = new THREE.Box3();
         for (let i = 0; i < pos.count; i++) if (pos.getZ(i) < zMin + (zMax - zMin) * 0.06) bb.expandByPoint(new THREE.Vector3(pos.getX(i), pos.getY(i), pos.getZ(i)));
         const size = bb.getSize(new THREE.Vector3());
-        const tex = paintLedBoard([hallOf, 'Hall of Fame'], (size.x * m.scale.x) / Math.max(1e-3, size.y * m.scale.y));
+        const tex = paintLedBoard(board, (size.x * m.scale.x) / Math.max(1e-3, size.y * m.scale.y));
         if (tex) {
           const led = new THREE.MeshBasicNodeMaterial({ name: 'glow', fog: false });
           const at = positionLocal as unknown as ReturnType<typeof vec3>;
@@ -650,7 +650,11 @@ export function* buildArenaStaged({ exhibits, palette, palettes, roomNames, hall
   const capMat = (at: ReturnType<typeof vec3>, tint: ReturnType<typeof vec3>): THREE.Material => {
     const m = new THREE.MeshBasicNodeMaterial({ fog: false });
     // A little dimmer than the walls' own glow, darker toward the roof, so the end reads as depth and not as a lit panel.
-    m.colorNode = corridorLight(at, tint).mul(float(0.62).sub(at.y.div(PORTAL.openH).mul(0.3))) as never;
+    // Depth, not a screen: dim toward the middle and the roof, brighter on the floor and the side walls where they meet the end (about half the old level).
+    const sideNear = smoothstep(0.45, 1, abs(at.x).div(PORTAL.openW / 2));
+    const floorNear = float(1).sub(smoothstep(0, 0.9, at.y));
+    const edge = max(sideNear, floorNear);
+    m.colorNode = corridorLight(at, tint).mul(float(0.31).mul(float(0.2).add(edge.mul(0.8))).mul(float(1).sub(at.y.div(PORTAL.openH).mul(0.5)))) as never;
     return m;
   };
   const models: ModelSlot<THREE.Group>[] = [
@@ -719,7 +723,7 @@ export function* buildArenaStaged({ exhibits, palette, palettes, roomNames, hall
       apply(model) {
         model.position.set(SIDE.x, 0, 0);
         model.rotation.y = Math.PI / 2;
-        dimGlow(model, 0.3, true);
+        dimGlow(model, 0.3, hallOf ? [hallOf, 'Hall of Fame'] : null);
         lit(model, 0.5);
         group.add(model);
       },
@@ -729,7 +733,7 @@ export function* buildArenaStaged({ exhibits, palette, palettes, roomNames, hall
       apply(model) {
         model.position.set(-SIDE.x, 0, 0);
         model.rotation.y = -Math.PI / 2;
-        dimGlow(model, 0.3);
+        dimGlow(model, 0.3, ['Hall of Fame']);
         lit(model, 0.5);
         group.add(model);
       },
