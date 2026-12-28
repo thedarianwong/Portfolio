@@ -5,10 +5,11 @@ import { describe, expect, it } from 'vitest';
 import { buildFrontdoor, FRONTDOOR_BEATS } from '../../src/paths/frontdoor';
 import { COURT_POSE } from '../../src/paths/poses';
 import { buildReveal, REVEAL_BEATS } from '../../src/paths/reveal';
+import { HOOP, JUMBO, RIM_HEIGHT } from '../../src/scene/courtLayout';
 import { poseOf } from '../../src/paths/track';
 import { HALL_BANNER, HALL_COLUMN_X, HALL_COLUMN_Z, PLACE_ORIGIN } from '../../src/scene/layout';
 import type { CameraPose } from '../../src/types';
-import { ARENA, box, hit, inTunnel, openTo, SOLIDS, TUNNELS, type Box } from './solids';
+import { box, hit, inTunnel, openTo, SOLIDS, TUNNELS, type Box } from './solids';
 import { flush, rig } from './support';
 
 describe.each([false, true])('camera clearance (reducedMotion=%s)', (reducedMotion) => {
@@ -140,7 +141,7 @@ describe.each([false, true])('walk-in clearance (reducedMotion=%s)', (reducedMot
 
 describe('solids', () => {
   it('the clearance solids are where the spec puts them (a camera inside one is caught)', () => {
-    expect(hit({ x: 0, y: ARENA.rim.height - 0.2, z: -12.42 })).toBe('hoop -1'); // in the net
+    expect(hit({ x: 0, y: RIM_HEIGHT - 0.2, z: -HOOP.rim })).toBe('hoop -1'); // in the net
     expect(hit({ x: 0, y: 1.6, z: 14.6 })).toBe('hoop 1'); // in the pole
     for (const room of TUNNELS) {
       expect(hit(inTunnel(room, 0, 1.6, 0.5))).toBe(`${room} mouth and corridor`);
@@ -149,9 +150,12 @@ describe('solids', () => {
       expect(hit(inTunnel(room, 0, 1.6, 4), openTo(room))).toBeNull();
       expect(hit(inTunnel(room, 1.6, 1.6, 4), openTo(room))).toBe(`${room} corridor right side`);
     }
-    expect(hit({ x: 0, y: 0.5, z: -17.6 })).toBe('lower row 1');
+    // The oval: 17.5 m from the centre at the sides, 21 at the ends.
+    expect(hit({ x: -17.6, y: 0.5, z: 0 })).toBe('lower row 1');
+    expect(hit({ x: 0, y: 0.5, z: -21.1 })).toBe('lower row 1');
+    expect(hit({ x: 0, y: 0.5, z: -20 })).toBeNull();
     expect(hit({ x: -25, y: 6, z: 0 })).toBe('upper row 1');
-    expect(hit({ x: 0, y: 6, z: -14 })).toBe('jumbotron');
+    expect(hit({ x: 0, y: JUMBO.y, z: JUMBO.z })).toBe('jumbotron');
     expect(hit(COURT_POSE.position)).toBeNull();
   });
 });

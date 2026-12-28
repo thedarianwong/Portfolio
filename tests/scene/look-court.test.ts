@@ -48,7 +48,7 @@ describe('effects caps per tier', () => {
       const k = COURT_LOOK.tiers[tier];
       const beams = effects.find((m) => (m.geometry as THREE.ConeGeometry).type === 'ConeGeometry') as THREE.InstancedMesh;
       expect(beams.count).toBe(k.clusters);
-      const lamps = effects.find((m) => (m.geometry as THREE.BoxGeometry).type === 'BoxGeometry' && (m as THREE.InstancedMesh).isInstancedMesh) as THREE.InstancedMesh;
+      const lamps = effects.find((m) => (m.geometry as THREE.CylinderGeometry).type === 'CylinderGeometry' && (m as THREE.InstancedMesh).isInstancedMesh) as THREE.InstancedMesh;
       expect(lamps.count).toBe(k.clusters * k.lamps);
       expect(fx.crowd.figures.count).toBeLessThanOrEqual(k.figures);
       expect(fx.crowd.phones.count).toBeLessThanOrEqual(k.phones);
@@ -224,7 +224,7 @@ describe('court lights and contact shadows', () => {
     }
   });
 
-  it('every tunnel label is on its own sign level; corridor, spill and trim are one mesh each, on the sign levels by vertex', () => {
+  it('every tunnel label is on its own sign level; corridor, spill, halo and trim are one mesh each, on the sign levels by vertex', () => {
     const set = buildArena(ctx);
     const out: string[] = [];
     const own: THREE.Mesh[] = [];
@@ -235,7 +235,7 @@ describe('court lights and contact shadows', () => {
       if (part?.kind === 'own' && mesh.geometry?.getAttribute?.('aRoom')) own.push(mesh);
     });
     for (const room of ['projects', 'work', 'research', 'press']) expect(out.filter((l) => l === `sign:${room}`)).toHaveLength(1);
-    expect(own).toHaveLength(3);
+    expect(own).toHaveLength(4);
     for (const m of own) expect(new Set(Array.from(m.geometry.getAttribute('aRoom').array))).toEqual(new Set([0, 1, 2, 3]));
   });
 

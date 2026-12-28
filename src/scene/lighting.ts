@@ -13,8 +13,8 @@ import {
   clusterLayout, COURT_LOOK as L, lampOffsets, MAX_CLUSTERS, type Cluster,
 } from './look';
 import type { RevealUniforms } from './revealNodes';
-import { intervals, shirtOf } from './courtBowl';
-import { FLOOR, LOWER, RIBBON, rowIsCut, rowR, rowTread, UPPER, type BowlPart } from './courtLayout';
+import { shirtOf } from './courtBowl';
+import { FLOOR, inGap, LOWER, ovalAt, OVAL_LONGER, RIBBON, rowIsCut, rowR, rowTread, UPPER, type BowlPart } from './courtLayout';
 
 type N = ReturnType<typeof float>;
 /** Half the floor's width (x) and length (z), for the honey's fade into the dark surround. */
@@ -98,13 +98,16 @@ function crowdSpots(): Spot[] {
   for (const [p, pi] of parts) {
     for (let i = 0; i < p.rows; i++) {
       const r = rowR(p, i) + p.depth * 0.5;
-      const step = L.crowd.spacing / r;
-      for (const [d0, d1] of intervals(rowIsCut(p, i))) {
-        for (let a = (d0 * Math.PI) / 180 + step / 2; a < (d1 * Math.PI) / 180; a += step) {
-          if (rnd(a * 91 + i * 7.1 + pi * 3.3) < 0.15) continue;
-          const j = a + (rnd(a * 13 + i) - 0.5) * step * 0.3;
-          out.push({ x: r * Math.sin(j), y: rowTread(p, i), z: -r * Math.cos(j), a: j, rotY: -j });
-        }
+      const cut = rowIsCut(p, i);
+      // People are spaced along the ring's own length (about its mean radius), so the oval's ends are as full as its sides.
+      const step = L.crowd.spacing / (r + OVAL_LONGER / 2);
+      for (let a = step / 2; a < Math.PI * 2; a += step) {
+        if (rnd(a * 91 + i * 7.1 + pi * 3.3) < 0.15) continue;
+        const j = a - Math.PI + (rnd(a * 13 + i) - 0.5) * step * 0.3;
+        const o = ovalAt(r, (j * 180) / Math.PI);
+        if (cut && inGap(o.x, o.z, 0.4)) continue;
+        const heading = Math.atan2(o.x, -o.z);
+        out.push({ x: o.x, y: rowTread(p, i), z: o.z, a: heading, rotY: -heading });
       }
     }
   }
@@ -133,7 +136,8 @@ function structureGeometry(): THREE.BufferGeometry {
 
 /** Two thin bands round the fascia, seen from inside. */
 function ribbonGeometry(): THREE.BufferGeometry {
-  const parts = RIBBON.y.map((y) => new THREE.CylinderGeometry(RIBBON.r, RIBBON.r, RIBBON.height, 96, 1, true).translate(0, y, 0));
+  // A ring of side radius r is the unit cylinder squeezed to the oval: x by r, z by r + OVAL_LONGER.
+  const parts = RIBBON.y.map((y) => new THREE.CylinderGeometry(1, 1, RIBBON.height, 96, 1, true).scale(RIBBON.r, 1, RIBBON.r + OVAL_LONGER).translate(0, y, 0));
   return merged(parts);
 }
 
@@ -160,7 +164,7 @@ function beamMaterial(u: RevealUniforms): THREE.MeshBasicNodeMaterial {
 // --- Floor -------------------------------------------------------------------------------------------
 
 /** Procedural maple planks plus soft lamp streaks stretched toward the viewer. */
-export function floorMaterial(u: RevealUniforms): THREE.MeshStandardNodeMaterial {
+export function floorMaterial(u: RevealUniforms, clusterCap = MAX_CLUSTERS): THREE.MeshStandardNodeMaterial {
   const f = L.floor;
   const m = new THREE.MeshStandardNodeMaterial({ color: f.color, roughness: f.roughness });
   const p = positionWorld.xz;
@@ -182,7 +186,8 @@ export function floorMaterial(u: RevealUniforms): THREE.MeshStandardNodeMaterial
 
   // Streaks: for each cluster, a gaussian across the view direction, long toward the camera.
   const s = L.floorStreak;
-  const clusters = clusterLayout();
+  // Only the clusters the tier draws: every one is a loop pass for every floor pixel, and phones fill a lot of floor.
+  const clusters = clusterLayout(clusterCap);
   let streaks: N = float(0) as unknown as N;
   clusters.forEach((c, i) => {
     const centre = vec2(c.pos[0], c.pos[2]);
@@ -320,7 +325,8 @@ export function buildEffects(u: RevealUniforms): Effects {
 
   const lampMat = new THREE.MeshBasicNodeMaterial();
   const lampCap = MAX_CLUSTERS * L.tiers.high.lamps;
-  const lampGeo = new THREE.BoxGeometry(L.lamp.size, 0.1, L.lamp.size);
+  // Round lamps (a 10-sided disc), not squares: a square, bright lamp bloomed into a white box.
+  const lampGeo = new THREE.CylinderGeometry(L.lamp.size / 2, L.lamp.size / 2, 0.08, 10);
   const lampBank = new Float32Array(lampCap);
   const lampAttr = new THREE.InstancedBufferAttribute(lampBank, 1);
   lampAttr.setUsage(THREE.DynamicDrawUsage);

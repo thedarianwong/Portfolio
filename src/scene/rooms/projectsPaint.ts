@@ -131,7 +131,7 @@ export function* paintFlagBase(width: number): Generator<void, HTMLCanvasElement
   for (const [t, col] of [[0, '#6a0c16'], [0.22, '#b3162a'], [0.5, '#8f101f'], [0.78, '#b81a2d'], [1, '#62090f']] as const) g.addColorStop(t, col);
   x.fillStyle = g;
   x.fillRect(0, 0, W, H);
-  yield* noiseSteps(x, W, H, 0.07, 40000, 8000);
+  yield* noiseSteps(x, W, H, 0.07, 40000, 1000);
   x.strokeStyle = '#e2b04a';
   x.lineWidth = 12;
   x.strokeRect(24, -20, W - 48, H - 130);
@@ -341,7 +341,7 @@ export function paintFace(category: Category, o: FacePaint): HTMLCanvasElement |
   bg.addColorStop(1, '#d3a24c');
   x.fillStyle = bg;
   x.fillRect(0, 0, w, h);
-  noise(x, w, h, 0.05, Math.round(w * 40));
+  noise(x, w, h, 0.05, Math.round(w * 16));
   x.scale(k, k);
 
   const inkGold = x.createLinearGradient(0, 0, W, H);
@@ -508,7 +508,7 @@ export function paintCarpet(size: number): HTMLCanvasElement | null {
   const { c, x } = made;
   x.fillStyle = '#86101f';
   x.fillRect(0, 0, size, size);
-  noise(x, size, size, 0.2, size * 60);
+  noise(x, size, size, 0.3, size * 30);
   x.strokeStyle = 'rgba(226,176,74,0.9)';
   x.lineWidth = size * 0.012;
   const m = size * 0.1;
@@ -537,7 +537,7 @@ export function paintStone(size: number): HTMLCanvasElement | null {
   g.addColorStop(1, '#b9824a');
   x.fillStyle = g;
   x.fillRect(0, 0, size, size);
-  noise(x, size, size, 0.1, size * 80);
+  noise(x, size, size, 0.15, size * 40);
   x.fillStyle = 'rgba(40,18,10,0.45)';
   const rows = 4;
   const rh = size / rows;

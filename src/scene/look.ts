@@ -16,7 +16,7 @@ export const COURT_LOOK = {
   floor: { color: 0xc98a4a, roughness: 0.3, plank: 0.19, board: 2.6, seam: 0.05, grain: 0.06, edgeFade: 3, edgeDark: 0.3, warmGlow: 0.012 },
   /** Banks 1 front left, 2 front right, 3 back right, 4 back left (M5-C): the ring truss, see courtLayout.ts. */
   truss: TRUSS,
-  lamp: { size: 0.24, gap: 0.34, intensity: 2.6, color: [0.82, 0.88, 1] as V3 },
+  lamp: { size: 0.24, gap: 0.34, intensity: 1.25, color: [0.62, 0.74, 1] as V3 },
   beam: {
     length: 11.5,
     radius: 2.1,
@@ -51,7 +51,7 @@ export const COURT_LOOK = {
   tiers: {
     high: { clusters: 12, lamps: 8, haze: true, beamWidth: 1, figures: 2000, share: 1, phones: 1400, grain: 0.7, vignette: 1 },
     medium: { clusters: 8, lamps: 6, haze: true, beamWidth: 1, figures: 1200, share: 1, phones: 900, grain: 0.35, vignette: 1 },
-    low: { clusters: 4, lamps: 4, haze: false, beamWidth: 0.5, figures: 800, share: 1, phones: 600, grain: 0, vignette: 1 },
+    low: { clusters: 4, lamps: 4, haze: false, beamWidth: 0.4, figures: 800, share: 1, phones: 600, grain: 0, vignette: 0 },
   } satisfies Record<QualityTier, TierLook>,
 } as const;
 

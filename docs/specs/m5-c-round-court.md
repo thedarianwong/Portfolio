@@ -223,3 +223,9 @@ Added to the Blender list, after the portal, hoop, seats and jumbotron:
 - **A fuller jumbotron:** screens on four sides, a ring screen under them, speakers, lights and the hanging frame. DARIAN WONG stays the main face. Lead's idea: the ring screen names the tunnel the visitor faces. Real words only: no made-up scores, stats, sponsors or team names.
 - They stand clear of the walk from centre court to every tunnel, and must be seen: check what each of the five stops and each turn shows.
 - The model table's budgets grow with them: scene-dev proposes new numbers within 1.5 MB for the whole court.
+
+**Layout approved (Darian 2026-12-27).** The corner tunnels, oval stands and jumbotron height stay; dressing changes looks, not positions. How the pieces meet:
+- Models are GLB files in `public/assets/court/` with vertex colours and baked occlusion, no textures; materials `vc` and `glow`. One lazy loader chunk (GLTFLoader and MeshoptDecoder), 25 KB gzip or less.
+- A model replaces its coded shape only while the court is covered, never in view. Late or failed: the coded shape stays for that visit. Nothing waits for a model: not the front door, not the reveal.
+- The reveal still dims everything: models take their light from the same house, sign and jumbotron levels.
+- Order: hoop, ball, jumbotron, portal, seats, jerseys, tables, benches.
