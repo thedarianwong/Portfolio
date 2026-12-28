@@ -160,7 +160,7 @@ function beamMaterial(u: RevealUniforms): THREE.MeshBasicNodeMaterial {
 // --- Floor -------------------------------------------------------------------------------------------
 
 /** Procedural maple planks plus soft lamp streaks stretched toward the viewer. */
-export function floorMaterial(u: RevealUniforms): THREE.MeshStandardNodeMaterial {
+export function floorMaterial(u: RevealUniforms, clusterCap = MAX_CLUSTERS): THREE.MeshStandardNodeMaterial {
   const f = L.floor;
   const m = new THREE.MeshStandardNodeMaterial({ color: f.color, roughness: f.roughness });
   const p = positionWorld.xz;
@@ -182,7 +182,8 @@ export function floorMaterial(u: RevealUniforms): THREE.MeshStandardNodeMaterial
 
   // Streaks: for each cluster, a gaussian across the view direction, long toward the camera.
   const s = L.floorStreak;
-  const clusters = clusterLayout();
+  // Only the clusters the tier draws: every one is a loop pass for every floor pixel, and phones fill a lot of floor.
+  const clusters = clusterLayout(clusterCap);
   let streaks: N = float(0) as unknown as N;
   clusters.forEach((c, i) => {
     const centre = vec2(c.pos[0], c.pos[2]);

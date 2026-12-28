@@ -204,7 +204,7 @@ function faceQuad(c: THREE.Vector3, right: THREE.Vector3, hw: number, hh: number
   return g;
 }
 
-export function buildArena({ exhibits, palette, palettes, roomNames, hallOf }: ArenaContext): BuiltSet {
+export function buildArena({ exhibits, palette, palettes, roomNames, hallOf, tier }: ArenaContext): BuiltSet {
   const group = new THREE.Group();
   const pickables: THREE.Mesh[] = [];
   const reveal = createRevealUniforms();
@@ -215,7 +215,7 @@ export function buildArena({ exhibits, palette, palettes, roomNames, hallOf }: A
   const glowGate = smoothstep(TUNNEL_STRIPS_FULL, 1, tunnel);
 
   // Lit court floor on a dark arena floor that runs out to the bowl's front wall.
-  const floorMat = floorMaterial(reveal);
+  const floorMat = floorMaterial(reveal, COURT_LOOK.tiers[tier ?? 'high'].clusters);
   const floor = new THREE.Mesh(new THREE.PlaneGeometry(FLOOR.width, FLOOR.length), floorMat);
   floor.rotation.x = -Math.PI / 2;
   floor.receiveShadow = true;

@@ -51,7 +51,7 @@ export const COURT_LOOK = {
   tiers: {
     high: { clusters: 12, lamps: 8, haze: true, beamWidth: 1, figures: 2000, share: 1, phones: 1400, grain: 0.7, vignette: 1 },
     medium: { clusters: 8, lamps: 6, haze: true, beamWidth: 1, figures: 1200, share: 1, phones: 900, grain: 0.35, vignette: 1 },
-    low: { clusters: 4, lamps: 4, haze: false, beamWidth: 0.5, figures: 800, share: 1, phones: 600, grain: 0, vignette: 1 },
+    low: { clusters: 4, lamps: 4, haze: false, beamWidth: 0.4, figures: 800, share: 1, phones: 600, grain: 0, vignette: 0 },
   } satisfies Record<QualityTier, TierLook>,
 } as const;
 

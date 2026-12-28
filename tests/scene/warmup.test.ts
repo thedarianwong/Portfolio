@@ -53,7 +53,8 @@ vi.stubGlobal(
   },
 );
 
-const { createHallScene } = await import('../../src/scene/hall');
+const { createHallScene, compileTuning } = await import('../../src/scene/hall');
+compileTuning.slice = Infinity; // one compile call per warm-up, so the tests can count them
 const make = () => createHallScene({ bus: { emit: () => {} }, exhibits: FIXTURE_EXHIBITS, palettes: PALETTES });
 const canvas = { clientWidth: 100, clientHeight: 100, style: {}, addEventListener() {}, removeEventListener() {} } as unknown as HTMLCanvasElement;
 
@@ -66,7 +67,7 @@ describe('warmUp', () => {
 
   it('compiles once for concurrent calls, never draws, and works while paused', async () => {
     const s = make();
-    await s.init(canvas, 'low');
+    await s.init(canvas, 'medium');
     s.setPaused(true);
     passCompile.mockClear();
     render.mockClear();
@@ -131,7 +132,7 @@ describe('warmUp', () => {
 
   it('setQuality to high after a warm-up compiles only: it never renders with parts hidden', async () => {
     const s = make();
-    await s.init(canvas, 'low');
+    await s.init(canvas, 'medium');
     await s.attachRoom('court');
     await s.warmUp();
     const parts: THREE.Object3D[] = [];
@@ -156,7 +157,7 @@ describe('warmUp', () => {
 
   it('setQuality after a warm-up warms the new pipeline again', async () => {
     const s = make();
-    await s.init(canvas, 'low');
+    await s.init(canvas, 'medium');
     await s.warmUp();
     passCompile.mockClear();
     s.setQuality('medium');
@@ -167,7 +168,7 @@ describe('warmUp', () => {
 
   it('is a no-op after dispose and swallows compile failures', async () => {
     const s = make();
-    await s.init(canvas, 'low');
+    await s.init(canvas, 'medium');
     passCompile.mockRejectedValueOnce(new Error('boom'));
     await expect(s.warmUp()).resolves.toBeUndefined();
     s.dispose();
@@ -216,8 +217,9 @@ describe('warmUp tier paths', () => {
       compileAsync.mockClear();
       passCompile.mockClear();
       await s.warmUp();
-      expect(passCompile).toHaveBeenCalledTimes(1);
-      expect(compileAsync).not.toHaveBeenCalled();
+      // The low tier has no post pass (no bloom, grain or vignette), so it compiles the scene directly.
+      expect(tier === 'low' ? compileAsync : passCompile).toHaveBeenCalledTimes(1);
+      expect(tier === 'low' ? passCompile : compileAsync).not.toHaveBeenCalled();
       s.dispose();
     });
   }
@@ -235,7 +237,7 @@ function deferred(): { promise: Promise<void>; resolve: () => void; reject: (e: 
 const tick = () => new Promise<void>((r) => setTimeout(r, 5));
 
 describe('nothing draws while shaders compile', () => {
-  for (const tier of ['high', 'medium', 'low'] as const) {
+  for (const tier of ['high', 'medium'] as const) {
     it(`${tier}: renderNow waits for the compile, then draws ${tier === 'high' ? 'after the sliced warm draw' : 'once'} and resolves`, async () => {
       const s = make();
       s.setPaused(true);

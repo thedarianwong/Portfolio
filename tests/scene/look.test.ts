@@ -100,12 +100,13 @@ describe('haze', () => {
 });
 
 describe('grain and vignette per tier', () => {
-  it('high full grain, medium reduced, low vignette only', () => {
+  it('high full grain, medium reduced, low none at all (no post pass on phones)', () => {
     const [h, m, l] = [postFor('high'), postFor('medium'), postFor('low')];
     expect(h.grain).toBeGreaterThan(m.grain);
     expect(m.grain).toBeGreaterThan(0);
     expect(l.grain).toBe(0);
-    for (const p of [h, m, l]) expect(p.vignette).toBeGreaterThan(0);
+    for (const p of [h, m]) expect(p.vignette).toBeGreaterThan(0);
+    expect(l.vignette).toBe(0);
   });
 });
 
