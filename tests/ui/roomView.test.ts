@@ -388,6 +388,47 @@ describe('check 13: a link for every exhibit, at least 44 px, none over a neighb
   });
 });
 
+describe('review fixes', () => {
+  const rings = (sel: string) => {
+    const m = new RegExp(`${sel.replace(/[.[\]]/g, '\\$&')}:focus-visible \\{([^}]*)\\}`).exec(css);
+    return m?.[1] ?? '';
+  };
+  it('the invisible links have a two-tone ring: a light outline and a dark one outside it', () => {
+    for (const sel of ['.room-label a', '.frame-label a']) {
+      const body = rings(sel);
+      expect(body, sel).toMatch(/outline:\s*3px solid #ffffff/);
+      expect(body, sel).toMatch(/box-shadow:\s*0 0 0 6px #000000/);
+    }
+  });
+  it('the swipe hint shows for touch only', () => {
+    expect(css).toMatch(/\.room-hint \{\s*display: none;/);
+    expect(css).toMatch(/@media \(pointer: coarse\) \{\s*\.room-hint \{\s*display: block;/);
+  });
+  it('after a walk-in focus goes to the exhibit whose status is Current, else the first, naming no room', async () => {
+    viewport(1280, 800);
+    const r = await setup('/court', 'motion', ['work']);
+    r.machine.send({ type: 'PICK', target: { kind: 'room', room: 'work' } });
+    await flush();
+    r.machine.send({ type: 'SKIP' });
+    await flush();
+    // Fixture order: bci (Current), club, surge, sfu-msc. Put a Current one second by reordering the spots.
+    r.ui.placeRoomLabels([spots[1]!, spots[0]!, spots[2]!, spots[3]!]);
+    await flush();
+    expect((document.activeElement as HTMLAnchorElement).pathname).toBe('/work/bci');
+  });
+  it('with none Current the first link takes focus', async () => {
+    viewport(1280, 800);
+    const r = await setup('/court', 'motion', ['work']);
+    r.machine.send({ type: 'PICK', target: { kind: 'room', room: 'work' } });
+    await flush();
+    r.machine.send({ type: 'SKIP' });
+    await flush();
+    r.ui.placeRoomLabels([spots[1]!, spots[2]!, spots[3]!]);
+    await flush();
+    expect((document.activeElement as HTMLAnchorElement).pathname).toBe('/work/club');
+  });
+});
+
 describe('walk-in names and interrupted', () => {
   it('Skip names each room, and its link goes to that room', async () => {
     for (const [room, text] of [['projects', 'Skip to the Walk of Fame'], ['work', 'Skip to the Locker room'], ['research', 'Skip to the Film room']] as const) {

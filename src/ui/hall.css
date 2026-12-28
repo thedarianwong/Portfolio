@@ -929,8 +929,9 @@ html[data-input='pointer'] .frame-label a:focus {
   -webkit-tap-highlight-color: transparent;
 }
 .frame-label a:focus-visible {
-  outline: 3px solid var(--orange);
-  outline-offset: 2px;
+  outline: 3px solid #ffffff;
+  outline-offset: 0;
+  box-shadow: 0 0 0 6px #000000;
 }
 @keyframes frames-in {
   from {
@@ -976,6 +977,13 @@ html[data-input='pointer'] .frame-label a:focus {
   border-radius: 4px;
   pointer-events: auto;
 }
+/* The link is invisible, so its ring must show on anything the 3D room puts behind it: a light ring with a dark one
+   outside it, so one of the two always has 3:1 or more against the background. */
+.room-label a:focus-visible {
+  outline: 3px solid #ffffff;
+  outline-offset: 0;
+  box-shadow: 0 0 0 6px #000000;
+}
 /* Phone: every link sits over the one plate. Only the current exhibit's takes presses, and none while turning. */
 .room-labels[data-layout='plate'] .room-label a {
   pointer-events: none;
@@ -998,6 +1006,7 @@ html[data-input='pointer'] .frame-label a:focus {
   justify-content: flex-end;
 }
 .room-hint {
+  display: none; /* touch only: with a mouse the arrow buttons are enough */
   position: absolute;
   /* Under the bar's second row, where the Hall menu button drops to on a phone. */
   top: calc(var(--bar-h) + 52px);
@@ -1053,5 +1062,10 @@ html[data-input='pointer'] .frame-label a:focus {
   .room-group,
   .room-hint {
     transition: none;
+  }
+}
+@media (pointer: coarse) {
+  .room-hint {
+    display: block;
   }
 }

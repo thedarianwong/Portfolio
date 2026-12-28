@@ -56,29 +56,34 @@ export function createAudio({ bus, mode = 'motion', createContext, reducedMotion
     },
   };
   function loadWalk(made: AudioContext): void {
-    if (walkLoading) return;
-    walkLoading = true;
-    import('./walkSounds')
-      .then((m) => {
-        if (gone) return;
-        walks['projects'] = m.createWalkSounds({ compact });
-        walks['projects'].prepare(made); // the noise and hall buffers, built here and never inside a beat
-      })
-      .catch(() => {
-        walkLoading = false; // silent: the next unmute tries again
-      });
-    if (roomsLoading) return;
-    roomsLoading = true;
-    import('./roomSounds')
-      .then((m) => {
-        if (gone) return;
-        walks['work'] = m.createLockerSounds({ compact });
-        walks['research'] = m.createFilmSounds({ compact });
-        walks['work'].prepare(made);
-      })
-      .catch(() => {
-        roomsLoading = false;
-      });
+    if (!walkLoading) {
+      walkLoading = true;
+      import('./walkSounds')
+        .then((m) => {
+          if (gone) return;
+          walks['projects'] = m.createWalkSounds({ compact });
+          walks['projects'].prepare(made); // the noise and hall buffers, built here and never inside a beat
+        })
+        .catch(() => {
+          // Silent for now; the next unmute or gesture tries again.
+          walkLoading = false;
+          prepared = false;
+        });
+    }
+    if (!roomsLoading) {
+      roomsLoading = true;
+      import('./roomSounds')
+        .then((m) => {
+          if (gone) return;
+          walks['work'] = m.createLockerSounds({ compact });
+          walks['research'] = m.createFilmSounds({ compact });
+          walks['work'].prepare(made);
+        })
+        .catch(() => {
+          roomsLoading = false;
+          prepared = false;
+        });
+    }
   }
 
   const level = () => (muted ? 0 : MASTER_VOLUME);
