@@ -7,8 +7,8 @@ import { ROOM_NAMES } from '../../src/data/schema';
 import { buildArena } from '../../src/scene/arena';
 import { alongAtWall, bowlGeometry } from '../../src/scene/courtBowl';
 import {
-  angleDiff, BALL_AT, BEAM_Y, inGap, inTunnel, ovalRadius, ovalValue, OVAL_LONGER, bowlOuterR, bowlTop, courtStops, FASCIA, FLOOR, HOOP, HOOP_FOV, hoopPose, JERSEY_ROWS, JERSEY_Y, JUMBO, LABEL, LOWER, PORTAL,
-  rowIsCut, RIM_HEIGHT, STAND, TUNNEL_FOV, TUNNELS, tunnelRotY, UPPER, walkwayLength, WALKWAY, CUT,
+  angleDiff, BALL_AT, BEAM_Y, inGap, inTunnel, ovalRadius, ovalValue, OVAL_LONGER, bowlOuterR, bowlTop, courtStops, FASCIA, FLOOR, HOOP, HOOP_FOV, hoopPose, JERSEY_ROWS, JERSEY_Y, JUMBO, LOWER, PORTAL, SIGN, FACE,
+  rowIsCut, rowCutLimit, RIM_HEIGHT, STAND, TUNNEL_FOV, TUNNELS, tunnelRotY, UPPER, walkwayLength, WALKWAY, CUT,
 } from '../../src/scene/courtLayout';
 import { JUMBO_CELLS, LABEL_CELL, LABEL_GUTTER, LABEL_INSET, paintJumbotron, paintLabels } from '../../src/scene/courtPaint';
 import { jerseySlots } from '../../src/scene/layout';
@@ -110,9 +110,11 @@ describe('section 1: the arena numbers', () => {
     }
   });
 
-  it('the label is 3.8 x 0.75, 3.9 high, in front of the frame (no overlap); the walkway ends 10 m from the centre', () => {
-    expect(LABEL).toMatchObject({ w: 3.8, h: 0.75, y: 3.9 });
-    expect(LABEL.y - LABEL.h / 2).toBeLessThan(PORTAL.frameH + 0.1);
+  it('the sign is 4.6 x 0.85, 3.7 high, on the wall over the opening, between it and the top of the face; the walkway ends 10 m from the centre', () => {
+    expect(SIGN).toMatchObject({ w: 4.6, h: 0.85, y: 3.7 });
+    expect(SIGN.y - SIGN.h / 2 - SIGN.bezel).toBeGreaterThanOrEqual(PORTAL.openH);
+    expect(SIGN.y + SIGN.h / 2 + SIGN.bezel).toBeLessThanOrEqual(FACE.h);
+    expect(SIGN.w + 2 * SIGN.bezel).toBeLessThanOrEqual(FACE.w);
     for (const t of TUNNELS) {
       const len = walkwayLength(t);
       expect(len).toBeGreaterThan(5);
@@ -152,20 +154,25 @@ describe('section 1: the arena numbers', () => {
 });
 
 describe('the gap in the seats', () => {
-  it('rows below 3.9 m open in a straight-sided gap along each tunnel: 6.8 m wide, from 3 m in front of the mouth plane back', () => {
+  it('rows below 4.2 m open in a straight-sided cut along each tunnel: 4.8 m wide, from 3 m in front of the mouth plane to the face 4.3 m behind it', () => {
     const cutRows = [...Array(LOWER.rows).keys()].filter((i) => rowIsCut(LOWER, i));
-    expect(cutRows).toEqual([0, 1, 2, 3, 4, 5]);
+    expect(cutRows).toEqual([0, 1, 2, 3, 4, 5, 6]);
+    // Rows 0 to 5 are cut all the way back (they would stand in the corridor); row 6 only in front of the face, and runs on over the tunnel.
+    expect(cutRows.map((i) => rowCutLimit(LOWER, i))).toEqual([Infinity, Infinity, Infinity, Infinity, Infinity, Infinity, CUT.face]);
+    expect(rowCutLimit(LOWER, 7)).toBe(-Infinity);
     expect(Array.from({ length: UPPER.rows }, (_, i) => rowIsCut(UPPER, i))).not.toContain(true);
-    expect(CUT).toMatchObject({ halfW: 3.4, front: 3 });
+    expect(CUT).toMatchObject({ halfW: 2.4, front: 3, face: 4.3 });
     const t = TUNNELS[2]!;
     const at = (across: number, along: number): boolean => {
       const d = { x: Math.sin((t.heading * Math.PI) / 180), z: -Math.cos((t.heading * Math.PI) / 180) };
       return inGap(t.x + d.z * -across + d.x * along, t.z + d.x * across + d.z * along);
     };
     expect(at(0, 0)).toBe(true);
-    expect(at(3.3, -2.9)).toBe(true);
-    expect(at(3.5, 0)).toBe(false);
+    expect(at(2.5, -2.9)).toBe(true); // the walls are 0.2 thick: the seats end at 2.6
+    expect(at(2.7, 0)).toBe(false);
     expect(at(0, -3.1)).toBe(false);
+    expect(at(0, 4.2)).toBe(true);
+    expect(at(0, 4.4)).toBe(false);
     expect(inTunnel(t, t.x, t.z)).toEqual({ across: 0, along: 0 });
   });
 
@@ -298,8 +305,8 @@ describe('section 2: what the first view shows (the table, within 6 px)', () => 
       const t = TUNNELS.find((x) => x.room === room)!;
       const rot = tunnelRotY(t);
       const at = (lx: number, y: number, lz: number): [number, number, number] => [t.x + lx * Math.cos(rot) + lz * Math.sin(rot), y, t.z - lx * Math.sin(rot) + lz * Math.cos(rot)];
-      const corners = [-1, 1].flatMap((sx) => [-1, 1].map((sy) => at((sx * LABEL.w) / 2, LABEL.y + (sy * LABEL.h) / 2, PORTAL.frameDepth + 0.02)));
-      const frame = [-2.4, 2.4].flatMap((lx) => [0, PORTAL.frameH].map((y) => at(lx, y, PORTAL.frameDepth)));
+      const corners = [-1, 1].flatMap((sx) => [-1, 1].map((sy) => at((sx * SIGN.w) / 2, SIGN.y + (sy * SIGN.h) / 2, -CUT.face + SIGN.proud)));
+      const frame = [-2.4, 2.4].flatMap((lx) => [0, FACE.h].map((y) => at(lx, y, -CUT.face)));
       const cam = camera(hoopPose(), 1280 / 800);
       for (const pts of [corners, frame]) {
         const e = extent(cam, SIZES.desk, pts);
@@ -308,9 +315,9 @@ describe('section 2: what the first view shows (the table, within 6 px)', () => 
         expect(e.y0, `${room} top`).toBeGreaterThanOrEqual(68);
         expect(e.y1, `${room} bottom`).toBeLessThanOrEqual(696);
       }
-      // The frame is just outside a phone's first view (390 wide): about 2 px, which is why the light reaches in from the sides.
+      // The cut is just outside or at the edge of a phone's first view (390 wide), which is why the light reaches in from the sides.
       const phone = extent(camera(hoopPose(), 390 / 844), SIZES.phone, frame);
-      expect(room === 'projects' ? phone.x1 : 390 - phone.x0, `${room} outside the phone view`).toBeLessThan(8);
+      expect(room === 'projects' ? phone.x1 : 390 - phone.x0, `${room} at the phone view's edge`).toBeLessThan(60);
     }
   });
 });
@@ -326,20 +333,22 @@ describe('section 2: faced tunnels', () => {
         const world = (lx: number, y: number, lz: number): [number, number, number] => [t.x + lx * Math.cos(rot) + lz * Math.sin(rot), y, t.z - lx * Math.sin(rot) + lz * Math.cos(rot)];
         const mouth = px(cam, size, ...world(0, 2.6, 0));
         near(mouth.x, size[0] / 2, 1, 'mouth centre x');
-        const outline = [-2.4, 2.4].flatMap((lx) => [0, PORTAL.frameH].map((y) => world(lx, y, 0.8)));
-        const label = [-LABEL.w / 2, LABEL.w / 2].flatMap((lx) => [LABEL.y - LABEL.h / 2, LABEL.y + LABEL.h / 2].map((y) => world(lx, y, 0.82)));
+        // The opening in the face, 4.3 m behind the mouth on the same line, is centred too.
+        near(px(cam, size, ...world(0, 1.6, -CUT.face)).x, size[0] / 2, 1, 'opening centre x');
+        const outline = [-2.4, 2.4].flatMap((lx) => [0, FACE.h].map((y) => world(lx, y, -CUT.face)));
+        const label = [-SIGN.w / 2, SIGN.w / 2].flatMap((lx) => [SIGN.y - SIGN.h / 2, SIGN.y + SIGN.h / 2].map((y) => world(lx, y, -CUT.face + SIGN.proud)));
         for (const [x, y, z] of [...outline, ...label]) {
           const v = px(cam, size, x, y, z).ndc;
           expect(Math.abs(v.x)).toBeLessThanOrEqual(1);
           expect(Math.abs(v.y)).toBeLessThanOrEqual(1);
         }
         const l = extent(cam, size, label);
-        // Cap height is about 0.4 of the plate: the font fills 0.56 of its height.
-        const letters = (l.y1 - l.y0) * 0.56 * 0.72;
+        // Cap height is about 0.46 of the plate: the font fills 0.64 of its height.
+        const letters = (l.y1 - l.y0) * 0.64 * 0.72;
         if (name === 'phone') expect(letters).toBeGreaterThanOrEqual(12);
-        // The table's widths are the portal's 4.8 m at the mouth plane.
-        const portal = extent(cam, size, [-2.4, 2.4].flatMap((lx) => [0, PORTAL.frameH].map((y) => world(lx, y, 0))));
-        if (name === 'phone') near(portal.x1 - portal.x0, t.pair === 'front' ? 188.8 : 225, 8, 'portal width');
+        // The cut is 4.8 m wide at the face, 4.3 m behind the mouth.
+        const portal = extent(cam, size, [-2.4, 2.4].flatMap((lx) => [0, FACE.h].map((y) => world(lx, y, -CUT.face))));
+        if (name === 'phone') near(portal.x1 - portal.x0, t.pair === 'front' ? 156 : 183, 12, 'cut width');
       });
     }
   }
@@ -362,12 +371,13 @@ describe('picking: mouth, frame and label of each tunnel all enter that room', (
     it(`${t.room}`, () => {
       const rot = tunnelRotY(t);
       const world = (lx: number, y: number, lz: number): THREE.Vector3 => new THREE.Vector3(t.x + lx * Math.cos(rot) + lz * Math.sin(rot), y, t.z - lx * Math.sin(rot) + lz * Math.cos(rot));
-      expect(hit(world(0, 1.6, 0.2))).toEqual({ kind: 'room', room: t.room });
-      expect(hit(world(-2.2, 1.8, 0.7))).toEqual({ kind: 'room', room: t.room });
-      expect(hit(world(2.2, 1.0, 0.7))).toEqual({ kind: 'room', room: t.room });
-      expect(hit(world(0, 3.4, 0.7))).toEqual({ kind: 'room', room: t.room });
-      expect(hit(world(0, LABEL.y, 0.82))).toEqual({ kind: 'room', room: t.room });
-      expect(hit(world(1.5, LABEL.y + 0.2, 0.82))).toEqual({ kind: 'room', room: t.room });
+      // The cut (between its walls), the opening at its end and the sign over it all enter the room; lz is minus the distance behind the mouth.
+      expect(hit(world(0, 1.6, -0.2))).toEqual({ kind: 'room', room: t.room });
+      expect(hit(world(-2.2, 1.8, -1.7))).toEqual({ kind: 'room', room: t.room });
+      expect(hit(world(2.2, 1.0, -2.2))).toEqual({ kind: 'room', room: t.room });
+      expect(hit(world(0, 2.4, -CUT.face + 0.02))).toEqual({ kind: 'room', room: t.room });
+      expect(hit(world(0, SIGN.y, -CUT.face + 0.02))).toEqual({ kind: 'room', room: t.room });
+      expect(hit(world(1.5, SIGN.y + 0.2, -CUT.face + 0.02))).toEqual({ kind: 'room', room: t.room });
     });
   }
   it('a jersey and the ball are still pickable', () => {

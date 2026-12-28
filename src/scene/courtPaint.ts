@@ -2,7 +2,7 @@
 // (`SceneDeps.roomNames`, `SceneDeps.hallOf`); the page also holds them as HTML, so nothing here is exhibit text.
 // No DOM (tests, node) or no 2D context: every function returns null and the caller builds a plain board.
 import * as THREE from 'three/webgpu';
-import { LABEL } from './courtLayout';
+import { SIGN } from './courtLayout';
 
 export interface Atlas {
   texture: THREE.CanvasTexture;
@@ -53,7 +53,7 @@ export function edgeColour(field: string): string {
 /** Dark rows between stacked label cells, and the inset of each cell's UVs: bilinear and mip sampling at a cell's edge must never reach its neighbour's rim. */
 export const LABEL_GUTTER = 32;
 export const LABEL_INSET = 2;
-export const LABEL_CELL = { w: 1024, h: Math.round(1024 * (LABEL.h / LABEL.w)) } as const;
+export const LABEL_CELL = { w: 1024, h: Math.round(1024 * (SIGN.h / SIGN.w)) } as const;
 
 /**
  * One cell per tunnel label, stacked: a dark plate with a rim in the room's colour and the room's name in white,
@@ -74,7 +74,7 @@ export function paintLabels(names: ReadonlyArray<{ key: string; text: string; fi
     g.strokeStyle = edgeColour(n.field);
     g.lineWidth = 20;
     g.strokeRect(10, y + 10, w - 20, h - 20); // the whole rim inside the cell
-    const px = fit(g, [n.text], w * 0.88, Math.round(h * 0.56));
+    const px = fit(g, [n.text], w * 0.88, Math.round(h * 0.64));
     g.font = `800 ${px}px ${FONT}`;
     g.textAlign = 'center';
     g.textBaseline = 'middle';

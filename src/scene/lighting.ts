@@ -14,7 +14,7 @@ import {
 } from './look';
 import type { RevealUniforms } from './revealNodes';
 import { shirtOf } from './courtBowl';
-import { FLOOR, inGap, JUMBO, LOWER, ovalAt, OVAL_LONGER, RIBBON, rowIsCut, rowR, rowTread, UPPER, type BowlPart } from './courtLayout';
+import { FLOOR, inCut, JUMBO, LOWER, ovalAt, OVAL_LONGER, RIBBON, rowCutLimit, rowR, rowTread, UPPER, type BowlPart } from './courtLayout';
 
 type N = ReturnType<typeof float>;
 /** Half the floor's width (x) and length (z), for the honey's fade into the dark surround. */
@@ -107,14 +107,14 @@ function crowdSpots(): Spot[] {
   for (const [p, pi] of parts) {
     for (let i = 0; i < p.rows; i++) {
       const r = rowR(p, i) + p.depth * 0.5;
-      const cut = rowIsCut(p, i);
+      const cut = rowCutLimit(p, i);
       // People are spaced along the ring's own length (about its mean radius), so the oval's ends are as full as its sides.
       const step = L.crowd.spacing / (r + OVAL_LONGER / 2);
       for (let a = step / 2; a < Math.PI * 2; a += step) {
         if (rnd(a * 91 + i * 7.1 + pi * 3.3) < 0.15) continue;
         const j = a - Math.PI + (rnd(a * 13 + i) - 0.5) * step * 0.3;
         const o = ovalAt(r, (j * 180) / Math.PI);
-        if (cut && inGap(o.x, o.z, 0.4)) continue;
+        if (cut > -Infinity && inCut(o.x, o.z, cut, 0.4)) continue;
         if (inAisle(r, j)) continue;
         const heading = Math.atan2(o.x, -o.z);
         out.push({ x: o.x, y: rowTread(p, i) + SEAT_LIFT, z: o.z, a: heading, rotY: -heading });

@@ -6,7 +6,7 @@ import {
   abs, atan, attribute, clamp, float, floor, fract, length, mix, mod, positionWorld, sin, smoothstep, step, vec2, vec3,
 } from 'three/tsl';
 import {
-  bowlOuterR, CUT, FASCIA, inTunnel, LOWER, ovalAt, ovalValue, rowIsCut, rowR, rowTread, TUNNELS, UPPER,
+  bowlOuterR, CUT, FASCIA, inTunnel, LOWER, ovalAt, ovalValue, rowCutLimit, rowR, rowTread, TUNNELS, UPPER,
   headingVec, type BowlPart, type TunnelSpot,
 } from './courtLayout';
 import { COURT_LOOK as L } from './look';
@@ -45,7 +45,7 @@ function clip(poly: P3[], f: (p: P3) => number): P3[] {
 }
 
 /** The polygon with every tunnel's gap taken out: what is left of it on either side, and in front of the gap. */
-function outsideGaps(poly: P3[]): P3[][] {
+function outsideGaps(poly: P3[], limit: number): P3[][] {
   let pieces: P3[][] = [poly];
   for (const t of TUNNELS) {
     const next: P3[][] = [];
@@ -56,6 +56,8 @@ function outsideGaps(poly: P3[]): P3[][] {
         clip(q, (p) => frameOf(p, t).across - w),
         clip(clip(clip(q, (p) => -CUT.front - frameOf(p, t).along), (p) => frameOf(p, t).across + w), (p) => w - frameOf(p, t).across),
       ];
+      // A row that runs on over the tunnel (row 6) is cut only in front of the face: what lies behind it stays.
+      if (Number.isFinite(limit)) parts.push(clip(clip(clip(q, (p) => frameOf(p, t).along - limit), (p) => frameOf(p, t).across + w), (p) => w - frameOf(p, t).across));
       for (const part of parts) if (part.length >= 3) next.push(part);
     }
     pieces = next;
@@ -74,7 +76,7 @@ class Mesher {
   }
 
   /** A band between two heights (a riser or wall) facing the centre; `cut` takes the tunnels' gaps out of it. */
-  band(r: number, y0: number, y1: number, a0: number, a1: number, part: number, cut = false): void {
+  band(r: number, y0: number, y1: number, a0: number, a1: number, part: number, cut = -Infinity): void {
     const n = Math.max(1, Math.ceil((a1 - a0) / STEP_DEG));
     for (let k = 0; k < n; k++) {
       const s = a0 + ((a1 - a0) * k) / n;
@@ -84,7 +86,7 @@ class Mesher {
   }
 
   /** A flat ring between two radii (a tread) facing up. */
-  ring(r0: number, r1: number, y: number, a0: number, a1: number, part: number, cut = false): void {
+  ring(r0: number, r1: number, y: number, a0: number, a1: number, part: number, cut = -Infinity): void {
     const n = Math.max(1, Math.ceil((a1 - a0) / STEP_DEG));
     for (let k = 0; k < n; k++) {
       const s = a0 + ((a1 - a0) * k) / n;
@@ -94,7 +96,7 @@ class Mesher {
   }
 
   /** Corners in order; the winding is flipped when the face would point away from the way it should (inward for bands, up for rings). */
-  private quad(a: P3, b: P3, c: P3, d: P3, part: number, cut: boolean): void {
+  private quad(a: P3, b: P3, c: P3, d: P3, part: number, cut: number): void {
     const u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
     const v = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
     const n = [u[1]! * v[2]! - u[2]! * v[1]!, u[2]! * v[0]! - u[0]! * v[2]!, u[0]! * v[1]! - u[1]! * v[0]!];
@@ -102,7 +104,7 @@ class Mesher {
     // Wanted: up for a tread, toward the centre for a riser.
     const want = horizontal ? n[1]! < 0 : n[0]! * a[0] + n[2]! * a[2] > 0;
     const poly: P3[] = want ? [a, d, c, b] : [a, b, c, d];
-    for (const piece of cut ? outsideGaps(poly) : [poly]) {
+    for (const piece of cut > -Infinity ? outsideGaps(poly, cut) : [poly]) {
       const base = this.pos.length / 3;
       for (const p of piece) {
         this.pos.push(p[0], p[1], p[2]);
@@ -126,7 +128,7 @@ function seats(m: Mesher, p: BowlPart, part: number): void {
   for (let i = 0; i < p.rows; i++) {
     const r = rowR(p, i);
     const below = i === 0 ? 0 : rowTread(p, i - 1);
-    const cut = rowIsCut(p, i);
+    const cut = rowCutLimit(p, i);
     m.band(r, below, rowTread(p, i), -180, 180, part, cut);
     m.ring(r, r + p.depth, rowTread(p, i), -180, 180, part, cut);
   }

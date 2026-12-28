@@ -137,24 +137,22 @@ describe('the arena slots', () => {
     expect(set.pickables).toContain(ball);
   });
 
-  it('the portal model stands at all four mouths in the tunnels frames and hides the coded set', () => {
+  it('the portal model is the cut of the right half, mirrored for the left, with a glowing cap at each corridor end, and hides the coded set', () => {
     const set = make();
     const before = set.group.children.length;
     const model = new THREE.Group();
-    for (const n of ['portal_body', 'light_strips', 'label_face']) {
+    for (const n of ['front_body', 'front_strips', 'back_body', 'back_strips']) {
       const m = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshStandardNodeMaterial());
       m.name = n;
       model.add(m);
     }
     set.models!.find((m) => m.name === 'portal')!.apply(model);
-    // Four models, and a glowing cap closing each corridor's far end.
+    // Four caps (one per corridor), the model and its mirror image.
     const all = set.group.children.slice(before);
-    expect(all).toHaveLength(8);
-    const added = all.filter((o) => o.type === 'Group');
-    expect(added).toHaveLength(4);
-    expect(added.map((o) => [o.position.x, o.position.z]).sort()).toEqual(TUNNELS.map((t) => [t.x, t.z]).sort());
-    // The painted plate is the picking target and stays; the model's own plate is not drawn.
-    expect(added[0]!.children.find((c) => c.name === 'label_face')!.visible).toBe(false);
+    expect(all).toHaveLength(6);
+    const halves = all.filter((o) => o.type === 'Group');
+    expect(halves.map((o) => o.scale.x).sort()).toEqual([-1, 1]);
+    // The painted plate is the picking target and stays.
     expect(set.pickables.filter((p) => p.userData.pick?.kind === 'room').length).toBeGreaterThanOrEqual(4);
   });
 

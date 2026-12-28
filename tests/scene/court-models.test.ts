@@ -7,14 +7,14 @@ import { NodeIO } from '@gltf-transform/core';
 import { EXTMeshoptCompression, KHRMaterialsEmissiveStrength, KHRMeshQuantization } from '@gltf-transform/extensions';
 import { getBounds } from '@gltf-transform/functions';
 import { MeshoptDecoder } from 'meshoptimizer';
-import { FLOOR, HOOP, JUMBO, PORTAL, RIM_HEIGHT } from '../../src/scene/courtLayout';
+import { CORRIDOR_END, FACE, FLOOR, headingVec, HOOP, inTunnel, JUMBO, RIM_HEIGHT, TUNNELS } from '../../src/scene/courtLayout';
 
 const DIR = join(__dirname, '../../public/assets/court');
 const PARTS: Record<string, string[]> = {
   hoop: ['hoop_body', 'rim', 'board_glass'],
   ball: ['ball'],
   jumbotron: ['jumbo_frame', 'light_bar', 'screen_n', 'screen_s', 'screen_e', 'screen_w', 'screen_ring'],
-  portal: ['portal_body', 'light_strips', 'label_face'],
+  portal: ['front_body', 'front_strips', 'back_body', 'back_strips'],
   bowl_half: ['bowl_terrace', 'bowl_seats'],
   jersey: ['jersey'],
   scorer_table: ['table_body', 'table_glow'],
@@ -81,11 +81,21 @@ describe('court models', () => {
     expect(b.min[1]).toBeCloseTo(-JUMBO.h / 2, 1);
   });
 
-  it('portal: opening 4 wide, frame 0.8 deep, corridor 8 deep, label housing above the lintel', async () => {
+  it('portal: the right half\'s two cuts, in world coordinates, the corridors ending 9 m behind the mouths', async () => {
     const b = bounds(await read('portal'));
-    expect(b.min[2]).toBeCloseTo(-PORTAL.depth, 1);
-    expect(b.max[2]).toBeCloseTo(3.0, 1); // the floor strip beside the court, CUT.front
-    expect(b.max[1]).toBeGreaterThan(4.3);
+    expect(b.min[0]).toBeGreaterThan(5); // right half only
+    expect(b.max[1]).toBeGreaterThan(FACE.h); // the face, and the handrails above the wall tops
+    expect(b.max[1]).toBeLessThan(FACE.h + 1.2);
+    for (const [part, room] of [['front', 'work'], ['back', 'research']] as const) {
+      const t = TUNNELS.find((x) => x.room === room)!;
+      const pb = bounds(await read('portal'), `${part}_body`);
+      // The corridor's far end is 9 m behind the mouth along the heading.
+      const d = headingVec(t.heading);
+      const ends: Array<[number, number]> = [[pb.min[0], pb.min[2]], [pb.max[0], pb.min[2]], [pb.min[0], pb.max[2]], [pb.max[0], pb.max[2]]];
+      const along = Math.max(...ends.map(([x, z]) => (x - t.x) * d.x + (z - t.z) * d.z));
+      expect(along, room).toBeGreaterThan(CORRIDOR_END - 0.2);
+      expect(inTunnel(t, t.x, t.z).along).toBe(0);
+    }
   });
 
   it('ball: radius 0.12 resting on the floor', async () => {
