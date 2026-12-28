@@ -246,7 +246,8 @@ export function buildArena({ exhibits, palette, palettes, roomNames, hallOf, tie
     const w = washScale(c);
     return { x: t.x, z: t.z, rgb: [c.r * w, c.g * w, c.b * w] as const, level: reveal[signLight(t.room)] };
   });
-  group.add(new THREE.Mesh(bowlGeometry(), bowlMaterial(reveal, washes)));
+  const bowlMesh = new THREE.Mesh(bowlGeometry(), bowlMaterial(reveal, washes));
+  group.add(bowlMesh);
   // A faint ceiling: the dark above the upper bowl catches a little of the house light, so the top of the room is a roof and not a hole.
   const outerR = UPPER.r0 + UPPER.rows * UPPER.depth;
   const roofMat = new THREE.MeshBasicNodeMaterial({ side: THREE.DoubleSide, depthWrite: false });
@@ -473,8 +474,10 @@ export function buildArena({ exhibits, palette, palettes, roomNames, hallOf, tie
   // Jerseys are far from the key pool: they are self-lit so the rafters level lights them.
   const jMat = new THREE.MeshBasicNodeMaterial({ side: THREE.DoubleSide, vertexColors: true });
   jMat.colorNode = (attribute('color', 'vec3') as unknown as N).mul(0.8) as never;
+  const codedJerseys: THREE.Mesh[] = [];
   for (const s of jerseySlots(exhibits)) {
     const m = new THREE.Mesh(jerseyGeo, jMat);
+    codedJerseys.push(m);
     m.position.set(s.x, s.y, s.z);
     m.rotation.y = s.rotY;
     setPick(m, { kind: 'jersey', id: s.id });
@@ -556,7 +559,92 @@ export function buildArena({ exhibits, palette, palettes, roomNames, hallOf, tie
     ringWords = id === null ? 'Hall of Fame' : (roomNames?.[id as RoomId] ?? 'Hall of Fame');
     screens?.setRing(ringWords);
   };
+  /** The court's side furniture (x is the visitor's right, the scorer's side): tables outside the sideline at half court, a bench each side. */
+  const SIDE = { x: 9.4, benchX: 9.0, benchZ: 7.6 } as const;
+  /** The tables' lit panels glow a dim cool white, not a lamp: they sit in a dark arena. */
+  const dimGlow = (model: THREE.Object3D, k: number): void => {
+    const panel = new THREE.MeshBasicNodeMaterial({ name: 'glow', fog: false });
+    panel.colorNode = vec3(0.55 * k, 0.7 * k, 1 * k) as never;
+    model.traverse((o) => {
+      const m = o as THREE.Mesh;
+      if (m.isMesh && (m.material as THREE.Material).name === 'glow') m.material = panel;
+    });
+  };
+  /** A model's lit parts take the house level (and a little emissive, so far rows are not black). */
+  const lit = (model: THREE.Object3D, tone = 0): void => {
+    model.traverse((o) => {
+      const m = o as THREE.Mesh;
+      if (!m.isMesh) return;
+      const mat = m.material as THREE.MeshStandardNodeMaterial;
+      if (mat.name === 'vc' && mat.emissiveNode == null && tone > 0) mat.emissiveNode = attribute('color', 'vec4').xyz.mul(tone) as never;
+    });
+    tagReveal(model, { kind: 'house' }, reveal);
+  };
   const models: ModelSlot<THREE.Group>[] = [
+    {
+      name: 'bowl_half',
+      apply(model) {
+        // Right half as built, left half mirrored (a negative scale: the renderer flips the winding with it).
+        const left = model.clone();
+        left.scale.x = -1;
+        lit(model, 0.12);
+        group.add(model, left);
+        bowlMesh.visible = false;
+      },
+    },
+    {
+      name: 'jersey',
+      apply(model) {
+        const c = new THREE.Color(palettes.education.field);
+        const tint = vec3(c.r, c.g, c.b);
+        const mat = new THREE.MeshBasicNodeMaterial({ side: THREE.DoubleSide });
+        mat.colorNode = attribute('color', 'vec4').xyz.mul(tint).mul(1.1) as never;
+        model.traverse((o) => {
+          const m = o as THREE.Mesh;
+          if (m.isMesh && (m.material as THREE.Material).name === 'vc') m.material = mat;
+        });
+        for (const j of codedJerseys) {
+          const inst = model.clone();
+          inst.position.copy(j.position);
+          inst.rotation.y = j.rotation.y + Math.PI;
+          rafters.add(inst);
+          j.visible = false;
+        }
+      },
+    },
+    {
+      name: 'scorer_table',
+      apply(model) {
+        model.position.set(SIDE.x, 0, 0);
+        model.rotation.y = Math.PI / 2;
+        dimGlow(model, 0.3);
+        lit(model);
+        group.add(model);
+      },
+    },
+    {
+      name: 'announcer_table',
+      apply(model) {
+        model.position.set(-SIDE.x, 0, 0);
+        model.rotation.y = -Math.PI / 2;
+        dimGlow(model, 0.3);
+        lit(model);
+        group.add(model);
+      },
+    },
+    {
+      name: 'bench',
+      apply(model) {
+        for (const side of [-1, 1] as const) {
+          const m = side === 1 ? model.clone() : model;
+          m.position.set(SIDE.benchX, 0, side * SIDE.benchZ);
+          m.rotation.y = Math.PI / 2;
+          m.scale.x = side === 1 ? -1 : 1;
+          group.add(m);
+        }
+        lit(model);
+      },
+    },
     {
       name: 'portal',
       apply(model) {

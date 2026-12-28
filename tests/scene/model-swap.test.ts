@@ -1,8 +1,8 @@
 import * as THREE from 'three/webgpu';
 import { describe, expect, it } from 'vitest';
 import { PALETTES } from '../../src/data/palettes';
-import { buildArena } from '../../src/scene/arena';
-import { HOOP } from '../../src/scene/courtLayout';
+import { buildArena, COURT_WIDTH } from '../../src/scene/arena';
+import { HOOP, STAND, TUNNELS } from '../../src/scene/courtLayout';
 import { createSwapper, type ModelSlot } from '../../src/scene/modelSwap';
 import { FIXTURE_EXHIBITS } from './fixtures';
 
@@ -108,6 +108,61 @@ describe('the arena slots', () => {
     set.models!.find((m) => m.name === 'ball')!.apply(fake());
     expect(ball.visible).toBe(false);
     expect(set.pickables).toContain(ball);
+  });
+
+  it('the portal model stands at all four mouths in the tunnels frames and hides the coded set', () => {
+    const set = make();
+    const before = set.group.children.length;
+    const model = new THREE.Group();
+    for (const n of ['portal_body', 'light_strips', 'label_face']) {
+      const m = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshStandardNodeMaterial());
+      m.name = n;
+      model.add(m);
+    }
+    set.models!.find((m) => m.name === 'portal')!.apply(model);
+    const added = set.group.children.slice(before);
+    expect(added).toHaveLength(4);
+    expect(added.map((o) => [o.position.x, o.position.z]).sort()).toEqual(TUNNELS.map((t) => [t.x, t.z]).sort());
+    // The painted plate is the picking target and stays; the model's own plate is not drawn.
+    expect(added[0]!.children.find((c) => c.name === 'label_face')!.visible).toBe(false);
+    expect(set.pickables.filter((p) => p.userData.pick?.kind === 'room').length).toBeGreaterThanOrEqual(4);
+  });
+
+  it('the bowl is two halves, the left mirrored, and the coded bowl is hidden', () => {
+    const set = make();
+    const before = set.group.children.length;
+    set.models!.find((m) => m.name === 'bowl_half')!.apply(fake());
+    const added = set.group.children.slice(before);
+    expect(added.map((o) => o.scale.x).sort()).toEqual([-1, 1]);
+    expect(set.group.children.some((o) => o.type === 'Mesh' && !o.visible)).toBe(true);
+  });
+
+  it('the jersey model hangs at every coded jersey, which stay as the pick targets', () => {
+    const set = make();
+    const jerseys = set.pickables.filter((p) => p.userData.pick?.kind === 'jersey');
+    expect(jerseys.length).toBeGreaterThan(0);
+    set.models!.find((m) => m.name === 'jersey')!.apply(fake());
+    expect(jerseys.every((j) => !j.visible)).toBe(true);
+    const rafters = set.group.children.find((o) => o.children.some((c) => c.position.y === 10))!;
+    expect(rafters.children.filter((c) => c.type === 'Group' && c.position.y === 10)).toHaveLength(jerseys.length);
+  });
+
+  it('tables and benches stand outside the sidelines, clear of every walk to a tunnel', () => {
+    const set = make();
+    const before = set.group.children.length;
+    for (const n of ['scorer_table', 'announcer_table', 'bench']) set.models!.find((m) => m.name === n)!.apply(fake());
+    const added = set.group.children.slice(before);
+    expect(added).toHaveLength(4);
+    for (const o of added) {
+      expect(Math.abs(o.position.x)).toBeGreaterThan(COURT_WIDTH / 2);
+      // The stand's walk to each tunnel (a straight line from the visitor's spot) stays 1 m from the furniture's middle.
+      for (const t of TUNNELS) {
+        const d = Math.hypot(t.x - STAND.x, t.z - STAND.z);
+        const k = Math.max(0, Math.min(1, ((o.position.x - STAND.x) * (t.x - STAND.x) + (o.position.z - STAND.z) * (t.z - STAND.z)) / (d * d)));
+        const near = Math.hypot(STAND.x + (t.x - STAND.x) * k - o.position.x, STAND.z + (t.z - STAND.z) * k - o.position.z);
+        expect(near).toBeGreaterThan(3);
+      }
+    }
   });
 
   it('the jumbotron model: coded jumbotron hidden, screens on the jumbotron level, frame on the house', () => {

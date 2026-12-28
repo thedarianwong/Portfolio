@@ -91,6 +91,15 @@ interface Spot {
   rotY: number;
 }
 
+/** The bowl model's aisles, in degrees of the oval's angle (right half; mirrored), a little over half a metre either side. */
+const AISLES = [62, 90, 118];
+const inAisle = (r: number, rad: number): boolean => {
+  const deg = Math.abs((rad * 180) / Math.PI);
+  return AISLES.some((a) => Math.abs(deg - a) < ((0.8 / (r + OVAL_LONGER / 2)) * 180) / Math.PI);
+};
+/** A seated head is higher than a figure standing on the tread: the seat is 0.45 m up. */
+const SEAT_LIFT = 0.2;
+
 /** Every seat of both tiers outside the tunnel windows, with some left empty and each a little off its mark. */
 function crowdSpots(): Spot[] {
   const out: Spot[] = [];
@@ -106,8 +115,9 @@ function crowdSpots(): Spot[] {
         const j = a - Math.PI + (rnd(a * 13 + i) - 0.5) * step * 0.3;
         const o = ovalAt(r, (j * 180) / Math.PI);
         if (cut && inGap(o.x, o.z, 0.4)) continue;
+        if (inAisle(r, j)) continue;
         const heading = Math.atan2(o.x, -o.z);
-        out.push({ x: o.x, y: rowTread(p, i), z: o.z, a: heading, rotY: -heading });
+        out.push({ x: o.x, y: rowTread(p, i) + SEAT_LIFT, z: o.z, a: heading, rotY: -heading });
       }
     }
   }
