@@ -604,6 +604,12 @@ export function buildArena({ exhibits, palette, palettes, roomNames, hallOf, tie
     });
     tagReveal(model, { kind: 'house' }, reveal);
   };
+  const capMat = (at: ReturnType<typeof vec3>, tint: ReturnType<typeof vec3>): THREE.Material => {
+    const m = new THREE.MeshBasicNodeMaterial({ fog: false });
+    // A little dimmer than the walls' own glow, darker toward the roof, so the end reads as depth and not as a lit panel.
+    m.colorNode = corridorLight(at, tint).mul(float(0.62).sub(at.y.div(PORTAL.openH).mul(0.3))) as never;
+    return m;
+  };
   const models: ModelSlot<THREE.Group>[] = [
     {
       name: 'bowl_half',
@@ -694,7 +700,10 @@ export function buildArena({ exhibits, palette, palettes, roomNames, hallOf, tie
           const c = new THREE.Color(palettes[t.room].field);
           const tint = vec3(c.r, c.g, c.b);
           const level = reveal[signLight(t.room)];
-          const at = positionLocal as unknown as ReturnType<typeof vec3>;
+          // The tunnel's own frame in metres, from the world position (the model's vertices are quantised, so its local position is not metres).
+          const dx = positionWorld.x.sub(t.x);
+          const dz = positionWorld.z.sub(t.z);
+          const at = vec3(dx.mul(Math.cos(rot)).sub(dz.mul(Math.sin(rot))), positionWorld.y, dx.mul(Math.sin(rot)).add(dz.mul(Math.cos(rot)))) as unknown as ReturnType<typeof vec3>;
           const inside = step(at.z, -0.01).mul(step(abs(at.x), 2.05)).mul(step(at.y, 3.25));
           const vcolour = attribute('color', 'vec4');
           inst.traverse((o) => {
@@ -722,6 +731,15 @@ export function buildArena({ exhibits, palette, palettes, roomNames, hallOf, tie
             }
           });
           group.add(inst);
+          // The model's corridor is open at the far end: a cap glowing in the room's colour closes it (the corridor light's own formula,
+          // so it fades out with the walk-in's tunnel level like the coded shell did).
+          const cap = new THREE.Mesh(new THREE.PlaneGeometry(PORTAL.openW + 0.4, PORTAL.openH + 0.2), capMat(at, tint as never));
+          const capAt = new THREE.Vector3(0, (PORTAL.openH + 0.2) / 2, -PORTAL.depth + 0.04).applyAxisAngle(up, rot);
+          cap.position.set(t.x + capAt.x, capAt.y, t.z + capAt.z);
+          cap.rotation.y = rot;
+          cap.frustumCulled = false;
+          tagReveal(cap, { kind: 'light', light: signLight(t.room) }, reveal);
+          group.add(cap);
           const l = labelMeshes.get(t.room);
           if (l) l.position.add(new THREE.Vector3(0, 0, 0.105).applyAxisAngle(up, rot));
         });
