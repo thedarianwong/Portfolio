@@ -907,6 +907,8 @@ rect.court-map__floor-line {
     width: 96px;
     height: 96px;
     right: var(--s-4);
+    /* Still the top right, but lower: the jumbotron's right end reaches down to about a third of the height. */
+    top: max(calc(var(--bar-h) + var(--s-2)), 34vh);
   }
 }
 @keyframes court-in {
