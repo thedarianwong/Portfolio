@@ -7,7 +7,7 @@ import { groupOf, PLACE_ORIGIN, type GroupId } from './layout';
 import { createPicker, type Picker } from './picking';
 import { setLookTime } from './lighting';
 import { postFor } from './look';
-import { createSwapper, dipDue, type Swapper } from './modelSwap';
+import { createDipPlan, createSwapper, type Swapper } from './modelSwap';
 import { createGovernor, dprCapFor, TIER_SETTINGS } from './quality';
 import { createBloomPipeline, createRenderer, type BackendName, type BloomPipeline } from './renderer';
 import { clampLevel, REVEAL_LIGHTS, uniformLevels } from './reveal';
@@ -278,7 +278,7 @@ export function createHallScene(deps: SceneDeps): HallScene {
   const DIP_MS = 130;
   const RISE_MS = 320;
   let dress: { phase: 'idle' | 'hold' | 'dip' | 'rise'; at: number; started: boolean } = { phase: 'idle', at: 0, started: false };
-  let dipped = false;
+  const dipPlan = createDipPlan();
   let modelsAt = 0;
   const dark = (): boolean => REVEAL_LIGHTS.every((l) => levels[l] * shade <= 0.01);
   const allIn = (): boolean => !!swapper && swapper.swapped().length + swapper.waiting() >= (built.get('court')?.models?.length ?? 0);
@@ -301,11 +301,11 @@ export function createHallScene(deps: SceneDeps): HallScene {
         dress = { phase: 'hold', at: now, started: true };
         setShade(0);
       } else if (
-        dipDue({ dipped, done, waiting: swapper.waiting(), pending: swapper.pending(), sinceStartMs: now - modelsAt }) &&
+        dipPlan.due({ done, waiting: swapper.waiting(), pending: swapper.pending(), sinceStartMs: now - modelsAt }) &&
         calm() && REVEAL_LIGHTS.every((l) => levels[l] > 0.99) && !reduceMotion
       ) {
         // One dip for every model that has landed by now; later ones wait for the next covered moment.
-        dipped = true;
+        dipPlan.begin();
         dress = { phase: 'dip', at: now, started: true };
       }
       return;
@@ -320,7 +320,9 @@ export function createHallScene(deps: SceneDeps): HallScene {
       const k = 1 - (now - dress.at) / DIP_MS;
       if (k > 0 && calm()) setShade(k);
       else if (!calm()) {
+        // A turn aborts the dip: the lights come back, and the dip is still owed for when the visitor is still again.
         setShade(1);
+        dipPlan.abort();
         dress = { phase: 'idle', at: now, started: true };
       } else {
         setShade(0);

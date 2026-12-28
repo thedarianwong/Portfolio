@@ -233,7 +233,7 @@ export function geoHidden(row: number, cx: number, cz: number): boolean {
   return false;
 }
 
-/** Slow phase (radians) of the crowd's sway and brightness ripple; lighting.ts advances it, and it holds under reduced motion. */
+/** Slow phase (radians) of the crowd's sway and brightness ripple; it wraps at 2 pi, so every use is the phase times a whole number; lighting.ts advances it, and it holds under reduced motion. */
 export const swayPhase = uniform(0);
 
 /**
@@ -319,7 +319,7 @@ export function crowdPaint(u: RevealUniforms, washes: readonly Wash[], part: N, 
     const stand = h3.sub(0.5).mul(0.07).add(sin(swayPhase.add(h1.mul(40))).mul(0.008)) as unknown as N;
     const dy = dy0.sub(stand) as unknown as N;
     const dx = local.mul(rEff.mul(TAU).div(cells)) as unknown as N;
-    const nod = sin(swayPhase.mul(1.3).add(h2.mul(53))).mul(0.012) as unknown as N;
+    const nod = sin(swayPhase.add(h2.mul(53))).mul(0.012) as unknown as N;
     const head = float(1).sub(smoothstep(0.1, 0.125, length(vec2(dx.add(nod), dy.sub(0.72).sub(nod.abs()))))) as unknown as N;
     const shoulders = float(0.25).sub(smoothstep(0.34, 0.6, dy).mul(0.14)) as unknown as N;
     const body = step(abs(dx), shoulders).mul(step(dy, 0.6)) as unknown as N;
@@ -331,7 +331,7 @@ export function crowdPaint(u: RevealUniforms, washes: readonly Wash[], part: N, 
     const skin = mix(col([0.42, 0.26, 0.18]), col([0.88, 0.66, 0.5]), h2) as unknown as N;
     const headOnly = head.mul(float(1).sub(body)) as unknown as N;
     const paint = mix(shirt, skin.mul(L.crowd.shirt * 0.9), headOnly) as unknown as N;
-    const ripple = sin(swayPhase.mul(0.8).add(h1.mul(31)).add(theta.mul(6))).mul(0.07).add(1) as unknown as N;
+    const ripple = sin(swayPhase.add(h1.mul(31)).add(theta.mul(6))).mul(0.07).add(1) as unknown as N;
     out = mix(out, paint.mul(ripple).mul(float(1).sub(upper.mul(0.35))), here) as unknown as N;
   }
   // A tunnel's light reaches in along the low front wall on both sides of its gap, in the room's colour, with the room's sign.

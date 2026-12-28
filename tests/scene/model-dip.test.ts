@@ -1,7 +1,7 @@
 // The court's late models go in during ONE dip of the lights: not one per model. A failed or never-ending load must not hold the
 // others back forever, and a model after the dip waits for a covered moment instead of starting another.
 import { describe, expect, it } from 'vitest';
-import { createSwapper, dipDue, SETTLE_MS } from '../../src/scene/modelSwap';
+import { createDipPlan, createSwapper, dipDue, SETTLE_MS } from '../../src/scene/modelSwap';
 
 interface Deferred { resolve(): void; reject(): void }
 
@@ -81,5 +81,29 @@ describe('one dip for the late models', () => {
     gates.get('b')?.reject();
     await flush();
     expect(swapper.pending()).toBe(1);
+  });
+});
+
+describe('a turn during the dip', () => {
+  const state = { done: false, waiting: 3, pending: 0, sinceStartMs: 1000 };
+
+  it('cancels it without losing it: the dip is due again once the visitor is still, and runs once in all', () => {
+    const plan = createDipPlan();
+    let dips = 0;
+    // Still: the dip starts. A turn aborts it. Still again: it starts once more and completes. Nothing after.
+    if (plan.due(state)) { plan.begin(); dips++; }
+    plan.abort();
+    expect(plan.due(state)).toBe(true);
+    plan.begin();
+    dips++;
+    expect(plan.due(state)).toBe(false);
+    expect(plan.due({ ...state, waiting: 1 })).toBe(false);
+    expect(dips).toBe(2); // one aborted, one completed
+  });
+
+  it('a dip that completed is not owed again', () => {
+    const plan = createDipPlan();
+    plan.begin();
+    expect(plan.due(state)).toBe(false);
   });
 });

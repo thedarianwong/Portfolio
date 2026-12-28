@@ -93,3 +93,21 @@ export const SETTLE_MS = 6000;
 export function dipDue(s: { dipped: boolean; done: boolean; waiting: number; pending: number; sinceStartMs: number }): boolean {
   return !s.dipped && !s.done && s.waiting > 0 && (s.pending === 0 || s.sinceStartMs > SETTLE_MS);
 }
+
+/** The one dip's bookkeeping: `begin` when it starts, `abort` when a turn cancels it (it is still owed), so it runs once in all. */
+export function createDipPlan(): {
+  due(s: { done: boolean; waiting: number; pending: number; sinceStartMs: number }): boolean;
+  begin(): void;
+  abort(): void;
+} {
+  let dipped = false;
+  return {
+    due: (s) => dipDue({ ...s, dipped }),
+    begin: () => {
+      dipped = true;
+    },
+    abort: () => {
+      dipped = false;
+    },
+  };
+}
