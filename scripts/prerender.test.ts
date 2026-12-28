@@ -80,6 +80,16 @@ describe('renderSite', () => {
     }
   });
 
+  it('writes the name as the h1 on the front door and the court', async () => {
+    const outDir = join(tmp, 'dist');
+    await renderSite({ shell, exhibits: EXHIBITS, contentDir, outDir });
+    for (const file of [join(outDir, 'index.html'), join(outDir, 'court', 'index.html')]) {
+      const html = await readFile(file, 'utf8');
+      expect(html).toContain('<h1>Darian Wong</h1>');
+    }
+    expect(await readFile(join(outDir, 'index.html'), 'utf8')).toContain('<title>Hall of Fame</title>');
+  });
+
   it('shows only chips from the status list', async () => {
     const outDir = join(tmp, 'dist');
     const routes = await renderSite({ shell, exhibits: EXHIBITS, contentDir, outDir });

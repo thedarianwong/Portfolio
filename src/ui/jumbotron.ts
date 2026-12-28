@@ -1,13 +1,12 @@
 // The jumbotron nav (FR-9, ADR-002 "Jumbotron nav"). The prerendered `nav.jumbotron` is the truth.
 // Motion mode collapses it to a top-centre button; simple mode leaves it as a static nav.
 import type { Mode, Palettes, RoomId } from '../types';
-import { COURT_MARKS } from './courtNav';
 
 export interface Jumbotron {
   /** Re-reads the bar after it was replaced or the page changed. */
   refresh(): void;
   setMode(mode: Mode): void;
-  /** Court layout (M3-N): the links are spread around the screen and the collapsed menu button is hidden. */
+  /** Court layout (M5-C): on a desktop screen the links become a row along the bottom (CSS); a phone keeps the menu. */
   setCourt(on: boolean): void;
   isOpen(): boolean;
   /** The collapsed button, for focus return. Null in simple mode. */
@@ -42,22 +41,9 @@ export function createJumbotron(header: HTMLElement, palettes: Palettes, initial
     if (on) el.dataset['layout'] = 'court';
     else delete el.dataset['layout'];
     const btn = button();
-    if (btn !== null) btn.hidden = on;
-    // A court link that had focus is about to be hidden with the collapsed list: keep focus in the nav.
+    // On the desktop row the menu button is hidden by CSS. A court link that had focus when the layout went away is
+    // about to be hidden with the collapsed list: keep focus in the nav.
     if (wasCourt && !on && btn !== null && el.contains(document.activeElement) && document.activeElement !== btn) btn.focus();
-    for (const link of el.querySelectorAll<HTMLAnchorElement>(':scope > a[data-room]')) {
-      link.querySelector('.court-arrow')?.remove();
-      link.removeAttribute('aria-keyshortcuts');
-      if (!on) continue;
-      const mark = COURT_MARKS[link.dataset['room'] as RoomId];
-      if (mark === undefined) continue;
-      const arrow = document.createElement('span');
-      arrow.className = 'court-arrow';
-      arrow.setAttribute('aria-hidden', 'true');
-      arrow.textContent = mark.arrow;
-      link.prepend(arrow);
-      if (mark.key !== undefined) link.setAttribute('aria-keyshortcuts', mark.key);
-    }
     if (on) setOpen(false, false);
   }
 
@@ -66,7 +52,7 @@ export function createJumbotron(header: HTMLElement, palettes: Palettes, initial
     if (el === null) return;
     el.id = 'hall-jumbotron';
 
-    let place = 'Court';
+    let place = 'Rooms';
     for (const link of el.querySelectorAll<HTMLAnchorElement>(':scope > a')) {
       const room = link.dataset['room'] as RoomId | undefined;
       const palette = room === undefined ? undefined : palettes[room];

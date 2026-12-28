@@ -189,7 +189,7 @@ Each milestone lists its tasks, who builds them, which run in parallel, Darianâ€
 ### M6 Polish (install wave 3 first)
 
 - **perf-auditor:** DevTools traces and Lighthouse on a mid-range phone profile; turns findings into a fix list per owner.
-- **scene-dev:** hero assets with the Blender MCP (Blender running on your computer) and gltf-transform.
+- **scene-dev:** hero assets with the Blender MCP (Blender running on your computer) and gltf-transform. The round court's models come earlier, in M5-C.
 - **ui-dev:** sound pass with ui-sound-design plus a few CC0 samples.
 - **reviewer:** full accessibility and honesty pass.
 - **Gate:** every budget met on a mid-range phone.

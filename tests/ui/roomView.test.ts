@@ -96,10 +96,13 @@ describe('turning: the steps', () => {
     expect(stepForKey('ArrowRight')).toBe(1);
     expect(stepForKey('ArrowUp')).toBeNull();
   });
-  it('never wraps', () => {
+  it('never wraps, except a view that says it does (the round court)', () => {
     expect(canStep(view(0), -1)).toBe(false);
     expect(canStep(view(0), 1)).toBe(true);
     expect(canStep(view(4), 1)).toBe(false);
+    expect(canStep({ ...view(0), wraps: true }, -1)).toBe(true);
+    expect(canStep({ ...view(4), wraps: true }, 1)).toBe(true);
+    expect(canStep({ ...view(4), wraps: false }, 1)).toBe(false);
   });
 });
 
