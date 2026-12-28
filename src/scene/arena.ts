@@ -2,7 +2,7 @@
 // seats, a truss ring, jerseys over the front hoop, a jumbotron and the ball at the top of the key. All numbers are
 // in courtLayout.ts. Plain shapes at real scale: no Blender yet.
 import * as THREE from 'three/webgpu';
-import { abs, attribute, clamp, float, fract, length, max, min, output, smoothstep, step, uniform, uv, vec2, vec3, vec4 } from 'three/tsl';
+import { abs, attribute, clamp, float, fract, length, max, min, output, positionWorld, smoothstep, step, uniform, uv, vec2, vec3, vec4 } from 'three/tsl';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { QualityTier, RoomId, WalkLight } from '../types';
 import { TIER_SETTINGS } from './quality';
@@ -12,9 +12,9 @@ import { buildEffects, floorMaterial } from './lighting';
 import { COURT_LOOK } from './look';
 import { createRevealUniforms, tagReveal } from './revealNodes';
 import { TUNNEL_FRONT, TUNNEL_STRIPS_FULL } from './walk';
-import { bowlGeometry, bowlMaterial } from './courtBowl';
+import { alongAtWall, bowlGeometry, bowlMaterial } from './courtBowl';
 import {
-  BALL_AT, BEAM_Y, FLOOR, HOOP, JERSEY_ROWS, JUMBO, LABEL, LOWER, PANEL, PORTAL, RIM_HEIGHT as RIM, TUNNELS, WALKWAY,
+  BALL_AT, BEAM_Y, CUT, OVAL_LONGER, rowIsCut, rowR, rowTread, FLOOR, HOOP, JERSEY_ROWS, JUMBO, LABEL, LOWER, PANEL, PORTAL, RIM_HEIGHT as RIM, TUNNELS, UPPER, WALKWAY,
   tunnelRotY, walkwayLength, type TunnelSpot,
 } from './courtLayout';
 import { paintJumbotron, paintLabels, type Atlas } from './courtPaint';
@@ -159,7 +159,8 @@ function jerseyGeometry(): THREE.ShapeGeometry {
 
 type N = ReturnType<typeof float>;
 const DEPTH = PORTAL.depth;
-const SPILL = { w: 6, d: 6.5 };
+const SPILL = { w: 9, d: 7.5 };
+const HALO = { r: 8, at: 2 };
 
 /** Bakes a tunnel's local pieces into world space: each vertex keeps its local position (`aLocal`) and its room's number (`aRoom`). */
 function baked(parts: THREE.BufferGeometry[], t: TunnelSpot, k: number): THREE.BufferGeometry[] {
@@ -219,7 +220,7 @@ export function buildArena({ exhibits, palette, palettes, roomNames, hallOf, tie
   const floor = new THREE.Mesh(new THREE.PlaneGeometry(FLOOR.width, FLOOR.length), floorMat);
   floor.rotation.x = -Math.PI / 2;
   floor.receiveShadow = true;
-  const surround = new THREE.Mesh(new THREE.CircleGeometry(LOWER.r0 + 0.01, 96), std(0x15171d, 0.9));
+  const surround = new THREE.Mesh(new THREE.CircleGeometry(1, 96).scale(LOWER.r0 + 0.01, LOWER.r0 + 0.01 + OVAL_LONGER, 1), std(0x15171d, 0.9));
   surround.rotation.x = -Math.PI / 2;
   surround.position.y = -0.01;
   surround.receiveShadow = true;
@@ -230,7 +231,20 @@ export function buildArena({ exhibits, palette, palettes, roomNames, hallOf, tie
   group.add(floor, surround, turned);
 
   // The bowl: both tiers, concourse and fascia, with the crowd painted on its seats.
-  group.add(new THREE.Mesh(bowlGeometry(), bowlMaterial(reveal)));
+  const washes = TUNNELS.map((t) => {
+    const c = new THREE.Color(palettes[t.room].field);
+    return { x: t.x, z: t.z, rgb: [c.r, c.g, c.b] as const, level: reveal[signLight(t.room)] };
+  });
+  group.add(new THREE.Mesh(bowlGeometry(), bowlMaterial(reveal, washes)));
+  // A faint ceiling: the dark above the upper bowl catches a little of the house light, so the top of the room is a roof and not a hole.
+  const outerR = UPPER.r0 + UPPER.rows * UPPER.depth;
+  const roofMat = new THREE.MeshBasicNodeMaterial({ side: THREE.DoubleSide, depthWrite: false });
+  roofMat.fog = false;
+  const roofR = length(vec2(positionWorld.x.div(outerR), positionWorld.z.div(outerR + OVAL_LONGER)));
+  roofMat.colorNode = vec3(0.12, 0.2, 0.42).mul(smoothstep(0.3, 0.95, roofR).mul(0.07).add(0.004)) as never;
+  const roof = new THREE.Mesh(new THREE.CircleGeometry(1, 48).rotateX(Math.PI / 2).scale(outerR, 1, outerR + OVAL_LONGER).translate(0, UPPER.y0 + UPPER.rows * UPPER.rise + 3.9, 0), roofMat);
+  roof.frustumCulled = false;
+  group.add(roof);
 
   // Tunnels. Every corridor, frame, light strip and panel of the four is baked into one mesh per material, so
   // the whole set costs a handful of draws; a vertex knows its room (aRoom) and its place in its corridor (aLocal).
@@ -264,11 +278,44 @@ export function buildArena({ exhibits, palette, palettes, roomNames, hallOf, tie
   ]);
   const shell = new THREE.BoxGeometry(PORTAL.openW, PORTAL.openH, DEPTH).translate(0, PORTAL.openH / 2, -DEPTH / 2);
   const spillGeo = new THREE.PlaneGeometry(SPILL.w, SPILL.d).rotateX(-Math.PI / 2).translate(0, 0.02, SPILL.d / 2);
+  // A round pool of the room's light on the floor round the mouth, so the light reaches in from both sides of the gap.
+  const haloGeo = new THREE.CircleGeometry(HALO.r, 32).rotateX(-Math.PI / 2).translate(0, 0.024, HALO.at);
   const panelShape = new THREE.Shape();
   panelShape.moveTo(-PANEL.w / 2, 0);
   for (const [px, py] of [[-2, 0], [-2, PORTAL.openH], [2, PORTAL.openH], [2, 0], [PANEL.w / 2, 0], [PANEL.w / 2, PANEL.h], [-PANEL.w / 2, PANEL.h]] as const) panelShape.lineTo(px, py);
   const panel = new THREE.ShapeGeometry(panelShape);
-  const kinds: Record<'frame' | 'walkway' | 'panel' | 'shell' | 'spill' | 'trim', THREE.BufferGeometry[]> = { frame: [], walkway: [], panel: [], shell: [], spill: [], trim: [] };
+  const trimParts: THREE.BufferGeometry[] = [];
+  const kinds: Record<'frame' | 'walkway' | 'panel' | 'shell' | 'spill' | 'halo' | 'trim', THREE.BufferGeometry[]> = { frame: [], walkway: [], panel: [], shell: [], spill: [], halo: [], trim: [] };
+  // The gap's finished sides: a wall on each side that steps up with the cut rows, meeting the seats where the oval crosses
+  // it, plus a floor for the strip beside the walkway. A thin strip of the room's colour runs along each wall.
+  const wallParts: THREE.BufferGeometry[] = [];
+  TUNNELS.forEach((t, k) => {
+    const flat: number[] = [];
+    const idx: number[] = [];
+    const quad = (x: number, y0: number, y1: number, z0: number, z1: number): void => {
+      const b = flat.length / 3;
+      flat.push(x, y0, z0, x, y0, z1, x, y1, z1, x, y1, z0);
+      idx.push(b, b + 1, b + 2, b, b + 2, b + 3);
+    };
+    for (const side of [-1, 1] as const) {
+      let first = 0;
+      for (let i = 0; i < LOWER.rows && rowIsCut(LOWER, i); i++) {
+        const a0 = alongAtWall(t, side, rowR(LOWER, i));
+        const a1 = Math.min(alongAtWall(t, side, rowR(LOWER, i) + LOWER.depth), 0);
+        if (i === 0) first = a0;
+        if (a0 < 0 && a1 > a0) quad(side * CUT.halfW, 0, rowTread(LOWER, i), -a0, -a1);
+      }
+      // Local z is minus `along`; the strip runs from the first row's front to the panel, a little in from the wall.
+      trimParts.push(...baked([bx(0.05, 0.08, -first, side * (CUT.halfW - 0.04), 0.9, -first / 2)], t, k));
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(flat, 3));
+    g.setIndex(idx);
+    g.computeVertexNormals();
+    // The strip beside the walkway: from the mouth plane out to the gap's front end.
+    const floor = new THREE.PlaneGeometry(CUT.halfW * 2, CUT.front).rotateX(-Math.PI / 2).translate(0, -0.02, CUT.front / 2);
+    wallParts.push(...baked([g, floor], t, k).map((p) => (p.deleteAttribute('aLocal'), p.deleteAttribute('aRoom'), p.deleteAttribute('uv'), p)));
+  });
   TUNNELS.forEach((t, k) => {
     const len = walkwayLength(t);
     const walkway = new THREE.PlaneGeometry(WALKWAY.w, len).rotateX(-Math.PI / 2).translate(0, 0.003, len / 2);
@@ -277,8 +324,10 @@ export function buildArena({ exhibits, palette, palettes, roomNames, hallOf, tie
     kinds.panel.push(...baked([panel], t, k));
     kinds.shell.push(...baked([shell], t, k));
     kinds.spill.push(...baked([spillGeo], t, k));
+    kinds.halo.push(...baked([haloGeo], t, k));
     kinds.trim.push(...baked([trim], t, k));
   });
+  kinds.trim.push(...trimParts);
   const join = (parts: THREE.BufferGeometry[], keep: string[]): THREE.BufferGeometry => {
     // mergeGeometries wants the same attributes everywhere: keep only the ones named.
     for (const g of parts) for (const name of Object.keys(g.attributes)) if (!keep.includes(name)) g.deleteAttribute(name);
@@ -309,13 +358,24 @@ export function buildArena({ exhibits, palette, palettes, roomNames, hallOf, tie
   spillMat.colorNode = roomColour as never;
   spillMat.opacityNode = float(1).sub(local.z.div(SPILL.d)).clamp(0, 1).pow(1.7).mul(across).mul(0.55) as never;
   const spills = new THREE.Mesh(join(kinds.spill, ['position', 'aLocal', 'aRoom']), bySign(spillMat));
+  const haloMat = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
+  haloMat.fog = false;
+  haloMat.colorNode = roomColour as never;
+  haloMat.opacityNode = float(1).sub(smoothstep(0, HALO.r, length(vec2(local.x, local.z.sub(HALO.at))))).pow(1.6).mul(0.3) as never;
+  const halos = new THREE.Mesh(join(kinds.halo, ['position', 'aLocal', 'aRoom']), bySign(haloMat));
+  halos.frustumCulled = false;
+  group.add(halos);
   // Corridor strips (z < 0) follow the tunnel level from the mouth inward; the portal trim (z > 0) does not.
   const strips = max(stripFront.mul(1 + TUNNEL_FRONT).sub(far).div(TUNNEL_FRONT).clamp(0, 1), step(0, local.z));
   const trimMat = new THREE.MeshBasicNodeMaterial();
   trimMat.colorNode = roomColour.mul(2.2) as never;
   const trims = new THREE.Mesh(join(kinds.trim, ['position', 'aLocal', 'aRoom']), bySign(trimMat, strips as unknown as N));
   for (const m of [shells, spills, trims]) m.frustumCulled = false;
-  group.add(frames, walkways, panels, shells, spills, trims);
+  const gapMat = std(0x2c2f38, 0.85);
+  gapMat.side = THREE.DoubleSide;
+  const gapWalls = new THREE.Mesh(join(wallParts, ['position', 'normal']), gapMat);
+  gapWalls.receiveShadow = true;
+  group.add(frames, walkways, panels, gapWalls, shells, spills, trims);
 
   // Labels: the room's name on a plate above each mouth, one mesh each (its own pick), sharing one painted atlas.
   const atlas: Atlas | null = roomNames

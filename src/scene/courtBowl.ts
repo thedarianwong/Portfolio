@@ -6,7 +6,8 @@ import {
   abs, atan, attribute, clamp, float, floor, fract, length, mix, mod, positionWorld, sin, smoothstep, step, vec2, vec3,
 } from 'three/tsl';
 import {
-  angleOf, bowlOuterR, CUT, FASCIA, LOWER, rowIsCut, rowR, rowTread, TUNNELS, UPPER, type BowlPart,
+  bowlOuterR, CUT, FASCIA, inTunnel, LOWER, ovalAt, ovalValue, rowIsCut, rowR, rowTread, TUNNELS, UPPER,
+  headingVec, type BowlPart, type TunnelSpot,
 } from './courtLayout';
 import { COURT_LOOK as L } from './look';
 import type { RevealUniforms } from './revealNodes';
@@ -16,19 +17,50 @@ const col = (c: readonly [number, number, number]): N => vec3(c[0], c[1], c[2]) 
 const STEP_DEG = 3.75;
 /** Height above the seat the painted people reach, and the rows a person can hide behind (lower bowl: 3). */
 const PERSON_H = 0.95;
+/** A ring's mean radius is its side radius plus this (the semi-axes are r and r + 3.5). */
+const OVAL_MEAN = 3.5 / 2;
 
-/** Heading intervals (degrees, -180..180) of a ring that are not cut away. */
-export function intervals(cut: boolean): Array<[number, number]> {
-  if (!cut) return [[-180, 180]];
-  const windows = TUNNELS.map((t) => angleOf(t.x, t.z)).sort((a, b) => a - b);
-  const out: Array<[number, number]> = [];
-  let from = -180;
-  for (const w of windows) {
-    out.push([from, w - CUT.deg]);
-    from = w + CUT.deg;
+type P3 = [number, number, number];
+
+/** A tunnel's frame: the corridor's centre line is `across` = 0, positive `along` runs on into the corridor. */
+function frameOf(p: P3, t: TunnelSpot): { across: number; along: number } {
+  return inTunnel(t, p[0], p[2]);
+}
+
+/** The part of a convex polygon where `f` is not negative (Sutherland-Hodgman); `f` is linear in the point, so the cuts are exact. */
+function clip(poly: P3[], f: (p: P3) => number): P3[] {
+  const out: P3[] = [];
+  for (let i = 0; i < poly.length; i++) {
+    const a = poly[i] as P3;
+    const b = poly[(i + 1) % poly.length] as P3;
+    const fa = f(a);
+    const fb = f(b);
+    if (fa >= 0) out.push(a);
+    if (fa >= 0 !== fb >= 0) {
+      const k = fa / (fa - fb);
+      out.push([a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k]);
+    }
   }
-  out.push([from, 180]);
   return out;
+}
+
+/** The polygon with every tunnel's gap taken out: what is left of it on either side, and in front of the gap. */
+function outsideGaps(poly: P3[]): P3[][] {
+  let pieces: P3[][] = [poly];
+  for (const t of TUNNELS) {
+    const next: P3[][] = [];
+    for (const q of pieces) {
+      const w = CUT.halfW;
+      const parts = [
+        clip(q, (p) => -w - frameOf(p, t).across),
+        clip(q, (p) => frameOf(p, t).across - w),
+        clip(clip(clip(q, (p) => -CUT.front - frameOf(p, t).along), (p) => frameOf(p, t).across + w), (p) => w - frameOf(p, t).across),
+      ];
+      for (const part of parts) if (part.length >= 3) next.push(part);
+    }
+    pieces = next;
+  }
+  return pieces;
 }
 
 class Mesher {
@@ -36,48 +68,48 @@ class Mesher {
   part: number[] = [];
   index: number[] = [];
 
-  private at(r: number, deg: number, y: number): [number, number, number] {
-    const a = (deg * Math.PI) / 180;
-    return [r * Math.sin(a), y, -r * Math.cos(a)];
+  private at(r: number, deg: number, y: number): P3 {
+    const o = ovalAt(r, deg);
+    return [o.x, y, o.z];
   }
 
-  /** A band between two heights (a riser or wall), or a flat ring between two radii (a tread), facing the centre or up. */
-  band(r: number, y0: number, y1: number, a0: number, a1: number, part: number): void {
+  /** A band between two heights (a riser or wall) facing the centre; `cut` takes the tunnels' gaps out of it. */
+  band(r: number, y0: number, y1: number, a0: number, a1: number, part: number, cut = false): void {
     const n = Math.max(1, Math.ceil((a1 - a0) / STEP_DEG));
     for (let k = 0; k < n; k++) {
       const s = a0 + ((a1 - a0) * k) / n;
       const e = a0 + ((a1 - a0) * (k + 1)) / n;
-      this.quad(this.at(r, s, y0), this.at(r, e, y0), this.at(r, e, y1), this.at(r, s, y1), part);
+      this.quad(this.at(r, s, y0), this.at(r, e, y0), this.at(r, e, y1), this.at(r, s, y1), part, cut);
     }
   }
 
-  ring(r0: number, r1: number, y: number, a0: number, a1: number, part: number): void {
+  /** A flat ring between two radii (a tread) facing up. */
+  ring(r0: number, r1: number, y: number, a0: number, a1: number, part: number, cut = false): void {
     const n = Math.max(1, Math.ceil((a1 - a0) / STEP_DEG));
     for (let k = 0; k < n; k++) {
       const s = a0 + ((a1 - a0) * k) / n;
       const e = a0 + ((a1 - a0) * (k + 1)) / n;
-      const q = [this.at(r0, s, y), this.at(r1, s, y), this.at(r1, e, y), this.at(r0, e, y)] as const;
-      this.quad(...q, part);
+      this.quad(this.at(r0, s, y), this.at(r1, s, y), this.at(r1, e, y), this.at(r0, e, y), part, cut);
     }
   }
 
   /** Corners in order; the winding is flipped when the face would point away from the way it should (inward for bands, up for rings). */
-  private quad(a: number[], b: number[], c: number[], d: number[], part: number): void {
-    const [ax, ay, az] = a as [number, number, number];
-    const [bx, by, bz] = b as [number, number, number];
-    const [cx, cy, cz] = c as [number, number, number];
-    const u = [bx - ax, by - ay, bz - az];
-    const v = [cx - ax, cy - ay, cz - az];
+  private quad(a: P3, b: P3, c: P3, d: P3, part: number, cut: boolean): void {
+    const u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
+    const v = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
     const n = [u[1]! * v[2]! - u[2]! * v[1]!, u[2]! * v[0]! - u[0]! * v[2]!, u[0]! * v[1]! - u[1]! * v[0]!];
     const horizontal = Math.abs(n[1]!) > Math.abs(n[0]!) + Math.abs(n[2]!);
     // Wanted: up for a tread, toward the centre for a riser.
-    const want = horizontal ? n[1]! < 0 : n[0]! * ax + n[2]! * az > 0;
-    const base = this.pos.length / 3;
-    for (const p of want ? [a, d, c, b] : [a, b, c, d]) {
-      this.pos.push(...(p as [number, number, number]));
-      this.part.push(part);
+    const want = horizontal ? n[1]! < 0 : n[0]! * a[0] + n[2]! * a[2] > 0;
+    const poly: P3[] = want ? [a, d, c, b] : [a, b, c, d];
+    for (const piece of cut ? outsideGaps(poly) : [poly]) {
+      const base = this.pos.length / 3;
+      for (const p of piece) {
+        this.pos.push(p[0], p[1], p[2]);
+        this.part.push(part);
+      }
+      for (let k = 1; k < piece.length - 1; k++) this.index.push(base, base + k, base + k + 1);
     }
-    this.index.push(base, base + 1, base + 2, base, base + 2, base + 3);
   }
 
   geometry(): THREE.BufferGeometry {
@@ -94,11 +126,9 @@ function seats(m: Mesher, p: BowlPart, part: number): void {
   for (let i = 0; i < p.rows; i++) {
     const r = rowR(p, i);
     const below = i === 0 ? 0 : rowTread(p, i - 1);
-    for (const [a0, a1] of intervals(rowIsCut(p, i))) {
-      if (a1 - a0 < 1e-6) continue;
-      m.band(r, below, rowTread(p, i), a0, a1, part);
-      m.ring(r, r + p.depth, rowTread(p, i), a0, a1, part);
-    }
+    const cut = rowIsCut(p, i);
+    m.band(r, below, rowTread(p, i), -180, 180, part, cut);
+    m.ring(r, r + p.depth, rowTread(p, i), -180, 180, part, cut);
   }
 }
 
@@ -115,6 +145,25 @@ export function bowlGeometry(): THREE.BufferGeometry {
   return m.geometry();
 }
 
+/**
+ * Along a tunnel's gap wall (`across` = side * halfW), where the ring of side radius r crosses it: the `along` of that point.
+ * Bisection on the ring's own equation, so the walls meet the seats exactly.
+ */
+export function alongAtWall(t: TunnelSpot, side: 1 | -1, r: number): number {
+  const d = headingVec(t.heading);
+  const perp = { x: -d.z, z: d.x };
+  const across = side * CUT.halfW;
+  const value = (along: number): number => ovalValue(r, t.x + perp.x * across + d.x * along, t.z + perp.z * across + d.z * along);
+  let lo = -12; // on the visitor's side, inside the ring (below 0)
+  let hi = 12;
+  for (let k = 0; k < 40; k++) {
+    const mid = (lo + hi) / 2;
+    if (value(mid) < 0) lo = mid;
+    else hi = mid;
+  }
+  return lo;
+}
+
 // --- The painted crowd ----------------------------------------------------------------------------
 
 const hash = (v: unknown): N => fract(sin((v as N).mul(127.1).add(311.7)).mul(43758.5453) as never) as unknown as N;
@@ -125,7 +174,11 @@ export function shirtOf(h: N): N {
   const white = col([0.62, 0.65, 0.75]);
   const dark = col([0.22, 0.24, 0.32]);
   const red = col([0.9, 0.3, 0.28]);
-  return mix(mix(mix(blue, white, step(0.42, h)), dark, step(0.62, h)), red, step(0.82, h)) as unknown as N;
+  const teal = col([0.2, 0.5, 0.52]);
+  const gold = col([0.6, 0.48, 0.24]);
+  const lilac = col([0.5, 0.4, 0.78]);
+  const a = mix(mix(mix(blue, white, step(0.3, h)), dark, step(0.45, h)), red, step(0.6, h));
+  return mix(mix(mix(a, teal, step(0.72, h)), gold, step(0.82, h)), lilac, step(0.91, h)) as unknown as N;
 }
 
 /** Section of a floor point, 0 front left .. 3 back left, like the reveal's house sections. */
@@ -139,7 +192,15 @@ function sectionNode(): N {
  * The bowl's material: `crowd` (0 empty .. 1 full) fills the seats section by section like the figures do. Colours
  * are the full-house look; the house levels scale them (tagReveal in arena.ts), so the reveal still works.
  */
-export function bowlMaterial(u: RevealUniforms): THREE.MeshBasicNodeMaterial {
+export interface Wash {
+  x: number;
+  z: number;
+  rgb: readonly [number, number, number];
+  /** The room's sign level uniform. */
+  level: unknown;
+}
+
+export function bowlMaterial(u: RevealUniforms, washes: readonly Wash[] = []): THREE.MeshBasicNodeMaterial {
   const mat = new THREE.MeshBasicNodeMaterial();
   const part = attribute('aPart', 'float') as unknown as N;
   const people = float(1).sub(step(1.5, part)) as unknown as N;
@@ -153,6 +214,7 @@ export function bowlMaterial(u: RevealUniforms): THREE.MeshBasicNodeMaterial {
   const theta = atan(positionWorld.x, positionWorld.z.negate()) as unknown as N;
   const t = y.sub(base).div(rise) as unknown as N;
   const sec = sectionNode();
+  const rEff = length(vec2(positionWorld.x, positionWorld.z)) as unknown as N;
   const TAU = Math.PI * 2;
 
   const seat = col(L.crowd.seat);
@@ -166,7 +228,8 @@ export function bowlMaterial(u: RevealUniforms): THREE.MeshBasicNodeMaterial {
     const dy0 = y.sub(tread) as unknown as N;
     const inside = step(0, dy0).mul(step(dy0, PERSON_H)) as unknown as N;
     const rj = r0.add(row.add(0.5).mul(depth)) as unknown as N;
-    const cells = floor(rj.mul(TAU).div(L.crowd.spacing)) as unknown as N;
+    // The rows are ovals: the number of people is the ring's mean radius, their width the radius where the fragment is.
+    const cells = floor(rj.add(OVAL_MEAN).mul(TAU).div(L.crowd.spacing)) as unknown as N;
     const stagger = mod(row, 2) as unknown as N;
     const cellF = theta.div(TAU).add(0.5).mul(cells).add(stagger.mul(0.5)) as unknown as N;
     const cell = mod(floor(cellF), cells) as unknown as N;
@@ -176,7 +239,7 @@ export function bowlMaterial(u: RevealUniforms): THREE.MeshBasicNodeMaterial {
     const h2 = hash(seed.add(7.7));
     const h3 = hash(seed.add(19.1));
     const dy = dy0;
-    const dx = local.mul(rj.mul(TAU).div(cells)) as unknown as N;
+    const dx = local.mul(rEff.mul(TAU).div(cells)) as unknown as N;
     const head = float(1).sub(smoothstep(0.1, 0.125, length(vec2(dx, dy.sub(0.72))))) as unknown as N;
     const shoulders = float(0.25).sub(smoothstep(0.34, 0.6, dy).mul(0.14)) as unknown as N;
     const body = step(abs(dx), shoulders).mul(step(dy, 0.6)) as unknown as N;
@@ -186,7 +249,18 @@ export function bowlMaterial(u: RevealUniforms): THREE.MeshBasicNodeMaterial {
     // A shirt colour per person, and a little more light toward the top of the body.
     const tint = shirtOf(h3);
     const shirt = tint.mul(h2.mul(0.5).add(0.5).mul(L.crowd.shirt)).mul(dy.mul(0.9).add(0.5).clamp(0.4, 1)) as unknown as N;
-    out = mix(out, shirt.mul(float(1).sub(upper.mul(0.35))), here) as unknown as N;
+    // Heads are skin, not shirt: a warm tone that varies person to person, so the rows do not read as one cut-out colour.
+    const skin = mix(col([0.42, 0.26, 0.18]), col([0.88, 0.66, 0.5]), h2) as unknown as N;
+    const headOnly = head.mul(float(1).sub(body)) as unknown as N;
+    const paint = mix(shirt, skin.mul(L.crowd.shirt * 0.9), headOnly) as unknown as N;
+    out = mix(out, paint.mul(float(1).sub(upper.mul(0.35))), here) as unknown as N;
+  }
+  // A tunnel's light reaches in along the low front wall on both sides of its gap, in the room's colour, with the room's sign.
+  const low = float(1).sub(smoothstep(0.6, 3.2, positionWorld.y)) as unknown as N;
+  for (const w of washes) {
+    const d = length(vec2(positionWorld.x.sub(w.x), positionWorld.z.sub(w.z)));
+    const k = float(1).sub(smoothstep(2, 12, d)).mul(low).mul(w.level as N).mul(0.28);
+    out = out.add(vec3(w.rgb[0], w.rgb[1], w.rgb[2]).mul(k)) as unknown as N;
   }
   mat.colorNode = out as never;
   return mat;
