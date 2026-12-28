@@ -7,7 +7,7 @@ import { groupOf, PLACE_ORIGIN, type GroupId } from './layout';
 import { createPicker, type Picker } from './picking';
 import { setLookTime } from './lighting';
 import { postFor } from './look';
-import { createSwapper, type Swapper } from './modelSwap';
+import { createSwapper, dipDue, type Swapper } from './modelSwap';
 import { createGovernor, dprCapFor, TIER_SETTINGS } from './quality';
 import { createBloomPipeline, createRenderer, type BackendName, type BloomPipeline } from './renderer';
 import { clampLevel, REVEAL_LIGHTS, uniformLevels } from './reveal';
@@ -278,6 +278,8 @@ export function createHallScene(deps: SceneDeps): HallScene {
   const DIP_MS = 130;
   const RISE_MS = 320;
   let dress: { phase: 'idle' | 'hold' | 'dip' | 'rise'; at: number; started: boolean } = { phase: 'idle', at: 0, started: false };
+  let dipped = false;
+  let modelsAt = 0;
   const dark = (): boolean => REVEAL_LIGHTS.every((l) => levels[l] * shade <= 0.01);
   const allIn = (): boolean => !!swapper && swapper.swapped().length + swapper.waiting() >= (built.get('court')?.models?.length ?? 0);
   const courtCovered = (): boolean => {
@@ -298,7 +300,12 @@ export function createHallScene(deps: SceneDeps): HallScene {
       if (!dress.started && !done && REVEAL_LIGHTS.some((l) => levels[l] > 0.99)) {
         dress = { phase: 'hold', at: now, started: true };
         setShade(0);
-      } else if (!done && swapper.waiting() > 0 && calm() && REVEAL_LIGHTS.every((l) => levels[l] > 0.99) && !reduceMotion) {
+      } else if (
+        dipDue({ dipped, done, waiting: swapper.waiting(), pending: swapper.pending(), sinceStartMs: now - modelsAt }) &&
+        calm() && REVEAL_LIGHTS.every((l) => levels[l] > 0.99) && !reduceMotion
+      ) {
+        // One dip for every model that has landed by now; later ones wait for the next covered moment.
+        dipped = true;
         dress = { phase: 'dip', at: now, started: true };
       }
       return;
@@ -339,6 +346,7 @@ export function createHallScene(deps: SceneDeps): HallScene {
         if (renderer && warmedEver && !warming && !disposed) warming = warmJob(renderer, false);
       },
     });
+    modelsAt = performance.now();
     swapper.start();
   };
 
@@ -359,11 +367,12 @@ export function createHallScene(deps: SceneDeps): HallScene {
     // Haze, sway and grain follow this clock; it holds when paused, seeking or under reduced motion.
     const now = performance.now();
     if (!reduceMotion) setLookTime(now / 1000);
+    // A ladder step resizes the canvas, which clears it: take the step before this frame is drawn, never after.
+    if (coarse && renderer && lastTickAt > 0 && governor.feed(now - lastTickAt, calm()) !== null) applyTier();
+    lastTickAt = now;
     dressTick(now);
     built.get(groupOf(active))?.update?.(now, camera);
     frame();
-    if (coarse && renderer && lastTickAt > 0 && governor.feed(now - lastTickAt, calm()) !== null) applyTier();
-    lastTickAt = now;
     // A place that has been drawn has its pipelines, so a court opened by a deep link needs no recompile on the way back.
     compiledTier.set(groupOf(active), tier);
   };

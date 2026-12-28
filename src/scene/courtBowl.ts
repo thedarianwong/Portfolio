@@ -1,9 +1,9 @@
 // The bowl (M5-C): two tiers of seats as one merged mesh, and its material, which paints the crowd. People are
 // drawn by the shader (a head and shoulders in every seat, by the row's own radius), so the stands read full from
-// every stop with no geometry; cut-out figures and phone lights in lighting.ts stand in front for depth.
+// every stop with no geometry; phone lights in lighting.ts sit on painted people.
 import * as THREE from 'three/webgpu';
 import {
-  abs, atan, attribute, clamp, cos, float, floor, fract, length, max, mix, mod, positionWorld, sin, smoothstep, step, vec2, vec3,
+  abs, atan, attribute, clamp, cos, float, floor, fract, length, max, mix, mod, positionWorld, sin, smoothstep, step, uniform, vec2, vec3,
 } from 'three/tsl';
 import {
   AISLE, bowlOuterR, CUT, FASCIA, HOOP_SIGHT, inTunnel, tunnelRotY, LOWER, ovalAt, ovalValue, rowCutLimit, rowR, rowTread, TUNNELS, UPPER,
@@ -143,7 +143,10 @@ export function bowlGeometry(): THREE.BufferGeometry {
   m.ring(bowlOuterR(LOWER), FASCIA.r, concourseY, -180, 180, 2);
   m.band(FASCIA.r, concourseY, FASCIA.to, -180, 180, 2);
   // Under the upper bowl's first row, and the wall behind its last, going up into the dark.
-  m.band(bowlOuterR(UPPER), UPPER.y0 + UPPER.rows * UPPER.rise, UPPER.y0 + UPPER.rows * UPPER.rise + 4, -180, 180, 2);
+  // Its first metre carries the top row's people (the same painted crowd), the rest is plain.
+  const wallY = UPPER.y0 + UPPER.rows * UPPER.rise;
+  m.band(bowlOuterR(UPPER), wallY, wallY + PERSON_H, -180, 180, 1);
+  m.band(bowlOuterR(UPPER), wallY + PERSON_H, wallY + 4, -180, 180, 2);
   return m.geometry();
 }
 
@@ -183,15 +186,8 @@ export function shirtOf(h: N): N {
   return mix(mix(mix(a, teal, step(0.72, h)), gold, step(0.82, h)), lilac, step(0.91, h)) as unknown as N;
 }
 
-/** Section of a floor point, 0 front left .. 3 back left, like the reveal's house sections. */
-function sectionNode(): N {
-  const sx = step(0, positionWorld.x) as unknown as N;
-  const sz = step(0, positionWorld.z) as unknown as N;
-  return sx.add(sz.mul(float(3).sub(sx.mul(2)))) as unknown as N;
-}
-
 /**
- * The bowl's material: `crowd` (0 empty .. 1 full) fills the seats section by section like the figures do. Colours
+ * The bowl's material: `crowd` (0 empty .. 1 full) fills the seats section by section like the phone lights do. Colours
  * are the full-house look; the house levels scale them (tagReveal in arena.ts), so the reveal still works.
  */
 export interface Wash {
@@ -207,6 +203,50 @@ export function bowlMaterial(u: RevealUniforms, washes: readonly Wash[] = []): T
   const part = attribute('aPart', 'float') as unknown as N;
   mat.colorNode = crowdPaint(u, washes, part, null) as never;
   return mat;
+}
+
+/** Slow phase (radians) of the crowd's sway and brightness ripple; lighting.ts advances it, and it holds under reduced motion. */
+export const swayPhase = uniform(0);
+
+/**
+ * One painted person by cell, row and tier (`upper` 0 or 1): the three hashes and `gate`, 1 where the person is there at the current
+ * `crowd` level. Everything is decided by the person's own centre, so a person is whole or absent, and a phone light that asks the
+ * same question with the same numbers is on a person who is painted.
+ */
+export function personOf(u: RevealUniforms, cell: N, row: N, upper: N): { h1: N; h2: N; h3: N; gate: N } {
+  const pick = (a: number, b: number): N => mix(float(a), float(b), upper) as unknown as N;
+  const rj = pick(LOWER.r0, UPPER.r0).add(row.add(0.5).mul(pick(LOWER.depth, UPPER.depth))) as unknown as N;
+  const cells = floor(rj.add(OVAL_MEAN).mul(Math.PI * 2).div(L.crowd.spacing)) as unknown as N;
+  const stagger = mod(row, 2) as unknown as N;
+  const seed = cell.mul(1.37).add(row.mul(57.3)).add(upper.mul(13)) as unknown as N;
+  const h1 = hash(seed);
+  const h2 = hash(seed.add(7.7));
+  const h3 = hash(seed.add(19.1));
+  const thetaC = cell.add(0.5).sub(stagger.mul(0.5)).div(cells).sub(0.5).mul(Math.PI * 2) as unknown as N;
+  const rho = float(1).div(sin(thetaC).div(rj).pow(2).add(cos(thetaC).div(rj.add(OVAL_LONGER)).pow(2)).sqrt()) as unknown as N;
+  const cx = rho.mul(sin(thetaC)) as unknown as N;
+  const cz = rho.mul(cos(thetaC)).negate() as unknown as N;
+  // Nobody half hidden: none in a cut's aisle (beside its walls, with steps), none right above a sign, none in the low rows behind a
+  // hoop's stand.
+  let hidden: N = step(abs(cx), HOOP_SIGHT.halfX).mul(step(HOOP_SIGHT.minZ, abs(cz))).mul(step(row, HOOP_SIGHT.rows - 0.5)) as unknown as N;
+  for (const t of TUNNELS) {
+    const rot = tunnelRotY(t);
+    const dx = cx.sub(t.x);
+    const dz = cz.sub(t.z);
+    const across = abs(dx.mul(Math.cos(rot)).sub(dz.mul(Math.sin(rot)))) as unknown as N;
+    const along = dx.mul(Math.sin(rot)).add(dz.mul(Math.cos(rot))).negate() as unknown as N;
+    const lane = step(across, CUT.halfW + CUT.wall + AISLE.w).mul(step(-CUT.front, along)).mul(step(along, AISLE.to));
+    const over = step(across, CUT.halfW + CUT.wall).mul(step(CUT.face - 0.4, along)).mul(step(along, CUT.face + 1.9)).mul(step(abs(row.sub(6)), 0.5));
+    hidden = max(hidden, max(lane, over)) as unknown as N;
+  }
+  hidden = hidden.mul(float(1).sub(upper)) as unknown as N;
+  // Section of the person's centre, 0 front left .. 3 back left, like the reveal's house sections.
+  const sx = step(0, cx) as unknown as N;
+  const sec = sx.add(step(0, cz).mul(float(3).sub(sx.mul(2)))) as unknown as N;
+  const thr = sec.add(h1.mul(0.9)).div(4).mul(0.9) as unknown as N;
+  const fill = smoothstep(thr, thr.add(0.1), u.crowd) as unknown as N;
+  const gate = step(0.04, h1).mul(float(1).sub(hidden)).mul(fill) as unknown as N;
+  return { h1, h2, h3, gate };
 }
 
 /**
@@ -225,7 +265,6 @@ export function crowdPaint(u: RevealUniforms, washes: readonly Wash[], part: N, 
   const y = positionWorld.y.add(0.004) as unknown as N;
   const theta = atan(positionWorld.x, positionWorld.z.negate()) as unknown as N;
   const t = y.sub(base).div(rise) as unknown as N;
-  const sec = sectionNode();
   const rEff = length(vec2(positionWorld.x, positionWorld.z)) as unknown as N;
   const TAU = Math.PI * 2;
 
@@ -246,36 +285,17 @@ export function crowdPaint(u: RevealUniforms, washes: readonly Wash[], part: N, 
     const cellF = theta.div(TAU).add(0.5).mul(cells).add(stagger.mul(0.5)) as unknown as N;
     const cell = mod(floor(cellF), cells) as unknown as N;
     const local = cellF.sub(floor(cellF)).sub(0.5) as unknown as N;
-    const seed = cell.mul(1.37).add(row.mul(57.3)).add(upper.mul(13)) as unknown as N;
-    const h1 = hash(seed);
-    const h2 = hash(seed.add(7.7));
-    const h3 = hash(seed.add(19.1));
-    const dy = dy0;
+    const who = personOf(u, cell, row, upper);
+    const { h1, h2, h3 } = who;
+    // Height and a slow sway per person: shoulders and head a few centimetres up or down, the head a little more. Time holds under reduced motion.
+    const stand = h3.sub(0.5).mul(0.07).add(sin(swayPhase.add(h1.mul(40))).mul(0.008)) as unknown as N;
+    const dy = dy0.sub(stand) as unknown as N;
     const dx = local.mul(rEff.mul(TAU).div(cells)) as unknown as N;
-    const head = float(1).sub(smoothstep(0.1, 0.125, length(vec2(dx, dy.sub(0.72))))) as unknown as N;
+    const nod = sin(swayPhase.mul(1.3).add(h2.mul(53))).mul(0.012) as unknown as N;
+    const head = float(1).sub(smoothstep(0.1, 0.125, length(vec2(dx.add(nod), dy.sub(0.72).sub(nod.abs()))))) as unknown as N;
     const shoulders = float(0.25).sub(smoothstep(0.34, 0.6, dy).mul(0.14)) as unknown as N;
     const body = step(abs(dx), shoulders).mul(step(dy, 0.6)) as unknown as N;
-    const thr = sec.add(h1.mul(0.9)).div(4).mul(0.9) as unknown as N;
-    const fill = smoothstep(thr, thr.add(0.1), u.crowd) as unknown as N;
-    // Nobody half hidden: none in a cut's aisle (beside its walls, with steps), none right above a sign, none in the low rows behind a
-    // hoop's stand. Decided by the person's own centre, so a person is whole or not there.
-    const thetaC = cell.add(0.5).sub(stagger.mul(0.5)).div(cells).sub(0.5).mul(TAU) as unknown as N;
-    const rho = float(1).div(sin(thetaC).div(rj).pow(2).add(cos(thetaC).div(rj.add(OVAL_LONGER)).pow(2)).sqrt()) as unknown as N;
-    const cx = rho.mul(sin(thetaC)) as unknown as N;
-    const cz = rho.mul(cos(thetaC)).negate() as unknown as N;
-    let hidden: N = step(abs(cx), HOOP_SIGHT.halfX).mul(step(HOOP_SIGHT.minZ, abs(cz))).mul(step(row, HOOP_SIGHT.rows - 0.5)) as unknown as N;
-    for (const t of TUNNELS) {
-      const rot = tunnelRotY(t);
-      const dx = cx.sub(t.x);
-      const dz = cz.sub(t.z);
-      const across = abs(dx.mul(Math.cos(rot)).sub(dz.mul(Math.sin(rot)))) as unknown as N;
-      const along = dx.mul(Math.sin(rot)).add(dz.mul(Math.cos(rot))).negate() as unknown as N;
-      const lane = step(across, CUT.halfW + CUT.wall + AISLE.w).mul(step(-CUT.front, along)).mul(step(along, AISLE.to));
-      const over = step(across, CUT.halfW + CUT.wall).mul(step(CUT.face - 0.4, along)).mul(step(along, CUT.face + 1.9)).mul(step(abs(row.sub(6)), 0.5));
-      hidden = max(hidden, max(lane, over)) as unknown as N;
-    }
-    hidden = hidden.mul(float(1).sub(upper)) as unknown as N;
-    const here = valid.mul(inside).mul(step(0.1, h1)).mul(head.max(body)).mul(fill).mul(float(1).sub(hidden)) as unknown as N;
+    const here = valid.mul(inside).mul(who.gate).mul(head.max(body)) as unknown as N;
     // A shirt colour per person, and a little more light toward the top of the body.
     const tint = shirtOf(h3);
     const shirt = tint.mul(h2.mul(0.5).add(0.5).mul(L.crowd.shirt)).mul(dy.mul(0.9).add(0.5).clamp(0.4, 1)) as unknown as N;
@@ -283,7 +303,8 @@ export function crowdPaint(u: RevealUniforms, washes: readonly Wash[], part: N, 
     const skin = mix(col([0.42, 0.26, 0.18]), col([0.88, 0.66, 0.5]), h2) as unknown as N;
     const headOnly = head.mul(float(1).sub(body)) as unknown as N;
     const paint = mix(shirt, skin.mul(L.crowd.shirt * 0.9), headOnly) as unknown as N;
-    out = mix(out, paint.mul(float(1).sub(upper.mul(0.35))), here) as unknown as N;
+    const ripple = sin(swayPhase.mul(0.8).add(h1.mul(31)).add(theta.mul(6))).mul(0.07).add(1) as unknown as N;
+    out = mix(out, paint.mul(ripple).mul(float(1).sub(upper.mul(0.35))), here) as unknown as N;
   }
   // A tunnel's light reaches in along the low front wall on both sides of its gap, in the room's colour, with the room's sign.
   const low = float(1).sub(smoothstep(0.6, 3.2, positionWorld.y)) as unknown as N;

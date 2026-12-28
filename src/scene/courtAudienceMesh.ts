@@ -1,10 +1,11 @@
 // The courtside audience as instances: one chair mesh, and four figure variants of three parts each (skin, hair, clothes),
 // every instance tinted on its own. They idle with a slow sway in the vertex shader.
 import * as THREE from 'three/webgpu';
-import { attribute, float, length, uniform, uv, instanceIndex, instancedBufferAttribute, mix, positionLocal, smoothstep, sin, step, time, vec3, vec4 } from 'three/tsl';
+import { attribute, float, length, uniform, uv, instanceIndex, instancedBufferAttribute, mix, positionLocal, smoothstep, sin, step, vec3, vec4 } from 'three/tsl';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { QualityTier } from '../types';
 import { audienceSeats, type Seat } from './courtAudience';
+import { swayPhase } from './courtBowl';
 import { tagReveal, type RevealUniforms } from './revealNodes';
 
 /** A model part with its node's transform baked in and float attributes (the glb's are quantised). */
@@ -53,7 +54,9 @@ export function createAudience(tier: QualityTier, reveal: RevealUniforms, contac
   const sway = (amount: number): ReturnType<typeof vec3> => {
     const phase = float(instanceIndex).mul(2.399);
     const h = smoothstep(0.35, 1.05, positionLocal.y);
-    return vec3(sin(time.mul(1.1).add(phase)).mul(0.012 * amount).mul(h), sin(time.mul(2.3).add(phase.mul(1.7))).mul(0.005 * amount).mul(h), 0) as never;
+    // The look clock's phase (setLookTime), not TSL `time`: it holds when paused, seeking and under reduced motion. The second sway runs at
+    // twice the first's rate (a whole multiple, so the phase wraps without a jump).
+    return vec3(sin(swayPhase.add(phase)).mul(0.012 * amount).mul(h), sin(swayPhase.mul(2).add(phase.mul(1.7))).mul(0.005 * amount).mul(h), 0) as never;
   };
   const material = (swayAmount: number, k: number): THREE.MeshBasicNodeMaterial => {
     // Unlit: a dim, even light like the painted crowd's, scaled by the reveal's house level, each instance tinted on its own.
