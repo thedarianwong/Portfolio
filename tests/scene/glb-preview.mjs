@@ -76,9 +76,10 @@ page.on('pageerror', (e) => errors.push(String(e)));
 await page.goto(`http://localhost:${port}/`);
 await page.waitForFunction('window.ready === true');
 const VIEWS = [[-0.75, 0.35, 1.9], [0.8, 0.3, 1.9], [Math.PI + 0.5, 0.3, 1.9]];
+const HUNG_VIEWS = [[-0.75, -0.3, 1.7], [0.8, -0.45, 1.5], [Math.PI + 0.5, 0.25, 1.9]]; // hung things are seen from below
 for (const spec of names) {
   const [name, flag] = spec.split(':');
-  const r = await page.evaluate(([n, h, v]) => window.run(n, h, v), [name, flag === 'hung', VIEWS]);
+  const r = await page.evaluate(([n, h, v]) => window.run(n, h, v), [name, flag === 'hung', flag === 'hung' ? HUNG_VIEWS : VIEWS]);
   r.shots.forEach((s, i) => writeFileSync(join(outDir, `${name}-${i}.png`), Buffer.from(s.split(',')[1], 'base64')));
   console.log(`${name}: drawCalls ${r.info.calls} (per view, shadow pass included), triangles ${r.info.triangles}, bbox ${r.info.size.join(' x ')}`);
 }

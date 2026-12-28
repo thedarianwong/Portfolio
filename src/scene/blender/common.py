@@ -59,6 +59,7 @@ class Part:
         self.uv = self.bm.loops.layers.uv.new("UVMap") if uv else None
         self.kind = self.bm.faces.layers.int.new("kind")  # 1 = bevel surface
         self.smooth_all = False
+        self.default_segs = 2  # a part may cap its bevels at 1 segment to save triangles
 
     def _paint(self, faces, color, kind=0):
         for f in faces:
@@ -96,7 +97,8 @@ class Part:
         return new
 
     # -- primitives (glTF coordinates) -------------------------------------------------------------
-    def box(self, c, s, color, bevel=0.01, segs=2, r=(0, 0, 0)):
+    def box(self, c, s, color, bevel=0.01, segs=None, r=(0, 0, 0)):
+        segs = self.default_segs if segs is None else min(segs, self.default_segs)
         before = set(self.bm.faces)
         res = bmesh.ops.create_cube(self.bm, size=1.0, matrix=mat_t(c, r, s))
         bev = self._bevel(res["verts"], min(bevel, min(s) * 0.45), segs)
