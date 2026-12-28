@@ -3,7 +3,8 @@
 // ?hold=<ms> delays the scene promise (a slow court), ?fps=30 throttles the ticker, ?reduced=1
 // plays the reduced-motion versions, ?quality= picks the tier (see src/scene/quality.ts).
 // Walk-ins: play, skip, back and interrupt, plus every beat, for each room that has one, and a turn of the
-// head one locker each way. ?room=<ms> delays the room's load and
+// head one locker each way. On the court: look left and right through the five stops; a walk-in starts from
+// the stop faced, mid-turn too, and back lands facing the tunnel. ?room=<ms> delays the room's load and
 // ?roomfail=<n> fails its first n loads. window.__harness.log lists beats, swaps and how runs ended.
 // window.__hall.seek(label, path) works here before the lead's wire step.
 import { gsap } from 'gsap';
@@ -14,6 +15,7 @@ import { createFrontDoor } from '../shot';
 import type { CameraPose, FrontDoorApi, HallDebug, PathDeps, PathId, PlaceId, QualityTier, SceneApi, SceneLighting } from '../types';
 import { createFrameMonitor, withIntroReset } from './frameMonitor';
 import { createPaths } from './index';
+import { COURT_STOPS } from './poses';
 
 export type HarnessScene = Pick<SceneApi, 'init' | 'setCameraPose' | 'prepareRoom' | 'showPlace' | 'renderNow'> & SceneLighting;
 
@@ -127,15 +129,26 @@ export function mountPathsHarness({ scene, frontDoor, tier }: { scene: HarnessSc
   const rooms = ['projects', 'work', 'research'] as const;
   /** Where the last turn in the Locker room went; null at the end pose. The scene's real stops come from roomStops(). */
   let standing: CameraPose | null = null;
+  /** The court stop faced, or being turned to. */
+  let faced = COURT_STOPS.findIndex((stop) => stop.id === null);
+  const facing = (): CameraPose => (COURT_STOPS[faced] as (typeof COURT_STOPS)[number]).pose;
+  const look = (way: -1 | 1): void => {
+    const from = facing();
+    faced = (faced + way + COURT_STOPS.length) % COURT_STOPS.length;
+    run(`look ${way}`, () => paths.turnTo(facing(), from, way));
+  };
+  button('look left', () => look(-1));
+  button('look right', () => look(1));
   for (const room of rooms) {
     button(`walk in ${room}`, () => {
       standing = null;
-      run(`walk in ${room}`, () => paths.play(room));
+      run(`walk in ${room}`, () => paths.play(room, facing()));
     });
     button(`back ${room}`, () => {
       const from = room === 'work' && standing !== null ? standing : undefined;
       standing = null;
-      run(`back ${room}`, () => paths.back(room, from));
+      faced = COURT_STOPS.findIndex((stop) => stop.id === room);
+      run(`back ${room}`, () => paths.back(room, from, facing()));
     });
   }
   const turnBy = (deg: number): void => {
@@ -144,11 +157,14 @@ export function mountPathsHarness({ scene, frontDoor, tier }: { scene: HarnessSc
     const [far, yaw] = [Math.hypot(t.x - p.x, t.z - p.z), Math.atan2(t.x - p.x, p.z - t.z) + (deg * Math.PI) / 180];
     const to: CameraPose = { ...from, target: { x: p.x + Math.sin(yaw) * far, y: t.y, z: p.z - Math.cos(yaw) * far } };
     standing = to;
-    run(`turn ${deg}`, () => paths.turnTo?.(to, from) ?? Promise.resolve());
+    run(`turn ${deg}`, () => paths.turnTo(to, from));
   };
   button('turn left', () => turnBy(-360 / 28));
   button('turn right', () => turnBy(360 / 28));
-  button('interrupt', () => paths.seek('reveal', 'end'));
+  button('interrupt', () => {
+    faced = COURT_STOPS.findIndex((stop) => stop.id === null);
+    paths.seek('reveal', 'end');
+  });
   for (const id of ['frontdoor', 'reveal', ...rooms] as const) {
     for (const label of paths.labels(id)) button(`${id}:${label}`, () => void seek(label, id).then(() => report(`${id}:${label}`)));
   }

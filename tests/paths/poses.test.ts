@@ -1,6 +1,6 @@
 // The standing poses match the scene's end frames and the spec, so "back to court" never jumps; lens conversions.
 import { describe, expect, it } from 'vitest';
-import { fovFromMm, inRoom, mmFromFov, PLACE_POSES, TALL_POSES } from '../../src/paths/poses';
+import { COURT_POSE, COURT_STOPS, fovFromMm, inRoom, mmFromFov, PLACE_POSES, TALL_POSES } from '../../src/paths/poses';
 import { END_FRAMES } from '../../src/scene/rig';
 import { distance, rig, viewAngleDeg } from './support';
 
@@ -22,6 +22,18 @@ describe('poses', () => {
       expect(phone.paths.endPose(room)).toEqual(TALL_POSES[room]);
     }
     expect(phone.paths.endPose('projects')).toEqual(PLACE_POSES.projects);
+  });
+
+  it("the court's five stops, left to right, stand on one spot (docs/specs/m5-c-round-court.md, section 2)", () => {
+    const facing = (x: number, z: number) => ({ position: { x: 0, y: 1.6, z: 2 }, target: { x, y: 2.6, z }, fov: 52 });
+    expect(COURT_POSE).toEqual({ position: { x: 0, y: 1.6, z: 2 }, target: { x: 0, y: 5.2, z: -15 }, fov: 75 });
+    expect(COURT_STOPS).toEqual([
+      { id: 'press', pose: facing(-11.33, 13.33) },
+      { id: 'projects', pose: facing(-13.33, -11.33) },
+      { id: null, pose: COURT_POSE },
+      { id: 'work', pose: facing(13.33, -11.33) },
+      { id: 'research', pose: facing(11.33, 13.33) },
+    ]);
   });
 
   it("endPose('reveal') is the M2 court frame within 1 cm and 0.5 deg; rooms keep theirs", async () => {
