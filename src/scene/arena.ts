@@ -18,6 +18,7 @@ import {
   tunnelRotY, walkwayLength, type TunnelSpot,
 } from './courtLayout';
 import { paintJumbotron, paintLabels, type Atlas } from './courtPaint';
+import type { ModelSlot } from './modelSwap';
 import { box, glow, placeLights, setPick, std, type BuildContext, type BuiltSet } from './rooms/common';
 
 /** What the court needs beyond a room: the words painted over the tunnels and on the jumbotron (both optional: plain boards without). */
@@ -233,7 +234,8 @@ export function buildArena({ exhibits, palette, palettes, roomNames, hallOf, tie
   // Lines and hoops are built along x, then the whole set is turned a quarter: the hoops end up at z = +-12.42.
   const turned = new THREE.Group();
   turned.rotation.y = Math.PI / 2;
-  turned.add(courtLines(), hoop(1), hoop(-1));
+  const codedHoops = [hoop(1), hoop(-1)];
+  turned.add(courtLines(), ...codedHoops);
   group.add(floor, surround, turned);
 
   // The bowl: both tiers, concourse and fascia, with the crowd painted on its seats.
@@ -530,5 +532,32 @@ export function buildArena({ exhibits, palette, palettes, roomNames, hallOf, tie
   const setWalkLevel = (light: WalkLight, level: number): void => {
     if (light === 'tunnel') tunnel.value = level;
   };
-  return { group, pickables, shadowLights: [key], reveal, onTier, setWalkLevel };
+  // Models that replace coded shapes while the court is covered. Picking, the contact blobs and the reveal stay as they are:
+  // the model joins the house levels, and the coded ball stays (hidden) as the pick target.
+  const models: ModelSlot<THREE.Group>[] = [
+    {
+      name: 'hoop',
+      apply(model) {
+        // The model's origin is the stand's base on the baseline, its -z toward the court: the front hoop (z < 0) turns about.
+        for (const side of [-1, 1] as const) {
+          const m = side === 1 ? model.clone() : model;
+          m.position.set(0, 0, side * HOOP.baseline);
+          m.rotation.y = side === 1 ? 0 : Math.PI;
+          tagReveal(m, { kind: 'house' }, reveal);
+          group.add(m);
+        }
+        codedHoops.forEach((h) => (h.visible = false));
+      },
+    },
+    {
+      name: 'ball',
+      apply(model) {
+        model.position.set(BALL_AT.x, 0, BALL_AT.z);
+        tagReveal(model, { kind: 'house' }, reveal);
+        group.add(model);
+        ball.visible = false;
+      },
+    },
+  ];
+  return { group, pickables, shadowLights: [key], reveal, onTier, setWalkLevel, models };
 }
