@@ -29,16 +29,20 @@ function steps(poses: CameraPose[]): number[] {
 }
 const peak = (poses: CameraPose[]): number => Math.max(...poses.slice(1).map((p, i) => viewAngleDeg(poses[i] as CameraPose, p) * FPS));
 const sum = (list: number[]): number => list.reduce((a, b) => a + b, 0);
+/** Degrees round to the right from one stop to another, 0 to 360. */
+const right = (from: number, to: number): number => (yaw(at(to)) - yaw(at(from)) + 720) % 360;
 
 describe.each([['right', 1], ['left', -1]] as const)('looking %s', (_name, way) => {
-  // 45 degrees in 0.6 s, 90 in 1.2 s; then the lens settles.
+  // Hoop to a front tunnel (26 degrees) in 0.45 s, front to back (123) in 1.64, behind the back (62) in 0.83; then the lens settles.
   it.each([0, 1, 2, 3, 4])('one stop from stop %i: the asked way, exactly there, lit, then idle', async (from) => {
     const r = await rig();
     const seconds = await press(r, from, way, 1, 0);
-    const apart = from === HOOP || (from + way + 5) % 5 === HOOP ? 45 : 90;
+    const apart = way === 1 ? right(from, from + 1) : right(from - 1, from);
+    const takes = Math.max(0.45, apart / 75);
+    expect(takes).toBeLessThan(1.7);
     expect(sum(steps(r.scene.poses))).toBeCloseTo(way * apart, 1);
-    expect(seconds).toBeGreaterThan(apart / 75);
-    expect(seconds).toBeLessThan(apart / 75 + 0.4);
+    expect(seconds).toBeGreaterThan(takes);
+    expect(seconds).toBeLessThan(takes + 0.4);
     expect(peak(r.scene.poses)).toBeLessThan(150);
     expect(r.scene.last()).toEqual(at(from + way));
     for (const l of EVERY_LIGHT) expect(r.scene.levels[l], l).toBe(1);
@@ -76,19 +80,21 @@ describe('other goals', () => {
       r.clock.run(0.05, FPS);
     }
     r.clock.run(5, FPS);
-    // Hoop to the Film room by the right, not three quarters of the way round by the left.
-    expect(sum(steps(r.scene.poses))).toBeCloseTo(135, 1);
+    // Hoop to the Film room by the right, not more than half way round by the left.
+    expect(sum(steps(r.scene.poses))).toBeCloseTo(right(2, 4), 1);
     expect(r.scene.last()).toEqual(at(4));
   });
 
-  it("'short' goes the shorter way, past the back too, and past the hoop when it is exactly half way", async () => {
-    for (const [from, to, round] of [[0, 4, -90], [4, 0, 90], [2, 0, -135], [1, 4, 180], [4, 1, -180], [3, 0, -180], [0, 3, 180]] as const) {
+  it("'short' goes the shorter way, behind the back too, and past the hoop between opposite tunnels", async () => {
+    for (const [from, to] of [[0, 4], [4, 0], [2, 0], [1, 4], [4, 1], [3, 0], [0, 3]] as const) {
+      const turn = right(from, to);
+      const round = turn > 180 ? turn - 360 : turn;
       const r = await rig();
       void r.paths.turnTo(at(to), at(from), 'short');
       r.clock.run(5, FPS);
       expect(sum(steps(r.scene.poses)), `${from} to ${to}`).toBeCloseTo(round, 1);
       expect(peak(r.scene.poses)).toBeLessThan(150);
-      if (Math.abs(round) === 180) expect(Math.min(...r.scene.poses.map((p) => Math.abs(yaw(p))))).toBeLessThan(2);
+      if (Math.abs(round) > 170) expect(Math.min(...r.scene.poses.map((p) => Math.abs(yaw(p))))).toBeLessThan(2);
     }
   });
 
@@ -99,7 +105,7 @@ describe('other goals', () => {
     void r.paths.turnTo(at(1), at(3), 'short');
     r.clock.run(5, FPS);
     expect(r.scene.last()).toEqual(at(1));
-    expect(sum(steps(r.scene.poses))).toBeCloseTo(-45, 1);
+    expect(sum(steps(r.scene.poses))).toBeCloseTo(-right(1, 2), 1);
     expect(peak(r.scene.poses)).toBeLessThan(150);
   });
 

@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { buildBack, buildWalkIn, type ApproachTiming, type Start, type WalkIn } from '../../src/paths/_template';
-import { COURT_POSE, COURT_STOPS, PLACE_POSES, TALL_POSES } from '../../src/paths/poses';
+import { COURT_POSE, COURT_STOPS, headingTo, PLACE_POSES, TALL_POSES } from '../../src/paths/poses';
 import { createDirector } from '../../src/paths/director';
 import { buildProjects } from '../../src/paths/projects';
 import { buildResearch } from '../../src/paths/research';
@@ -132,8 +132,8 @@ const CASES: ReadonlyArray<readonly [Tunnel, string, ApproachTiming, number]> = 
   ['research', 'as played', WALK_TUNING.research, 3.4],
   ['projects', 'fastest', timed(1.1, 1.7), 3.5],
   ['work', 'fastest', timed(1.1, 1.7), 3.5],
-  ['press', 'fastest', timed(0.6, 1.7), 3.0],
-  ['research', 'fastest', timed(1.5, 0.6, 'sine.inOut'), 2.8],
+  ['press', 'fastest', timed(0.6, 1.8), 3.1],
+  ['research', 'fastest', timed(1.5, 0.9, 'sine.inOut'), 3.1],
 ];
 
 /** From the hoop, and from every other stop. */
@@ -199,7 +199,7 @@ describe.each(CASES)('the way to %s, %s', (room, _name, timing, hitAt) => {
 /** Degrees between where the eyes go and the way down a tunnel, on the floor plan. */
 function offLine(room: Tunnel, { position: p, target: t }: CameraPose): number {
   const yaw = (Math.atan2(t.x - p.x, p.z - t.z) * 180) / Math.PI;
-  return Math.abs(((yaw - WALK_ROUTES[room].heading + 900) % 360) - 180);
+  return Math.abs(((yaw - headingTo(room) + 900) % 360) - 180);
 }
 
 const facing = (id: string | null): CameraPose => facingStop(id).pose;
@@ -229,7 +229,8 @@ describe('from any facing', () => {
     const w = buildWork(false, false, { pose: facing('work') });
     const side = (t: number): number => {
       const { x, z } = poseOf(w.sample(t, 'before')).position;
-      return (x + (z - 2)) / Math.SQRT2;
+      const h = (headingTo('work') * Math.PI) / 180;
+      return x * Math.cos(h) + (z - 2) * Math.sin(h);
     };
     const all = Array.from({ length: 280 }, (_, i) => side(i / 100));
     expect(Math.max(...all)).toBeGreaterThan(0.01);
@@ -263,20 +264,19 @@ describe('from any facing', () => {
       last = next;
     }
     expect(speeds.findIndex((v) => v >= 0.3) / fps).toBeLessThanOrEqual(0.3);
-    // Up from a stand, frame by frame: never a kick (over 7 m/s2).
-    for (let i = 1; i < speeds.length; i++) expect(((speeds[i] as number) - (speeds[i - 1] as number)) * fps, `frame ${i}`).toBeLessThan(7);
+    // Up from a stand, frame by frame: never harder than the Locker walk-in Darian approved (7.6 m/s2).
+    for (let i = 1; i < speeds.length; i++) expect(((speeds[i] as number) - (speeds[i - 1] as number)) * fps, `frame ${i}`).toBeLessThan(7.6);
   });
 
-  it('goes the short way round; from the opposite tunnel, past the front hoop', () => {
+  it('goes the short way round: from the opposite tunnel past the front hoop, between the back pair behind the visitor', () => {
     const pass = (room: 'projects' | 'work' | 'research', from: string): number[] => {
       const build = { projects: buildProjects, work: buildWork, research: buildResearch }[room];
       const w = build(false, false, { pose: facing(from) });
       return Array.from({ length: 40 }, (_, i) => yawOf(poseOf(w.sample(i * 0.05, 'before'))));
     };
     for (const [room, from] of [['research', 'projects'], ['projects', 'research'], ['work', 'press']] as const) expect(Math.min(...pass(room, from).map(Math.abs)), `${from} to ${room}`).toBeLessThan(8);
-    // Neighbours behind the visitor's back: never past the hoop.
-    for (const yaw of pass('projects', 'press')) expect(yaw).toBeLessThan(-44);
-    for (const yaw of pass('research', 'press')) expect(Math.abs(yaw)).toBeGreaterThan(134);
+    for (const yaw of pass('projects', 'press')) expect(yaw).toBeLessThan(-25);
+    for (const yaw of pass('research', 'press')) expect(Math.abs(yaw)).toBeGreaterThan(148);
   });
 
   it('a visitor a step off the standing spot starts where they are and is on the line at the mouth', () => {

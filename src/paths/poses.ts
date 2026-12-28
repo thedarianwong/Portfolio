@@ -67,6 +67,13 @@ export const TALL_POSES: Partial<Record<PlaceId, CameraPose>> = {
 /** Reveal end: the court's standing visitor pose (FR-26). */
 export const COURT_POSE: CameraPose = PLACE_POSES.court;
 
+/** Degrees from the front hoop to a tunnel, + right, seen from the standing spot. Its corridor runs the same way. */
+export function headingTo(room: TunnelRoom): number {
+  const { mouth } = WALK_ROUTES[room];
+  const spot = COURT_POSE.position;
+  return (Math.atan2(mouth.x - spot.x, spot.z - mouth.z) * 180) / Math.PI;
+}
+
 /** From the standing spot, facing a tunnel's mouth. */
 function facingTunnel(room: TunnelRoom): RoomStop {
   const { mouth } = WALK_ROUTES[room];

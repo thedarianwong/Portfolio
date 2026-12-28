@@ -65,7 +65,8 @@ vi.stubGlobal('window', { location: { search: '' }, devicePixelRatio: 1, innerWi
 vi.stubGlobal('requestAnimationFrame', (cb: () => void) => setTimeout(cb, 0));
 vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} });
 
-const { createHallScene } = await import('../../src/scene/hall');
+const { createHallScene, compileTuning } = await import('../../src/scene/hall');
+compileTuning.slice = Infinity; // one compile call per warm-up, so the tests can count them
 const make = () => createHallScene({ bus: { emit: () => {} }, exhibits: FIXTURE_EXHIBITS, palettes: PALETTES });
 const canvas = { clientWidth: 100, clientHeight: 100, style: {}, addEventListener() {}, removeEventListener() {} } as unknown as HTMLCanvasElement;
 const groupsVisible = (): boolean[] => (sceneSeen?.children ?? []).filter((c) => (c as THREE.Group).isGroup).map((c) => c.visible);
@@ -166,7 +167,7 @@ describe('showPlace', () => {
     await s.showPlace('court');
     await s.showPlace('projects');
     expect(passCompile.mock.calls.length).toBe(first);
-    s.setQuality('low');
+    s.setQuality('high');
     passCompile.mockClear();
     await s.showPlace('court');
     expect(passCompile).toHaveBeenCalled(); // the court was warmed for medium only

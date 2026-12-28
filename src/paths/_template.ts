@@ -13,7 +13,7 @@
 // The room needs its `room:*` lights in the scene first (fully black at 0), or the swap would show.
 import { gsap } from 'gsap';
 import type { CameraPose, RoomMove, TurnWay, Vec3, WalkLight } from '../types';
-import { COURT_POSE, inRoom, PLACE_POSES, type TunnelRoom } from './poses';
+import { COURT_POSE, headingTo, inRoom, PLACE_POSES, type TunnelRoom } from './poses';
 import { BLACK, createTrack, LEVEL_CHANNELS, LIGHT_CHANNELS, LIT, makeState, MOVE_CHANNELS, type Channel, type Lights, type PathState, type SwapTimeline, type Track } from './track';
 import { WALK_ROUTES, WALK_TUNING } from './tuning';
 
@@ -233,9 +233,9 @@ interface ApproachFrom {
 
 /** From the standing court pose into the black of a room's tunnel, as one straight flight that only speeds up. */
 export function approach(room: TunnelRoom, { turn, pull, tunnel, hold }: ApproachTiming): Approach {
-  const { mouth, heading: degrees } = WALK_ROUTES[room];
+  const { mouth } = WALK_ROUTES[room];
   const { farTurn, sway } = WALK_TUNING.every.approach;
-  const heading = degrees * RAD;
+  const heading = headingTo(room) * RAD;
   const [east, south] = [Math.sin(heading), -Math.cos(heading)];
   const spot = COURT_POSE.position;
   const toMouth = Math.hypot(mouth.x - spot.x, mouth.z - spot.z);

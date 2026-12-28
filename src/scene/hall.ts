@@ -7,7 +7,7 @@ import { groupOf, PLACE_ORIGIN, type GroupId } from './layout';
 import { createPicker, type Picker } from './picking';
 import { setLookTime } from './lighting';
 import { postFor } from './look';
-import { TIER_SETTINGS } from './quality';
+import { createGovernor, dprCapFor, TIER_SETTINGS } from './quality';
 import { createBloomPipeline, createRenderer, type BackendName, type BloomPipeline } from './renderer';
 import { clampLevel, REVEAL_LIGHTS, uniformLevels } from './reveal';
 import { endFrame } from './rig';
@@ -65,6 +65,8 @@ const LOADERS: Record<GroupId, () => Promise<Builder>> = {
 // showPlace runs on a covered frame, so it waits this out before it resolves.
 const SETTLE_MS = 60;
 const READY_WAIT_MS = 700;
+/** Renderables per slice of a compile; tests set it to Infinity to see one compile call. */
+export const compileTuning = { slice: 2 };
 const WARM_SLICE = 6; // renderables drawn per warm-up frame
 const HALL_SLICE = 2; // renderables per slice of a room's pre-warm: one slice is about one court frame's budget
 
@@ -89,9 +91,22 @@ export function createHallScene(deps: SceneDeps): HallScene {
   let paused = false;
   let disposed = false;
   let warming: Promise<void> | null = null;
+  // The first compile, started by init() in slices, so the loop's first frame never builds the whole court in one long task.
+  let initWarm: Promise<void> | null = null;
   let warmedEver = false;
   // Bumped by setQuality: a sliced warm draw must not start or continue once the canvas may be visible.
   let drawEpoch = 0;
+  // Touch screens start at a pixel ratio of 2.5 and step down only when calm frames stay slow (quality.ts).
+  const coarse = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
+  const governor = createGovernor();
+  let lastTickAt = 0;
+  // The camera moving (a turn or a walk-in) is not calm: preparing other rooms waits, and the resolution never steps then.
+  let lastMoveAt = -1e9;
+  const lastPose = new Float32Array(7);
+  const calm = (): boolean => performance.now() - lastMoveAt > 350;
+  // Places a visit asked for: their build never waits for calm.
+  const demanded = new Set<GroupId>();
+  let stopOverlay: (() => void) | null = null;
   const reduceMotion = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
   // Set once a real frame is requested (renderNow or an unpaused loop). Until then resize() never draws,
   // so a paused scene behind the front door does no synchronous GPU work.
@@ -159,7 +174,7 @@ export function createHallScene(deps: SceneDeps): HallScene {
     while (!step.done) {
       await (step.value instanceof Promise
         ? Promise.race([step.value, new Promise<void>((resolve) => window.setTimeout(resolve, READY_WAIT_MS))])
-        : nextFrame());
+        : demanded.has(id) || id === 'court' ? nextFrame() : quiet(() => demanded.has(id)));
       if (disposed || built.has(id)) {
         made.return(undefined as never);
         return;
@@ -209,7 +224,7 @@ export function createHallScene(deps: SceneDeps): HallScene {
   const applyTier = (): void => {
     const r = need();
     const s = TIER_SETTINGS[tier];
-    r.setPixelRatio(Math.min(window.devicePixelRatio || 1, s.dprCap));
+    r.setPixelRatio(Math.min(window.devicePixelRatio || 1, dprCapFor(tier, coarse, governor.step)));
     r.shadowMap.enabled = s.shadowMapSize > 0;
     built.forEach(applyShadows);
     // One post pipeline per tier: bloom on high, grain on high and medium, vignette everywhere.
@@ -264,9 +279,12 @@ export function createHallScene(deps: SceneDeps): HallScene {
   const tick = (): void => {
     if (warming) return;
     // Haze, sway and grain follow this clock; it holds when paused, seeking or under reduced motion.
-    if (!reduceMotion) setLookTime(performance.now() / 1000);
-    built.get(groupOf(active))?.update?.(performance.now(), camera);
+    const now = performance.now();
+    if (!reduceMotion) setLookTime(now / 1000);
+    built.get(groupOf(active))?.update?.(now, camera);
     frame();
+    if (coarse && renderer && lastTickAt > 0 && governor.feed(now - lastTickAt, calm()) !== null) applyTier();
+    lastTickAt = now;
     // A place that has been drawn has its pipelines, so a court opened by a deep link needs no recompile on the way back.
     compiledTier.set(groupOf(active), tier);
   };
@@ -286,11 +304,22 @@ export function createHallScene(deps: SceneDeps): HallScene {
         culled.push(o);
       }
     });
+    // Compile in slices of a few renderables with a break between them, so no single task runs long (a throttled phone
+    // built the whole court in one 676 ms task). A slice shows only its own parts; every part is shown again after.
+    const parts: THREE.Object3D[] = [];
+    scene.traverseVisible((o) => {
+      if ((o as THREE.Mesh).isMesh || (o as THREE.Line).isLine || (o as THREE.Points).isPoints) parts.push(o);
+    });
     try {
-      await (pipeline ? pipeline.scenePass.compileAsync(r) : r.compileAsync(scene, camera));
+      for (let i = 0; i < parts.length && !disposed; i += compileTuning.slice) {
+        parts.forEach((o, j) => (o.visible = j >= i && j < i + compileTuning.slice));
+        await (pipeline ? pipeline.scenePass.compileAsync(r) : r.compileAsync(scene, camera));
+        await new Promise<void>((resolve) => window.setTimeout(resolve, 0));
+      }
     } catch {
       // the first frame compiles lazily instead
     } finally {
+      parts.forEach((o) => (o.visible = true));
       for (const o of culled) o.frustumCulled = true;
       if (!disposed) {
         r.setRenderTarget(target);
@@ -337,6 +366,7 @@ export function createHallScene(deps: SceneDeps): HallScene {
       const placeAtStart = groupOf(active);
       try {
         // A pre-warm compile in flight must end first: two compiles never overlap.
+        if (initWarm) await initWarm;
         if (preheating) await preheating;
         // A setQuality during the warm-up swaps the pipeline: warm the new one too (bounded).
         for (let i = 0; i < 3 && !disposed; i++) {
@@ -367,6 +397,14 @@ export function createHallScene(deps: SceneDeps): HallScene {
         resolve();
       });
     });
+
+  // Resolves on a frame where the camera has been still for a moment: background work (building and pre-warming rooms) starts
+  // and continues only then, so it never runs while the visitor turns or walks.
+  // `stop` ends the wait early (a visit wants the place now).
+  const quiet = async (stop: () => boolean = () => false): Promise<void> => {
+    await nextFrame();
+    while (!disposed && !calm() && !stop()) await new Promise<void>((resolve) => window.setTimeout(resolve, 120));
+  };
 
   // Runs `fn` with only the place's group visible, its parts unculled and the camera standing inside it, then
   // puts everything back. Synchronous, so no frame of the court ever sees the swap. The compile and the draws
@@ -426,7 +464,7 @@ export function createHallScene(deps: SceneDeps): HallScene {
     const key = preheatKey();
     const live = (): boolean => !disposed && renderer === r && epoch === preheatEpoch && preheatKey() === key;
     if (!r || id === 'court' || !live()) return;
-    while (warming) await warming;
+    while (warming || initWarm) await (warming ?? initWarm);
     if (!live()) return;
     const target = pipeline?.scenePass.renderTarget ?? null;
     let drawTarget: THREE.RenderTarget | null = null;
@@ -444,7 +482,7 @@ export function createHallScene(deps: SceneDeps): HallScene {
     const was = parts.map((o) => o.visible);
     try {
       for (let i = 0; i < parts.length; i += HALL_SLICE) {
-        await nextFrame();
+        await quiet(() => !live());
         if (!live() || warming) return;
         inPlace(id, () => {
           parts.forEach((o, j) => (o.visible = (was[j] as boolean) && j >= i && j < i + HALL_SLICE));
@@ -554,11 +592,29 @@ export function createHallScene(deps: SceneDeps): HallScene {
       resizeObserver = new ResizeObserver(resize);
       resizeObserver.observe(canvas);
       api.setCameraPose(endFrame('court'));
+      lastMoveAt = -1e9; // the first pose is not a turn
+      // On a touch screen (a slow CPU) the first compile runs here, in slices, before the first frame; elsewhere the first
+      // frame compiles as before, which is fast enough there.
+      if (coarse) {
+        const first = warmOnce(made.renderer)
+          .catch(() => undefined)
+          .then(() => {
+            if (initWarm === first) initWarm = null;
+          });
+        initWarm = first;
+      }
       startLoop();
+      // ?fps=1: a small speed readout, in debug and preview builds only (the condition is a build-time constant, so production drops it).
+      if ((import.meta.env.DEV || import.meta.env.VITE_HALL_DEBUG === '1') && new URLSearchParams(window.location.search).get('fps') === '1') {
+        void import('./fpsOverlay').then((m) => {
+          if (!disposed) stopOverlay = m.mountFpsOverlay(() => ({ backend, tier, pixelRatio: need().getPixelRatio() }));
+        });
+      }
     },
 
     attachRoom(place) {
       const id = groupOf(place);
+      demanded.add(id);
       const mine = ++request;
       if (built.has(id)) {
         activate(place);
@@ -569,14 +625,17 @@ export function createHallScene(deps: SceneDeps): HallScene {
       });
     },
 
-    prepareRoom(place) {
+    async prepareRoom(place) {
       const id = groupOf(place);
-      return ensureBuilt(id).then(() => startPreheat(id));
+      if (!built.has(id) && !demanded.has(id) && !calm()) await quiet(() => demanded.has(id));
+      await ensureBuilt(id);
+      startPreheat(id);
     },
 
     showPlace(place) {
       const mine = ++request;
       visiting = groupOf(place);
+      demanded.add(visiting);
       const result = swapChain.then(() => show(place, mine));
       swapChain = result.catch(() => {});
       return result;
@@ -597,6 +656,11 @@ export function createHallScene(deps: SceneDeps): HallScene {
     },
 
     setCameraPose(pose: CameraPose) {
+      const next = [pose.position.x, pose.position.y, pose.position.z, pose.target.x, pose.target.y, pose.target.z, pose.fov];
+      if (next.some((v, i) => Math.abs(v - (lastPose[i] as number)) > 1e-4)) {
+        lastPose.set(next);
+        lastMoveAt = performance.now();
+      }
       camera.position.set(pose.position.x, pose.position.y, pose.position.z);
       camera.fov = pose.fov;
       camera.lookAt(pose.target.x, pose.target.y, pose.target.z);
@@ -619,7 +683,7 @@ export function createHallScene(deps: SceneDeps): HallScene {
     async renderNow() {
       if (!renderer) return;
       framed = true;
-      while (warming) await warming;
+      while (warming || initWarm) await (warming ?? initWarm);
       if (disposed || !renderer) return;
       // Props that follow the camera (the Locker room's phone) are placed for the pose just set, so a capture sees them.
       built.get(groupOf(active))?.update?.(performance.now(), camera);
@@ -644,7 +708,12 @@ export function createHallScene(deps: SceneDeps): HallScene {
       // tier render through the bloom pass's own render target, so warm that pass; other tiers draw
       // straight to the canvas and build the shadow and post states on their first frame (measured
       // under 50 ms there).
-      warming ??= warmJob(r, true);
+      warming ??= initWarm
+        ? (async () => {
+            await initWarm;
+            await warmJob(r, true);
+          })()
+        : warmJob(r, true);
       return warming;
     },
 
@@ -725,6 +794,7 @@ export function createHallScene(deps: SceneDeps): HallScene {
 
     dispose() {
       disposed = true;
+      stopOverlay?.();
       preheatQueue.length = 0;
       picker?.dispose();
       if (onMove) canvasEl?.removeEventListener('pointermove', onMove);

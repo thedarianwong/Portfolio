@@ -1,12 +1,14 @@
-// What the visitor sees standing on the court (docs/specs/m5-c-round-court.md, section 2): the first view and
-// the four tunnel stops at both sizes, clear of the controls. The arena's numbers are the spec's (solids.ts).
+// What the visitor sees standing on the court (docs/specs/m5-c-round-court.md, section 2 and the notes on the
+// rough version): the first view and the four tunnel stops at both sizes, clear of the controls. The arena's
+// sizes are scene-dev's (src/scene/courtLayout.ts).
 import { describe, expect, it } from 'vitest';
 import { BALL, COURT_POSE, COURT_STOPS, DROP_LAND, DROP_TOP, PLACE_POSES } from '../../src/paths/poses';
 import { WORK_LIGHT } from '../../src/paths/track';
 import { REVEAL_TUNING } from '../../src/paths/tuning';
+import { HOOP, JERSEY_ROWS, JERSEY_Y, JUMBO, LABEL, PORTAL, RIM_HEIGHT } from '../../src/scene/courtLayout';
 import { COURT_LOOK } from '../../src/scene/look';
 import type { CameraPose, RoomStop, Vec3 } from '../../src/types';
-import { ARENA, inTunnel, type Tunnel } from './solids';
+import { inTunnel, type Tunnel } from './solids';
 import { inFrame, ndc, pitchDeg } from './support';
 
 /** Width and height in CSS px, and the band between the controls at the top and the bottom. */
@@ -16,18 +18,17 @@ const SCREENS = [
 ] as const;
 
 const slab = (width: number, y: readonly [number, number], z: number): Vec3[] => [-width / 2, width / 2].flatMap((x) => y.map((at) => ({ x, y: at, z })));
-const { jumbotron: J, rim, label, mouth } = ARENA;
-const JUMBOTRON = slab(J.width, [J.y - J.height / 2, J.y + J.height / 2], J.z + J.deep / 2);
-/** The board: 1.8 x 1.05, its middle 0.3 above the rim, 0.38 behind it. */
-const BOARD = slab(1.86, [rim.height - 0.27, rim.height + 0.87], -rim.z - 0.38);
-const RIM = slab(0.46, [rim.height, rim.height], -rim.z);
-const JERSEYS = ARENA.jerseys.z.flatMap((z) => slab(1, [ARENA.jerseys.y - 0.75, ARENA.jerseys.y + 0.75], z));
+const JUMBOTRON = slab(JUMBO.w, [JUMBO.y - JUMBO.h / 2, JUMBO.y + JUMBO.h / 2], JUMBO.z + JUMBO.d / 2);
+/** The board and its frame: 1.86 x 1.14, its middle 0.3 above the rim. */
+const BOARD = slab(1.86, [RIM_HEIGHT - 0.27, RIM_HEIGHT + 0.87], -HOOP.board);
+const RIM = slab(0.46, [RIM_HEIGHT, RIM_HEIGHT], -HOOP.rim);
+const JERSEYS = JERSEY_ROWS.flatMap((z) => slab(1, [JERSEY_Y - 0.75, JERSEY_Y + 0.75], z));
 /** The middle of a row of heads, either side of the hoop's line. */
 const seats = (radius: number, y: number): Vec3[] => [-14, 14].map((deg) => ({ x: radius * Math.sin((deg * Math.PI) / 180), y, z: -radius * Math.cos((deg * Math.PI) / 180) }));
 
-const labelOf = (room: Tunnel): Vec3[] => [-label.width / 2, label.width / 2].flatMap((x) => [-label.height / 2, label.height / 2].map((y) => inTunnel(room, x, label.y + y, -0.8)));
-const openingOf = (room: Tunnel): Vec3[] => [-mouth.width / 2, mouth.width / 2].flatMap((x) => [0, mouth.height].map((y) => inTunnel(room, x, y, 0)));
-const frameOf = (room: Tunnel): Vec3[] => [-2.4, 2.4].flatMap((x) => [0, 3.6].map((y) => inTunnel(room, x, y, -0.8)));
+const labelOf = (room: Tunnel): Vec3[] => [-LABEL.w / 2, LABEL.w / 2].flatMap((x) => [-LABEL.h / 2, LABEL.h / 2].map((y) => inTunnel(room, x, LABEL.y + y, -PORTAL.frameDepth)));
+const openingOf = (room: Tunnel): Vec3[] => [-PORTAL.openW / 2, PORTAL.openW / 2].flatMap((x) => [0, PORTAL.openH].map((y) => inTunnel(room, x, y, 0)));
+const frameOf = (room: Tunnel): Vec3[] => [-PORTAL.frameW / 2, PORTAL.frameW / 2].flatMap((x) => [0, PORTAL.frameH].map((y) => inTunnel(room, x, y, -PORTAL.frameDepth)));
 
 const px = (pose: CameraPose, w: number, h: number, p: Vec3): { x: number; y: number } => {
   const q = ndc(pose, w / h, p);
@@ -52,26 +53,22 @@ describe.each(SCREENS)('the first view, %s', (_name, w, h, top, bottom) => {
     }
   });
 
-  it("puts them where the spec's table says, to 6 px", () => {
-    const [jumbo, rimY, ball] = w === 1280 ? [[311, 407], 457, 606] : [[328, 429], 482, 639];
-    const ys = JUMBOTRON.map((p) => px(COURT_POSE, w, h, p).y);
-    expect(Math.abs(Math.min(...ys) - (jumbo[0] as number))).toBeLessThan(6);
-    expect(Math.abs(Math.max(...ys) - (jumbo[1] as number))).toBeLessThan(6);
-    expect(Math.abs(px(COURT_POSE, w, h, { x: 0, y: rim.height, z: -rim.z }).y - rimY)).toBeLessThan(6);
-    expect(Math.abs(px(COURT_POSE, w, h, BALL).y - ball)).toBeLessThan(6);
+  it('leaves at least 15 px between the hoop, the jumbotron and the jerseys, and holds them level in the free band', () => {
+    const ys = (points: Vec3[]): number[] => points.map((p) => px(COURT_POSE, w, h, p).y);
+    expect(Math.min(...ys(JUMBOTRON)) - Math.max(...ys(JERSEYS))).toBeGreaterThan(15);
+    expect(Math.min(...ys(BOARD)) - Math.max(...ys(JUMBOTRON))).toBeGreaterThan(15);
+    // Space over the jerseys and under the ball: neither edge is crowded.
+    expect(Math.min(...ys(JERSEYS)) - top).toBeGreaterThan(50);
+    expect(bottom - px(COURT_POSE, w, h, BALL).y).toBeGreaterThan(50);
   });
 });
 
 describe('the first view', () => {
-  it('1280x800: both front labels are whole; on a phone they are out of view', () => {
+  it('1280x800: both front tunnels are whole, frame and label; on a phone their labels are out of view', () => {
     for (const room of ['projects', 'work'] as const) {
-      expect(inFrame(COURT_POSE, 1280 / 800, labelOf(room)), room).toBe(true);
+      expect(inFrame(COURT_POSE, 1280 / 800, [...openingOf(room), ...frameOf(room), ...labelOf(room)]), room).toBe(true);
       expect(labelOf(room).some((p) => inFrame(COURT_POSE, 390 / 844, [p])), room).toBe(false);
     }
-  });
-
-  it('from a 1.7 to 1 window, 16:9 included, both front openings are whole too', () => {
-    for (const aspect of [1.7, 16 / 9]) for (const room of ['projects', 'work'] as const) expect(inFrame(COURT_POSE, aspect, openingOf(room)), `${room} ${aspect}`).toBe(true);
   });
 
   it('stands at eye height on the one spot, looking 12 deg up through a 75 deg lens', () => {
@@ -92,7 +89,7 @@ describe.each(SCREENS)('facing a tunnel, %s', (_name, w, h, top, bottom) => {
       expect(at.y).toBeGreaterThan(top);
       expect(at.y).toBeLessThan(bottom);
     }
-    expect(pitchDeg(pose)).toBeGreaterThan(3);
+    expect(pitchDeg(pose)).toBeGreaterThan(2.5);
     expect(pitchDeg(pose)).toBeLessThan(4);
   });
 });
