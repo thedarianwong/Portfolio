@@ -229,7 +229,7 @@ Added to the Blender list, after the portal, hoop, seats and jumbotron:
 - A model replaces its coded shape only while the court is covered, never in view. Late or failed: the coded shape stays for that visit. Nothing waits for a model: not the front door, not the reveal.
 - The reveal still dims everything: models take their light from the same house, sign and jumbotron levels.
 - Order: hoop, ball, jumbotron, portal, seats, jerseys, tables, benches.
-- **Size (lead, 2026-12-27):** the main 3D chunk may reach 262 KB gzip. three's own GLTFLoader keeps about 6 KB more of three in it; a hand-written loader would save that and cost more in upkeep. It loads in the background, outside the 200 KB before the shot. Splitting it stays on the M6 list.
+- **Size (lead, 2026-12-27):** the main 3D chunk may reach 265 KB gzip (262 at first; raised with the floor audience and lighting). three's own GLTFLoader keeps about 6 KB more of three in it; a hand-written loader would save that and cost more in upkeep. It loads in the background, outside the 200 KB before the shot. Splitting it stays on the M6 list.
 
 ## Notes on the dressed court (Darian 2026-12-27). "Overall, the structure is really awesome!"
 1. **Back hoop faces the wrong way:** the visitor sees its back. Both boards face centre court.
