@@ -1,4 +1,4 @@
-// Loads each court GLB once in a small three.js page, headless, in dark arena light, and saves three-quarter renders.
+/* global process, URL, window, Buffer, console */// Loads each court GLB once in a small three.js page, headless, in dark arena light, and saves three-quarter renders.
 // Proves the export loads (GLTFLoader + MeshoptDecoder) and prints draw calls and triangles as the renderer counts them.
 // Not a vitest test (no .test suffix). Run: node tests/scene/glb-preview.mjs <glb dir> <out dir> name[:hung] ...
 import { createServer } from 'node:http';

@@ -11,7 +11,7 @@ OUT="$ROOT/public/assets/court"
 BLENDER="${BLENDER:-/Applications/Blender.app/Contents/MacOS/Blender}"
 mkdir -p "$RAW" "$OUT"
 NAMES="$*"
-[ -z "$NAMES" ] && NAMES="hoop ball jumbotron jersey tables bench"
+[ -z "$NAMES" ] && NAMES="hoop ball jumbotron portal bowl jersey tables bench"
 for n in $NAMES; do
   rm -f "$RAW"/*.glb.tmp
   "$BLENDER" --background --factory-startup --python "$HERE/$n.py" -- "$RAW" | grep EXPORT
