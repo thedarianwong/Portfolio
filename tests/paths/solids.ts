@@ -4,13 +4,13 @@
 // solid the camera is too close to.
 import { headingTo } from '../../src/paths/poses';
 import { WALK_ROUTES } from '../../src/paths/tuning';
-import { BALL_AT, FASCIA, HOOP, JERSEY_ROWS, JERSEY_Y, JUMBO, LABEL, LOWER, PORTAL as OPENING, RIM_HEIGHT, TRUSS, UPPER } from '../../src/scene/courtLayout';
+import { BALL_AT, FASCIA, HOOP, JERSEY_ROWS, JERSEY_Y, JUMBO, LABEL, LOWER, PORTAL as OPENING, RIM_HEIGHT, TRUSS, UPPER, OVAL_LONGER } from '../../src/scene/courtLayout';
 import type { Vec3 } from '../../src/types';
 
 /** Metres between the camera and any solid: the near plane (0.1 m) plus head room. */
 const CLEARANCE = 0.3;
 /** The bowl is an oval, this much longer at the ends (21 m from the centre) than at the sides (17.5). */
-const LONGER = 3.5;
+const LONGER = OVAL_LONGER;
 /** Rows lower than this leave a straight gap along each tunnel. */
 const OVER_TUNNEL = 3.9;
 
