@@ -7,6 +7,7 @@ import { groupOf, PLACE_ORIGIN, type GroupId } from './layout';
 import { createPicker, type Picker } from './picking';
 import { setLookTime } from './lighting';
 import { postFor } from './look';
+import { createSwapper, type Swapper } from './modelSwap';
 import { createGovernor, dprCapFor, TIER_SETTINGS } from './quality';
 import { createBloomPipeline, createRenderer, type BackendName, type BloomPipeline } from './renderer';
 import { clampLevel, REVEAL_LIGHTS, uniformLevels } from './reveal';
@@ -262,6 +263,28 @@ export function createHallScene(deps: SceneDeps): HallScene {
       set.group.visible = id === g;
     });
     fog.density = deps.palettes[place].fogDensity;
+    swapper?.check();
+  };
+
+  // Blender models replace coded shapes only while the court is covered: before its first frame, while another place is shown,
+  // or while every reveal light is dark (behind the front door, in a walk-in's black). Never in view.
+  let swapper: Swapper | null = null;
+  let faced: string | null = null;
+  const courtCovered = (): boolean => !framed || groupOf(active) !== 'court' || REVEAL_LIGHTS.every((l) => levels[l] <= 0.01);
+  const startModels = (): void => {
+    const set = built.get('court');
+    if (!set?.models?.length || swapper) return;
+    swapper = createSwapper({
+      slots: set.models,
+      load: (name) => import('./courtModels').then((m) => m.loadCourtModel(name)),
+      covered: courtCovered,
+      onSwapped: () => {
+        set.setFaced?.(faced);
+        // The new materials compile now, in the dark, not on the first lit frame.
+        if (renderer && warmedEver && !warming && !disposed) warming = warmJob(renderer, false);
+      },
+    });
+    swapper.start();
   };
 
   // Counters of the last completed frame, so stats() never reads a half-reset renderer.info.
@@ -606,6 +629,7 @@ export function createHallScene(deps: SceneDeps): HallScene {
         initWarm = first;
       }
       startLoop();
+      startModels();
       // ?fps=1: a small speed readout, in debug and preview builds only (the condition is a build-time constant, so production drops it).
       if ((import.meta.env.DEV || import.meta.env.VITE_HALL_DEBUG === '1') && new URLSearchParams(window.location.search).get('fps') === '1') {
         void import('./fpsOverlay').then((m) => {
@@ -655,6 +679,11 @@ export function createHallScene(deps: SceneDeps): HallScene {
       preheated.clear();
       if (renderer && warmedEver && !warming) warming = warmJob(renderer, false);
       deps.bus.emit('quality:changed', { tier });
+    },
+
+    setFaced(id) {
+      faced = id;
+      built.get('court')?.setFaced?.(id);
     },
 
     setCameraPose(pose: CameraPose) {
@@ -723,6 +752,7 @@ export function createHallScene(deps: SceneDeps): HallScene {
       if (light in levels) {
         levels[light as RevealLight] = clampLevel(level);
         built.forEach(applyLevels);
+        swapper?.check();
       } else if (isWalkLight(light)) {
         walk[light] = clampLevel(level);
         built.forEach((set) => set.setWalkLevel?.(light, walk[light]));
@@ -797,6 +827,7 @@ export function createHallScene(deps: SceneDeps): HallScene {
     dispose() {
       disposed = true;
       stopOverlay?.();
+      swapper?.dispose();
       preheatQueue.length = 0;
       picker?.dispose();
       if (onMove) canvasEl?.removeEventListener('pointermove', onMove);

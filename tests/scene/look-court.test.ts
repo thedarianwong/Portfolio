@@ -28,10 +28,10 @@ const drawn = (root: THREE.Object3D): THREE.Mesh[] => {
 
 describe('effects caps per tier', () => {
   const cap = {
-    // Crowd: figures are 8-triangle cut-outs and phone lights 2-triangle quads (M5-C).
-    high: { effectTris: 8000, crowdTris: 19000 },
-    medium: { effectTris: 6000, crowdTris: 12000 },
-    low: { effectTris: 3000, crowdTris: 8000 },
+    // Crowd: figures are 10-triangle cut-outs and phone lights 2-triangle quads (M5-C).
+    high: { effectTris: 8000, crowdTris: 23000 },
+    medium: { effectTris: 6000, crowdTris: 14000 },
+    low: { effectTris: 3000, crowdTris: 9500 },
   } as const;
 
   for (const tier of TIERS) {
@@ -65,9 +65,9 @@ describe('effects caps per tier', () => {
     }
   });
 
-  it('a figure is an 8-triangle cut-out', () => {
+  it('a figure is a 10-triangle cut-out', () => {
     const fx = buildEffects(createRevealUniforms());
-    expect((fx.crowd.figures.geometry.index?.count ?? 0) / 3).toBe(8);
+    expect((fx.crowd.figures.geometry.index?.count ?? 0) / 3).toBe(10);
   });
 
   it('every beam starts at its cluster', () => {

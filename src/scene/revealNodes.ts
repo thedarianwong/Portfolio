@@ -1,11 +1,12 @@
 // Shader side of the reveal lighting: one float uniform per RevealLight and an output mask on each
 // court material. A level change writes a uniform only; no material is rebuilt or recompiled.
 import type * as THREE from 'three/webgpu';
-import { float, output, positionWorld, smoothstep, uniform, vec4 } from 'three/tsl';
+import { float, output, positionWorld, smoothstep, uniform, vec3, vec4 } from 'three/tsl';
 import type { RevealLight } from '../types';
 import { HOUSE_BLEND, HOUSE_LIGHTS, REVEAL_LIGHTS, type RevealPart } from './reveal';
 
 type FloatNode = ReturnType<typeof float>;
+type Vec3Node = ReturnType<typeof vec3>;
 export type LevelUniform = ReturnType<typeof uniform<'float'>>;
 export type RevealUniforms = Record<RevealLight, LevelUniform>;
 
@@ -33,7 +34,7 @@ function maskNode(part: RevealPart, u: RevealUniforms): FloatNode | LevelUniform
 type Masked = THREE.Material & { outputNode: unknown; userData: { revealPart?: RevealPart } };
 
 /** Applies the part's mask (times `extra`, if given) to every node material under root that has none yet. */
-export function tagReveal(root: THREE.Object3D, part: RevealPart, u: RevealUniforms, extra?: FloatNode): void {
+export function tagReveal(root: THREE.Object3D, part: RevealPart, u: RevealUniforms, extra?: FloatNode, own?: Vec3Node): void {
   root.traverse((o) => {
     const mesh = o as THREE.Mesh;
     if (!mesh.isMesh) return;
@@ -45,7 +46,8 @@ export function tagReveal(root: THREE.Object3D, part: RevealPart, u: RevealUnifo
       // An extra mask (the tunnel strips) multiplies after the part's level; exactly 1 leaves the output as it was.
       const k = extra ? base.mul(extra) : base;
       // Lit colour, emissive and fog together: at 0 the part is black, at 1 it is untouched.
-      m.outputNode = vec4(output.rgb.mul(k), output.a);
+      // `own`: light the part makes itself, added after the mask (it follows its own level, not the part's).
+      m.outputNode = vec4(own ? output.rgb.mul(k).add(own) : output.rgb.mul(k), output.a);
     }
   });
 }

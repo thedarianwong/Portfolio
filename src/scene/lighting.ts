@@ -2,7 +2,7 @@
 // mesh per effect; every level change is a uniform write (no rebuild, no `visible` toggle).
 import * as THREE from 'three/webgpu';
 import {
-  abs, cameraPosition, clamp, dot, exp, float, floor, fract, instancedBufferAttribute, instanceIndex, max, min,
+  abs, cameraPosition, clamp, dot, exp, float, floor, fract, instancedBufferAttribute, instanceIndex, max, min, step,
   mix, normalize, normalView, output, positionLocal, positionWorld, sin, smoothstep, uniform, vec2, vec3, vec4,
 } from 'three/tsl';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -91,6 +91,15 @@ interface Spot {
   rotY: number;
 }
 
+/** The bowl model's aisles, in degrees of the oval's angle (right half; mirrored), a little over half a metre either side. */
+const AISLES = [62, 90, 118];
+const inAisle = (r: number, rad: number): boolean => {
+  const deg = Math.abs((rad * 180) / Math.PI);
+  return AISLES.some((a) => Math.abs(deg - a) < ((0.8 / (r + OVAL_LONGER / 2)) * 180) / Math.PI);
+};
+/** A seated head is higher than a figure standing on the tread: the seat is 0.45 m up. */
+const SEAT_LIFT = 0.2;
+
 /** Every seat of both tiers outside the tunnel windows, with some left empty and each a little off its mark. */
 function crowdSpots(): Spot[] {
   const out: Spot[] = [];
@@ -106,8 +115,9 @@ function crowdSpots(): Spot[] {
         const j = a - Math.PI + (rnd(a * 13 + i) - 0.5) * step * 0.3;
         const o = ovalAt(r, (j * 180) / Math.PI);
         if (cut && inGap(o.x, o.z, 0.4)) continue;
+        if (inAisle(r, j)) continue;
         const heading = Math.atan2(o.x, -o.z);
-        out.push({ x: o.x, y: rowTread(p, i), z: o.z, a: heading, rotY: -heading });
+        out.push({ x: o.x, y: rowTread(p, i) + SEAT_LIFT, z: o.z, a: heading, rotY: -heading });
       }
     }
   }
@@ -236,7 +246,7 @@ function shuffled<T>(a: T[], salt = 3.7): T[] {
 function figureGeometry(): THREE.BufferGeometry {
   const { w, h } = L.crowd.figure;
   const s = new THREE.Shape();
-  const pts: Array<[number, number]> = [[-0.5, 0], [0.5, 0], [0.5, 0.45], [0.16, 0.6], [0.2, 0.76], [0.1, 1], [-0.1, 1], [-0.2, 0.76], [-0.16, 0.6], [-0.5, 0.45]];
+  const pts: Array<[number, number]> = [[-0.5, 0], [0.5, 0], [0.5, 0.4], [0.3, 0.56], [0.17, 0.64], [0.2, 0.78], [0.09, 1], [-0.09, 1], [-0.2, 0.78], [-0.17, 0.64], [-0.3, 0.56], [-0.5, 0.4]];
   pts.forEach(([x, y], i) => (i === 0 ? s.moveTo(x * w, y * h) : s.lineTo(x * w, y * h)));
   s.closePath();
   const g = new THREE.ShapeGeometry(s);
@@ -275,7 +285,18 @@ function buildCrowd(u: RevealUniforms): Crowd {
   const top = clamp(positionLocal.y.div(c.figure.h), 0, 1);
   const shirt = shirtOf(tintN);
   fm.colorNode = mix(col(c.empty), shirt.mul(tintN.mul(0.5).add(0.5)).mul(c.shirt * 1.2).mul(top.mul(0.5).add(0.6)).mul(lit), fill) as never;
-  fm.positionNode = positionLocal.add(vec3(sin(swayPhase.add(fillN.mul(40))).mul(c.sway).mul(top), 0, 0)) as never;
+  // A person: sways a little; one in four has their arms up (the shoulders lift to head height) and bobs as they cheer. The head is
+  // a little rounder than a cut-out, its shoulders narrower or wider per person. Time holds under reduced motion (setLookTime).
+  const cheer = step(0.76, fract(tintN.mul(13.7))) as unknown as N;
+  const side = smoothstep(0.22, 0.5, abs(positionLocal.x.div(c.figure.w))) as unknown as N;
+  const lift = cheer.mul(side).mul(smoothstep(0.15, 0.4, top)).mul(c.figure.h * 0.52) as unknown as N;
+  const bob = cheer.mul(abs(sin(swayPhase.mul(3.1).add(fillN.mul(61))))).mul(0.07) as unknown as N;
+  const wide = fract(tintN.mul(7.3)).mul(0.3).add(0.85) as unknown as N;
+  fm.positionNode = vec3(
+    positionLocal.x.mul(wide).add(sin(swayPhase.add(fillN.mul(40))).mul(c.sway).mul(top)),
+    positionLocal.y.add(lift).add(bob),
+    positionLocal.z,
+  ) as never;
   own(fm);
   figures.frustumCulled = false;
 
