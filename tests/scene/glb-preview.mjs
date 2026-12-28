@@ -40,7 +40,7 @@ window.run = async (name, hung, views) => {
   const rim = new THREE.DirectionalLight(0x4a78ff, 0.8); rim.position.set(mid.x + R, mid.y + R * 0.5, mid.z + R * 1.5);
   scene.add(key, key.target, rim, new THREE.HemisphereLight(0x2a3552, 0x120c08, 0.5));
   const fill = new THREE.DirectionalLight(0xdfe6ff, 0.5); fill.target.position.copy(mid); scene.add(fill, fill.target);
-  const cam = new THREE.PerspectiveCamera(36, W / H, 0.05, 200);
+  const cam = new THREE.PerspectiveCamera(views.length === 3 && views[0].length === 6 && views[0][0] === 0 ? 55 : 36, W / H, 0.05, 200);
   const shots = [];
   for (const view of views) {
     if (view.length === 6) { cam.position.set(view[0], view[1], view[2]); fill.position.set(view[0], view[1] + 0.5, view[2]); cam.lookAt(view[3], view[4], view[5]); renderer.render(scene, cam); shots.push(renderer.domElement.toDataURL('image/png')); continue; }
@@ -80,10 +80,12 @@ await page.waitForFunction('window.ready === true');
 const VIEWS = [[-0.75, 0.35, 1.9], [0.8, 0.3, 1.9], [Math.PI + 0.5, 0.3, 1.9]];
 // a tunnel portal: from the court at an angle, straight on from the visitor's side, and from inside the mouth looking out of the corridor end
 const PORTAL_VIEWS = [[Math.PI + 0.6, 0.12, 1.5], [0, 1.6, 9, 0, 2.2, 0], [0.9, 1.5, 0.6, -0.3, 1.4, -8]];
+// the bowl half, from the visitor's standing spot: the front-right gap, the side, the back-right gap
+const BOWL_VIEWS = [[0, 1.6, 2, 9.6, 3.2, -17.9], [0, 1.6, 2, 18, 3.5, -2], [0, 1.6, 2, 9.6, 3.2, 17.9]];
 const HUNG_VIEWS = [[-0.75, -0.3, 1.7], [0.8, -0.45, 1.5], [Math.PI + 0.5, 0.25, 1.9]]; // hung things are seen from below
 for (const spec of names) {
   const [name, flag] = spec.split(':');
-  const r = await page.evaluate(([n, h, v]) => window.run(n, h, v), [name, flag === 'hung', flag === 'hung' ? HUNG_VIEWS : flag === 'portal' ? PORTAL_VIEWS : VIEWS]);
+  const r = await page.evaluate(([n, h, v]) => window.run(n, h, v), [name, flag === 'hung', flag === 'hung' ? HUNG_VIEWS : flag === 'portal' ? PORTAL_VIEWS : flag === 'bowl' ? BOWL_VIEWS : VIEWS]);
   r.shots.forEach((s, i) => writeFileSync(join(outDir, `${name}-${i}.png`), Buffer.from(s.split(',')[1], 'base64')));
   console.log(`${name}: drawCalls ${r.info.calls} (per view, shadow pass included), triangles ${r.info.triangles}, bbox ${r.info.size.join(' x ')}`);
 }
