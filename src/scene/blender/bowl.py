@@ -27,8 +27,10 @@ MARGIN = 0.2  # the portal's gap wall is 0.2 thick: the seats end inside it
 
 CONCRETE = rgb("#2a2e37")
 RISER = rgb("#21252d")
-NOSING = rgb("#3b4252")
-AISLE = rgb("#343a47")
+NOSING = rgb("#8a95ad")
+AISLE = rgb("#566077")
+AISLE_RISER = rgb("#3f4758")
+BACKWALL = rgb("#1d2129")
 CAP = rgb("#1b1e25")
 SEAT_LOW = rgb("#2a55b8")
 SEAT_BACK = rgb("#2f60c8")
@@ -131,6 +133,20 @@ AISLES = [62.0, 90.0, 118.0]  # degrees, between the two gaps (they are near 28 
 AISLE_HALF = 0.55  # metres
 
 
+def pieces(r, d0, d1, seg):
+    """Split [d0, d1] at the aisles' edges and into pieces of at most `seg` metres: (from, to, is an aisle)."""
+    h = AISLE_HALF / (arclen(r, 89.5, 90.5, 6))
+    cuts = sorted({d0, d1, *[x for a in AISLES for x in (a - h, a + h) if d0 < x < d1]})
+    out = []
+    for lo, hi in zip(cuts, cuts[1:]):
+        mid = (lo + hi) / 2
+        aisle = any(abs(mid - a) < h for a in AISLES)
+        b = [lo] if aisle else split(r, lo, hi, seg)
+        pts = [lo, hi] if aisle else b
+        out += [(x, y, aisle) for x, y in zip(pts, pts[1:])]
+    return out
+
+
 def in_aisle(r, d):
     return any(arclen(r, d, a, 8) < AISLE_HALF for a in AISLES)
 
@@ -181,15 +197,12 @@ def build_tier(p, tier, seg, shaped_rows, cut_rows, seat_col, back_col):
         floor_y = 0.0 if tier == "lower" else p["y0"]
         cut = cut_rows and top < CUT["below"]
         for d0, d1, cap_a, cap_b in intervals(rm, cut):
-            bounds = split(rm, d0, d1, seg)
-            for k in range(len(bounds) - 1):
-                a, b = bounds[k], bounds[k + 1]
-                aisle = in_aisle(rm, (a + b) / 2)
+            for a, b, aisle in pieces(rm, d0, d1, seg):
                 inward = tuple(-v for v in normal_at(r, (a + b) / 2))
-                quad(terrace, [P(r, a, below), P(r, b, below), P(r, b, top), P(r, a, top)], (inward[0], 0, inward[1]), RISER)
+                quad(terrace, [P(r, a, below), P(r, b, below), P(r, b, top), P(r, a, top)], (inward[0], 0, inward[1]), AISLE_RISER if aisle else RISER)
                 quad(terrace, [P(r, a, top), P(r, b, top), P(r + p["depth"], b, top), P(r + p["depth"], a, top)], (0, 1, 0), AISLE if aisle else CONCRETE)
                 if aisle:  # a lighter nosing line on every step of an aisle
-                    quad(terrace, [P(r, a, top), P(r, b, top), P(r + 0.08, b, top + 0.002), P(r + 0.08, a, top + 0.002)], (0, 1, 0), NOSING)
+                    quad(terrace, [P(r, a, top), P(r, b, top), P(r + 0.1, b, top + 0.003), P(r + 0.1, a, top + 0.003)], (0, 1, 0), NOSING)
             for deg, cap, sign in ((d0, cap_a, -1), (d1, cap_b, 1)):  # closed ends at the gap walls: face away from the material
                 if cap:
                     e = 0.01
@@ -210,16 +223,27 @@ def build_tier(p, tier, seg, shaped_rows, cut_rows, seat_col, back_col):
                         continue
                     seat(r, dd, top, seat_col, back_col)
             else:
-                sb = split(r + 0.5, sx0, sx1, seg)
-                for k in range(len(sb) - 1):
-                    a, b = sb[k], sb[k + 1]
-                    if in_aisle(r + 0.5, (a + b) / 2):
-                        continue
-                    strip(r, a, b, top, seat_col, back_col)
+                for a, b, aisle in pieces(r + 0.5, sx0, sx1, seg):
+                    if not aisle:
+                        strip(r, a, b, top, seat_col, back_col)
 
 
 build_tier(LOWER, "lower", 2.4, {0}, True, SEAT_LOW, SEAT_BACK)
 build_tier(UPPER, "upper", 4.0, set(), False, SEAT_FAR, SEAT_FAR_BACK)
+
+
+def back_wall(p, height):
+    """A wall behind the last row, so the aisles end against something and not the dark."""
+    r = p["r0"] + p["rows"] * p["depth"]
+    top = tread(p, p["rows"] - 1)
+    b = split(r, 0.0, 180.0, 4.0)
+    for k in range(len(b) - 1):
+        inward = tuple(-v for v in normal_at(r, (b[k] + b[k + 1]) / 2))
+        quad(terrace, [P(r, b[k], top), P(r, b[k + 1], top), P(r, b[k + 1], top + height), P(r, b[k], top + height)], (inward[0], 0, inward[1]), BACKWALL)
+
+
+back_wall(LOWER, 1.2)
+back_wall(UPPER, 1.6)
 
 
 # --- rails: a low guard rail on top of the front wall, and handrails down each aisle side ---
