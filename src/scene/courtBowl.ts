@@ -205,6 +205,34 @@ export function bowlMaterial(u: RevealUniforms, washes: readonly Wash[] = []): T
   return mat;
 }
 
+/** Extra metres round a cut's aisle and the strip above its sign where nobody is painted, so nobody stands half cut by a wall, step or rail. */
+export const HIDE = 0.7;
+
+/** Where a painted person's cell is centred (the shader's own grid): its ring radius, the cell count and the centre on the floor plan. */
+export function cellCentre(p: BowlPart, row: number, cell: number): { x: number; z: number; rj: number; cells: number } {
+  const TAU = Math.PI * 2;
+  const rj = p.r0 + (row + 0.5) * p.depth;
+  const cells = Math.floor(((rj + OVAL_MEAN) * TAU) / L.crowd.spacing);
+  const th = ((cell + 0.5 - (row % 2) * 0.5) / cells - 0.5) * TAU;
+  const rho = 1 / Math.sqrt((Math.sin(th) / rj) ** 2 + (Math.cos(th) / (rj + OVAL_LONGER)) ** 2);
+  return { x: rho * Math.sin(th), z: -rho * Math.cos(th), rj, cells };
+}
+
+/** The shader's geometric rule in doubles: a lower-bowl person at (cx, cz) in `row` is not painted (hoop stand, a cut's aisle, over a sign). */
+export function geoHidden(row: number, cx: number, cz: number): boolean {
+  if (Math.abs(cx) <= HOOP_SIGHT.halfX && Math.abs(cz) >= HOOP_SIGHT.minZ && row <= HOOP_SIGHT.rows - 0.5) return true;
+  for (const t of TUNNELS) {
+    const rot = tunnelRotY(t);
+    const dx = cx - t.x;
+    const dz = cz - t.z;
+    const across = Math.abs(dx * Math.cos(rot) - dz * Math.sin(rot));
+    const along = -(dx * Math.sin(rot) + dz * Math.cos(rot));
+    if (across <= CUT.halfW + CUT.wall + AISLE.w + HIDE && along >= -CUT.front - HIDE && along <= AISLE.to + HIDE) return true;
+    if (across <= CUT.halfW + CUT.wall + HIDE && along >= CUT.face - 0.4 - HIDE && along <= CUT.face + 1.9 + HIDE && Math.abs(row - 6) <= 0.5) return true;
+  }
+  return false;
+}
+
 /** Slow phase (radians) of the crowd's sway and brightness ripple; lighting.ts advances it, and it holds under reduced motion. */
 export const swayPhase = uniform(0);
 
@@ -235,8 +263,8 @@ export function personOf(u: RevealUniforms, cell: N, row: N, upper: N): { h1: N;
     const dz = cz.sub(t.z);
     const across = abs(dx.mul(Math.cos(rot)).sub(dz.mul(Math.sin(rot)))) as unknown as N;
     const along = dx.mul(Math.sin(rot)).add(dz.mul(Math.cos(rot))).negate() as unknown as N;
-    const lane = step(across, CUT.halfW + CUT.wall + AISLE.w).mul(step(-CUT.front, along)).mul(step(along, AISLE.to));
-    const over = step(across, CUT.halfW + CUT.wall).mul(step(CUT.face - 0.4, along)).mul(step(along, CUT.face + 1.9)).mul(step(abs(row.sub(6)), 0.5));
+    const lane = step(across, CUT.halfW + CUT.wall + AISLE.w + HIDE).mul(step(-CUT.front - HIDE, along)).mul(step(along, AISLE.to + HIDE));
+    const over = step(across, CUT.halfW + CUT.wall + HIDE).mul(step(CUT.face - 0.4 - HIDE, along)).mul(step(along, CUT.face + 1.9 + HIDE)).mul(step(abs(row.sub(6)), 0.5));
     hidden = max(hidden, max(lane, over)) as unknown as N;
   }
   hidden = hidden.mul(float(1).sub(upper)) as unknown as N;

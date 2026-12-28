@@ -3,7 +3,7 @@
 import * as THREE from 'three/webgpu';
 import {
   abs, cameraPosition, clamp, dot, exp, float, floor, fract, instancedBufferAttribute, instanceIndex, max, min,
-  normalize, normalView, output, positionLocal, positionWorld, sin, smoothstep, uniform, vec2, vec3, vec4,
+  normalize, normalView, output, positionLocal, positionWorld, sin, smoothstep, step, uniform, vec2, vec3, vec4,
 } from 'three/tsl';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { QualityTier } from '../types';
@@ -13,7 +13,7 @@ import {
   clusterLayout, COURT_LOOK as L, lampOffsets, MAX_CLUSTERS, type Cluster,
 } from './look';
 import type { RevealUniforms } from './revealNodes';
-import { personOf, swayPhase } from './courtBowl';
+import { cellCentre, geoHidden, personOf, swayPhase } from './courtBowl';
 import { FLOOR, JUMBO, LOWER, OVAL_LONGER, RIBBON, rowR, rowTread, UPPER, type BowlPart } from './courtLayout';
 
 type N = ReturnType<typeof float>;
@@ -209,7 +209,7 @@ function shuffled<T>(a: T[], salt = 3.7): T[] {
 const PHONE_DY = 0.62;
 
 /** One painted person that can hold a phone: its row's cell, and where its chest and face are on the surface it is painted on. */
-interface Holder {
+export interface Holder {
   cell: number;
   row: number;
   upper: number;
@@ -231,6 +231,11 @@ export function holders(): Holder[] {
       const cells = Math.floor(((rj + OVAL_LONGER / 2) * TAU) / L.crowd.spacing);
       const stagger = row % 2;
       for (let cell = 0; cell < cells; cell++) {
+        // Where the shader paints nobody (a hoop's stand, a cut's aisle, over a sign) there is no light: decided here, exactly as there.
+        if (!upper) {
+          const c = cellCentre(p, row, cell);
+          if (geoHidden(row, c.x, c.z)) continue;
+        }
         const y = rowTread(p, row) + PHONE_DY + rnd(cell * 3.3 + row) * 0.12;
         // The riser the light is in front of at that height: the last row's is the top, nothing is painted above it.
         const k = Math.floor((y - p.y0) / p.rise);
@@ -249,11 +254,16 @@ export function holders(): Holder[] {
   return out;
 }
 
+/** The phone lights, in the order the tiers draw them (a prefix of this list). */
+export function phoneSpots(): Holder[] {
+  return shuffled(holders(), 5.3).slice(0, L.tiers.high.phones);
+}
+
 function buildCrowd(u: RevealUniforms): Crowd {
   const c = L.crowd;
   const mat4 = new THREE.Matrix4();
   // Phone lights: flat quads, 2 triangles each, on painted people.
-  const sp = shuffled(holders(), 5.3).slice(0, L.tiers.high.phones);
+  const sp = phoneSpots();
   const pm = new THREE.MeshBasicNodeMaterial();
   const phones = new THREE.InstancedMesh(new THREE.PlaneGeometry(c.phone.size, c.phone.size * 1.7), pm, sp.length);
   const cellA = new Float32Array(sp.length);
@@ -271,6 +281,8 @@ function buildCrowd(u: RevealUniforms): Crowd {
   const attr = (a: Float32Array): N => instancedBufferAttribute(new THREE.InstancedBufferAttribute(a, 1)) as unknown as N;
   const who = personOf(u, attr(cellA), attr(rowA), attr(upA));
   const twinkle = sin(twinklePhase.add(attr(lampA).mul(97))).mul(0.15).add(0.85);
+  // A light whose person is not there (absent, hidden, or not yet filled in at this `crowd` level) takes no pixels: its quad collapses.
+  pm.positionNode = positionLocal.mul(step(0.01, who.gate)) as never;
   pm.colorNode = col(c.phone.color).mul(c.phone.intensity).mul(who.gate).mul(twinkle) as never;
   own(pm);
   phones.frustumCulled = false;
