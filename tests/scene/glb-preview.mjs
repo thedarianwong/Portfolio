@@ -1,0 +1,87 @@
+// Loads each court GLB once in a small three.js page, headless, in dark arena light, and saves three-quarter renders.
+// Proves the export loads (GLTFLoader + MeshoptDecoder) and prints draw calls and triangles as the renderer counts them.
+// Not a vitest test (no .test suffix). Run: node tests/scene/glb-preview.mjs <glb dir> <out dir> name[:hung] ...
+import { createServer } from 'node:http';
+import { readFileSync, existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import { join, resolve, extname } from 'node:path';
+import { chromium } from 'playwright';
+
+const [, , glbDir, outDir, ...names] = process.argv;
+const root = resolve(new URL('../..', import.meta.url).pathname);
+mkdirSync(outDir, { recursive: true });
+
+const PAGE = `<!doctype html><html><body style="margin:0;background:#07090d">
+<script type="importmap">{"imports":{"three":"/node_modules/three/build/three.module.js","three/addons/":"/node_modules/three/examples/jsm/"}}</script>
+<script type="module">
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
+const W = 960, H = 720;
+const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+renderer.setSize(W, H); renderer.setPixelRatio(1);
+renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.shadowMap.enabled = true;
+document.body.appendChild(renderer.domElement);
+window.run = async (name, hung, views) => {
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x07090d);
+  const gltf = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync('/glb/' + name + '.glb');
+  scene.add(gltf.scene);
+  const box = new THREE.Box3().setFromObject(gltf.scene);
+  const size = box.getSize(new THREE.Vector3()), mid = box.getCenter(new THREE.Vector3());
+  if (!hung) {
+    const floor = new THREE.Mesh(new THREE.CircleGeometry(30, 48).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x2a1c12, roughness: 0.5 }));
+    floor.receiveShadow = true; scene.add(floor);
+  }
+  gltf.scene.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+  const R = Math.max(size.x, size.y, size.z);
+  const key = new THREE.SpotLight(0xffe9d0, 9 * (R * 3.2) ** 2, 0, 0.55, 0.7, 2);
+  key.position.set(mid.x - R * 0.6, box.max.y + R * 1.6, mid.z - R * 1.2); key.target.position.copy(mid);
+  key.castShadow = true; key.shadow.mapSize.set(2048, 2048); key.shadow.bias = -0.0005;
+  const rim = new THREE.DirectionalLight(0x4a78ff, 0.8); rim.position.set(mid.x + R, mid.y + R * 0.5, mid.z + R * 1.5);
+  scene.add(key, key.target, rim, new THREE.HemisphereLight(0x2a3552, 0x120c08, 0.5));
+  const fill = new THREE.DirectionalLight(0xdfe6ff, 0.5); fill.target.position.copy(mid); scene.add(fill, fill.target);
+  const cam = new THREE.PerspectiveCamera(36, W / H, 0.05, 200);
+  const shots = [];
+  for (const [az, el, dist] of views) {
+    const d = R * dist;
+    cam.position.set(mid.x + Math.sin(az) * Math.cos(el) * d, mid.y + Math.sin(el) * d, mid.z - Math.cos(az) * Math.cos(el) * d);
+    fill.position.copy(cam.position).add(new THREE.Vector3(0, R * 0.4, 0));
+    cam.lookAt(mid); renderer.render(scene, cam);
+    shots.push(renderer.domElement.toDataURL('image/png'));
+  }
+  const info = { calls: renderer.info.render.calls, triangles: renderer.info.render.triangles, size: size.toArray().map((v) => +v.toFixed(2)) };
+  gltf.scene.traverse((o) => { if (o.geometry) o.geometry.dispose(); });
+  return { shots, info };
+};
+window.ready = true;
+</script></body></html>`;
+
+const mime = { '.js': 'text/javascript', '.mjs': 'text/javascript', '.glb': 'model/gltf-binary', '.html': 'text/html' };
+const server = createServer((req, res) => {
+  const url = decodeURIComponent(req.url.split('?')[0]);
+  if (url === '/') { res.setHeader('content-type', 'text/html'); res.end(PAGE); return; }
+  const file = url.startsWith('/glb/') ? join(resolve(glbDir), url.slice(5)) : join(root, url);
+  if (!existsSync(file)) { res.statusCode = 404; res.end('nf'); return; }
+  res.setHeader('content-type', mime[extname(file)] ?? 'application/octet-stream');
+  res.end(readFileSync(file));
+});
+await new Promise((r) => server.listen(0, r));
+const port = server.address().port;
+
+const browser = await chromium.launch({ channel: 'chromium', args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+const page = await browser.newPage({ viewport: { width: 960, height: 720 } });
+const errors = [];
+page.on('console', (m) => { if (m.type() === 'error' || m.type() === 'warning') errors.push(m.text()); });
+page.on('pageerror', (e) => errors.push(String(e)));
+await page.goto(`http://localhost:${port}/`);
+await page.waitForFunction('window.ready === true');
+const VIEWS = [[-0.75, 0.35, 1.9], [0.8, 0.3, 1.9], [Math.PI + 0.5, 0.3, 1.9]];
+for (const spec of names) {
+  const [name, flag] = spec.split(':');
+  const r = await page.evaluate(([n, h, v]) => window.run(n, h, v), [name, flag === 'hung', VIEWS]);
+  r.shots.forEach((s, i) => writeFileSync(join(outDir, `${name}-${i}.png`), Buffer.from(s.split(',')[1], 'base64')));
+  console.log(`${name}: drawCalls ${r.info.calls} (per view, shadow pass included), triangles ${r.info.triangles}, bbox ${r.info.size.join(' x ')}`);
+}
+console.log(errors.length ? 'CONSOLE:\n' + errors.join('\n') : 'console clean');
+await browser.close();
+server.close();
