@@ -4,10 +4,10 @@ import { describe, expect, it } from 'vitest';
 import { PALETTES } from '../../src/data/palettes';
 import { COURT_POSE, DROP_LAND, DROP_TOP } from '../../src/paths/poses';
 import { buildArena } from '../../src/scene/arena';
-import { buildEffects } from '../../src/scene/lighting';
+import { buildEffects, holders } from '../../src/scene/lighting';
 import { clusterLayout, COURT_LOOK } from '../../src/scene/look';
 import { createRevealUniforms } from '../../src/scene/revealNodes';
-import { courtStops } from '../../src/scene/courtLayout';
+import { courtStops, LOWER, rowTread, UPPER } from '../../src/scene/courtLayout';
 import type { CameraPose, QualityTier } from '../../src/types';
 import { FIXTURE_EXHIBITS } from './fixtures';
 
@@ -28,21 +28,21 @@ const drawn = (root: THREE.Object3D): THREE.Mesh[] => {
 
 describe('effects caps per tier', () => {
   const cap = {
-    // Crowd: figures are 10-triangle cut-outs and phone lights 2-triangle quads (M5-C).
-    high: { effectTris: 8000, crowdTris: 23000 },
-    medium: { effectTris: 6000, crowdTris: 14000 },
-    low: { effectTris: 3000, crowdTris: 9500 },
+    // Crowd: phone lights are 2-triangle quads on the painted people (no crowd geometry of its own).
+    high: { effectTris: 8000, crowdTris: 2800 },
+    medium: { effectTris: 6000, crowdTris: 1800 },
+    low: { effectTris: 3000, crowdTris: 1200 },
   } as const;
 
   for (const tier of TIERS) {
-    it(`${tier}: four effect draws, two crowd draws, triangles within the table`, () => {
+    it(`${tier}: four effect draws, one crowd draw, triangles within the table`, () => {
       const fx = buildEffects(createRevealUniforms());
       fx.setTier(tier);
       const meshes = drawn(fx.group);
-      const crowd = [fx.crowd.figures, fx.crowd.phones].filter((m) => meshes.includes(m));
+      const crowd = [fx.crowd.phones].filter((m) => meshes.includes(m));
       const effects = meshes.filter((m) => !crowd.includes(m as THREE.InstancedMesh));
       expect(effects).toHaveLength(4);
-      expect(crowd).toHaveLength(2);
+      expect(crowd).toHaveLength(1);
       expect(effects.reduce((n, m) => n + tris(m), 0)).toBeLessThanOrEqual(cap[tier].effectTris);
       expect(crowd.reduce((n, m) => n + tris(m), 0)).toBeLessThanOrEqual(cap[tier].crowdTris);
       const k = COURT_LOOK.tiers[tier];
@@ -50,24 +50,33 @@ describe('effects caps per tier', () => {
       expect(beams.count).toBe(k.clusters);
       const lamps = effects.find((m) => (m.geometry as THREE.CylinderGeometry).type === 'CylinderGeometry' && (m as THREE.InstancedMesh).isInstancedMesh) as THREE.InstancedMesh;
       expect(lamps.count).toBe(k.clusters * k.lamps);
-      expect(fx.crowd.figures.count).toBeLessThanOrEqual(k.figures);
       expect(fx.crowd.phones.count).toBeLessThanOrEqual(k.phones);
     });
   }
 
-  it('every tier draws figures and phone lights, at the spec counts (800 / 600, 950 / 900, 2,000 / 1,400)', () => {
+  it('every tier draws phone lights at the spec counts (600, 900, 1,400)', () => {
     const fx = buildEffects(createRevealUniforms());
-    for (const [tier, figures, phones] of [['low', 800, 600], ['medium', 950, 900], ['high', 2000, 1400]] as const) {
+    for (const [tier, phones] of [['low', 600], ['medium', 900], ['high', 1400]] as const) {
       fx.setTier(tier);
-      expect(fx.crowd.figures.visible, tier).toBe(true);
-      expect(fx.crowd.figures.count, tier).toBe(figures);
       expect(fx.crowd.phones.count, tier).toBe(phones);
     }
   });
 
-  it('a figure is a 10-triangle cut-out', () => {
+  it('no cut-out figures are built: the crowd is the painted one plus phone lights, each phone a 2-triangle quad', () => {
     const fx = buildEffects(createRevealUniforms());
-    expect((fx.crowd.figures.geometry.index?.count ?? 0) / 3).toBe(10);
+    expect(Object.keys(fx.crowd).sort()).toEqual(['phones', 'setTier']);
+    expect((fx.crowd.phones.geometry.index?.count ?? 0) / 3).toBe(2);
+  });
+
+  it('phone holders are cells of the painted grid, on its risers, and there are enough for the high tier', () => {
+    const hs = holders();
+    expect(hs.length).toBeGreaterThanOrEqual(COURT_LOOK.tiers.high.phones);
+    for (const h of hs) {
+      expect(Number.isInteger(h.cell) && h.cell >= 0).toBe(true);
+      const p = h.upper ? UPPER : LOWER;
+      expect(h.pos.y).toBeGreaterThan(rowTread(p, h.row));
+      expect(h.pos.y).toBeLessThan(rowTread(p, p.rows - 1));
+    }
   });
 
   it('every beam starts at its cluster', () => {

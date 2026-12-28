@@ -2,8 +2,8 @@
 // mesh per effect; every level change is a uniform write (no rebuild, no `visible` toggle).
 import * as THREE from 'three/webgpu';
 import {
-  abs, cameraPosition, clamp, dot, exp, float, floor, fract, instancedBufferAttribute, instanceIndex, max, min, step,
-  mix, normalize, normalView, output, positionLocal, positionWorld, sin, smoothstep, uniform, vec2, vec3, vec4,
+  abs, cameraPosition, clamp, dot, exp, float, floor, fract, instancedBufferAttribute, instanceIndex, max, min,
+  normalize, normalView, output, positionLocal, positionWorld, sin, smoothstep, uniform, vec2, vec3, vec4,
 } from 'three/tsl';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { QualityTier } from '../types';
@@ -13,8 +13,8 @@ import {
   clusterLayout, COURT_LOOK as L, lampOffsets, MAX_CLUSTERS, type Cluster,
 } from './look';
 import type { RevealUniforms } from './revealNodes';
-import { shirtOf } from './courtBowl';
-import { aboveSign, FLOOR, HOOP_SIGHT, inCut, inCutAisle, JUMBO, LOWER, ovalAt, OVAL_LONGER, RIBBON, rowCutLimit, rowR, rowTread, UPPER, type BowlPart } from './courtLayout';
+import { personOf, swayPhase } from './courtBowl';
+import { FLOOR, JUMBO, LOWER, OVAL_LONGER, RIBBON, rowR, rowTread, UPPER, type BowlPart } from './courtLayout';
 
 type N = ReturnType<typeof float>;
 /** Half the floor's width (x) and length (z), for the honey's fade into the dark surround. */
@@ -23,7 +23,6 @@ const COURT_HALF = [FLOOR.width / 2, FLOOR.length / 2] as const;
 /** Seconds, advanced by the render loop only while it runs and motion is allowed: paused, seeking and reduced motion hold it. */
 const lookFrame = uniform(0);
 const hazePhase = uniform(0);
-const swayPhase = uniform(0);
 const twinklePhase = uniform(0);
 const TWINKLE_SPEED = 0.9;
 /** Grain frame, an exact integer: renderer.ts hashes it with the pixel index in integer math. */
@@ -79,52 +78,7 @@ function own<T extends THREE.Material>(m: T): T {
   return m;
 }
 
-// --- Trusses, lamp housings and the crowd's terraces: one dark merged mesh ---------------------------
-
-/** Seats of one crowd ring: a heading and radius per person, in front of the row's riser. */
-interface Spot {
-  x: number;
-  y: number;
-  z: number;
-  /** Heading from the centre in radians, clockwise from forward. */
-  a: number;
-  rotY: number;
-}
-
-/** The bowl model's aisles, in degrees of the oval's angle (right half; mirrored), a little over half a metre either side. */
-const AISLES = [62, 90, 118];
-const inAisle = (r: number, rad: number): boolean => {
-  const deg = Math.abs((rad * 180) / Math.PI);
-  return AISLES.some((a) => Math.abs(deg - a) < ((0.8 / (r + OVAL_LONGER / 2)) * 180) / Math.PI);
-};
-/** A seated head is higher than a figure standing on the tread: the seat is 0.45 m up. */
-const SEAT_LIFT = 0.2;
-
-/** Every seat of both tiers outside the tunnel windows, with some left empty and each a little off its mark. */
-export function crowdSpots(): Spot[] {
-  const out: Spot[] = [];
-  const parts: Array<[BowlPart, number]> = [[LOWER, 0], [UPPER, 1]];
-  for (const [p, pi] of parts) {
-    for (let i = 0; i < p.rows; i++) {
-      const r = rowR(p, i) + p.depth * 0.5;
-      const cut = rowCutLimit(p, i);
-      // People are spaced along the ring's own length (about its mean radius), so the oval's ends are as full as its sides.
-      const step = L.crowd.spacing / (r + OVAL_LONGER / 2);
-      for (let a = step / 2; a < Math.PI * 2; a += step) {
-        if (rnd(a * 91 + i * 7.1 + pi * 3.3) < 0.15) continue;
-        const j = a - Math.PI + (rnd(a * 13 + i) - 0.5) * step * 0.3;
-        const o = ovalAt(r, (j * 180) / Math.PI);
-        // Nobody in a cut's aisle (beside its walls, with steps), nor right above a sign, nor behind a hoop's stand: they would be half hidden.
-        if (pi === 0 && (inCutAisle(o.x, o.z) || aboveSign(o.x, o.z, i) || (i < HOOP_SIGHT.rows && Math.abs(o.x) < HOOP_SIGHT.halfX && Math.abs(o.z) > HOOP_SIGHT.minZ))) continue;
-        if (cut > -Infinity && inCut(o.x, o.z, cut, 0.4)) continue;
-        if (inAisle(r, j)) continue;
-        const heading = Math.atan2(o.x, -o.z);
-        out.push({ x: o.x, y: rowTread(p, i) + SEAT_LIFT, z: o.z, a: heading, rotY: -heading });
-      }
-    }
-  }
-  return out;
-}
+// --- Trusses and lamp housings: one dark merged mesh -------------------------------------------------
 
 /** The ring truss: two rails and posts in 32 straight pieces, a housing under every cluster. One dark mesh. */
 function structureGeometry(): THREE.BufferGeometry {
@@ -237,17 +191,7 @@ export function floorMaterial(u: RevealUniforms, clusterCap = MAX_CLUSTERS): THR
 
 // --- Crowd -------------------------------------------------------------------------------------------
 
-function section(x: number, z: number): 0 | 1 | 2 | 3 {
-  return z < 0 ? (x < 0 ? 0 : 1) : x >= 0 ? 2 : 3;
-}
-
-/** Fill threshold: sections go 1..4 in house order, each with jitter, all full at crowd = 1. */
-function fillAt(sec: number, i: number): number {
-  return ((sec + rnd(i + 5.5) * 0.9) / 4) * 0.9;
-}
-
 interface Crowd {
-  figures: THREE.InstancedMesh;
   phones: THREE.InstancedMesh;
   setTier(t: QualityTier): void;
 }
@@ -261,89 +205,80 @@ function shuffled<T>(a: T[], salt = 3.7): T[] {
   return r;
 }
 
-/** A bust cut-out of 8 triangles (a 10-sided outline: shoulders, neck, head), facing +z. */
-function figureGeometry(): THREE.BufferGeometry {
-  const { w, h } = L.crowd.figure;
-  const s = new THREE.Shape();
-  const pts: Array<[number, number]> = [[-0.5, 0], [0.5, 0], [0.5, 0.4], [0.3, 0.56], [0.17, 0.64], [0.2, 0.78], [0.09, 1], [-0.09, 1], [-0.2, 0.78], [-0.17, 0.64], [-0.3, 0.56], [-0.5, 0.4]];
-  pts.forEach(([x, y], i) => (i === 0 ? s.moveTo(x * w, y * h) : s.lineTo(x * w, y * h)));
-  s.closePath();
-  const g = new THREE.ShapeGeometry(s);
-  g.deleteAttribute('uv');
-  g.deleteAttribute('normal');
-  return g;
+/** Height above the tread of a raised phone: beside the face, where the painted head and shoulders are. */
+const PHONE_DY = 0.62;
+
+/** One painted person that can hold a phone: its row's cell, and where its chest and face are on the surface it is painted on. */
+interface Holder {
+  cell: number;
+  row: number;
+  upper: number;
+  pos: THREE.Vector3;
+  rotY: number;
+}
+
+/**
+ * Candidates for phone lights: the cells of the bowl shader's own grid (courtBowl.ts personOf), each at the riser the painted person
+ * covers at phone height, so every light is on a painted person (the shader hides the light wherever it hides the person).
+ */
+export function holders(): Holder[] {
+  const out: Holder[] = [];
+  const TAU = Math.PI * 2;
+  const parts: Array<[BowlPart, number]> = [[LOWER, 0], [UPPER, 1]];
+  for (const [p, upper] of parts) {
+    for (let row = 0; row < p.rows; row++) {
+      const rj = p.r0 + (row + 0.5) * p.depth;
+      const cells = Math.floor(((rj + OVAL_LONGER / 2) * TAU) / L.crowd.spacing);
+      const stagger = row % 2;
+      for (let cell = 0; cell < cells; cell++) {
+        const y = rowTread(p, row) + PHONE_DY + rnd(cell * 3.3 + row) * 0.12;
+        // The riser the light is in front of at that height: the last row's is the top, nothing is painted above it.
+        const k = Math.floor((y - p.y0) / p.rise);
+        if (k > p.rows - 1) continue;
+        const R = rowR(p, k);
+        const th = ((cell + 0.5 - stagger * 0.5) / cells - 0.5) * TAU;
+        const rho = 1 / Math.hypot(Math.sin(th) / R, Math.cos(th) / (R + OVAL_LONGER));
+        // A hand beside the head, a little off the centre either way, and in front of the painted wall by about where the person sits.
+        const side = (rnd(cell * 1.9 + row * 5.1 + upper) - 0.5) * 0.3;
+        const x = (rho - (upper ? 0.3 : 1.1)) * Math.sin(th) + Math.cos(th) * side;
+        const z = -(rho - (upper ? 0.3 : 1.1)) * Math.cos(th) + Math.sin(th) * side;
+        out.push({ cell, row, upper, pos: new THREE.Vector3(x, y, z), rotY: -Math.atan2(x, -z) });
+      }
+    }
+  }
+  return out;
 }
 
 function buildCrowd(u: RevealUniforms): Crowd {
   const c = L.crowd;
-  const spots = crowdSpots();
-  const figSpots = shuffled(spots).slice(0, L.tiers.high.figures);
-  const nFig = figSpots.length;
-  const fillA = new Float32Array(nFig);
-  const secA = new Float32Array(nFig);
-  const tintA = new Float32Array(nFig);
   const mat4 = new THREE.Matrix4();
-  const fm = new THREE.MeshBasicNodeMaterial();
-  const figures = new THREE.InstancedMesh(figureGeometry(), fm, nFig);
-  figSpots.forEach((s, i) => {
-    // Height and a slight turn vary per person; a flat cut-out faces the centre.
-    const sc = 0.95 + rnd(i * 1.3) * 0.3;
-    const q = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), s.rotY + (rnd(i * 3.7) - 0.5) * 0.4);
-    mat4.compose(new THREE.Vector3(s.x, s.y, s.z), q, new THREE.Vector3(sc, sc * (0.9 + rnd(i * 2.2) * 0.2), 1));
-    figures.setMatrixAt(i, mat4);
-    const sec = section(s.x, s.z);
-    secA[i] = sec;
-    fillA[i] = fillAt(sec, i);
-    tintA[i] = rnd(i * 5.9);
-  });
-  const fillN = instancedBufferAttribute(new THREE.InstancedBufferAttribute(fillA, 1)) as unknown as N;
-  const secN = instancedBufferAttribute(new THREE.InstancedBufferAttribute(secA, 1)) as unknown as N;
-  const tintN = instancedBufferAttribute(new THREE.InstancedBufferAttribute(tintA, 1)) as unknown as N;
-  const fill = smoothstep(fillN, fillN.add(0.1), u.crowd) as unknown as N;
-  const lit = bankByIndex(u, secN);
-  const top = clamp(positionLocal.y.div(c.figure.h), 0, 1);
-  const shirt = shirtOf(tintN);
-  fm.colorNode = mix(col(c.empty), shirt.mul(tintN.mul(0.5).add(0.5)).mul(c.shirt * 1.2).mul(top.mul(0.5).add(0.6)).mul(lit), fill) as never;
-  // A person: sways a little; one in four has their arms up (the shoulders lift to head height) and bobs as they cheer. The head is
-  // a little rounder than a cut-out, its shoulders narrower or wider per person. Time holds under reduced motion (setLookTime).
-  const cheer = step(0.76, fract(tintN.mul(13.7))) as unknown as N;
-  const side = smoothstep(0.22, 0.5, abs(positionLocal.x.div(c.figure.w))) as unknown as N;
-  const lift = cheer.mul(side).mul(smoothstep(0.15, 0.4, top)).mul(c.figure.h * 0.52) as unknown as N;
-  const bob = cheer.mul(abs(sin(swayPhase.mul(3.1).add(fillN.mul(61))))).mul(0.07) as unknown as N;
-  const wide = fract(tintN.mul(7.3)).mul(0.3).add(0.85) as unknown as N;
-  fm.positionNode = vec3(
-    positionLocal.x.mul(wide).add(sin(swayPhase.add(fillN.mul(40))).mul(c.sway).mul(top)),
-    positionLocal.y.add(lift).add(bob),
-    positionLocal.z,
-  ) as never;
-  own(fm);
-  figures.frustumCulled = false;
-
-  // Phone lights among the seats: flat quads, 2 triangles each, at chest height.
-  const sp = shuffled(spots, 5.3).slice(0, L.tiers.high.phones);
+  // Phone lights: flat quads, 2 triangles each, on painted people.
+  const sp = shuffled(holders(), 5.3).slice(0, L.tiers.high.phones);
   const pm = new THREE.MeshBasicNodeMaterial();
   const phones = new THREE.InstancedMesh(new THREE.PlaneGeometry(c.phone.size, c.phone.size * 1.7), pm, sp.length);
-  const pf = new Float32Array(sp.length);
+  const cellA = new Float32Array(sp.length);
+  const rowA = new Float32Array(sp.length);
+  const upA = new Float32Array(sp.length);
+  const lampA = new Float32Array(sp.length);
   sp.forEach((s, i) => {
-    const up = 0.5 + rnd(i * 4.1) * 0.35;
-    mat4.compose(new THREE.Vector3(s.x, s.y + up, s.z), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), s.rotY), new THREE.Vector3(1, 1, 1));
+    mat4.compose(s.pos, new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), s.rotY), new THREE.Vector3(1, 1, 1));
     phones.setMatrixAt(i, mat4);
-    pf[i] = fillAt(section(s.x, s.z), i + 900);
+    cellA[i] = s.cell;
+    rowA[i] = s.row;
+    upA[i] = s.upper;
+    lampA[i] = rnd(i * 4.1);
   });
-  const pfN = instancedBufferAttribute(new THREE.InstancedBufferAttribute(pf, 1)) as unknown as N;
-  const twinkle = sin(twinklePhase.add(pfN.mul(97))).mul(0.15).add(0.85);
-  pm.colorNode = col(c.phone.color).mul(c.phone.intensity).mul(smoothstep(pfN, pfN.add(0.1), u.crowd)).mul(twinkle) as never;
+  const attr = (a: Float32Array): N => instancedBufferAttribute(new THREE.InstancedBufferAttribute(a, 1)) as unknown as N;
+  const who = personOf(u, attr(cellA), attr(rowA), attr(upA));
+  const twinkle = sin(twinklePhase.add(attr(lampA).mul(97))).mul(0.15).add(0.85);
+  pm.colorNode = col(c.phone.color).mul(c.phone.intensity).mul(who.gate).mul(twinkle) as never;
   own(pm);
   phones.frustumCulled = false;
 
   return {
-    figures,
     phones,
     setTier(t) {
-      const k = L.tiers[t];
-      figures.count = Math.min(nFig, k.figures);
-      figures.visible = k.figures > 0;
-      phones.count = Math.min(sp.length, k.phones);
+      phones.count = Math.min(sp.length, L.tiers[t].phones);
     },
   };
 }
@@ -397,7 +332,7 @@ export function buildEffects(u: RevealUniforms): Effects {
   const ribbons = new THREE.Mesh(ribbonGeometry(), ribbonMat);
 
   const crowd = buildCrowd(u);
-  group.add(structure, lamps, beams, ribbons, crowd.figures, crowd.phones);
+  group.add(structure, lamps, beams, ribbons, crowd.phones);
 
   const setTier = (t: QualityTier): void => {
     const k = L.tiers[t];

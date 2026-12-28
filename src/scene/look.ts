@@ -38,9 +38,8 @@ export const COURT_LOOK = {
   /** The jumbotron's reflection in the floor. */
   jumbo: { width: 1.4, length: 7, strength: 0.28 },
   crowd: {
-    /** Seat spacing along a row, and the figure cut-outs' size (8 triangles each, facing the centre). */
+    /** Seat spacing along a row (the painted people's grid). */
     spacing: 0.55,
-    figure: { w: 0.5, h: 0.95 },
     /** The bowl's painted crowd: seats and people, as colours before the house level. */
     seat: [0.004, 0.0045, 0.007] as V3,
     /** Painted people at a full house: a shirt's brightness. */
@@ -53,9 +52,9 @@ export const COURT_LOOK = {
   post: { vignette: 0.55, vignetteRadius: [0.42, 0.95] as const, grain: 0.012 },
   /** Per-tier caps (spec table). Beams equal lamp clusters; clusters reflected in the floor equal them too. */
   tiers: {
-    high: { clusters: 12, lamps: 8, haze: true, beamWidth: 1, figures: 2000, share: 1, phones: 1400, grain: 0.7, vignette: 1 },
-    medium: { clusters: 8, lamps: 6, haze: true, beamWidth: 1, figures: 950, share: 1, phones: 900, grain: 0.35, vignette: 1 },
-    low: { clusters: 4, lamps: 4, haze: false, beamWidth: 0.4, figures: 800, share: 1, phones: 600, grain: 0, vignette: 0 },
+    high: { clusters: 12, lamps: 8, haze: true, beamWidth: 1, phones: 1400, grain: 0.7, vignette: 1 },
+    medium: { clusters: 8, lamps: 6, haze: true, beamWidth: 1, phones: 900, grain: 0.35, vignette: 1 },
+    low: { clusters: 4, lamps: 4, haze: false, beamWidth: 0.4, phones: 600, grain: 0, vignette: 0 },
   } satisfies Record<QualityTier, TierLook>,
 } as const;
 
@@ -65,9 +64,6 @@ export interface TierLook {
   haze: boolean;
   /** Scales every beam's radius, so the summed on-screen beam area fits the tier's overdraw cap. */
   beamWidth: number;
-  figures: number;
-  /** Share of the built figures drawn on this tier (the cap above also applies). */
-  share: number;
   phones: number;
   grain: number;
   vignette: number;
