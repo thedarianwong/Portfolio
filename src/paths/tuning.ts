@@ -86,19 +86,19 @@ export const REVEAL_TUNING = {
 } as const;
 
 /**
- * Where each tunnel is, on the floor plan (x, z), and its heading in degrees from the standing spot (0 = the
- * front hoop, + = right). The way there is one straight line from the standing spot (REVEAL_TUNING.end) down
- * the tunnel, so `mouth` has to lie on it. scene-dev builds the arena from the same numbers.
+ * Where each tunnel's mouth is, on the floor plan (x, z): off the corners of the court. The way there is one
+ * straight line from the standing spot (REVEAL_TUNING.end) through the mouth and down the corridor, so the
+ * heading follows from it (headingTo, poses.ts). scene-dev builds the arena from the same numbers.
  */
 export const WALK_ROUTES = {
-  /** Front left, 18.9 m away. */
-  projects: { mouth: { x: -13.33, z: -11.33 }, heading: -45 },
+  /** Front left: 25.8 degrees left of the hoop, 22.1 m away. */
+  projects: { mouth: { x: -9.6, z: -17.9 } },
   /** Front right. */
-  work: { mouth: { x: 13.33, z: -11.33 }, heading: 45 },
-  /** Behind the left shoulder, 16 m away. No walk-in yet. */
-  press: { mouth: { x: -11.33, z: 13.33 }, heading: -135 },
+  work: { mouth: { x: 9.6, z: -17.9 } },
+  /** Behind the left shoulder: 148.9 degrees round, 18.6 m away. No walk-in yet. */
+  press: { mouth: { x: -9.6, z: 17.9 } },
   /** Behind the right shoulder. */
-  research: { mouth: { x: 11.33, z: 13.33 }, heading: 135 },
+  research: { mouth: { x: 9.6, z: 17.9 } },
 } as const;
 
 /**
@@ -124,11 +124,8 @@ export const WALK_TUNING = {
     /** One straight flight from the court into the black. */
     pull: {
       duration: 2.3,
-      /**
-       * Speed over the whole flight, drift to swap: always rising, never a pause between beats. An even push:
-       * with sine.in and this early a start, a phone would enter the hall faster than it left the court.
-       */
-      ease: 'power1.in',
+      /** Speed over the whole flight, drift to swap: always rising, never a pause between beats. */
+      ease: 'sine.in',
       /** Vertical FOV on the way in: 55 deg = 23 mm, there as the tunnel's own lens move starts. */
       lens: 55,
       lensEase: 'sine.inOut',
