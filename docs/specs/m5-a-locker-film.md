@@ -323,3 +323,8 @@ Darian: the Locker room is "awesome", its layout stays. These replace anything a
 - **Locker plates and tape spines** carry their own text, painted in the scene from the exhibit data: company and title on a plate, the title on a tape. Crisp at both sizes, 4.5 contrast or more, never cut off or broken mid-word.
 - **HTML on top is an invisible link** with the same words, exactly over the object, with a visible focus ring. The label boxes, the row under the lockers and the phone's fixed plate go. `screenRect` returns the whole plate or tape.
 - **Walk of Fame frames** (follow-up in this batch, `rooms/projects.ts` and `frameLabels.ts`): each frame holds its icon and its name inside the frame, in the Royal style and Texturina; the HTML plaque under it becomes an invisible link. No change to the walk-in or the hall.
+
+**Third note (Darian 2026-12-27).** Darian likes all three rooms; one change, then the batch moves on.
+- **Logo on the jersey,** large on the chest, no longer on the plate. The lamp lights the jersey.
+- **Plate:** company, title and dates, for example "Jan 2024 - Sep 2024", with clear padding on every side; nothing squeezed.
+- Dates come from the exhibit's `year` field, from Darian's old site: TransLink Jan 2024 - Sep 2024, WorkSafeBC Jan 2025 - Dec 2025, Vancity May 2026 - Aug 2026, BCI Sep 2026 - Present, Malaysia-Singaporean Club May 2024 - Apr 2025, SFU Surge Sep 2023 - Oct 2025.
