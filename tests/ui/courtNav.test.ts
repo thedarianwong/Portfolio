@@ -20,7 +20,7 @@ const flush = async () => {
   for (let i = 0; i < 8; i++) await new Promise((r) => setTimeout(r, 0));
 };
 
-/** Ring order, left to right: Press, Walk of Fame, the hoop, Locker room, Film room. */
+/** Ring order, left to right: Press, Walk of Fame, the hoop, Locker Room, Film Study. */
 const STOPS: Array<string | null> = ['press', 'projects', null, 'work', 'research'];
 const view = (current: number, turning = false): RoomTurnView => ({ stops: STOPS, current, turning, wraps: true });
 
@@ -116,7 +116,7 @@ describe('court layout', () => {
   it('goes back to the room menu in a room', async () => {
     await setup('/work', 'motion');
     expect(nav().dataset['layout']).toBeUndefined();
-    expect(document.querySelector('.jumbo-btn')?.textContent).toBe('Hall menu: Locker room');
+    expect(document.querySelector('.jumbo-btn')?.textContent).toBe('Hall menu: Locker Room');
     expect(document.querySelector('.court-facing')).toBeNull();
   });
 
@@ -300,10 +300,10 @@ describe('the status', () => {
     await flush();
     rig.ui.setRoomTurn(view(3));
     await flush();
-    expect(status()?.textContent).toBe('Facing the Locker room');
+    expect(status()?.textContent).toBe('Facing Locker Room');
   });
 
-  it('says "Facing the Locker room" only once a turn settles', async () => {
+  it('says "Facing Locker Room" only once a turn settles', async () => {
     const rig = await court();
     expect(status()).toBeNull();
     rig.ui.setRoomTurn(view(3, true));
@@ -311,11 +311,11 @@ describe('the status', () => {
     expect(status()).toBeNull();
     rig.ui.setRoomTurn(view(3, false));
     await flush();
-    expect(status()?.textContent).toBe('Facing the Locker room');
+    expect(status()?.textContent).toBe('Facing Locker Room');
     expect(status()?.getAttribute('role')).toBe('status');
     rig.ui.setRoomTurn(view(2, true));
     await flush();
-    expect(status()?.textContent).toBe('Facing the Locker room');
+    expect(status()?.textContent).toBe('Facing Locker Room');
     rig.ui.setRoomTurn(view(2, false));
     await flush();
     expect(status()?.textContent).toBe('Facing the hoop');
@@ -340,7 +340,7 @@ describe('Tab onto a desktop button', () => {
     to.focus();
   };
 
-  it('a tunnel button turns to its room, and Rafters and Shoot-around turn to the hoop', async () => {
+  it('a tunnel button turns to its room, and the Retirement and Shoot Around turn to the hoop', async () => {
     const rig = await court();
     tab(link('work'));
     expect(rig.turns).toEqual([{ id: 'work' }]);

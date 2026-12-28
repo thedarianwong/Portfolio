@@ -1,7 +1,7 @@
 // Court controls (M5-C): the round court is looked around, not travelled. Turning itself (swipe, drag, arrow keys,
 // look buttons) is src/ui/roomTurn.ts; this file is what the court adds around it. It marks the faced tunnel in the
 // jumbotron's own links (the desktop row, and the phone menu), turns to a tunnel when Tab lands on its button, says
-// "Facing the Locker room" once a turn settles, shows the one-time hint and drives the mini map. Every way into a room
+// "Facing Locker Room" once a turn settles, shows the one-time hint and drives the mini map. Every way into a room
 // is still the link's own click, which the router turns into PICK(room). No new event, no new route.
 import type { HallState, Mode, Palettes, RoomId, RoomTurnView, RoomViewDeps } from '../types';
 import { createCourtMap, type CourtMap } from './courtMap';
@@ -109,7 +109,7 @@ export function createCourtNav({ stage, header, palettes, onTurn, setCourt }: Co
       status.setAttribute('role', 'status');
       stage.append(status);
     }
-    status.textContent = `Facing the ${stop === null ? 'hoop' : nameOf(stop)}`;
+    status.textContent = stop === null ? 'Facing the hoop' : `Facing ${nameOf(stop)}`;
   }
 
   function update(): void {
@@ -127,7 +127,7 @@ export function createCourtNav({ stage, header, palettes, onTurn, setCourt }: Co
   const onPress = (): void => {
     tabbing = false;
   };
-  // Tab onto a tunnel's button in the desktop row turns to it; Rafters and Shoot-around face the hoop. Focus from a
+  // Tab onto a tunnel's button in the desktop row turns to it; the two rooms with no tunnel face the hoop. Focus from a
   // press, a script or a menu does not turn. In the phone menu the list is open (data-open), and Tab only moves.
   const onFocus = (event: FocusEvent): void => {
     if (!armed || !tabbing || view === null) return;

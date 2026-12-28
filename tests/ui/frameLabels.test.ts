@@ -46,7 +46,7 @@ describe('frameBoxes', () => {
 describe('createFrameLabels', () => {
   let stage: HTMLElement;
   beforeEach(() => {
-    document.body.innerHTML = '<div id="hall-stage"></div>';
+    document.body.innerHTML = '<nav class="jumbotron"><a data-room="projects"><span class="sign">Walk of Fame</span></a></nav><div id="hall-stage"></div>';
     stage = document.querySelector('#hall-stage') as HTMLElement;
     Object.defineProperty(document.documentElement, 'clientWidth', { value: 1280, configurable: true });
     Object.defineProperty(document.documentElement, 'clientHeight', { value: 800, configurable: true });
@@ -122,15 +122,17 @@ describe('createFrameLabels', () => {
 });
 
 describe('skip link during a walk-in', () => {
-  it('reads "Skip to the Walk of Fame" and returns to the court wording afterwards', () => {
-    document.body.innerHTML = '';
+  it('names the room as the page spells it, and returns to the court wording afterwards', () => {
+    document.body.innerHTML = '<nav class="jumbotron"><a data-room="projects"><span class="sign">Walk of Fame</span></a><a data-room="education"><span class="sign">The Retirement</span></a></nav>';
     const content = createFixtureContent();
     const machine = createMachine({ content, mode: 'motion', path: '/court', bus: createBus() });
     const skip = createSkip(machine);
     skip.sync({ name: 'walkIn', room: 'projects' }, 'motion');
     expect(skip.el.hidden).toBe(false);
-    expect(skip.el.textContent).toBe('Skip to the Walk of Fame');
+    expect(skip.el.textContent).toBe('Skip to Walk of Fame');
     expect(skip.el.getAttribute('href')).toBe('/projects');
+    skip.sync({ name: 'walkIn', room: 'education' }, 'motion');
+    expect(skip.el.textContent).toBe('Skip to The Retirement');
     skip.sync({ name: 'reveal' }, 'motion');
     expect(skip.el.textContent).toBe('Skip to the court');
     skip.sync({ name: 'court' }, 'motion');

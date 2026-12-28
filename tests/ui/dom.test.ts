@@ -92,7 +92,7 @@ describe('simple mode (no canvas, same content)', () => {
     await flush();
     expect(window.location.pathname).toBe('/work');
     expect(rig.machine.state()).toEqual({ name: 'room', room: 'work' });
-    expect(document.title).toBe('Locker room | Hall of Fame');
+    expect(document.title).toBe('Locker Room | Hall of Fame');
     expect(main().dataset['route']).toBe('/work');
     expect(document.activeElement?.tagName).toBe('H1');
     expect(document.body.dataset['room']).toBe('work');
@@ -218,7 +218,7 @@ describe('jumbotron (FR-9)', () => {
   it('collapses to a button with the current place, expands, and Escape returns focus', async () => {
     const rig = await setup('/research', 'motion');
     const btn = document.querySelector('.jumbo-btn') as HTMLButtonElement;
-    expect(btn.textContent).toContain('Film room');
+    expect(btn.textContent).toContain('Film Study');
     expect(btn.getAttribute('aria-expanded')).toBe('false');
     click(btn);
     expect(btn.getAttribute('aria-expanded')).toBe('true');
@@ -543,9 +543,9 @@ describe('one h1 on every page (accessibility tree)', () => {
     rig.stop();
   });
 
-  it('motion /work has one h1 "Locker room"', async () => {
+  it('motion /work has one h1 "Locker Room"', async () => {
     const rig = await setup('/work', 'motion');
-    expect(visibleH1s()).toEqual(['Locker room']);
+    expect(visibleH1s()).toEqual(['Locker Room']);
     rig.stop();
   });
 
