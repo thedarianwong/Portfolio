@@ -320,6 +320,8 @@ function loadScene(): Promise<void> {
     if (stage === null) return;
     let created: SceneApi | undefined;
     try {
+      // The turning controls come along, so the first swipe on the court never waits for a download.
+      void import('./ui/roomTurn').catch(() => undefined);
       const { createScene, chooseTier, readSignals } = await import('./scene');
       const canvas = document.createElement('canvas');
       canvas.className = 'hall-canvas';
