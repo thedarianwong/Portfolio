@@ -6,7 +6,7 @@ import {
   abs, atan, attribute, clamp, float, floor, fract, length, mix, mod, positionWorld, sin, smoothstep, step, vec2, vec3,
 } from 'three/tsl';
 import {
-  bowlOuterR, CUT, FASCIA, inTunnel, LOWER, ovalAt, ovalValue, rowCutLimit, rowR, rowTread, TUNNELS, UPPER,
+  bowlOuterR, CUT, FASCIA, HOOP_SIGHT, inTunnel, LOWER, ovalAt, ovalValue, rowCutLimit, rowR, rowTread, TUNNELS, UPPER,
   headingVec, type BowlPart, type TunnelSpot,
 } from './courtLayout';
 import { COURT_LOOK as L } from './look';
@@ -257,7 +257,9 @@ export function crowdPaint(u: RevealUniforms, washes: readonly Wash[], part: N, 
     const body = step(abs(dx), shoulders).mul(step(dy, 0.6)) as unknown as N;
     const thr = sec.add(h1.mul(0.9)).div(4).mul(0.9) as unknown as N;
     const fill = smoothstep(thr, thr.add(0.1), u.crowd) as unknown as N;
-    const here = valid.mul(inside).mul(step(0.1, h1)).mul(head.max(body)).mul(fill) as unknown as N;
+    // Nobody in the low rows right behind a hoop's stand (it would hide the court from them).
+    const hidden = step(abs(positionWorld.x), HOOP_SIGHT.halfX).mul(step(HOOP_SIGHT.minZ, abs(positionWorld.z))).mul(step(row, HOOP_SIGHT.rows - 0.5)).mul(float(1).sub(upper)) as unknown as N;
+    const here = valid.mul(inside).mul(step(0.1, h1)).mul(head.max(body)).mul(fill).mul(float(1).sub(hidden)) as unknown as N;
     // A shirt colour per person, and a little more light toward the top of the body.
     const tint = shirtOf(h3);
     const shirt = tint.mul(h2.mul(0.5).add(0.5).mul(L.crowd.shirt)).mul(dy.mul(0.9).add(0.5).clamp(0.4, 1)) as unknown as N;

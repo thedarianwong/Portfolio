@@ -1,7 +1,9 @@
 // The courtside audience: where chairs stand, who sits in them, and the budgets.
 import { describe, expect, it } from 'vitest';
 import { CLOTH_TONES, HAIR_TONES, SEATS_PER_TIER, SKIN_TONES, WALK_CLEAR, audienceSeats, walkDistance } from '../../src/scene/courtAudience';
-import { FLOOR, TUNNELS, inGap } from '../../src/scene/courtLayout';
+import {
+  CUT, FLOOR, HEAD_ABOVE, HOOP, HOOP_SIGHT, LOWER, TUNNELS, courtSolids, inCut, inGap, ovalAt, rowCutLimit, rowR, rowTread, sightBlocker,
+} from '../../src/scene/courtLayout';
 
 const TIERS = ['low', 'medium', 'high'] as const;
 
@@ -61,3 +63,46 @@ describe('courtside audience', () => {
     low.forEach((s, i) => expect([s.x, s.z]).toEqual([high[i]!.x, high[i]!.z]));
   });
 });
+
+describe('sight lines: everyone sees the ball and centre court', () => {
+  const solids = courtSolids();
+
+  it('the checker works: a head right behind a hoop\'s stand is blocked, one beside it and one in front of a wall are not', () => {
+    expect(sightBlocker(0, HEAD_ABOVE, HOOP.baseline + 1.4, solids)).toMatch(/hoop/);
+    expect(sightBlocker(1.2, HEAD_ABOVE, HOOP.baseline + 1.4, solids)).toBeNull();
+    // Behind a tunnel's face the opening and the corridor see nothing of the court.
+    const t = TUNNELS[0]!;
+    const d = { x: Math.sin((t.heading * Math.PI) / 180), z: -Math.cos((t.heading * Math.PI) / 180) };
+    expect(sightBlocker(t.x + d.x * (CUT.face + 1), 1.2, t.z + d.z * (CUT.face + 1), solids)).toContain('face');
+  });
+
+  it.each(TIERS)('%s: every courtside chair has a clear line to the ball\'s spot and to centre court', (tier) => {
+    for (const s of audienceSeats(tier)) expect(sightBlocker(s.x, HEAD_ABOVE + 0.05, s.z, solids), `chair at ${s.x.toFixed(2)}, ${s.z.toFixed(2)} (${s.zone})`).toBeNull();
+  });
+
+  it('every seat of the three lowest rows of the stands (0.52 m apart, outside the cuts and the empty strip behind the hoops) has a clear line', () => {
+    let counted = 0;
+    for (let i = 0; i < HOOP_SIGHT.rows; i++) {
+      const r = rowR(LOWER, i) + 0.5;
+      const limit = rowCutLimit(LOWER, i);
+      for (let deg = -180; deg < 180; deg += 0.4) {
+        const o = ovalAt(r, deg);
+        if (inCut(o.x, o.z, limit, 0.35)) continue;
+        if (Math.abs(o.x) < HOOP_SIGHT.halfX && Math.abs(o.z) > HOOP_SIGHT.minZ) continue; // left empty: the stand would be in their way
+        counted++;
+        expect(sightBlocker(o.x, rowTread(LOWER, i) + HEAD_ABOVE, o.z, solids), `row ${i} at ${deg} degrees`).toBeNull();
+      }
+    }
+    expect(counted).toBeGreaterThan(900);
+  });
+
+  it('the strip left empty behind each hoop is narrow, and a seat just outside it sees both targets', () => {
+    for (const sz of [-1, 1]) {
+      const o = ovalAt(rowR(LOWER, 0) + 0.5, sz > 0 ? 180 : 0);
+      expect(Math.abs(o.z)).toBeGreaterThan(HOOP_SIGHT.minZ);
+      expect(sightBlocker(HOOP_SIGHT.halfX, rowTread(LOWER, 0) + HEAD_ABOVE, o.z, solids)).toBeNull();
+    }
+    expect(HOOP_SIGHT.halfX * 2).toBeLessThanOrEqual(1);
+  });
+});
+

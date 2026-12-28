@@ -1,6 +1,6 @@
 // The courtside audience: where the chairs stand and who sits in them. Pure data: the arena instances the models over it.
 import type { QualityTier } from '../types';
-import { FLOOR, HOOP, LOWER, STAND, TUNNELS, inGap, ovalValue } from './courtLayout';
+import { FLOOR, HEAD_ABOVE, HOOP, LOWER, STAND, TUNNELS, courtSolids, inGap, ovalValue, sightBlocker } from './courtLayout';
 
 export interface Seat {
   x: number;
@@ -60,7 +60,10 @@ type Spot = Omit<Seat, 'person'>;
 
 function candidates(): Spot[] {
   const out: Spot[] = [];
-  const ok = (x: number, z: number): boolean => !onFloor(x, z) && inBowl(x, z) && !inGap(x, z, 0.8) && walkDistance(x, z) >= WALK_CLEAR;
+  // Nobody sits where a hoop's stand, a table, a bench or a cut's wall hides the ball or centre court from their eyes.
+  const solids = courtSolids();
+  const ok = (x: number, z: number): boolean =>
+    !onFloor(x, z) && inBowl(x, z) && !inGap(x, z, 0.8) && walkDistance(x, z) >= WALK_CLEAR && sightBlocker(x, HEAD_ABOVE + 0.05, z, solids) === null;
   // The side opposite the team benches (x < 0): two rows facing the court, the announcers' table in the middle of the first.
   for (const x of [-9.2, -10.05]) {
     for (let z = -13.4; z <= 13.4; z += CHAIR_PITCH) {

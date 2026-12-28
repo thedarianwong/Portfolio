@@ -15,7 +15,7 @@ import { TUNNEL_FRONT, TUNNEL_STRIPS_FULL } from './walk';
 import { alongAtWall, bowlGeometry, bowlMaterial, crowdPaint } from './courtBowl';
 import {
   BALL_AT, BEAM_Y, CUT, OVAL_LONGER, rowIsCut, rowR, rowTread, FLOOR, HOOP, JERSEY_ROWS, JUMBO, LOWER, FACE, SIGN, CORRIDOR_END, PORTAL, RIM_HEIGHT as RIM, TUNNELS, UPPER, WALKWAY,
-  headingVec, tunnelRotY, walkwayLength, type TunnelSpot,
+  headingVec, SIDE, tunnelRotY, walkwayLength, type TunnelSpot,
 } from './courtLayout';
 import { paintJumbotron, paintLabels, paintLedBoard, paintScreens, type Atlas } from './courtPaint';
 import type { ModelSlot } from './modelSwap';
@@ -603,8 +603,6 @@ export function* buildArenaStaged({ exhibits, palette, palettes, roomNames, hall
     ringWords = id === null ? 'Hall of Fame' : (roomNames?.[id as RoomId] ?? 'Hall of Fame');
     screens?.setRing(ringWords);
   };
-  /** The court's side furniture (x is the visitor's right, the scorer's side): tables outside the sideline at half court, a bench each side. */
-  const SIDE = { x: 9.4, benchX: 9.0, benchZ: 7.6 } as const;
   /** The tables' lit panels glow a dim cool white, not a lamp: they sit in a dark arena. The scorer's front is an LED board with the name. */
   const dimGlow = (model: THREE.Object3D, k: number, board: readonly string[] | null = null): void => {
     const panel = new THREE.MeshBasicNodeMaterial({ name: 'glow', fog: false });

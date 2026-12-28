@@ -227,3 +227,108 @@ export function inCut(x: number, z: number, limit: number, margin = 0): boolean 
 export function inGap(x: number, z: number, margin = 0): boolean {
   return inCut(x, z, CUT.face, margin);
 }
+
+// --- Sight lines ----------------------------------------------------------------------------------
+
+/** The court's side furniture: x is the visitor's right, the scorer's side. Tables outside the sideline at half court, a bench each side. */
+export const SIDE = { x: 9.4, benchX: 9.0, benchZ: 7.6 } as const;
+/** Nobody sits in the first rows right behind a hoop's stand (|x| under `halfX`, the three lowest rows of the lower bowl): it would hide the court. */
+export const HOOP_SIGHT = { halfX: 0.5, rows: 3, minZ: 15 } as const;
+/** Where a seated person looks: the ball's spot and centre court, at head height. */
+export const SIGHT_TARGETS: readonly Vec3[] = [{ x: BALL_AT.x, y: 1, z: BALL_AT.z }, { x: 0, y: 1, z: 0 }];
+/** Height of a seated head's centre above the tread or floor it sits on (chair or seat included). */
+export const HEAD_ABOVE = 1.15;
+
+/** A box in plan: centre, half sizes along its own x (hw) and z (hd), turned about y like a three.js object (`yaw`), from y0 to y1. */
+export interface Solid {
+  x: number;
+  z: number;
+  hw: number;
+  hd: number;
+  yaw: number;
+  y0: number;
+  y1: number;
+  what: string;
+}
+
+/**
+ * The along of the point where the ring of side radius r crosses the line `across` metres from a tunnel's axis (positive on the corridor's
+ * side). Bisection on the ring's own equation: the same numbers the Blender scripts use (src/scene/blender/layout.py).
+ */
+export function ringAlong(t: TunnelSpot, r: number, across: number): number {
+  const d = headingVec(t.heading);
+  let lo = -12;
+  let hi = 14;
+  for (let k = 0; k < 50; k++) {
+    const mid = (lo + hi) / 2;
+    if (ovalValue(r, t.x - d.z * across + d.x * mid, t.z + d.x * across + d.z * mid) < 0) lo = mid;
+    else hi = mid;
+  }
+  return lo;
+}
+
+/** What can stand between a seated person and the court: the hoops' stands and pads, the cuts' walls and faces, the tables, the benches. High boards and nets don't count. */
+export function courtSolids(): Solid[] {
+  const out: Solid[] = [];
+  for (const sz of [-1, 1]) {
+    const z = sz * HOOP.baseline;
+    out.push({ x: 0, z, hw: 0.4, hd: 0.25, yaw: 0, y0: 0, y1: 1.2, what: 'hoop pad' });
+    out.push({ x: 0, z, hw: 0.1, hd: 0.1, yaw: 0, y0: 0, y1: 3.6, what: 'hoop pole' });
+    out.push({ x: 0, z, hw: 0.45, hd: 0.35, yaw: 0, y0: 0, y1: 0.1, what: 'hoop plate' });
+  }
+  out.push({ x: SIDE.x, z: 0, hw: 0.45, hd: 2.7, yaw: 0, y0: 0, y1: 1.25, what: 'scorer table' });
+  out.push({ x: -SIDE.x, z: 0, hw: 0.4, hd: 1.65, yaw: 0, y0: 0, y1: 1.25, what: 'announcers table' });
+  for (const sz of [-1, 1]) out.push({ x: SIDE.benchX - 0.4, z: sz * SIDE.benchZ, hw: 1.0, hd: 3.6, yaw: 0, y0: 0, y1: 1.25, what: 'bench' });
+  for (const t of TUNNELS) {
+    const yaw = tunnelRotY(t);
+    const place = (across: number, a0: number, a1: number, hw: number, y1: number, what: string): void => {
+      // local x across, local z minus along: the centre of the box in the world.
+      const lx = across;
+      const lz = -(a0 + a1) / 2;
+      out.push({ x: t.x + lx * Math.cos(yaw) + lz * Math.sin(yaw), z: t.z - lx * Math.sin(yaw) + lz * Math.cos(yaw), hw, hd: Math.abs(a1 - a0) / 2, yaw, y0: 0, y1, what });
+    };
+    for (const side of [-1, 1]) {
+      // One box per step of the wall, 0.2 above its tread.
+      const ends: number[] = [];
+      for (let i = 0; i <= LOWER.rows; i++) ends.push(Math.min(ringAlong(t, rowR(LOWER, i), side * (CUT.halfW + CUT.wall / 2)), CUT.face));
+      for (let i = 0; i < LOWER.rows && ends[i]! < CUT.face; i++) place(side * (CUT.halfW + CUT.wall / 2), ends[i]!, ends[i + 1]!, CUT.wall / 2, rowTread(LOWER, i) + 0.2, `${t.room} wall`);
+    }
+    place(0, CUT.face, CUT.face + FACE.thick, FACE.w / 2, FACE.h, `${t.room} face`);
+  }
+  return out;
+}
+
+/** True when the straight line from a head to a target passes through a solid (slab test in each box's own frame). */
+export function lineBlocked(from: Vec3, to: Vec3, solids: readonly Solid[]): string | null {
+  for (const s of solids) {
+    const c = Math.cos(s.yaw);
+    const sn = Math.sin(s.yaw);
+    // To the box's frame: local x = (cos, 0, -sin), local z = (sin, 0, cos).
+    const loc = (p: Vec3): Vec3 => ({ x: (p.x - s.x) * c - (p.z - s.z) * sn, y: p.y, z: (p.x - s.x) * sn + (p.z - s.z) * c });
+    const a = loc(from);
+    const b = loc(to);
+    let t0 = 0;
+    let t1 = 1;
+    const slab = (p0: number, p1: number, lo: number, hi: number): boolean => {
+      const d = p1 - p0;
+      if (Math.abs(d) < 1e-9) return p0 >= lo && p0 <= hi;
+      let ta = (lo - p0) / d;
+      let tb = (hi - p0) / d;
+      if (ta > tb) [ta, tb] = [tb, ta];
+      t0 = Math.max(t0, ta);
+      t1 = Math.min(t1, tb);
+      return t0 <= t1;
+    };
+    if (slab(a.x, b.x, -s.hw, s.hw) && slab(a.y, b.y, s.y0, s.y1) && slab(a.z, b.z, -s.hd, s.hd)) return s.what;
+  }
+  return null;
+}
+
+/** The first thing between a seated head at (x, y, z) and the ball's spot or centre court, or null: it sees both. */
+export function sightBlocker(x: number, y: number, z: number, solids: readonly Solid[] = courtSolids()): string | null {
+  for (const target of SIGHT_TARGETS) {
+    const hit = lineBlocked({ x, y, z }, target, solids);
+    if (hit) return hit;
+  }
+  return null;
+}
