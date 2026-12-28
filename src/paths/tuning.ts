@@ -115,8 +115,8 @@ export const WALK_TUNING = {
     turn: {
       duration: 1.2,
       ease: 'power2.inOut',
-      /** Seconds into the beat when the feet start. Earlier, and a phone enters the hall faster than it left the court. */
-      driftAt: 0.8,
+      /** Seconds into the beat when the feet start: at once, so a visitor who already faces the tunnel never waits. */
+      driftAt: 0.1,
       dim: { ease: 'sine.inOut', level: 0.2 },
       strips: { at: 0, duration: 0.8, ease: 'sine.inOut' },
     },
@@ -124,8 +124,11 @@ export const WALK_TUNING = {
     /** One straight flight from the court into the black. */
     pull: {
       duration: 2.3,
-      /** Speed over the whole flight, drift to swap: always rising, never a pause between beats. */
-      ease: 'sine.in',
+      /**
+       * Speed over the whole flight, drift to swap: always rising, never a pause between beats. An even push:
+       * with sine.in and this early a start, a phone would enter the hall faster than it left the court.
+       */
+      ease: 'power1.in',
       /** Vertical FOV on the way in: 55 deg = 23 mm, there as the tunnel's own lens move starts. */
       lens: 55,
       lensEase: 'sine.inOut',

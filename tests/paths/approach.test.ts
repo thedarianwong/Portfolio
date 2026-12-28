@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { buildBack, buildWalkIn, type ApproachTiming, type Start, type WalkIn } from '../../src/paths/_template';
 import { COURT_POSE, COURT_STOPS, PLACE_POSES, TALL_POSES } from '../../src/paths/poses';
+import { createDirector } from '../../src/paths/director';
 import { buildProjects } from '../../src/paths/projects';
 import { buildResearch } from '../../src/paths/research';
 import { LIT, makeState, poseOf, type PathState, type SwapTimeline } from '../../src/paths/track';
@@ -14,7 +15,7 @@ import { buildWork } from '../../src/paths/work';
 import { PLACE_ORIGIN } from '../../src/scene/layout';
 import type { CameraPose, RoomStop } from '../../src/types';
 import { hit, inTunnel, openTo, TUNNELS, type Tunnel } from './solids';
-import { distance, flush, inFrame, rig, viewAngleDeg, type Rig } from './support';
+import { distance, fakeClock, flush, inFrame, rig, viewAngleDeg, type Rig } from './support';
 
 interface Recorded {
   swapAt: number;
@@ -95,10 +96,10 @@ describe.each([['work', buildWork, 'projects'], ['research', buildResearch, 'pre
 
 const P = WALK_TUNING.projects;
 const APPROVED: ApproachTiming = P;
-/** The same moves with other lengths; the turn's ease changes where the head has further to go. */
+/** The same moves with other lengths, on the Locker and Film rooms' curve; the turn's ease changes where the head has further to go. */
 const timed = (turn: number, pull: number, ease: string = P.turn.ease, driftAt = 0.1): ApproachTiming => ({
   turn: { ...P.turn, duration: turn, ease, driftAt, strips: { ...P.turn.strips, duration: Math.min(0.8, turn + pull - P.tunnel.lead) } },
-  pull: { ...P.pull, duration: pull },
+  pull: { ...P.pull, duration: pull, ease: WALK_TUNING.work.pull.ease },
   tunnel: P.tunnel,
   hold: P.hold,
 });
@@ -235,6 +236,35 @@ describe('from any facing', () => {
     expect(Math.min(...all)).toBeLessThan(-0.01);
     expect(Math.max(...all.map(Math.abs))).toBeLessThan(0.02);
     expect(Math.abs(side(2.8))).toBeLessThan(1e-9);
+  });
+
+  it.each(TUNNELS)('%s, already faced: the feet are moving within 0.3 s of the tap, and set off smoothly', (room) => {
+    // The press room has no walk-in yet: it borrows the Walk of Fame's timing.
+    const timing = room === 'press' ? P : WALK_TUNING[room];
+    const w = bare(room, timing).build(false, false, { pose: facing(room) });
+    // The frames as played: the timeline through the camera's smoothing.
+    const fps = 120;
+    const clock = fakeClock();
+    const director = createDirector({ frontDoor: null, doorLayer: null, clock });
+    let t = 0;
+    const show = (): void => director.setDesired(w.sample(t, 'before'));
+    show();
+    director.snapAndApply();
+    director.run((dt) => {
+      t += dt;
+      show();
+    });
+    let last = director.actual();
+    const speeds = [0];
+    for (let i = 0; i < fps; i++) {
+      clock.frame(1 / fps);
+      const next = director.actual();
+      speeds.push(distance(last, next) * fps);
+      last = next;
+    }
+    expect(speeds.findIndex((v) => v >= 0.3) / fps).toBeLessThanOrEqual(0.3);
+    // Up from a stand, frame by frame: never a kick (over 7 m/s2).
+    for (let i = 1; i < speeds.length; i++) expect(((speeds[i] as number) - (speeds[i - 1] as number)) * fps, `frame ${i}`).toBeLessThan(7);
   });
 
   it('goes the short way round; from the opposite tunnel, past the front hoop', () => {
