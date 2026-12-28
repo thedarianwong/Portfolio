@@ -42,8 +42,13 @@ export function courtMaterial(src: THREE.Material, hasColour = true): THREE.Mate
 export async function loadCourtModel(name: string): Promise<THREE.Group> {
   const base = import.meta.env.BASE_URL ?? '/';
   const gltf = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(`${base}assets/court/${name}.glb`);
+  return dressCourtModel(gltf.scene, name);
+}
+
+/** A parsed model's meshes take the court's node materials; the audience's models carry their instancing builder with them. */
+export function dressCourtModel(scene: THREE.Group, name: string): THREE.Group {
   const made = new Map<string, THREE.Material>();
-  gltf.scene.traverse((o) => {
+  scene.traverse((o) => {
     const mesh = o as THREE.Mesh;
     if (!mesh.isMesh) return;
     const was = mesh.material as THREE.Material;
@@ -59,6 +64,6 @@ export async function loadCourtModel(name: string): Promise<THREE.Group> {
     mesh.receiveShadow = false;
   });
   // The audience's instancing code lives in this chunk too: its models carry the builder with them.
-  if (name.startsWith('courtside_')) gltf.scene.userData.createAudience = createAudience;
-  return gltf.scene;
+  if (name.startsWith('courtside_')) scene.userData.createAudience = createAudience;
+  return scene;
 }
