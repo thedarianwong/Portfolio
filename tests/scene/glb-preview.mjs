@@ -34,12 +34,12 @@ window.run = async (name, hung, views) => {
   }
   gltf.scene.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
   const R = Math.max(size.x, size.y, size.z);
-  const key = new THREE.SpotLight(0xfff6ec, 22 * (R * 3.2) ** 2, 0, 0.55, 0.7, 2);
+  const key = new THREE.SpotLight(0xffe9d0, 9 * (R * 3.2) ** 2, 0, 0.55, 0.7, 2);
   key.position.set(mid.x - R * 0.6, box.max.y + R * 1.6, mid.z - R * 1.2); key.target.position.copy(mid);
   key.castShadow = true; key.shadow.mapSize.set(2048, 2048); key.shadow.bias = -0.0005;
   const rim = new THREE.DirectionalLight(0x4a78ff, 0.8); rim.position.set(mid.x + R, mid.y + R * 0.5, mid.z + R * 1.5);
   scene.add(key, key.target, rim, new THREE.HemisphereLight(0x2a3552, 0x120c08, 0.5));
-  const fill = new THREE.DirectionalLight(0xdfe6ff, 0.9); fill.target.position.copy(mid); scene.add(fill, fill.target);
+  const fill = new THREE.DirectionalLight(0xdfe6ff, 0.5); fill.target.position.copy(mid); scene.add(fill, fill.target);
   const cam = new THREE.PerspectiveCamera(36, W / H, 0.05, 200);
   const shots = [];
   for (const [az, el, dist] of views) {

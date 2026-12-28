@@ -29,8 +29,8 @@ m.material("glow", rough=0.4, emit=(1.0, 0.36, 0.06, 1), emit_strength=1.4, vc=F
 m.material("glass", rough=0.05, alpha=0.28, color=(0.75, 0.85, 0.95, 1), vc=False, double=True)
 
 body = m.part("hoop_body", "vc")
-rim = m.part("rim", "glow", occluder=False)
-glass = m.part("board_glass", "glass", occluder=False)
+rim = m.part("rim", "glow", occluder=False, colored=False)
+glass = m.part("board_glass", "glass", occluder=False, colored=False)
 
 # Stand: padded base and padded pole foot
 body.box((0, 0.6, 0), (0.8, 1.2, 0.5), PAD, bevel=0.07, segs=3)
@@ -53,7 +53,7 @@ body.box((0, BOARD_Y - bh / 2 - 0.085, BOARD_Z - 0.01), (bw + 0.12, 0.05, 0.12),
 for sx in (-1, 1):
     body.box((sx * (bw / 2 + 0.03), BOARD_Y, BOARD_Z), (0.07, bh + 0.14, 0.1), DARK, bevel=0.012)
 # Glass slab
-glass.box((0, BOARD_Y, BOARD_Z), (bw, bh, 0.04), (0.8, 0.9, 1.0, 1), bevel=0.0)
+glass.box((0, BOARD_Y, BOARD_Z), (bw, bh, 0.04), None, bevel=0.0)
 # Painted square, 0.59 x 0.45 above the rim, on the court side of the glass
 yc = RIM_H + 0.375
 fz = BOARD_Z - 0.0215
@@ -65,7 +65,7 @@ for sx in (-1, 1):
 # Rim bracket and rim
 body.box((0, RIM_H - 0.01, BOARD_Z - 0.095), (0.2, 0.025, 0.15), DARK, bevel=0.006)
 body.box((0, RIM_H - 0.01, BOARD_Z - 0.03), (0.08, 0.1, 0.05), DARK, bevel=0.006)
-rim.torus((0, RIM_H, RIM_Z), 0.228, 0.0105, (1, 1, 1, 1), axis="y", u=32, v=8)
+rim.torus((0, RIM_H, RIM_Z), 0.228, 0.0105, None, axis="y", u=32, v=8)
 
 # Net: 12 strands each way, twisting a diamond, as thin three-sided tubes
 R0, R1, DEPTH, STRANDS, SEGS, TUBE = 0.228, 0.13, 0.42, 12, 4, 0.0045

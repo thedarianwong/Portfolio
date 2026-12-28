@@ -51,10 +51,11 @@ def dir_rot(d):
 class Part:
     """One output mesh: a single draw call, built in a bmesh, in glTF axes."""
 
-    def __init__(self, model, name, material, occluder=True, uv=False):
+    def __init__(self, model, name, material, occluder=True, uv=False, colored=True, keep_winding=False):
         self.model, self.name, self.material, self.occluder = model, name, material, occluder
+        self.keep_winding = keep_winding  # open shells (screens): do not let Blender re-guess which side is out
         self.bm = bmesh.new()
-        self.col = self.bm.loops.layers.float_color.new(LAYER)
+        self.col = self.bm.loops.layers.float_color.new(LAYER) if colored else None
         self.uv = self.bm.loops.layers.uv.new("UVMap") if uv else None
         self.kind = self.bm.faces.layers.int.new("kind")  # 1 = bevel surface
         self.smooth_all = False
@@ -63,6 +64,8 @@ class Part:
         for f in faces:
             f[self.kind] = kind
             f.smooth = True
+            if self.col is None:
+                continue
             for lp in f.loops:
                 lp[self.col] = color
 
@@ -197,8 +200,8 @@ class Model:
         self.mats[key] = m
         return m
 
-    def part(self, name, material, occluder=True, uv=False):
-        p = Part(self, name, material, occluder, uv)
+    def part(self, name, material, occluder=True, uv=False, colored=True, keep_winding=False):
+        p = Part(self, name, material, occluder, uv, colored, keep_winding)
         self.parts.append(p)
         return p
 
@@ -206,7 +209,8 @@ class Model:
         """Per-corner ambient occlusion, multiplied into the vertex colours."""
         verts, tris = [], []
         for p in self.parts:
-            bmesh.ops.recalc_face_normals(p.bm, faces=p.bm.faces)
+            if not p.keep_winding:
+                bmesh.ops.recalc_face_normals(p.bm, faces=p.bm.faces)
             p.bm.normal_update()
         for p in self.parts:
             if not p.occluder:
@@ -229,7 +233,7 @@ class Model:
             ph = i * 2.399963
             samples.append(Vector((st * math.cos(ph), st * math.sin(ph), ct)))
         for p in self.parts:
-            if p.name in skip:
+            if p.name in skip or p.col is None:
                 continue
             bm = p.bm
             bm.verts.index_update()
@@ -265,7 +269,8 @@ class Model:
         objs, stats = [], []
         for p in self.parts:
             bm = p.bm
-            bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+            if not p.keep_winding:
+                bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
             bm.normal_update()
             for e in bm.edges:
                 if len(e.link_faces) != 2:
@@ -279,14 +284,16 @@ class Model:
                 else:
                     e.smooth = a.normal.angle(b.normal) < (SHARP_BEVEL if a[p.kind] == 1 else SHARP_FLAT)
             bmesh.ops.transform(bm, matrix=to_blender, verts=bm.verts)
-            bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+            if not p.keep_winding:
+                bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
             stats.append((p.name, len(bm.calc_loop_triangles())))
             me = bpy.data.meshes.new(p.name)
             bm.to_mesh(me)
             bm.free()
             me.materials.append(self.mats[p.material])
-            me.color_attributes.active_color = me.color_attributes[LAYER]
-            me.color_attributes.render_color_index = me.color_attributes.active_color_index
+            if p.col is not None:
+                me.color_attributes.active_color = me.color_attributes[LAYER]
+                me.color_attributes.render_color_index = me.color_attributes.active_color_index
             ob = bpy.data.objects.new(p.name, me)
             bpy.context.scene.collection.objects.link(ob)
             objs.append(ob)

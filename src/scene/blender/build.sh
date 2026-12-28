@@ -3,6 +3,7 @@
 # Blender writes raw GLBs to $RAW (default /tmp/court-raw); gltf-transform welds and meshopt-compresses them into public/assets/court/.
 # No textures, so no KTX2 or WebP. The scene needs GLTFLoader + MeshoptDecoder only.
 set -e
+export PYTHONDONTWRITEBYTECODE=1
 HERE="$(cd "$(dirname "$0")" && pwd)"
 ROOT="$(cd "$HERE/../../.." && pwd)"
 RAW="${RAW:-/tmp/court-raw}"
