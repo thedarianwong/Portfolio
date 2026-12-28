@@ -214,3 +214,12 @@ Darian's seating plan (artifacts/style-refs/court-corners.png, local) shows the 
    - The tier still decides shadows, bloom and crowd.
 4. **Smooth on arrival.** The other rooms are prepared while the visitor stands on the court, which costs 80 to 580 ms hitches in the first 2 s on a throttled phone. Nothing may run for more than 50 ms at a time at 4x CPU slowdown while the visitor can turn, and preparing pauses during a turn.
 5. **Speed readout,** debug and preview builds only, with `?fps=1`: frames per second, worst frame in the last 2 s, pixel ratio, tier, backend. Darian reads it out from their phone.
+
+## For the dressing step (Darian 2026-12-27): "like a standard court"
+Added to the Blender list, after the portal, hoop, seats and jumbotron:
+- **Scorer's table** at half court along one sideline, with chairs, small screens and a lit front panel. **Announcers' table** beside or opposite it, with monitors and headsets.
+- **Two team benches** on the same sideline as the scorer's table, one on each side of it, as in Darian's seating plan. Rows of chairs, towels, bottles, a ball rack.
+- **Padded hoop stands** and courtside seats, if the budget allows.
+- **A fuller jumbotron:** screens on four sides, a ring screen under them, speakers, lights and the hanging frame. DARIAN WONG stays the main face. Lead's idea: the ring screen names the tunnel the visitor faces. Real words only: no made-up scores, stats, sponsors or team names.
+- They stand clear of the walk from centre court to every tunnel, and must be seen: check what each of the five stops and each turn shows.
+- The model table's budgets grow with them: scene-dev proposes new numbers within 1.5 MB for the whole court.
