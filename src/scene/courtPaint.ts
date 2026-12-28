@@ -50,6 +50,9 @@ export function edgeColour(field: string): string {
   return `#${c.setHSL(hsl.h, hsl.s, Math.max(hsl.l, 0.55)).getHexString()}`;
 }
 
+/** Dark rows between stacked label cells, and the inset of each cell's UVs: bilinear and mip sampling at a cell's edge must never reach its neighbour's rim. */
+export const LABEL_GUTTER = 32;
+export const LABEL_INSET = 2;
 export const LABEL_CELL = { w: 1024, h: Math.round(1024 * (LABEL.h / LABEL.w)) } as const;
 
 /**
@@ -58,24 +61,26 @@ export const LABEL_CELL = { w: 1024, h: Math.round(1024 * (LABEL.h / LABEL.w)) }
  */
 export function paintLabels(names: ReadonlyArray<{ key: string; text: string; field: string }>): Atlas | null {
   const { w, h } = LABEL_CELL;
-  const made = canvas(w, h * names.length);
+  const made = canvas(w, (h + LABEL_GUTTER) * names.length);
   if (!made) return null;
   const { c, g } = made;
   const rects: Atlas['rects'] = {};
+  g.fillStyle = '#0b0d12';
+  g.fillRect(0, 0, c.width, c.height); // the gutters are the plate's own dark
   names.forEach((n, i) => {
-    const y = i * h;
+    const y = i * (h + LABEL_GUTTER);
     g.fillStyle = '#0b0d12';
     g.fillRect(0, y, w, h);
     g.strokeStyle = edgeColour(n.field);
     g.lineWidth = 20;
-    g.strokeRect(0, y, w, h);
+    g.strokeRect(10, y + 10, w - 20, h - 20); // the whole rim inside the cell
     const px = fit(g, [n.text], w * 0.88, Math.round(h * 0.56));
     g.font = `800 ${px}px ${FONT}`;
     g.textAlign = 'center';
     g.textBaseline = 'middle';
     g.fillStyle = '#f4f6fa';
     g.fillText(n.text, w / 2, y + h / 2 + px * 0.04);
-    rects[n.key] = rect(0, y, w, h, c.width, c.height);
+    rects[n.key] = rect(LABEL_INSET, y + LABEL_INSET, w - 2 * LABEL_INSET, h - 2 * LABEL_INSET, c.width, c.height);
   });
   return { texture: texture(c), rects };
 }

@@ -10,7 +10,7 @@ import {
   angleDiff, BALL_AT, BEAM_Y, inGap, inTunnel, ovalRadius, ovalValue, OVAL_LONGER, bowlOuterR, bowlTop, courtStops, FASCIA, FLOOR, HOOP, HOOP_FOV, hoopPose, JERSEY_ROWS, JERSEY_Y, JUMBO, LABEL, LOWER, PORTAL,
   rowIsCut, RIM_HEIGHT, STAND, TUNNEL_FOV, TUNNELS, tunnelRotY, UPPER, walkwayLength, WALKWAY, CUT,
 } from '../../src/scene/courtLayout';
-import { JUMBO_CELLS, LABEL_CELL, paintJumbotron, paintLabels } from '../../src/scene/courtPaint';
+import { JUMBO_CELLS, LABEL_CELL, LABEL_GUTTER, LABEL_INSET, paintJumbotron, paintLabels } from '../../src/scene/courtPaint';
 import { jerseySlots } from '../../src/scene/layout';
 import { clusterLayout } from '../../src/scene/look';
 import { pickTargetOf } from '../../src/scene/picking';
@@ -445,6 +445,20 @@ describe('painted words', () => {
       expect(t.x).toBe(LABEL_CELL.w / 2);
     }
     expect(Object.keys(atlas!.rects)).toEqual(TUNNELS.map((t) => t.room));
+  });
+
+  it('label cells never touch: a gutter of dark between them and UVs inset from each cell, so no edge samples a neighbour\'s rim', () => {
+    stubDocument();
+    const atlas = paintLabels(TUNNELS.map((t) => ({ key: t.room, text: ROOM_NAMES[t.room], field: PALETTES[t.room].field })))!;
+    const H = (LABEL_CELL.h + LABEL_GUTTER) * TUNNELS.length;
+    const px = TUNNELS.map((t) => {
+      const [, v0, , v1] = atlas.rects[t.room]!;
+      return { top: (1 - v1) * H, bottom: (1 - v0) * H };
+    });
+    px.forEach((r, i) => {
+      expect(r.bottom - r.top).toBeCloseTo(LABEL_CELL.h - 2 * LABEL_INSET, 5);
+      if (i > 0) expect(r.top - px[i - 1]!.bottom).toBeGreaterThanOrEqual(LABEL_GUTTER);
+    });
   });
 
   it('the jumbotron says DARIAN WONG on one line for the long faces and on two for the ends', () => {
