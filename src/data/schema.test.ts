@@ -216,6 +216,18 @@ describe('logo and jersey', () => {
     ]);
   });
 
+  it('locker dates read as Darian gave them (Third note, 2026-12-27)', () => {
+    const years = Object.fromEntries(EXHIBITS.filter((e) => e.room === 'work').map((e) => [e.id, e.year]));
+    expect(years).toMatchObject({
+      bci: 'Sep 2026 - Present',
+      vancity: 'May 2026 - Aug 2026',
+      worksafebc: 'Jan 2025 - Dec 2025',
+      translink: 'Jan 2024 - Sep 2024',
+      'malaysia-singaporean-club': 'May 2024 - Apr 2025',
+      'sfu-surge': 'Sep 2023 - Oct 2025',
+    });
+  });
+
   it('every named logo file exists in public/assets/work/', () => {
     for (const e of EXHIBITS) {
       if (e.logo === undefined) continue;
