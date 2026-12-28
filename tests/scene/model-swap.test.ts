@@ -3,6 +3,9 @@ import { describe, expect, it } from 'vitest';
 import { PALETTES } from '../../src/data/palettes';
 import { buildArena, COURT_WIDTH } from '../../src/scene/arena';
 import { HOOP, STAND, TUNNELS } from '../../src/scene/courtLayout';
+import { createAudience } from '../../src/scene/courtAudienceMesh';
+import { audienceSeats } from '../../src/scene/courtAudience';
+import { createPicker } from '../../src/scene/picking';
 import { createSwapper, type ModelSlot } from '../../src/scene/modelSwap';
 import { FIXTURE_EXHIBITS } from './fixtures';
 
@@ -120,7 +123,10 @@ describe('the arena slots', () => {
       model.add(m);
     }
     set.models!.find((m) => m.name === 'portal')!.apply(model);
-    const added = set.group.children.slice(before);
+    // Four models, and a glowing cap closing each corridor's far end.
+    const all = set.group.children.slice(before);
+    expect(all).toHaveLength(8);
+    const added = all.filter((o) => o.type === 'Group');
     expect(added).toHaveLength(4);
     expect(added.map((o) => [o.position.x, o.position.z]).sort()).toEqual(TUNNELS.map((t) => [t.x, t.z]).sort());
     // The painted plate is the picking target and stays; the model's own plate is not drawn.
@@ -146,6 +152,56 @@ describe('the arena slots', () => {
     expect(jerseys.every((j) => !j.visible)).toBe(true);
     const rafters = set.group.children.find((o) => o.children.some((c) => c.position.y === 10))!;
     expect(rafters.children.filter((c) => c.type === 'Group' && c.position.y === 10)).toHaveLength(jerseys.length);
+  });
+
+  it('with the jersey model in, a tap on each rafters jersey still picks that jersey', () => {
+    const set = make();
+    set.models!.find((m) => m.name === 'jersey')!.apply(fake());
+    set.group.updateMatrixWorld(true);
+    const jerseys = set.pickables.filter((p) => p.userData.pick?.kind === 'jersey');
+    expect(jerseys.length).toBeGreaterThan(0);
+    const canvas = { getBoundingClientRect: () => ({ left: 0, top: 0, width: 1280, height: 800 }), addEventListener: () => {}, removeEventListener: () => {}, style: {} } as unknown as HTMLCanvasElement;
+    const camera = new THREE.PerspectiveCamera(60, 1280 / 800, 0.1, 200);
+    camera.position.set(STAND.x, STAND.y, STAND.z);
+    const picker = createPicker({ canvas, camera, bus: { emit: () => {} }, pickables: () => set.pickables });
+    for (const j of jerseys) {
+      camera.lookAt(j.getWorldPosition(new THREE.Vector3()));
+      camera.updateMatrixWorld(true);
+      expect(picker.pick(640, 400)).toEqual(j.userData.pick);
+    }
+  });
+
+  it('the audience slots seat a chair mesh and four tinted figures, and a tier change only counts them', () => {
+    const set = make();
+    const part = (name: string): THREE.Mesh => {
+      const g = new THREE.BoxGeometry(0.4, 0.4, 0.4);
+      g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(g.getAttribute('position').count * 4).fill(1), 4));
+      const m = new THREE.Mesh(g, new THREE.MeshStandardNodeMaterial());
+      m.name = name;
+      return m;
+    };
+    const model = (names: string[]): THREE.Group => {
+      const g = new THREE.Group();
+      names.forEach((n) => g.add(part(n)));
+      g.userData.createAudience = createAudience;
+      return g;
+    };
+    const before = set.group.children.length;
+    set.models!.find((m) => m.name === 'courtside_chair')!.apply(model(['chair']));
+    set.models!.find((m) => m.name === 'courtside_people')!.apply(model(['p0', 'p1', 'p2', 'p3'].flatMap((p) => [`${p}_skin`, `${p}_hair`, `${p}_clothes`])));
+    const added = set.group.children.slice(before).filter((o) => o.type === 'Group');
+    expect(added).toHaveLength(2);
+    const draws = added.flatMap((g) => g.children as THREE.InstancedMesh[]);
+    expect(draws.length).toBe(1 + 1 + 4); // a chair mesh, its contact shadows and one mesh per figure variant
+    const blob = draws[1] as unknown as THREE.Mesh;
+    draws.splice(1, 1);
+    set.onTier!('low');
+    const seats = audienceSeats('low');
+    expect(blob.geometry.drawRange.count).toBe(seats.length * 6);
+    expect(draws[0]!.count).toBe(seats.length);
+    expect(draws.slice(1).reduce((n, m) => n + m.count, 0)).toBe(seats.filter((x) => x.person).length);
+    set.onTier!('high');
+    expect(draws[0]!.count).toBe(audienceSeats('high').length);
   });
 
   it('tables and benches stand outside the sidelines, clear of every walk to a tunnel', () => {

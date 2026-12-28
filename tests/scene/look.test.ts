@@ -70,7 +70,7 @@ describe('tier caps', () => {
     expect(COURT_LOOK.beam.peak * Math.max(...COURT_LOOK.beam.color)).toBeLessThanOrEqual(0.25);
   });
   it('beam, ribbon and streak hues stay between 200 and 230 degrees', () => {
-    for (const [r, g, b] of [COURT_LOOK.beam.color, COURT_LOOK.ribbon.color, COURT_LOOK.floorStreak.color, COURT_LOOK.lamp.color]) {
+    for (const [r, g, b] of [COURT_LOOK.beam.color, COURT_LOOK.ribbon.color, COURT_LOOK.lamp.color]) {
       const max = Math.max(r, g, b);
       const d = max - Math.min(r, g, b);
       expect(max).toBe(b);
@@ -78,6 +78,14 @@ describe('tier caps', () => {
       expect(hue).toBeGreaterThanOrEqual(200);
       expect(hue).toBeLessThanOrEqual(230);
     }
+  });
+});
+
+describe('floor streak', () => {
+  it('is a faint cool-neutral reflection (blue leads, little saturation), so the floor does not turn teal in the dark', () => {
+    const [r, g, b] = COURT_LOOK.floorStreak.color;
+    expect(b).toBe(Math.max(r, g, b));
+    expect((b - Math.min(r, g, b)) / b).toBeLessThanOrEqual(0.2);
   });
 });
 

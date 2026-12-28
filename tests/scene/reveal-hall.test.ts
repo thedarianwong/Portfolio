@@ -11,13 +11,16 @@ vi.mock('../../src/scene/arena', async (importOriginal) => {
   const mod = await importOriginal<typeof import('../../src/scene/arena')>();
   return {
     ...mod,
-    buildArena: (ctx: Parameters<typeof mod.buildArena>[0]) => {
-      const set = mod.buildArena(ctx);
+    buildArenaStaged: function* (ctx: Parameters<typeof mod.buildArena>[0]) {
+      const set = yield* mod.buildArenaStaged(ctx);
       builtCourts.push(set);
       return set;
     },
   };
 });
+
+vi.stubGlobal('window', { location: { search: '' }, devicePixelRatio: 1, innerWidth: 100, innerHeight: 100, setTimeout, clearTimeout });
+vi.stubGlobal('requestAnimationFrame', (cb: () => void) => setTimeout(cb, 0));
 
 const { createHallScene } = await import('../../src/scene/hall');
 

@@ -10,19 +10,19 @@ export const COURT_LOOK = {
   /** House level at which a bank's lamps, beams and streaks are fully off (the dark work light). */
   workLight: 0.1,
   ambient: 0.04,
-  key: { at: [2, 15, 4] as V3, to: [0, 0, -1.5] as V3, intensity: 700, angle: 0.5, penumbra: 0.9 },
+  key: { at: [0, 16, 0] as V3, to: [0, 0, 0] as V3, intensity: 760, angle: 0.66, penumbra: 0.9 },
   rim: { at: [0, 7, -8] as V3, intensity: 220 },
   /** Honey maple (ADR-002 #C68A4E, warmed). */
-  floor: { color: 0xc98a4a, roughness: 0.3, plank: 0.19, board: 2.6, seam: 0.05, grain: 0.06, edgeFade: 3, edgeDark: 0.3, warmGlow: 0.012 },
+  floor: { color: 0xc98a4a, roughness: 0.3, plank: 0.19, board: 2.6, seam: 0.05, grain: 0.06, edgeFade: 3, edgeDark: 0.3, warmGlow: 0.03 },
   /** Banks 1 front left, 2 front right, 3 back right, 4 back left (M5-C): the ring truss, see courtLayout.ts. */
   truss: TRUSS,
-  lamp: { size: 0.24, gap: 0.34, intensity: 1.25, color: [0.62, 0.74, 1] as V3 },
+  lamp: { size: 0.24, gap: 0.34, intensity: 1.25, color: [0.86, 0.92, 1] as V3 },
   beam: {
     length: 11.5,
     radius: 2.1,
     /** Peak brightness before tone mapping (spec: <= 0.25). */
     peak: 0.24,
-    color: [0.58, 0.68, 1] as V3,
+    color: [0.78, 0.84, 1] as V3,
     /** World y at which a beam is gone (3 m above the floor) and where it is fully there. */
     fadeY: [3, 6.5] as const,
     /** Where each cluster's beam lands: BEAM_AIM_R of the truss radius out from the centre, on the cluster's own heading (courtLayout.ts). */
@@ -32,7 +32,7 @@ export const COURT_LOOK = {
     hazeSpeed: 0.35,
   },
   ribbon: { yLower: RIBBON.y[0] as number, yUpper: RIBBON.y[1] as number, height: RIBBON.height, intensity: 1.3, color: [0.5, 0.62, 1] as V3 },
-  floorStreak: { strength: 0.55, width: 0.55, length: 5.5, color: [0.62, 0.72, 1] as V3 },
+  floorStreak: { strength: 0.55, width: 0.55, length: 5.5, color: [0.9, 0.85, 0.95] as V3 },
   crowd: {
     /** Seat spacing along a row, and the figure cut-outs' size (8 triangles each, facing the centre). */
     spacing: 0.55,
