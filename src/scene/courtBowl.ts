@@ -174,7 +174,7 @@ export function shirtOf(h: N): N {
   const white = col([0.62, 0.65, 0.75]);
   const dark = col([0.22, 0.24, 0.32]);
   const red = col([0.9, 0.3, 0.28]);
-  const teal = col([0.2, 0.5, 0.52]);
+  const teal = col([0.62, 0.34, 0.16]); // orange, not teal: the floor lamps are warm and teal shirts read as a colour cast
   const gold = col([0.6, 0.48, 0.24]);
   const lilac = col([0.5, 0.4, 0.78]);
   const a = mix(mix(mix(blue, white, step(0.3, h)), dark, step(0.45, h)), red, step(0.6, h));
@@ -269,7 +269,7 @@ export function crowdPaint(u: RevealUniforms, washes: readonly Wash[], part: N, 
   const low = float(1).sub(smoothstep(0.6, 3.2, positionWorld.y)) as unknown as N;
   for (const w of washes) {
     const d = length(vec2(positionWorld.x.sub(w.x), positionWorld.z.sub(w.z)));
-    const k = float(1).sub(smoothstep(2, 12, d)).mul(low).mul(w.level as N).mul(0.28);
+    const k = float(1).sub(smoothstep(2, 12, d)).mul(low).mul(w.level as N).mul(0.18);
     out = out.add(vec3(w.rgb[0], w.rgb[1], w.rgb[2]).mul(k)) as unknown as N;
   }
   return out;

@@ -170,7 +170,7 @@ export function washScale(c: THREE.Color): number {
 type N = ReturnType<typeof float>;
 const DEPTH = PORTAL.depth;
 const SPILL = { w: 9, d: 7.5 };
-const HALO = { r: 8, at: 2 };
+const HALO = { r: 6, at: 2 };
 
 /** Bakes a tunnel's local pieces into world space: each vertex keeps its local position (`aLocal`) and its room's number (`aRoom`). */
 function baked(parts: THREE.BufferGeometry[], t: TunnelSpot, k: number): THREE.BufferGeometry[] {
@@ -264,7 +264,7 @@ export function* buildArenaStaged({ exhibits, palette, palettes, roomNames, hall
   const roofMat = new THREE.MeshBasicNodeMaterial({ side: THREE.DoubleSide, depthWrite: false });
   roofMat.fog = false;
   const roofR = length(vec2(positionWorld.x.div(outerR), positionWorld.z.div(outerR + OVAL_LONGER)));
-  roofMat.colorNode = vec3(0.12, 0.2, 0.42).mul(smoothstep(0.3, 0.95, roofR).mul(0.07).add(0.004)) as never;
+  roofMat.colorNode = vec3(0.12, 0.2, 0.42).mul(smoothstep(0.3, 0.95, roofR).mul(0.04).add(0.004)) as never;
   const roof = new THREE.Mesh(new THREE.CircleGeometry(1, 48).rotateX(Math.PI / 2).scale(outerR, 1, outerR + OVAL_LONGER).translate(0, UPPER.y0 + UPPER.rows * UPPER.rise + 3.9, 0), roofMat);
   roof.frustumCulled = false;
   group.add(roof);
@@ -394,12 +394,12 @@ export function* buildArenaStaged({ exhibits, palette, palettes, roomNames, hall
   spillMat.fog = false;
   const across = float(1).sub(smoothstep(0.25, 1, abs(local.x).div(float(2.1).add(local.z.mul(0.35)))));
   spillMat.colorNode = washColour as never;
-  spillMat.opacityNode = float(1).sub(local.z.div(SPILL.d)).clamp(0, 1).pow(1.7).mul(across).mul(0.55) as never;
+  spillMat.opacityNode = float(1).sub(local.z.div(SPILL.d)).clamp(0, 1).pow(1.7).mul(across).mul(0.4) as never;
   const spills = new THREE.Mesh(join(kinds.spill, ['position', 'aLocal', 'aRoom']), bySign(spillMat));
   const haloMat = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
   haloMat.fog = false;
   haloMat.colorNode = washColour as never;
-  haloMat.opacityNode = float(1).sub(smoothstep(0, HALO.r, length(vec2(local.x, local.z.sub(HALO.at))))).pow(1.6).mul(0.3) as never;
+  haloMat.opacityNode = float(1).sub(smoothstep(0, HALO.r, length(vec2(local.x, local.z.sub(HALO.at))))).pow(1.6).mul(0.18) as never;
   const halos = new THREE.Mesh(join(kinds.halo, ['position', 'aLocal', 'aRoom']), bySign(haloMat));
   halos.frustumCulled = false;
   group.add(halos);
@@ -488,7 +488,7 @@ export function* buildArenaStaged({ exhibits, palette, palettes, roomNames, hall
   })();
   // Jerseys are far from the key pool: they are self-lit so the rafters level lights them.
   const jMat = new THREE.MeshBasicNodeMaterial({ side: THREE.DoubleSide, vertexColors: true });
-  jMat.colorNode = (attribute('color', 'vec3') as unknown as N).mul(0.8) as never;
+  jMat.colorNode = (attribute('color', 'vec3') as unknown as N).mul(0.55) as never;
   const codedJerseys: THREE.Mesh[] = [];
   for (const s of jerseySlots(exhibits)) {
     const m = new THREE.Mesh(jerseyGeo, jMat);
@@ -674,7 +674,7 @@ export function* buildArenaStaged({ exhibits, palette, palettes, roomNames, hall
         const c = new THREE.Color(palettes.education.field);
         const tint = vec3(c.r, c.g, c.b);
         const mat = new THREE.MeshBasicNodeMaterial({ side: THREE.DoubleSide });
-        mat.colorNode = attribute('color', 'vec4').xyz.mul(tint).mul(1.1) as never;
+        mat.colorNode = attribute('color', 'vec4').xyz.mul(tint).mul(0.7) as never;
         model.traverse((o) => {
           const m = o as THREE.Mesh;
           if (m.isMesh && (m.material as THREE.Material).name === 'vc') m.material = mat;
