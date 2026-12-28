@@ -1,6 +1,6 @@
 # M5-C: Round court (a bowl with four tunnels, and a visitor who turns between them)
 
-**Owners:** lead, scene-dev, camera-dev, ui-dev, test-runner   **Branch:** `feature/m5-c`, cut once M5-A is merged, lanes cut from it, one PR   **Status:** draft
+**Owners:** lead, scene-dev, camera-dev, ui-dev, test-runner   **Branch:** `feature/m5-c`, cut once M5-A is merged, lanes cut from it, one PR   **Status:** approved by Darian 2026-12-27, with the additions at the end
 
 ## Goal
 Make the arena a round bowl with its tunnels under the seats, and let the visitor stand at centre court, look around and walk into the tunnel they face. PRD: Storyboards 1 to 3, Experience map, Leaving any room. Darian agreed the concept, the 45 degree layout and Blender for the dressing step (2026-12-27).
@@ -184,3 +184,13 @@ Press room, rafters retirement, shoot-around and swipe up (batch B). The shot. A
 1. The ball moves from centre court to the top of the key, because you now stand at centre court. Shoot-around would start there in batch B. **Recommended: yes.**
 2. In a 1280x800 window, the outer edge of the two front tunnels is cut off; in wider windows it isn't. Keep exactly 45 degrees, or bring the front pair in to 42? **Recommended: keep 45.**
 3. On phones, the six room buttons become two rows of three at the bottom, since "left" and "right" change as you turn. **Recommended: yes, and restyle them in M6.**
+
+## Darian's answers and additions (2026-12-27). These win over anything above that disagrees.
+**Approved:** ball at the top of the key; exactly 45 degrees, cropping included ("that's the whole purpose of swiping and arrows").
+1. **Phone room buttons: a dropdown at the top**, not two rows of three. Reuse the menu that rooms already have at the top centre; on the court it reads "Rooms" and lists all six. The bottom of the screen stays clear, so more of the court shows. Desktop keeps its button row. The faced tunnel is marked in the menu.
+2. **Jumbotron carries Darian's name:** DARIAN WONG in big lit letters, readable in the first view on a phone (about 224 px wide), from the page's own name, which is also its HTML heading. It lights on the reveal's `jumbotron` beat. The other faces carry it too, so it is never blank.
+3. **Mini map, as in a game:** a small round map at the top right, under Motion and Sound: the circle of the arena, a dot in each tunnel's colour, the hoops, and an arrow at the centre that turns with the visitor's real view, mid-turn included. About 72 px on a phone, 96 on desktop. HTML or SVG, not in the 3D scene. Display only and hidden from screen readers, because the "Facing the ..." status says the same. Hidden in simple mode, in walk-ins and under panels. It must not cover a label, the jumbotron or the menu at either size.
+   - **Contract (lead):** `Ui.setHeading(degrees: number | null)`, 0 facing the front hoop, clockwise. `main.ts` feeds it from the camera poses the paths apply, at most once a frame.
+   - **Checks:** the arrow matches the pose within 2 degrees at every stop and mid-turn; reduced motion cuts with the view; no layout shift.
+
+Section 5's "Phone buttons" line, acceptance check 12's phone part and the old question 3 are replaced by point 1.
