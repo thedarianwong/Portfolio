@@ -276,9 +276,10 @@ export function courtSolids(): Solid[] {
     out.push({ x: 0, z, hw: 0.1, hd: 0.1, yaw: 0, y0: 0, y1: 3.6, what: 'hoop pole' });
     out.push({ x: 0, z, hw: 0.45, hd: 0.35, yaw: 0, y0: 0, y1: 0.1, what: 'hoop plate' });
   }
-  out.push({ x: SIDE.x, z: 0, hw: 0.45, hd: 2.7, yaw: 0, y0: 0, y1: 1.25, what: 'scorer table' });
-  out.push({ x: -SIDE.x, z: 0, hw: 0.4, hd: 1.65, yaw: 0, y0: 0, y1: 1.25, what: 'announcers table' });
-  for (const sz of [-1, 1]) out.push({ x: SIDE.benchX - 0.4, z: sz * SIDE.benchZ, hw: 1.0, hd: 3.6, yaw: 0, y0: 0, y1: 1.25, what: 'bench' });
+  // Heights are the tallest thing on each (monitors on the tables, the chair backs and the ball rack on a bench).
+  out.push({ x: SIDE.x, z: 0, hw: 0.45, hd: 2.7, yaw: 0, y0: 0, y1: 1.15, what: 'scorer table' });
+  out.push({ x: -SIDE.x, z: 0, hw: 0.4, hd: 1.65, yaw: 0, y0: 0, y1: 1.2, what: 'announcers table' });
+  for (const sz of [-1, 1]) out.push({ x: SIDE.benchX - 0.4, z: sz * SIDE.benchZ, hw: 1.0, hd: 3.6, yaw: 0, y0: 0, y1: 1.0, what: 'bench' });
   for (const t of TUNNELS) {
     const yaw = tunnelRotY(t);
     const place = (across: number, a0: number, a1: number, hw: number, y1: number, what: string): void => {

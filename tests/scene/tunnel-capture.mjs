@@ -7,9 +7,11 @@ const [base, out, gl] = process.argv.slice(2);
 mkdirSync(out, { recursive: true });
 const q = `?quality=medium${gl ? '&forceWebGL=1' : ''}`;
 const browser = await chromium.launch({ channel: 'chromium', args: ['--enable-unsafe-webgpu'] });
+const only = process.env.ONLY;
 for (const [size, viewport] of [['desk', { width: 1280, height: 800 }], ['phone', { width: 390, height: 844 }]]) {
+  if (only && only !== size) continue;
   const phone = size === 'phone';
-  const ctx = await browser.newContext({ viewport, ignoreHTTPSErrors: true, hasTouch: phone, isMobile: phone });
+  const ctx = await browser.newContext({ viewport, ignoreHTTPSErrors: true, hasTouch: phone, isMobile: phone, deviceScaleFactor: phone ? 1 : Number(process.env.DPR ?? 2) });
   const p = await ctx.newPage();
   p.on('console', (m) => m.type() === 'error' && console.log(size, 'CONSOLE', m.text().slice(0, 200)));
   p.on('pageerror', (e) => console.log(size, 'PAGEERROR', e.message));

@@ -1,6 +1,6 @@
 // The courtside audience: where the chairs stand and who sits in them. Pure data: the arena instances the models over it.
 import type { QualityTier } from '../types';
-import { CUT, FLOOR, HEAD_ABOVE, HOOP, LOWER, STAND, TUNNELS, courtSolids, inGap, ovalValue, sightBlocker } from './courtLayout';
+import { CUT, FLOOR, HEAD_ABOVE, HOOP, LOWER, OVAL_LONGER, STAND, TUNNELS, courtSolids, inGap, ovalAt, ovalValue, sightBlocker } from './courtLayout';
 
 export interface Seat {
   x: number;
@@ -94,17 +94,37 @@ function candidates(): Record<keyof typeof ZONE_WEIGHT, Spot[]> {
     return keep(out);
   });
   const hoop = interleave(hoopRows);
-  // Beside every tunnel's cut, on the court side of the bowl, two rows looking at centre court, a pair of chairs at a time outward from the walls.
+  // Beside every tunnel's cut, on the court side of the bowl: two rows following the front wall (1.0 and 1.9 m in front of it), looking at
+  // centre court, a pair of chairs at a time outward from the cut's walls, one each side, so both sides of every cut fill in step.
   const mouthRows: Spot[][] = TUNNELS.map((t) => {
-    const r = Math.hypot(t.x, t.z);
-    const ux = -t.x / r;
-    const uz = -t.z / r;
+    const mouthDeg = (Math.atan2(t.x / LOWER.r0, -t.z / (LOWER.r0 + OVAL_LONGER)) * 180) / Math.PI;
     const out: Spot[] = [];
-    for (let k = 0; k < 10; k++) {
-      for (const off of [1.7, 2.5]) {
+    const sides: Record<number, Array<{ deg: number; ring: number }>> = { '-1': [], '1': [] };
+    for (const [row, ring] of [LOWER.r0 - 1.0, LOWER.r0 - 1.9].entries()) {
+      for (const sg of [-1, 1]) {
+        // Walk along the ring from the mouth, 0.64 m between chairs, starting beside the cut's wall.
+        let deg = mouthDeg;
+        let walked = 0;
+        const start = CUT.halfW + CUT.wall + 0.9 + row * 0.32;
+        for (let k = 0; k < 12; k++) {
+          const want = start + CHAIR_PITCH * k;
+          while (walked < want && Math.abs(deg - mouthDeg) < 80) {
+            const a = ovalAt(ring, deg);
+            const b = ovalAt(ring, deg + sg * 0.1);
+            walked += Math.hypot(b.x - a.x, b.z - a.z);
+            deg += sg * 0.1;
+          }
+          sides[sg]!.push({ deg, ring });
+        }
+      }
+    }
+    // Order: for each step outward, row 1 both sides, then row 2 both sides.
+    for (let k = 0; k < 12; k++) {
+      for (let row = 0; row < 2; row++) {
         for (const sg of [-1, 1]) {
-          const s = sg * (CUT.halfW + CUT.wall + 0.9 + CHAIR_PITCH * k);
-          out.push({ x: t.x + ux * off - uz * s, z: t.z + uz * off + ux * s, yaw: face(ux, uz), zone: 'mouth' });
+          const q = sides[sg]![row * 12 + k]!;
+          const p = ovalAt(q.ring, q.deg);
+          out.push({ x: p.x, z: p.z, yaw: face(-p.x, -p.z), zone: 'mouth' });
         }
       }
     }
