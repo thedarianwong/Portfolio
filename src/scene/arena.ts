@@ -2,7 +2,7 @@
 // seats, a truss ring, jerseys over the front hoop, a jumbotron and the ball at the top of the key. All numbers are
 // in courtLayout.ts. Plain shapes at real scale: no Blender yet.
 import * as THREE from 'three/webgpu';
-import { abs, attribute, clamp, float, fract, length, max, min, output, positionWorld, smoothstep, step, uniform, uv, vec2, vec3, vec4 } from 'three/tsl';
+import { abs, attribute, clamp, float, fract, length, max, min, output, positionLocal, positionWorld, smoothstep, step, uniform, uv, vec2, vec3, vec4 } from 'three/tsl';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { QualityTier, RoomId, WalkLight } from '../types';
 import { TIER_SETTINGS } from './quality';
@@ -304,6 +304,7 @@ export function buildArena({ exhibits, palette, palettes, roomNames, hallOf, tie
   // The gap's finished sides: a wall on each side that steps up with the cut rows, meeting the seats where the oval crosses
   // it, plus a floor for the strip beside the walkway. A thin strip of the room's colour runs along each wall.
   const wallParts: THREE.BufferGeometry[] = [];
+  const floorParts: THREE.BufferGeometry[] = [];
   TUNNELS.forEach((t, k) => {
     const flat: number[] = [];
     const idx: number[] = [];
@@ -329,7 +330,9 @@ export function buildArena({ exhibits, palette, palettes, roomNames, hallOf, tie
     g.computeVertexNormals();
     // The strip beside the walkway: from the mouth plane out to the gap's front end.
     const floor = new THREE.PlaneGeometry(CUT.halfW * 2, CUT.front).rotateX(-Math.PI / 2).translate(0, -0.02, CUT.front / 2);
-    wallParts.push(...baked([g, floor], t, k).map((p) => (p.deleteAttribute('aLocal'), p.deleteAttribute('aRoom'), p.deleteAttribute('uv'), p)));
+    const strip = (p: THREE.BufferGeometry): THREE.BufferGeometry => (p.deleteAttribute('aLocal'), p.deleteAttribute('aRoom'), p.deleteAttribute('uv'), p);
+    wallParts.push(...baked([g], t, k).map(strip));
+    floorParts.push(...baked([floor], t, k).map(strip));
   });
   TUNNELS.forEach((t, k) => {
     const len = walkwayLength(t);
@@ -357,15 +360,21 @@ export function buildArena({ exhibits, palette, palettes, roomNames, hallOf, tie
 
   // Corridor shell, seen from inside: dark at the mouth, the room's colour glowing from the far end and along the floor.
   const shellMat = new THREE.MeshBasicNodeMaterial({ side: THREE.BackSide });
-  const far = local.z.negate().div(DEPTH).clamp(0, 1);
-  // The walk-in's deep red walls: they light from the mouth inward with the tunnel level and give way to the far-end glow above
-  // TUNNEL_STRIPS_FULL. The term is exactly 0 at level 1, so the standing court is unchanged. Brightest beside the light strips.
-  const nearStrip = max(
-    float(1).sub(smoothstep(0, 1.5, length(vec2(abs(local.x).sub(1.2), local.y.sub(3.15))))),
-    float(1).sub(smoothstep(0, 1.3, length(vec2(abs(local.x).sub(1.9), local.y.sub(0.03))))),
-  );
-  const wallRed = stripFront.mul(1 + TUNNEL_FRONT).sub(far).div(TUNNEL_FRONT).clamp(0, 1).mul(float(1).sub(glowGate)).mul(nearStrip.mul(0.8).add(0.2)).mul(float(1).sub(far.mul(0.7)));
-  shellMat.colorNode = roomColour.mul(smoothstep(0.4, 1, far).mul(0.7).add(smoothstep(0.7, 0, local.y).mul(far).mul(0.3)).mul(glowGate).add(0.012).add(wallRed.mul(0.75))) as never;
+  // The corridor's light by its tunnel-local position: the room's colour glowing from the far end, the walk-in's red walls from the mouth.
+  const corridorLight = (at: ReturnType<typeof vec3>, tint: ReturnType<typeof vec3>): N => {
+    const farK = at.z.negate().div(DEPTH).clamp(0, 1);
+    // The walk-in's deep red walls: they light from the mouth inward with the tunnel level and give way to the far-end glow above
+    // TUNNEL_STRIPS_FULL. The term is exactly 0 at level 1, so the standing court is unchanged. Brightest beside the light strips.
+    const nearStripK = max(
+      float(1).sub(smoothstep(0, 1.5, length(vec2(abs(at.x).sub(1.2), at.y.sub(3.15))))),
+      float(1).sub(smoothstep(0, 1.3, length(vec2(abs(at.x).sub(1.9), at.y.sub(0.03))))),
+    );
+    const red = stripFront.mul(1 + TUNNEL_FRONT).sub(farK).div(TUNNEL_FRONT).clamp(0, 1).mul(float(1).sub(glowGate)).mul(nearStripK.mul(0.8).add(0.2)).mul(float(1).sub(farK.mul(0.7)));
+    return tint.mul(smoothstep(0.4, 1, farK).mul(0.7).add(smoothstep(0.7, 0, at.y).mul(farK).mul(0.3)).mul(glowGate).add(0.012).add(red.mul(0.75))) as unknown as N;
+  };
+  /** Corridor strips (z < 0) follow the tunnel level from the mouth inward; the portal trim (z > 0) does not. */
+  const stripGate = (at: ReturnType<typeof vec3>): N => max(stripFront.mul(1 + TUNNEL_FRONT).sub(at.z.negate().div(DEPTH).clamp(0, 1)).div(TUNNEL_FRONT).clamp(0, 1), step(0, at.z)) as unknown as N;
+  shellMat.colorNode = corridorLight(local as never, roomColour) as never;
   const shells = new THREE.Mesh(join(kinds.shell, ['position', 'aLocal', 'aRoom']), bySign(shellMat));
   const spillMat = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
   spillMat.fog = false;
@@ -381,7 +390,7 @@ export function buildArena({ exhibits, palette, palettes, roomNames, hallOf, tie
   halos.frustumCulled = false;
   group.add(halos);
   // Corridor strips (z < 0) follow the tunnel level from the mouth inward; the portal trim (z > 0) does not.
-  const strips = max(stripFront.mul(1 + TUNNEL_FRONT).sub(far).div(TUNNEL_FRONT).clamp(0, 1), step(0, local.z));
+  const strips = stripGate(local as never);
   const trimMat = new THREE.MeshBasicNodeMaterial();
   trimMat.colorNode = roomColour.mul(2.2) as never;
   const trims = new THREE.Mesh(join(kinds.trim, ['position', 'aLocal', 'aRoom']), bySign(trimMat, strips as unknown as N));
@@ -390,12 +399,15 @@ export function buildArena({ exhibits, palette, palettes, roomNames, hallOf, tie
   gapMat.side = THREE.DoubleSide;
   const gapWalls = new THREE.Mesh(join(wallParts, ['position', 'normal']), gapMat);
   gapWalls.receiveShadow = true;
-  group.add(frames, walkways, panels, gapWalls, shells, spills, trims);
+  const gapFloor = new THREE.Mesh(join(floorParts, ['position', 'normal']), std(0x2c2f38, 0.85));
+  gapFloor.receiveShadow = true;
+  group.add(frames, walkways, panels, gapWalls, gapFloor, shells, spills, trims);
 
   // Labels: the room's name on a plate above each mouth, one mesh each (its own pick), sharing one painted atlas.
   const atlas: Atlas | null = roomNames
     ? paintLabels(TUNNELS.map((t) => ({ key: t.room, text: roomNames[t.room], field: palettes[t.room].field })))
     : null;
+  const labelMeshes = new Map<string, THREE.Mesh>();
   for (const t of TUNNELS) {
     const g = new THREE.PlaneGeometry(LABEL.w, LABEL.h);
     const mat = new THREE.MeshBasicNodeMaterial();
@@ -411,6 +423,7 @@ export function buildArena({ exhibits, palette, palettes, roomNames, hallOf, tie
     const rot = tunnelRotY(t);
     const at = new THREE.Vector3(0, LABEL.y, PORTAL.frameDepth + 0.02).applyAxisAngle(new THREE.Vector3(0, 1, 0), rot);
     label.position.set(t.x + at.x, at.y, t.z + at.z);
+    labelMeshes.set(t.room, label);
     label.rotation.y = rot;
     setPick(label, { kind: 'room', room: t.room });
     tagReveal(label, { kind: 'light', light: signLight(t.room) }, reveal);
@@ -544,6 +557,49 @@ export function buildArena({ exhibits, palette, palettes, roomNames, hallOf, tie
     screens?.setRing(ringWords);
   };
   const models: ModelSlot<THREE.Group>[] = [
+    {
+      name: 'portal',
+      apply(model) {
+        // One model, placed four times in the tunnels' own frames. Each gets its room's colour and sign level; the coded frame, panel,
+        // corridor shell, trim and gap walls go. The painted label plate (and its picking) stays, moved onto the model's housing.
+        const up = new THREE.Vector3(0, 1, 0);
+        TUNNELS.forEach((t) => {
+          const inst = model.clone(true);
+          const rot = tunnelRotY(t);
+          inst.position.set(t.x, 0, t.z);
+          inst.rotation.y = rot;
+          const c = new THREE.Color(palettes[t.room].field);
+          const tint = vec3(c.r, c.g, c.b);
+          const level = reveal[signLight(t.room)];
+          const at = positionLocal as unknown as ReturnType<typeof vec3>;
+          const inside = step(at.z, -0.01).mul(step(abs(at.x), 2.05)).mul(step(at.y, 3.25));
+          const vcolour = attribute('color', 'vec4');
+          inst.traverse((o) => {
+            const m = o as THREE.Mesh;
+            if (!m.isMesh) return;
+            if (m.name === 'label_face') {
+              m.visible = false;
+            } else if (m.name === 'light_strips') {
+              const mat = new THREE.MeshBasicNodeMaterial({ fog: false });
+              mat.colorNode = tint.mul(2.2) as never;
+              mat.outputNode = vec4(output.rgb.mul(level).mul(stripGate(at)), output.a) as never;
+              mat.userData.revealPart = { kind: 'own' };
+              m.material = mat;
+            } else {
+              const mat = new THREE.MeshStandardNodeMaterial({ roughness: 0.6, metalness: 0 });
+              mat.colorNode = vec4(vcolour.x, vcolour.y, vcolour.z, 1) as never;
+              m.material = mat;
+              // The corridor glows in the room's colour with its sign level, whatever the house level.
+              tagReveal(m, { kind: 'house' }, reveal, undefined, corridorLight(at, tint as never).mul(inside).mul(level) as never);
+            }
+          });
+          group.add(inst);
+          const l = labelMeshes.get(t.room);
+          if (l) l.position.add(new THREE.Vector3(0, 0, 0.105).applyAxisAngle(up, rot));
+        });
+        for (const m of [frames, panels, shells, trims, gapWalls]) m.visible = false;
+      },
+    },
     {
       name: 'jumbotron',
       apply(model) {
