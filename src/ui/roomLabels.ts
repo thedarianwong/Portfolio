@@ -263,7 +263,9 @@ export function createRoomLabels({ stage, exhibits, onTurn, obstacles = pageObst
     if (!wasShown && !covered) {
       wasShown = true;
       const active = document.activeElement;
-      const first = turn === null ? items[0] : undefined;
+      // After a walk-in the first link to take focus is the exhibit that is current (a role still held), else the first.
+      const at = Math.max(0, shown.findIndex((k) => k.e.status === 'Current'));
+      const first = turn === null ? items[at] : undefined;
       if (focusFirst && first !== undefined && (active === null || active === document.body || active.classList.contains('skip-court'))) {
         (first.firstElementChild as HTMLElement).focus({ preventScroll: true });
       }
