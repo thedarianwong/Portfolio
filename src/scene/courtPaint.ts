@@ -39,6 +39,17 @@ function fit(g: CanvasRenderingContext2D, lines: readonly string[], width: numbe
   return px;
 }
 
+/**
+ * The colour a tunnel's label rim is drawn in: the room's colour, lifted to a lightness the lit frame and strips show it at
+ * (the dark room colours read as another hue next to a lit edge), same hue and saturation.
+ */
+export function edgeColour(field: string): string {
+  const c = new THREE.Color(field);
+  const hsl = { h: 0, s: 0, l: 0 };
+  c.getHSL(hsl);
+  return `#${c.setHSL(hsl.h, hsl.s, Math.max(hsl.l, 0.55)).getHexString()}`;
+}
+
 export const LABEL_CELL = { w: 1024, h: Math.round(1024 * (LABEL.h / LABEL.w)) } as const;
 
 /**
@@ -55,7 +66,7 @@ export function paintLabels(names: ReadonlyArray<{ key: string; text: string; fi
     const y = i * h;
     g.fillStyle = '#0b0d12';
     g.fillRect(0, y, w, h);
-    g.strokeStyle = n.field;
+    g.strokeStyle = edgeColour(n.field);
     g.lineWidth = 20;
     g.strokeRect(0, y, w, h);
     const px = fit(g, [n.text], w * 0.88, Math.round(h * 0.56));
