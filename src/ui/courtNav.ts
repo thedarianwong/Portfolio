@@ -101,7 +101,8 @@ export function createCourtNav({ stage, header, palettes, onTurn, setCourt }: Co
     if (stop === announced) return;
     const first = announced === undefined;
     announced = stop;
-    if (first) return; // arriving is not news
+    // Arriving at the hoop (after the reveal, a skip or a link) is not news; arriving at a tunnel (Back to court) is.
+    if (first && stop === null) return;
     if (status === null) {
       status = document.createElement('p');
       status.className = 'sr-only';

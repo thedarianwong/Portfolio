@@ -41,7 +41,7 @@ if (viewKind === 'court') {
   // ?view=court (with route=/court&mode=motion): the five stops of the round court, turned with the real controls.
   // &stop=0..4 starts there; &heading=deg shows a fixed heading for the map. The heading glides at 75 degrees a second.
   const stops: Array<string | null> = ['press', 'projects', null, 'work', 'research'];
-  const stopHeading = [-135, -45, 0, 45, 135];
+  const stopHeading = [-148.9, -25.8, 0, 25.8, 148.9];
   let current = Number(params.get('stop') ?? 2);
   let heading = params.get('heading') !== null ? Number(params.get('heading')) : (stopHeading[current] ?? 0);
   const show = (turning: boolean) => ui.setRoomTurn({ stops, current, turning, wraps: true });

@@ -890,7 +890,6 @@ rect.court-map__floor-line {
 .court-map__view {
   position: absolute;
   inset: 0;
-  transform-origin: 50% 50%;
   will-change: transform;
 }
 .court-map__wedge {

@@ -8,7 +8,7 @@ import { createBus } from '../../src/state/events';
 import { createMachine } from '../../src/state/machine';
 import { startRouter } from '../../src/state/router';
 import { HINT_MOUSE, HINT_MS, HINT_TOUCH, createCourtNav } from '../../src/ui/courtNav';
-import { TUNNEL_BEARINGS } from '../../src/ui/courtMap';
+import { TUNNEL_MOUTHS, bearingOf } from '../../src/ui/courtMap';
 import { mountUi } from '../../src/ui/index';
 import type { HallMachine, HallState, Mode, RoomTurnView, RoomViewDeps } from '../../src/types';
 import { createFixtureContent, prerenderShell } from './fixtures';
@@ -288,6 +288,15 @@ describe('the faced tunnel', () => {
 });
 
 describe('the status', () => {
+  it('says where the visitor faces on arriving at a tunnel (Back to court), but not at the hoop', async () => {
+    const rig = await setup('/work', 'motion');
+    rig.machine.send({ type: 'NAVIGATE', path: '/court' });
+    await flush();
+    rig.ui.setRoomTurn(view(3));
+    await flush();
+    expect(status()?.textContent).toBe('Facing the Locker room');
+  });
+
   it('says "Facing the Locker room" only once a turn settles', async () => {
     const rig = await court();
     expect(status()).toBeNull();
@@ -431,15 +440,22 @@ describe('the mini map', () => {
     const dots = [...map().querySelectorAll<SVGElement>('.court-map__tunnel')];
     expect(dots).toHaveLength(4);
     expect(map().querySelector('.court-map__arrow')).not.toBeNull();
-    for (const [room] of TUNNEL_BEARINGS) {
+    for (const [room] of TUNNEL_MOUTHS) {
       expect(dots.some((d) => d.style.fill === PALETTES[room].field), room).toBe(true);
     }
     expect(map().querySelector('a, button, [tabindex]')).toBeNull();
     expect(map().parentElement).toBe(stage());
   });
 
-  it('places the tunnels where the spec puts them, clockwise from the front hoop', () => {
-    expect(Object.fromEntries(TUNNEL_BEARINGS)).toEqual({ projects: -45, work: 45, research: 135, press: -135 });
+  it('puts the dots at the corner mouths, and the arrow at the visitor so it points straight at the faced dot', () => {
+    expect(TUNNEL_MOUTHS.map(([room, x, z]) => [room, x, z])).toEqual([
+      ['projects', -9.6, -17.9],
+      ['work', 9.6, -17.9],
+      ['research', 9.6, 17.9],
+      ['press', -9.6, 17.9],
+    ]);
+    const bearings = Object.fromEntries(TUNNEL_MOUTHS.map(([room, x, z]) => [room, Math.round(bearingOf(x, z) * 10) / 10]));
+    expect(bearings).toEqual({ projects: -25.8, work: 25.8, research: 148.9, press: -148.9 });
   });
 
   it('shows the real heading, mid-turn included, by transform alone', async () => {

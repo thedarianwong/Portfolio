@@ -5,21 +5,29 @@
 import type { Palettes, RoomId } from '../types';
 
 /**
- * Where each tunnel is seen from centre court, degrees clockwise from the front hoop.
- * Source: docs/specs/m5-c-round-court.md section 1 (front pair at plus and minus 45, back pair at plus and minus 135;
- * Walk of Fame front left, Locker room front right, Press room back left, Film room back right).
+ * Each tunnel's mouth on the floor, metres (x right, z back; the front hoop is at -z). Source:
+ * docs/specs/m5-c-round-court.md "Notes on the rough version": the corners of the court, front pair z -17.9, back pair 17.9.
  */
-export const TUNNEL_BEARINGS: ReadonlyArray<readonly [RoomId, number]> = [
-  ['projects', -45],
-  ['work', 45],
-  ['research', 135],
-  ['press', -135],
+export const TUNNEL_MOUTHS: ReadonlyArray<readonly [RoomId, number, number]> = [
+  ['projects', -9.6, -17.9],
+  ['work', 9.6, -17.9],
+  ['research', 9.6, 17.9],
+  ['press', -9.6, 17.9],
 ];
+/** Where the visitor stands (0, 2.0): the arrow's centre. */
+export const VISITOR_Z = 2.0;
 
-/** Map units (viewBox 0 to 100). The arena's real radius is about 30 m, the floor 15 by 28 m. */
+/** Degrees clockwise from the front hoop, seen from the visitor's spot: what the arrow shows when it faces the mouth. */
+export function bearingOf(x: number, z: number): number {
+  return (Math.atan2(x, -(z - VISITOR_Z)) * 180) / Math.PI;
+}
+
+/** Map units (viewBox 0 to 100), 2 per metre. The oval bowl is about 18.4 m across the sides and 21 m at the ends. */
 const C = 50;
-const RIM = 46;
-const SCALE = RIM / 30;
+const SCALE = 2;
+const BOWL_X = 18.4 * SCALE;
+const BOWL_Z = 21 * SCALE;
+const AY = C + VISITOR_Z * SCALE;
 const NS = 'http://www.w3.org/2000/svg';
 
 function el<K extends keyof SVGElementTagNameMap>(tag: K, attrs: Record<string, string | number>): SVGElementTagNameMap[K] {
@@ -45,8 +53,8 @@ export function createCourtMap({ stage, palettes }: { stage: HTMLElement; palett
 
   const floor = el('svg', { viewBox: '0 0 100 100', class: 'court-map__floor', focusable: 'false' });
   floor.append(
-    el('circle', { cx: C, cy: C, r: RIM, class: 'court-map__arena' }),
-    el('circle', { cx: C, cy: C, r: RIM - 9, class: 'court-map__seats' }),
+    el('ellipse', { cx: C, cy: C, rx: BOWL_X, ry: BOWL_Z, class: 'court-map__arena' }),
+    el('ellipse', { cx: C, cy: C, rx: BOWL_X - 8, ry: BOWL_Z - 8, class: 'court-map__seats' }),
     el('rect', {
       x: C - 7.5 * SCALE,
       y: C - 14 * SCALE,
@@ -66,11 +74,10 @@ export function createCourtMap({ stage, palettes }: { stage: HTMLElement; palett
     );
   }
   const dots = new Map<RoomId, SVGCircleElement>();
-  for (const [room, bearing] of TUNNEL_BEARINGS) {
-    const rad = (bearing * Math.PI) / 180;
+  for (const [room, x, z] of TUNNEL_MOUTHS) {
     const dot = el('circle', {
-      cx: (C + RIM * Math.sin(rad)).toFixed(2),
-      cy: (C - RIM * Math.cos(rad)).toFixed(2),
+      cx: (C + x * SCALE).toFixed(2),
+      cy: (C + z * SCALE).toFixed(2),
       r: 4.2,
       class: 'court-map__tunnel',
     });
@@ -82,15 +89,16 @@ export function createCourtMap({ stage, palettes }: { stage: HTMLElement; palett
   // The view: a faint wedge for what is in sight and the arrow itself, turned as one.
   const view = document.createElement('div');
   view.className = 'court-map__view';
+  view.style.transformOrigin = `50% ${AY}%`;
   const sight = el('svg', { viewBox: '0 0 100 100', class: 'court-map__sight', focusable: 'false' });
   const half = (32 * Math.PI) / 180;
-  const reach = 34;
+  const reach = 30;
   sight.append(
     el('path', {
-      d: `M ${C} ${C} L ${(C - reach * Math.sin(half)).toFixed(2)} ${(C - reach * Math.cos(half)).toFixed(2)} A ${reach} ${reach} 0 0 1 ${(C + reach * Math.sin(half)).toFixed(2)} ${(C - reach * Math.cos(half)).toFixed(2)} Z`,
+      d: `M ${C} ${AY} L ${(C - reach * Math.sin(half)).toFixed(2)} ${(AY - reach * Math.cos(half)).toFixed(2)} A ${reach} ${reach} 0 0 1 ${(C + reach * Math.sin(half)).toFixed(2)} ${(AY - reach * Math.cos(half)).toFixed(2)} Z`,
       class: 'court-map__wedge',
     }),
-    el('path', { d: `M ${C} ${C - 9} L ${C + 5.5} ${C + 6} L ${C} ${C + 3} L ${C - 5.5} ${C + 6} Z`, class: 'court-map__arrow' }),
+    el('path', { d: `M ${C} ${AY - 9} L ${C + 5.5} ${AY + 6} L ${C} ${AY + 3} L ${C - 5.5} ${AY + 6} Z`, class: 'court-map__arrow' }),
   );
   view.append(sight);
   root.append(floor, view);
