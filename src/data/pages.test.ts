@@ -61,7 +61,7 @@ describe('renderPage', () => {
     const bar = render('/court').bar;
     const hrefs = [...bar.matchAll(/<a href="(\/[a-z]+)" data-room="([a-z]+)"/g)].map((m) => m[2]);
     expect(hrefs).toEqual([...ROOM_IDS]);
-    expect(bar).toContain('<span class="sign">Shoot-around</span><span class="meaning">Personal interests</span>');
+    expect(bar).toContain('<span class="sign">Shoot Around</span><span class="meaning">Personal Interests</span>');
   });
 
   it('marks exactly one jumbotron link as current on room and category pages', () => {
@@ -147,7 +147,7 @@ describe('renderPage', () => {
 
   it('uses the full title text, with the front door exact', () => {
     expect(render('/').title).toBe('Hall of Fame');
-    expect(render('/research').title).toBe('Film room | Hall of Fame');
+    expect(render('/research').title).toBe('Film Study | Hall of Fame');
     expect(pageTitle('/court', 'Court')).toBe('Court | Hall of Fame');
   });
 
