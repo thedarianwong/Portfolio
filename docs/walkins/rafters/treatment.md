@@ -1,6 +1,6 @@
 # Rafters: "The Retirement"
 
-**Status:** idea by Darian (2026-12-27): "a flashback moment when my latest SFU jersey get pulled up to the rafters and applause". Beats drafted by the lead, waiting for Darian's yes.
+**Status:** idea by Darian (2026-12-27): "a flashback moment when my latest SFU jersey get pulled up to the rafters and applause". Beats drafted by the lead, **approved by Darian 2026-12-27** ("The Retirement is great").
 
 **The moment:** two jerseys light up overhead, one year after the other, and then yours goes up between them.
 **Length:** about 8.5 s, always under 9. Any input skips to `end`.
