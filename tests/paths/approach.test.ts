@@ -319,20 +319,21 @@ describe('a walk-in picked during a turn', () => {
     r.paths.seek('reveal', 'end');
   });
 
-  it('from anywhere in any turn: under 150 deg/s and 15 m/s, clear of everything', async () => {
-    for (const room of ['projects', 'work', 'research'] as const) {
+  // One case per room: 100 walk-ins each, too many for a single test on a busy machine.
+  for (const room of ['projects', 'work', 'research'] as const) {
+    it(`${room}, from anywhere in any turn: under 150 deg/s and 15 m/s, clear of everything`, async () => {
       const solids = openTo(room);
       for (const a of [0, 1, 2, 3, 4]) for (const way of [1, -1] as const) for (const presses of [1, 3]) for (const ms of [60, 240, 420, 700, 1280]) {
         const { r, poses } = await handOver(a, way, presses, ms, room);
-        const name = `${room} from stop ${a}, ${presses} x ${way}, ${ms} ms`;
+        const name = `stop ${a}, ${presses} x ${way}, ${ms} ms`;
         for (let i = 1; i < poses.length; i++) {
           const [p, q] = [poses[i - 1] as CameraPose, poses[i] as CameraPose];
           if (viewAngleDeg(p, q) * FPS >= 150 || distance(p, q) * FPS > 15 || hit(q.position, solids) !== null) expect.fail(`${name}: frame ${i}, ${(viewAngleDeg(p, q) * FPS).toFixed(0)} deg/s`);
         }
         r.paths.seek('reveal', 'end');
       }
-    }
-  });
+    });
+  }
 
   it('reduced motion holds the view the visitor had', async () => {
     const r = await rig({ reducedMotion: true });
