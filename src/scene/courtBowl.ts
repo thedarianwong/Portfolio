@@ -3,11 +3,11 @@
 // every stop with no geometry; cut-out figures and phone lights in lighting.ts stand in front for depth.
 import * as THREE from 'three/webgpu';
 import {
-  abs, atan, attribute, clamp, float, floor, fract, length, mix, mod, positionWorld, sin, smoothstep, step, vec2, vec3,
+  abs, atan, attribute, clamp, cos, float, floor, fract, length, max, mix, mod, positionWorld, sin, smoothstep, step, vec2, vec3,
 } from 'three/tsl';
 import {
-  bowlOuterR, CUT, FASCIA, HOOP_SIGHT, inTunnel, LOWER, ovalAt, ovalValue, rowCutLimit, rowR, rowTread, TUNNELS, UPPER,
-  headingVec, type BowlPart, type TunnelSpot,
+  AISLE, bowlOuterR, CUT, FASCIA, HOOP_SIGHT, inTunnel, tunnelRotY, LOWER, ovalAt, ovalValue, rowCutLimit, rowR, rowTread, TUNNELS, UPPER,
+  headingVec, OVAL_LONGER, type BowlPart, type TunnelSpot,
 } from './courtLayout';
 import { COURT_LOOK as L } from './look';
 import type { RevealUniforms } from './revealNodes';
@@ -257,8 +257,24 @@ export function crowdPaint(u: RevealUniforms, washes: readonly Wash[], part: N, 
     const body = step(abs(dx), shoulders).mul(step(dy, 0.6)) as unknown as N;
     const thr = sec.add(h1.mul(0.9)).div(4).mul(0.9) as unknown as N;
     const fill = smoothstep(thr, thr.add(0.1), u.crowd) as unknown as N;
-    // Nobody in the low rows right behind a hoop's stand (it would hide the court from them).
-    const hidden = step(abs(positionWorld.x), HOOP_SIGHT.halfX).mul(step(HOOP_SIGHT.minZ, abs(positionWorld.z))).mul(step(row, HOOP_SIGHT.rows - 0.5)).mul(float(1).sub(upper)) as unknown as N;
+    // Nobody half hidden: none in a cut's aisle (beside its walls, with steps), none right above a sign, none in the low rows behind a
+    // hoop's stand. Decided by the person's own centre, so a person is whole or not there.
+    const thetaC = cell.add(0.5).sub(stagger.mul(0.5)).div(cells).sub(0.5).mul(TAU) as unknown as N;
+    const rho = float(1).div(sin(thetaC).div(rj).pow(2).add(cos(thetaC).div(rj.add(OVAL_LONGER)).pow(2)).sqrt()) as unknown as N;
+    const cx = rho.mul(sin(thetaC)) as unknown as N;
+    const cz = rho.mul(cos(thetaC)).negate() as unknown as N;
+    let hidden: N = step(abs(cx), HOOP_SIGHT.halfX).mul(step(HOOP_SIGHT.minZ, abs(cz))).mul(step(row, HOOP_SIGHT.rows - 0.5)) as unknown as N;
+    for (const t of TUNNELS) {
+      const rot = tunnelRotY(t);
+      const dx = cx.sub(t.x);
+      const dz = cz.sub(t.z);
+      const across = abs(dx.mul(Math.cos(rot)).sub(dz.mul(Math.sin(rot)))) as unknown as N;
+      const along = dx.mul(Math.sin(rot)).add(dz.mul(Math.cos(rot))).negate() as unknown as N;
+      const lane = step(across, CUT.halfW + CUT.wall + AISLE.w).mul(step(-CUT.front, along)).mul(step(along, AISLE.to));
+      const over = step(across, CUT.halfW + CUT.wall).mul(step(CUT.face - 0.4, along)).mul(step(along, CUT.face + 1.9)).mul(step(abs(row.sub(6)), 0.5));
+      hidden = max(hidden, max(lane, over)) as unknown as N;
+    }
+    hidden = hidden.mul(float(1).sub(upper)) as unknown as N;
     const here = valid.mul(inside).mul(step(0.1, h1)).mul(head.max(body)).mul(fill).mul(float(1).sub(hidden)) as unknown as N;
     // A shirt colour per person, and a little more light toward the top of the body.
     const tint = shirtOf(h3);

@@ -89,3 +89,27 @@ def to_world(t, lx, y, lz):
 
 def yaw_deg(t):
     return -t[3]
+
+
+AISLE_W, AISLE_TO = 1.2, 9.0  # the aisle beside each cut's walls, and how far back it runs (courtLayout.ts AISLE)
+HOOP_SIGHT = dict(halfX=1.15, rows=8, minZ=15.0)
+
+
+def in_lane(x, z, margin=0.0):
+    """In a cut's aisle lane (or the cut itself): no seats there."""
+    for t in TUNNELS:
+        across, along = in_tunnel(t, x, z)
+        if abs(across) < W_OUT + AISLE_W + margin and -CUT["front"] - margin < along < AISLE_TO:
+            return True
+    return False
+
+
+def above_sign(x, z, row, margin=0.0):
+    """Row 6, right above a sign: it stays empty."""
+    if row != 6:
+        return False
+    for t in TUNNELS:
+        across, along = in_tunnel(t, x, z)
+        if abs(across) < W_OUT + margin and CUT["face"] - 0.4 <= along < CUT["face"] + 1.9 + margin:
+            return True
+    return False

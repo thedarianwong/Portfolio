@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { CLOTH_TONES, HAIR_TONES, SEATS_PER_TIER, SKIN_TONES, WALK_CLEAR, audienceSeats, walkDistance } from '../../src/scene/courtAudience';
 import {
-  CUT, FLOOR, HEAD_ABOVE, HOOP, HOOP_SIGHT, LOWER, TUNNELS, courtSolids, inCut, inGap, ovalAt, rowCutLimit, rowR, rowTread, sightBlocker,
+  aboveSign, CUT, FLOOR, HEAD_ABOVE, HOOP, HOOP_SIGHT, LOWER, TUNNELS, courtSolids, inCut, inCutAisle, inGap, ovalAt, partlyCovered, rowCutLimit, rowR, rowTread, sightBlocker,
 } from '../../src/scene/courtLayout';
 
 const TIERS = ['low', 'medium', 'high'] as const;
@@ -80,14 +80,14 @@ describe('sight lines: everyone sees the ball and centre court', () => {
     for (const s of audienceSeats(tier)) expect(sightBlocker(s.x, HEAD_ABOVE + 0.05, s.z, solids), `chair at ${s.x.toFixed(2)}, ${s.z.toFixed(2)} (${s.zone})`).toBeNull();
   });
 
-  it('every seat of the three lowest rows of the stands (0.52 m apart, outside the cuts and the empty strip behind the hoops) has a clear line', () => {
+  it('every seat of the lower bowl, all its rows (0.52 m apart, outside the cuts and the empty strip behind the hoops) has a clear line', () => {
     let counted = 0;
     for (let i = 0; i < HOOP_SIGHT.rows; i++) {
       const r = rowR(LOWER, i) + 0.5;
       const limit = rowCutLimit(LOWER, i);
       for (let deg = -180; deg < 180; deg += 0.4) {
         const o = ovalAt(r, deg);
-        if (inCut(o.x, o.z, limit, 0.35)) continue;
+        if (inCut(o.x, o.z, limit, 0.35) || inCutAisle(o.x, o.z, 0.3) || aboveSign(o.x, o.z, i, 0.3)) continue;
         if (Math.abs(o.x) < HOOP_SIGHT.halfX && Math.abs(o.z) > HOOP_SIGHT.minZ) continue; // left empty: the stand would be in their way
         counted++;
         expect(sightBlocker(o.x, rowTread(LOWER, i) + HEAD_ABOVE, o.z, solids), `row ${i} at ${deg} degrees`).toBeNull();
@@ -96,13 +96,60 @@ describe('sight lines: everyone sees the ball and centre court', () => {
     expect(counted).toBeGreaterThan(900);
   });
 
-  it('the strip left empty behind each hoop is narrow, and a seat just outside it sees both targets', () => {
+  it('the strip left empty behind each hoop is the pad plus a seat each side, and a seat just outside it sees both targets', () => {
     for (const sz of [-1, 1]) {
       const o = ovalAt(rowR(LOWER, 0) + 0.5, sz > 0 ? 180 : 0);
       expect(Math.abs(o.z)).toBeGreaterThan(HOOP_SIGHT.minZ);
       expect(sightBlocker(HOOP_SIGHT.halfX, rowTread(LOWER, 0) + HEAD_ABOVE, o.z, solids)).toBeNull();
     }
-    expect(HOOP_SIGHT.halfX * 2).toBeLessThanOrEqual(1);
+    expect(HOOP_SIGHT.halfX).toBeCloseTo(0.4 + 0.5 + 0.25, 2);
+  });
+});
+
+describe('nobody is half hidden from the five stops', () => {
+  const solids = courtSolids();
+
+  it('the checker works: a person right behind a tunnel\'s wall top is half covered, one in the open is not', () => {
+    // From the standing spot, a chair 0.3 m behind the front of a cut's wall, to its side, has part of its body covered by the wall.
+    const t = TUNNELS[2]!;
+    const d = { x: Math.sin((t.heading * Math.PI) / 180), z: -Math.cos((t.heading * Math.PI) / 180) };
+    const p = { x: t.x + d.z * -2.9 + d.x * 1.0, z: t.z + d.x * -2.9 + d.z * 1.0 };
+    expect(partlyCovered(p.x, 0.6, 1.35, p.z, solids) ?? partlyCovered(p.x + 0.2, 0.2, 1.0, p.z, solids)).not.toBeNull();
+    expect(partlyCovered(0, 0.6, 1.35, 5, solids)).toBeNull();
+  });
+
+  it.each(TIERS)('%s: every floor chair and person is whole from the waist up at every stop', (tier) => {
+    for (const s of audienceSeats(tier)) expect(partlyCovered(s.x, 0.6, 1.35, s.z, solids), `chair at ${s.x.toFixed(2)}, ${s.z.toFixed(2)} (${s.zone})`).toBeNull();
+  });
+
+  it('every seat of the lower bowl (0.52 m apart, outside the cuts, their aisles, the strip above each sign and behind the hoops) is whole at every stop', () => {
+    let counted = 0;
+    for (let i = 0; i < LOWER.rows; i++) {
+      const r = rowR(LOWER, i) + 0.5;
+      const limit = rowCutLimit(LOWER, i);
+      for (let deg = -180; deg < 180; deg += 0.4) {
+        const o = ovalAt(r, deg);
+        if (inCut(o.x, o.z, limit, 0.35) || inCutAisle(o.x, o.z, 0.3) || aboveSign(o.x, o.z, i, 0.3)) continue;
+        if (i < HOOP_SIGHT.rows && Math.abs(o.x) < HOOP_SIGHT.halfX && Math.abs(o.z) > HOOP_SIGHT.minZ) continue;
+        counted++;
+        const hit = partlyCovered(o.x, rowTread(LOWER, i) + 0.3, rowTread(LOWER, i) + 0.9, o.z, solids);
+        expect(hit, `row ${i} at ${deg.toFixed(1)} degrees (${o.x.toFixed(1)}, ${o.z.toFixed(1)})`).toBeNull();
+      }
+    }
+    expect(counted).toBeGreaterThan(3000);
+  });
+
+  it('the aisle beside each cut is 1.2 m wide and the row above the sign is empty', () => {
+    const t = TUNNELS[2]!;
+    const d = { x: Math.sin((t.heading * Math.PI) / 180), z: -Math.cos((t.heading * Math.PI) / 180) };
+    const at = (across: number, along: number): { x: number; z: number } => ({ x: t.x + d.z * -across + d.x * along, z: t.z + d.x * across + d.z * along });
+    const a = at(CUT.halfW + CUT.wall + 1.1, 2);
+    const b = at(CUT.halfW + CUT.wall + 1.3, 2);
+    expect(inCutAisle(a.x, a.z)).toBe(true);
+    expect(inCutAisle(b.x, b.z)).toBe(false);
+    const over = at(0, CUT.face + 0.8);
+    expect(aboveSign(over.x, over.z, 6)).toBe(true);
+    expect(aboveSign(over.x, over.z, 7)).toBe(false);
   });
 });
 

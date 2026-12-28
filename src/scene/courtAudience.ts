@@ -1,6 +1,6 @@
 // The courtside audience: where the chairs stand and who sits in them. Pure data: the arena instances the models over it.
 import type { QualityTier } from '../types';
-import { CUT, FLOOR, HEAD_ABOVE, HOOP, LOWER, OVAL_LONGER, STAND, TUNNELS, courtSolids, inGap, ovalAt, ovalValue, sightBlocker } from './courtLayout';
+import { CUT, FLOOR, HEAD_ABOVE, HOOP, HOOP_SIGHT, LOWER, OVAL_LONGER, STAND, TUNNELS, courtSolids, inGap, ovalAt, ovalValue, partlyCovered, sightBlocker } from './courtLayout';
 
 export interface Seat {
   x: number;
@@ -69,7 +69,13 @@ const ZONE_WEIGHT = { mouth: 0.64, hoop: 0.18, side: 0.18 } as const;
 function candidates(): Record<keyof typeof ZONE_WEIGHT, Spot[]> {
   const solids = courtSolids();
   const ok = (x: number, z: number): boolean =>
-    !onFloor(x, z) && inBowl(x, z) && !inGap(x, z, 0.8) && walkDistance(x, z) >= WALK_CLEAR && sightBlocker(x, HEAD_ABOVE + 0.05, z, solids) === null;
+    !onFloor(x, z) &&
+    inBowl(x, z) &&
+    !inGap(x, z, 0.8) &&
+    walkDistance(x, z) >= WALK_CLEAR &&
+    sightBlocker(x, HEAD_ABOVE + 0.05, z, solids) === null &&
+    // seen whole from the five stops, from the waist up (a floor chair's person: 0.6 to 1.35 m)
+    partlyCovered(x, 0.6, 1.35, z, solids) === null;
   const keep = (list: Spot[]): Spot[] => list.filter((s) => ok(s.x, s.z));
 
   // The side opposite the team benches (x < 0): two rows facing the court, outward from the announcers' table in both directions.
@@ -88,7 +94,11 @@ function candidates(): Record<keyof typeof ZONE_WEIGHT, Spot[]> {
     const out: Spot[] = [];
     for (let k = 0; k < 12; k++) {
       for (const d of [1.45, 2.35]) {
-        for (const sg of [-1, 1]) out.push({ x: sg * (0.32 + CHAIR_PITCH * k), z: sz * (HOOP.baseline + d), yaw: face(0, -sz), zone: 'hoop' });
+        // Not within the pad's width plus a seat each side of the stand.
+        for (const sg of [-1, 1]) {
+          const x = sg * (0.32 + CHAIR_PITCH * k);
+          if (Math.abs(x) >= HOOP_SIGHT.halfX) out.push({ x, z: sz * (HOOP.baseline + d), yaw: face(0, -sz), zone: 'hoop' });
+        }
       }
     }
     return keep(out);

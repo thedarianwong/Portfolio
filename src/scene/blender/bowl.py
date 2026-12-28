@@ -17,7 +17,9 @@ from mathutils import Vector  # noqa: E402
 
 from common import Model, finish, rgb  # noqa: E402
 
-from layout import CUT, LOWER, TUNNELS, UPPER, W_OUT, in_cut, in_tunnel, normal_at, oval_at, row_limit, tread  # noqa: E402
+from layout import (  # noqa: E402
+    AISLE_TO, AISLE_W, CUT, HOOP_SIGHT, LOWER, TUNNELS, UPPER, W_OUT, above_sign, in_cut, in_lane, in_tunnel, normal_at, oval_at, row_limit, tread,
+)
 
 CONCRETE = rgb("#2a2e37")
 RISER = rgb("#21252d")
@@ -33,25 +35,25 @@ SEAT_FAR_BACK = rgb("#324472")
 RAIL = rgb("#4c5260")
 
 
-def intervals(r, limit, margin=0.0):
-    """(from, to) in degrees 0..180 where a ring is outside the cuts (margin wider); ends found by bisection."""
+def intervals(r, excluded):
+    """(from, to) in degrees 0..180 where a ring is not excluded; ends found by bisection. `excluded(x, z)` is a predicate."""
     step = 0.25
     degs = [i * step for i in range(int(180 / step) + 1)]
-    inside = [in_cut(*oval_at(r, d), limit, margin) for d in degs]
+    inside = [excluded(*oval_at(r, d)) for d in degs]
     out, start = [], (0.0 if not inside[0] else None)
     for k in range(1, len(degs)):
         if inside[k] and not inside[k - 1] and start is not None:
             lo, hi = degs[k - 1], degs[k]
             for _ in range(30):
                 mid = (lo + hi) / 2
-                lo, hi = (mid, hi) if not in_cut(*oval_at(r, mid), limit, margin) else (lo, mid)
+                lo, hi = (mid, hi) if not excluded(*oval_at(r, mid)) else (lo, mid)
             out.append((start, lo))
             start = None
         elif not inside[k] and inside[k - 1]:
             lo, hi = degs[k - 1], degs[k]
             for _ in range(30):
                 mid = (lo + hi) / 2
-                lo, hi = (lo, mid) if not in_cut(*oval_at(r, mid), limit, margin) else (mid, hi)
+                lo, hi = (lo, mid) if not excluded(*oval_at(r, mid)) else (mid, hi)
             start = hi
     if start is not None:
         out.append((start, 180.0))
@@ -190,6 +192,41 @@ def outside_cuts(poly, limit):
     return pieces
 
 
+def lane_pieces(poly):
+    """A polygon split into what lies in a cut's aisle lane (True) and the rest (False), the lanes being AISLE_W wide beside the walls."""
+    pieces = [(poly, False)]
+    for t in TUNNELS:
+        def A(p):
+            return in_tunnel(t, p[0], p[2])[0]
+
+        def L(p):
+            return in_tunnel(t, p[0], p[2])[1]
+
+        for side in (-1, 1):
+            planes = [lambda p: side * A(p) - W_OUT, lambda p: W_OUT + AISLE_W - side * A(p), lambda p: L(p) + CUT["front"], lambda p: AISLE_TO - L(p)]
+            nxt = []
+            for q, flag in pieces:
+                if flag:
+                    nxt.append((q, True))
+                    continue
+                inner = q
+                for f in planes:
+                    inner = clip(inner, f)
+                if len(inner) >= 3:
+                    nxt.append((inner, True))
+                # the rest: for each plane, what is on its wrong side while the earlier planes hold (a convex difference)
+                held = q
+                for f in planes:
+                    out = clip(held, lambda p, f=f: -f(p))
+                    if len(out) >= 3:
+                        nxt.append((out, False))
+                    held = clip(held, f)
+                    if len(held) < 3:
+                        break
+            pieces = nxt
+    return pieces
+
+
 def face_poly(part, pts, want, color):
     """A convex polygon with its winding flipped so the normal points along `want`."""
     n = Vector()
@@ -213,13 +250,22 @@ def build_tier(p, tier, seg, shaped_rows, cut_rows, seat_col, back_col):
             tr = [P(r, a, top), P(r, b, top), P(r + p["depth"], b, top), P(r + p["depth"], a, top)]
             for poly, want, col in ((riser, (inward[0], 0, inward[1]), AISLE_RISER if aisle else RISER), (tr, (0, 1, 0), AISLE if aisle else CONCRETE)):
                 for piece in (outside_cuts(poly, limit) if limit > -math.inf else [poly]):
-                    face_poly(terrace, piece, want, col)
+                    if tier == "lower" and not aisle:
+                        for sub, lane in lane_pieces(piece):  # the aisle lane beside each cut: steps coloured like the other aisles
+                            face_poly(terrace, sub, want, (AISLE_RISER if want[1] == 0 else AISLE) if lane else col)
+                    else:
+                        face_poly(terrace, piece, want, col)
             if aisle:  # a lighter nosing line on every step of an aisle
                 nose = [P(r, a, top), P(r, b, top), P(r + 0.1, b, top + 0.003), P(r + 0.1, a, top + 0.003)]
                 for piece in (outside_cuts(nose, limit) if limit > -math.inf else [nose]):
                     face_poly(terrace, piece, (0, 1, 0), NOSING)
         # seats: only outside the cuts, half a seat clear of the wall; none in aisles
-        for d0, d1 in (intervals(rm, limit, 0.35) if limit > -math.inf else [(0.0, 180.0)]):
+        def excluded(x, z, limit=limit, i=i):
+            if tier != "lower":
+                return False
+            return in_cut(x, z, limit, 0.35) or in_lane(x, z, 0.3) or above_sign(x, z, i, 0.3)
+
+        for d0, d1 in intervals(rm, excluded):
             if i in shaped_rows:
                 n = int(arclen(r + 0.5, d0, d1) / 0.52)
                 for s in range(n):
@@ -227,13 +273,13 @@ def build_tier(p, tier, seg, shaped_rows, cut_rows, seat_col, back_col):
                     x, z = oval_at(r + 0.5, dd)
                     if in_aisle(r + 0.5, dd) or dd < 0.3 or dd > 179.7:
                         continue
-                    if tier == "lower" and i < 3 and abs(x) < 0.5 and abs(z) > 15:
+                    if tier == "lower" and i < HOOP_SIGHT["rows"] and abs(x) < HOOP_SIGHT["halfX"] and abs(z) > HOOP_SIGHT["minZ"]:
                         continue  # nobody sits right behind a hoop's stand: it would hide the court
                     seat(r, dd, top, seat_col, back_col)
             else:
                 for a, b, aisle in pieces(r + 0.5, d0, d1, seg):
                     x, z = oval_at(r + 0.5, (a + b) / 2)
-                    if tier == "lower" and i < 3 and abs(x) < 0.5 and abs(z) > 15:
+                    if tier == "lower" and i < HOOP_SIGHT["rows"] and abs(x) < HOOP_SIGHT["halfX"] and abs(z) > HOOP_SIGHT["minZ"]:
                         continue
                     if not aisle:
                         strip(r, a, b, top, seat_col, back_col, simple=tier == "upper")
@@ -264,7 +310,7 @@ def post(x, z, y0, y1, w=0.05):
 
 rr = LOWER["r0"] - 0.04
 top0 = tread(LOWER, 0)
-for d0, d1 in intervals(LOWER["r0"] + LOWER["depth"] / 2, row_limit(LOWER, 0), 0.5):
+for d0, d1 in intervals(LOWER["r0"] + LOWER["depth"] / 2, lambda x, z: in_cut(x, z, row_limit(LOWER, 0), 0.5)):
     d0, d1 = d0 + 0.02, d1 - 0.02
     if d1 - d0 < 1:
         continue

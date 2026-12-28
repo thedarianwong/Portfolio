@@ -14,7 +14,7 @@ import {
 } from './look';
 import type { RevealUniforms } from './revealNodes';
 import { shirtOf } from './courtBowl';
-import { FLOOR, inCut, JUMBO, LOWER, ovalAt, OVAL_LONGER, RIBBON, rowCutLimit, rowR, rowTread, UPPER, type BowlPart } from './courtLayout';
+import { aboveSign, FLOOR, HOOP_SIGHT, inCut, inCutAisle, JUMBO, LOWER, ovalAt, OVAL_LONGER, RIBBON, rowCutLimit, rowR, rowTread, UPPER, type BowlPart } from './courtLayout';
 
 type N = ReturnType<typeof float>;
 /** Half the floor's width (x) and length (z), for the honey's fade into the dark surround. */
@@ -101,7 +101,7 @@ const inAisle = (r: number, rad: number): boolean => {
 const SEAT_LIFT = 0.2;
 
 /** Every seat of both tiers outside the tunnel windows, with some left empty and each a little off its mark. */
-function crowdSpots(): Spot[] {
+export function crowdSpots(): Spot[] {
   const out: Spot[] = [];
   const parts: Array<[BowlPart, number]> = [[LOWER, 0], [UPPER, 1]];
   for (const [p, pi] of parts) {
@@ -114,8 +114,9 @@ function crowdSpots(): Spot[] {
         if (rnd(a * 91 + i * 7.1 + pi * 3.3) < 0.15) continue;
         const j = a - Math.PI + (rnd(a * 13 + i) - 0.5) * step * 0.3;
         const o = ovalAt(r, (j * 180) / Math.PI);
-        // The flat figures keep clear of a cut's wall tops (they would stand on its coping): a metre wider than the seats.
-        if (cut > -Infinity && inCut(o.x, o.z, cut, 1.1)) continue;
+        // Nobody in a cut's aisle (beside its walls, with steps), nor right above a sign, nor behind a hoop's stand: they would be half hidden.
+        if (pi === 0 && (inCutAisle(o.x, o.z) || aboveSign(o.x, o.z, i) || (i < HOOP_SIGHT.rows && Math.abs(o.x) < HOOP_SIGHT.halfX && Math.abs(o.z) > HOOP_SIGHT.minZ))) continue;
+        if (cut > -Infinity && inCut(o.x, o.z, cut, 0.4)) continue;
         if (inAisle(r, j)) continue;
         const heading = Math.atan2(o.x, -o.z);
         out.push({ x: o.x, y: rowTread(p, i) + SEAT_LIFT, z: o.z, a: heading, rotY: -heading });

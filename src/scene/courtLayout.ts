@@ -130,6 +130,11 @@ export const FACE = { w: CUT.halfW * 2 + CUT.wall * 2, h: 4.2, thick: 0.3 } as c
 export const SIGN = { w: 4.6, h: 0.85, y: 3.7, bezel: 0.05, proud: 0.03 } as const;
 /** The corridor behind the face reaches this far behind the mouth (the old one reached 8). */
 export const CORRIDOR_END = 9;
+/**
+ * An aisle with steps and no seats or people on each side of every cut, `w` wide beside the walls, along the whole lower bowl (from
+ * `front` metres before the mouth to `to` behind it); and over the opening, row 6 (right above the sign) stays empty.
+ */
+export const AISLE = { w: 1.2, to: 9 } as const;
 
 /** Unit vector of a heading on the floor plane (x, z). */
 export function headingVec(h: number): { x: number; z: number } {
@@ -223,6 +228,23 @@ export function inCut(x: number, z: number, limit: number, margin = 0): boolean 
   });
 }
 
+/** True where a point is in a cut's aisle lane or the cut itself (the lane is AISLE.w wide beside the walls), `margin` metres wider. */
+export function inCutAisle(x: number, z: number, margin = 0): boolean {
+  return TUNNELS.some((t) => {
+    const q = inTunnel(t, x, z);
+    return Math.abs(q.across) < CUT.halfW + CUT.wall + AISLE.w + margin && q.along > -CUT.front - margin && q.along < AISLE.to;
+  });
+}
+
+/** True where a seat of the row `row` of the lower bowl would sit right above a sign: row 6, behind a face, over the opening (and the walls). */
+export function aboveSign(x: number, z: number, row: number, margin = 0): boolean {
+  if (row !== 6) return false;
+  return TUNNELS.some((t) => {
+    const q = inTunnel(t, x, z);
+    return Math.abs(q.across) < CUT.halfW + CUT.wall + margin && q.along >= CUT.face - 0.4 && q.along < CUT.face + 1.9 + margin;
+  });
+}
+
 /** True where the floor point is in front of a face, inside a cut: the area the seats leave open (the cut itself, `margin` wider). */
 export function inGap(x: number, z: number, margin = 0): boolean {
   return inCut(x, z, CUT.face, margin);
@@ -232,8 +254,8 @@ export function inGap(x: number, z: number, margin = 0): boolean {
 
 /** The court's side furniture: x is the visitor's right, the scorer's side. Tables outside the sideline at half court, a bench each side. */
 export const SIDE = { x: 9.4, benchX: 9.0, benchZ: 7.6 } as const;
-/** Nobody sits in the first rows right behind a hoop's stand (|x| under `halfX`, the three lowest rows of the lower bowl): it would hide the court. */
-export const HOOP_SIGHT = { halfX: 0.5, rows: 3, minZ: 15 } as const;
+/** Nobody sits in the first rows right behind a hoop's stand (|x| under `halfX`, the lower bowl): it would hide the court. */
+export const HOOP_SIGHT = { halfX: 1.15, rows: 8, minZ: 15 } as const;
 /** Where a seated person looks: the ball's spot and centre court, at head height. */
 export const SIGHT_TARGETS: readonly Vec3[] = [{ x: BALL_AT.x, y: 1, z: BALL_AT.z }, { x: 0, y: 1, z: 0 }];
 /** Height of a seated head's centre above the tread or floor it sits on (chair or seat included). */
@@ -289,10 +311,29 @@ export function courtSolids(): Solid[] {
       out.push({ x: t.x + lx * Math.cos(yaw) + lz * Math.sin(yaw), z: t.z - lx * Math.sin(yaw) + lz * Math.cos(yaw), hw, hd: Math.abs(a1 - a0) / 2, yaw, y0: 0, y1, what });
     };
     for (const side of [-1, 1]) {
-      // One box per step of the wall, 0.2 above its tread.
-      const ends: number[] = [];
-      for (let i = 0; i <= LOWER.rows; i++) ends.push(Math.min(ringAlong(t, rowR(LOWER, i), side * (CUT.halfW + CUT.wall / 2)), CUT.face));
-      for (let i = 0; i < LOWER.rows && ends[i]! < CUT.face; i++) place(side * (CUT.halfW + CUT.wall / 2), ends[i]!, ends[i + 1]!, CUT.wall / 2, rowTread(LOWER, i) + 0.2, `${t.room} wall`);
+      // The wall under one straight coping that follows the rows' pitch (0.2 above their front edges), and the handrail 0.95 above it.
+      const xm = side * (CUT.halfW + CUT.wall / 2);
+      const noses: Array<[number, number]> = [];
+      for (let i = 0; i < LOWER.rows; i++) {
+        const a = ringAlong(t, rowR(LOWER, i), xm);
+        if (a < CUT.face) noses.push([a, rowTread(LOWER, i) + 0.2]);
+      }
+      const n = noses.length;
+      const mx = noses.reduce((q, p) => q + p[0], 0) / n;
+      const my = noses.reduce((q, p) => q + p[1], 0) / n;
+      const k = noses.reduce((q, p) => q + (p[0] - mx) * (p[1] - my), 0) / noses.reduce((q, p) => q + (p[0] - mx) ** 2, 0);
+      const top = (a: number): number => my + k * (a - mx);
+      const a0 = ringAlong(t, LOWER.r0, side * CUT.halfW);
+      const pieces = 8;
+      for (let j = 0; j < pieces; j++) {
+        const u0 = a0 + ((CUT.face - a0) * j) / pieces;
+        const u1 = a0 + ((CUT.face - a0) * (j + 1)) / pieces;
+        const hi = Math.max(top(u0), top(u1));
+        place(xm, u0, u1, CUT.wall / 2 + 0.06, hi + 0.05, `${t.room} wall`);
+        // the rail: a slim box along the slope (0.05 thick), as high as its upper end
+        const rail = hi + 0.05 + 0.95;
+        out.push({ ...out[out.length - 1]!, hw: 0.03, y0: Math.min(top(u0), top(u1)) + 0.05 + 0.92, y1: rail + 0.03, what: `${t.room} rail` });
+      }
     }
     place(0, CUT.face, CUT.face + FACE.thick, FACE.w / 2, FACE.h, `${t.room} face`);
   }
@@ -330,6 +371,42 @@ export function sightBlocker(x: number, y: number, z: number, solids: readonly S
   for (const target of SIGHT_TARGETS) {
     const hit = lineBlocked({ x, y, z }, target, solids);
     if (hit) return hit;
+  }
+  return null;
+}
+
+
+/**
+ * What a person standing or sitting at (x, z) shows from the five stops: the waist-up between `y0` and `y1`, as a grid of points 0.4 m wide.
+ * Returns the stop where some of it, but not all, is covered by a solid (a wall, face, sign, rail, hoop stand, table or bench), or null.
+ * A person who is fully hidden, or out of that stop's view, is not "half covered": he is not seen at all. People in front of people don't count.
+ */
+export function partlyCovered(x: number, y0: number, y1: number, z: number, solids: readonly Solid[] = courtSolids()): string | null {
+  for (const stop of courtStops()) {
+    const eye = stop.pose.position;
+    const dx = x - eye.x;
+    const dz = z - eye.z;
+    const dist = Math.hypot(dx, dz);
+    if (dist < 0.5) continue;
+    // In view of the widest screen (1280x800) only: the angle from the aim, in plan.
+    const aim = Math.atan2(stop.pose.target.x - eye.x, -(stop.pose.target.z - eye.z));
+    const at = Math.atan2(dx, -dz);
+    const off = Math.abs(Math.atan2(Math.sin(at - aim), Math.cos(at - aim)));
+    const half = Math.atan(Math.tan((stop.pose.fov * Math.PI) / 360) * (1280 / 800));
+    if (off > half) continue;
+    const px = -dz / dist;
+    const pz = dx / dist;
+    let blocked = 0;
+    let total = 0;
+    for (let i = 0; i < 3; i++) {
+      for (let j = 0; j < 4; j++) {
+        total++;
+        const w = (i - 1) * 0.2;
+        const target = { x: x + px * w, y: y0 + ((y1 - y0) * j) / 3, z: z + pz * w };
+        if (lineBlocked(eye, target, solids)) blocked++;
+      }
+    }
+    if (blocked > 0 && blocked < total) return `${stop.id ?? 'hoop'} (${blocked} of ${total})`;
   }
   return null;
 }
