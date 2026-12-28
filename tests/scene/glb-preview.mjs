@@ -83,6 +83,21 @@ window.runRow = async (views) => {
   for (const v of views) { cam.position.set(v[0], v[1], v[2]); cam.lookAt(v[3], v[4], v[5]); renderer.render(scene, cam); shots.push(renderer.domElement.toDataURL('image/png')); }
   return { shots, info: { calls: renderer.info.render.calls, triangles: renderer.info.render.triangles, size: [0, 0, 0] } };
 };
+window.runCut = async (views) => {
+  const scene = new THREE.Scene(); scene.background = new THREE.Color(0x07090d);
+  const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+  const [bowl, portal] = await Promise.all([loader.loadAsync('/glb/bowl_half.glb'), loader.loadAsync('/glb/portal.glb')]);
+  const floor = new THREE.Mesh(new THREE.CircleGeometry(30, 64).rotateX(-Math.PI / 2).scale(1, 1, 1.2), new THREE.MeshStandardMaterial({ color: 0x3a2a1c, roughness: 0.5 }));
+  scene.add(floor);
+  for (const m of [bowl.scene, portal.scene]) { scene.add(m); const l = m.clone(true); l.scale.x = -1; scene.add(l); }
+  const tint = [0xff3a3a, 0x7a4fff, 0xff5aa0, 0xdddddd];
+  scene.traverse((o) => { if (o.isMesh) { o.receiveShadow = true; if (o.material.name === 'glow') o.material = new THREE.MeshBasicMaterial({ color: 0xff3a3a }); } });
+  const key = new THREE.SpotLight(0xffe9d0, 40000, 0, 1.0, 0.7, 2); key.position.set(0, 26, 0); key.target.position.set(0, 0, 0);
+  scene.add(key, key.target, new THREE.HemisphereLight(0x5a6aa0, 0x1a120c, 1.1), new THREE.PointLight(0xff3a3a, 120, 14, 2));
+  const cam = new THREE.PerspectiveCamera(52, W / H, 0.05, 200); const shots = [];
+  for (const v of views) { cam.position.set(v[0], v[1], v[2]); cam.lookAt(v[3], v[4], v[5]); renderer.render(scene, cam); shots.push(renderer.domElement.toDataURL('image/png')); }
+  return { shots };
+};
 window.ready = true;
 </script></body></html>`;
 
@@ -114,6 +129,13 @@ const FRONT_VIEWS = [[-0.35, 0.08, 2.4], [0.5, 0.05, 2.4], [0, 0, 2.2]]; // a fl
 const HUNG_VIEWS = [[-0.75, -0.3, 1.7], [0.8, -0.45, 1.5], [Math.PI + 0.5, 0.25, 1.9]]; // hung things are seen from below
 for (const spec of names) {
   const [name, flag] = spec.split(':');
+  if (name === 'cut') {
+    const V = [[0, 1.6, 2, 9.6, 2.6, -17.9], [0, 1.6, 2, -9.6, 2.6, -17.9], [0, 1.6, 2, 9.6, 2.6, 17.9], [4, 1.6, -9, 9.6, 2.2, -17.9], [8.5, 1.7, -14.5, 9.6, 2.0, -18.5], [9.6, 9, -8, 9.6, 2, -19]];
+    const rr = await page.evaluate((v) => window.runCut(v), V);
+    rr.shots.forEach((s, i) => writeFileSync(join(outDir, `cut-${i}.png`), Buffer.from(s.split(',')[1], 'base64')));
+    console.log('cut: six views');
+    continue;
+  }
   if (name === 'audience') {
     const rr = await page.evaluate((v) => window.runRow(v), [[0, 1.5, -8, 0, 0.8, 0], [0.9, 1.0, -2.2, 0.3, 0.7, 0], [-1.6, 1.0, -2.0, -0.4, 0.75, 0]]);
     rr.shots.forEach((s, i) => writeFileSync(join(outDir, `audience-${i}.png`), Buffer.from(s.split(',')[1], 'base64')));

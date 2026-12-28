@@ -17,13 +17,7 @@ from mathutils import Vector  # noqa: E402
 
 from common import Model, finish, rgb  # noqa: E402
 
-# --- numbers from courtLayout.ts ---
-LOWER = dict(r0=17.5, y0=1.0, rows=8, depth=0.75, rise=0.42)
-UPPER = dict(r0=24.0, y0=6.5, rows=8, depth=0.8, rise=0.7)
-OVAL_LONGER = 3.5
-CUT = dict(below=3.9, halfW=3.4, front=3.0)
-TUNNELS = [(9.6, -17.9, 25.8), (9.6, 17.9, 148.9)]  # the right half's mouths: x, z, heading from the standing spot
-MARGIN = 0.2  # the portal's gap wall is 0.2 thick: the seats end inside it
+from layout import CUT, LOWER, TUNNELS, UPPER, W_OUT, in_cut, in_tunnel, normal_at, oval_at, row_limit, tread  # noqa: E402
 
 CONCRETE = rgb("#2a2e37")
 RISER = rgb("#21252d")
@@ -39,61 +33,28 @@ SEAT_FAR_BACK = rgb("#324472")
 RAIL = rgb("#4c5260")
 
 
-def oval_at(r, deg):
-    a = math.radians(deg)
-    return (r * math.sin(a), -(r + OVAL_LONGER) * math.cos(a))
-
-
-def normal_at(r, deg):
-    """Outward normal of the ring of side radius r at the eccentric angle deg, as (x, z)."""
-    x, z = oval_at(r, deg)
-    nx, nz = x / (r * r), z / ((r + OVAL_LONGER) ** 2)
-    ln = math.hypot(nx, nz)
-    return nx / ln, nz / ln
-
-
-def tread(p, i):
-    return p["y0"] + (i + 1) * p["rise"]
-
-
-def in_gap(x, z):
-    for tx, tz, h in TUNNELS:
-        a = math.radians(h)
-        dx, dz = math.sin(a), -math.cos(a)
-        ex, ez = x - tx, z - tz
-        across = ex * -dz + ez * dx
-        along = ex * dx + ez * dz
-        if abs(across) < CUT["halfW"] + MARGIN and along > -CUT["front"] - MARGIN:
-            return True
-    return False
-
-
-def bisect(r, lo, hi, want_inside_at_hi):
-    for _ in range(30):
-        mid = (lo + hi) / 2
-        if in_gap(*oval_at(r, mid)) == want_inside_at_hi:
-            hi = mid
-        else:
-            lo = mid
-    return (lo + hi) / 2
-
-
-def intervals(r, cut):
-    """(from, to, closed at from, closed at to) in degrees 0..180 where the row exists; ends sit exactly on the gap walls."""
-    if not cut:
-        return [(0.0, 180.0, False, False)]
+def intervals(r, limit, margin=0.0):
+    """(from, to) in degrees 0..180 where a ring is outside the cuts (margin wider); ends found by bisection."""
     step = 0.25
     degs = [i * step for i in range(int(180 / step) + 1)]
-    inside = [in_gap(*oval_at(r, d)) for d in degs]
-    out, start = [], (0.0, False) if not inside[0] else None
+    inside = [in_cut(*oval_at(r, d), limit, margin) for d in degs]
+    out, start = [], (0.0 if not inside[0] else None)
     for k in range(1, len(degs)):
         if inside[k] and not inside[k - 1] and start is not None:
-            out.append((start[0], bisect(r, degs[k - 1], degs[k], True), start[1], True))
+            lo, hi = degs[k - 1], degs[k]
+            for _ in range(30):
+                mid = (lo + hi) / 2
+                lo, hi = (mid, hi) if not in_cut(*oval_at(r, mid), limit, margin) else (lo, mid)
+            out.append((start, lo))
             start = None
         elif not inside[k] and inside[k - 1]:
-            start = (bisect(r, degs[k - 1], degs[k], False), True)
+            lo, hi = degs[k - 1], degs[k]
+            for _ in range(30):
+                mid = (lo + hi) / 2
+                lo, hi = (lo, mid) if not in_cut(*oval_at(r, mid), limit, margin) else (mid, hi)
+            start = hi
     if start is not None:
-        out.append((start[0], 180.0, start[1], False))
+        out.append((start, 180.0))
     return [iv for iv in out if iv[1] - iv[0] > 0.05]
 
 
@@ -188,42 +149,89 @@ def strip(r, a, b, top, seat_col, back_col):
     quad(seats, [P(bk - 0.02, a, yc + 0.44), P(bk - 0.02, b, yc + 0.44), P(bk + 0.03, b, yc + 0.44), P(bk + 0.03, a, yc + 0.44)], (0, 1, 0), back_col)
 
 
+def clip(poly, f):
+    """The part of a polygon (world points) where f >= 0, Sutherland-Hodgman; f is linear, so the cut is exact."""
+    out = []
+    for i, a in enumerate(poly):
+        b = poly[(i + 1) % len(poly)]
+        fa, fb = f(a), f(b)
+        if fa >= 0:
+            out.append(a)
+        if (fa >= 0) != (fb >= 0):
+            k = fa / (fa - fb)
+            out.append(tuple(a[j] + (b[j] - a[j]) * k for j in range(3)))
+    return out
+
+
+def outside_cuts(poly, limit):
+    """What is left of a polygon with every cut taken out (the cut: |across| < W_OUT, from `front` before the mouth to `limit` behind it)."""
+    pieces = [poly]
+    for t in TUNNELS:
+        def A(p):
+            return in_tunnel(t, p[0], p[2])[0]
+
+        def L(p):
+            return in_tunnel(t, p[0], p[2])[1]
+
+        nxt = []
+        for q in pieces:
+            parts = [
+                clip(q, lambda p: -W_OUT - A(p)),
+                clip(q, lambda p: A(p) - W_OUT),
+                clip(clip(clip(q, lambda p: -CUT["front"] - L(p)), lambda p: A(p) + W_OUT), lambda p: W_OUT - A(p)),
+            ]
+            if limit != math.inf:
+                parts.append(clip(clip(clip(q, lambda p: L(p) - limit), lambda p: A(p) + W_OUT), lambda p: W_OUT - A(p)))
+            nxt += [x for x in parts if len(x) >= 3]
+        pieces = nxt
+    return pieces
+
+
+def face_poly(part, pts, want, color):
+    """A convex polygon with its winding flipped so the normal points along `want`."""
+    n = Vector()
+    for i, a in enumerate(pts):
+        b = pts[(i + 1) % len(pts)]
+        n += Vector(a).cross(Vector(b))
+    order = list(range(len(pts))) if n.dot(Vector(want)) >= 0 else list(reversed(range(len(pts))))
+    part.mesh([pts[i] for i in order], [tuple(range(len(pts)))], color, smooth=False)
+
+
 def build_tier(p, tier, seg, shaped_rows, cut_rows, seat_col, back_col):
     for i in range(p["rows"]):
         r = p["r0"] + i * p["depth"]
         rm = r + p["depth"] / 2
         top = tread(p, i)
         below = 0.0 if (tier == "lower" and i == 0) else (tread(p, i - 1) if i else p["y0"])
-        floor_y = 0.0 if tier == "lower" else p["y0"]
-        cut = cut_rows and top < CUT["below"]
-        for d0, d1, cap_a, cap_b in intervals(rm, cut):
-            for a, b, aisle in pieces(rm, d0, d1, seg):
-                inward = tuple(-v for v in normal_at(r, (a + b) / 2))
-                quad(terrace, [P(r, a, below), P(r, b, below), P(r, b, top), P(r, a, top)], (inward[0], 0, inward[1]), AISLE_RISER if aisle else RISER)
-                quad(terrace, [P(r, a, top), P(r, b, top), P(r + p["depth"], b, top), P(r + p["depth"], a, top)], (0, 1, 0), AISLE if aisle else CONCRETE)
-                if aisle:  # a lighter nosing line on every step of an aisle
-                    quad(terrace, [P(r, a, top), P(r, b, top), P(r + 0.1, b, top + 0.003), P(r + 0.1, a, top + 0.003)], (0, 1, 0), NOSING)
-            for deg, cap, sign in ((d0, cap_a, -1), (d1, cap_b, 1)):  # closed ends at the gap walls: face away from the material
-                if cap:
-                    e = 0.01
-                    t1 = P(r, deg + e, 0)
-                    t0 = P(r, deg - e, 0)
-                    tv = (t1[0] - t0[0], t1[2] - t0[2])
-                    quad(terrace, [P(r, deg, floor_y), P(r + p["depth"], deg, floor_y), P(r + p["depth"], deg, top), P(r, deg, top)], (sign * tv[0], 0, sign * tv[1]), CAP)
-            # seats: 0.52 m apart on the shaped rows, none in aisles, none within half a seat of a gap wall
-            sx0 = d0 + (0.35 / max(arclen(r + 0.5, d0, d0 + 1, 4), 1e-6) if cap_a else 0.0)
-            sx1 = d1 - (0.35 / max(arclen(r + 0.5, d1 - 1, d1, 4), 1e-6) if cap_b else 0.0)
-            if sx1 <= sx0:
-                continue
+        limit = row_limit(p, i) if cut_rows else -math.inf
+        for a, b, aisle in pieces(rm, 0.0, 180.0, seg):
+            inward = tuple(-v for v in normal_at(r, (a + b) / 2))
+            riser = [P(r, a, below), P(r, b, below), P(r, b, top), P(r, a, top)]
+            tr = [P(r, a, top), P(r, b, top), P(r + p["depth"], b, top), P(r + p["depth"], a, top)]
+            for poly, want, col in ((riser, (inward[0], 0, inward[1]), AISLE_RISER if aisle else RISER), (tr, (0, 1, 0), AISLE if aisle else CONCRETE)):
+                for piece in (outside_cuts(poly, limit) if limit > -math.inf else [poly]):
+                    face_poly(terrace, piece, want, col)
+            if aisle:  # a lighter nosing line on every step of an aisle
+                nose = [P(r, a, top), P(r, b, top), P(r + 0.1, b, top + 0.003), P(r + 0.1, a, top + 0.003)]
+                for piece in (outside_cuts(nose, limit) if limit > -math.inf else [nose]):
+                    face_poly(terrace, piece, (0, 1, 0), NOSING)
+        # seats: only outside the cuts, half a seat clear of the wall; none in aisles
+        for d0, d1 in (intervals(rm, limit, 0.35) if limit > -math.inf else [(0.0, 180.0)]):
             if i in shaped_rows:
-                n = int(arclen(r + 0.5, sx0, sx1) / 0.52)
+                n = int(arclen(r + 0.5, d0, d1) / 0.52)
                 for s in range(n):
-                    dd = sx0 + (sx1 - sx0) * (s + 0.5) / n
+                    dd = d0 + (d1 - d0) * (s + 0.5) / n
+                    x, z = oval_at(r + 0.5, dd)
                     if in_aisle(r + 0.5, dd) or dd < 0.3 or dd > 179.7:
                         continue
+                    if tier == "lower" and i < 3 and abs(x) < 0.5 and abs(z) > 15:
+                        continue  # nobody sits right behind a hoop's stand: it would hide the court
                     seat(r, dd, top, seat_col, back_col)
             else:
-                for a, b, aisle in pieces(r + 0.5, sx0, sx1, seg):
+                for a, b, aisle in pieces(r + 0.5, d0, d1, seg):
+                    x, z = oval_at(r + 0.5, (a + b) / 2)
+                    if tier == "lower" and i < 3 and abs(x) < 0.5 and abs(z) > 15:
+                        continue
                     if not aisle:
                         strip(r, a, b, top, seat_col, back_col)
 
@@ -253,8 +261,8 @@ def post(x, z, y0, y1, w=0.05):
 
 rr = LOWER["r0"] - 0.04
 top0 = tread(LOWER, 0)
-for d0, d1, ca, cb in intervals(LOWER["r0"] + LOWER["depth"] / 2, True):
-    d0, d1 = d0 + (0.4 if ca else 0.02), d1 - (0.4 if cb else 0.02)
+for d0, d1 in intervals(LOWER["r0"] + LOWER["depth"] / 2, row_limit(LOWER, 0), 0.5):
+    d0, d1 = d0 + 0.02, d1 - 0.02
     if d1 - d0 < 1:
         continue
     pts = [P(rr, d, top0) for d in split(rr, d0, d1, 3.0)]

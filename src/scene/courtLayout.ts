@@ -116,13 +116,20 @@ export const LABEL = { w: 3.8, h: 0.75, y: 3.9, thick: 0.1 } as const;
 /** Walkway: 4.8 wide, from the mouth to 10 m from the centre. */
 export const WALKWAY = { w: 4.8, endR: 10 } as const;
 /**
- * The seats open in a straight-sided gap along each tunnel's direction: rows whose tread is lower than `below` are missing
- * where the distance from the corridor's centre line is under `halfW`, from `front` metres on the visitor's side of the
- * mouth plane to the back of the bowl. Finished walls close the sides.
+ * The cut in the stands (M5-C, "tunnels become part of the stands"): a straight cut `2 * halfW` wide along each tunnel's direction,
+ * from the front wall to the face, which stands `face` metres behind the mouth (where row 6 begins; the camera's path does not
+ * change: it still goes through the mouth, then down the cut). Concrete walls `wall` thick close the cut's sides, stepping up
+ * 0.2 above each tread with a handrail; the seats end at their outer face. Rows whose tread is lower than `below` are missing in the cut
+ * wherever it runs on behind the face (they would stand inside the corridor); a row whose tread is lower than `faceTop` (row 6)
+ * is missing only in front of the face, so it runs on over the tunnel with its neighbours.
  */
-export const CUT = { below: 3.9, halfW: 3.4, front: 3 } as const;
-/** Panel beside the frame, filling the gap at the mouth plane. */
-export const PANEL = { w: CUT.halfW * 2, h: 4.4 } as const;
+export const CUT = { below: 3.9, faceTop: 4.2, halfW: 2.4, wall: 0.2, front: 3, face: 4.3 } as const;
+/** The face: a wall across the cut, 4.8 + 2 x 0.2 wide, from the floor to `h`, with the opening (PORTAL.openW x openH) in it; and the sign on it. */
+export const FACE = { w: CUT.halfW * 2 + CUT.wall * 2, h: 4.2, thick: 0.3 } as const;
+/** The sign over the opening: its name painted on it (the page's own words), slim, set into the face. */
+export const SIGN = { w: 4.6, h: 0.85, y: 3.7, bezel: 0.05, proud: 0.03 } as const;
+/** The corridor behind the face reaches this far behind the mouth (the old one reached 8). */
+export const CORRIDOR_END = 9;
 
 /** Unit vector of a heading on the floor plane (x, z). */
 export function headingVec(h: number): { x: number; z: number } {
@@ -186,9 +193,18 @@ export function hoopPose(): CameraPose {
 
 // --- Rows the crowd and the cut share -------------------------------------------------------------
 
-/** True where row `i` of `part` is cut away at every tunnel window: the rows whose tread is lower than CUT.below. */
+/**
+ * How far along a tunnel (metres behind the mouth) row `i` of `part` is cut away in the cut: Infinity (all the way back, under the
+ * seats), the face (row 6: only in front of the face, it runs on over the tunnel), or -Infinity (not cut at all).
+ */
+export function rowCutLimit(part: BowlPart, i: number): number {
+  const tread = rowTread(part, i);
+  return tread < CUT.below ? Infinity : tread < CUT.faceTop ? CUT.face : -Infinity;
+}
+
+/** True where row `i` of `part` is cut away at every tunnel's cut, somewhere. */
 export function rowIsCut(part: BowlPart, i: number): boolean {
-  return rowTread(part, i) < CUT.below;
+  return rowCutLimit(part, i) > -Infinity;
 }
 
 /** A point's place in a tunnel's frame: `across` the corridor (x) and `along` it (z; negative runs on into the corridor). */
@@ -199,10 +215,15 @@ export function inTunnel(t: TunnelSpot, x: number, z: number): { across: number;
   return { across: dx * -d.z + dz * d.x, along: dx * d.x + dz * d.z };
 }
 
-/** True where the floor point is inside a tunnel's gap (see CUT): the area the seats leave open. `along` is positive on the corridor's side. */
-export function inGap(x: number, z: number, margin = 0): boolean {
+/** True where a point is inside a tunnel's cut for a row with the given cut limit (see rowCutLimit), `margin` metres wider. */
+export function inCut(x: number, z: number, limit: number, margin = 0): boolean {
   return TUNNELS.some((t) => {
     const q = inTunnel(t, x, z);
-    return Math.abs(q.across) < CUT.halfW + margin && q.along > -CUT.front - margin;
+    return Math.abs(q.across) < CUT.halfW + CUT.wall + margin && q.along > -CUT.front - margin && q.along < limit + margin;
   });
+}
+
+/** True where the floor point is in front of a face, inside a cut: the area the seats leave open (the cut itself, `margin` wider). */
+export function inGap(x: number, z: number, margin = 0): boolean {
+  return inCut(x, z, CUT.face, margin);
 }

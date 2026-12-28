@@ -1,11 +1,13 @@
-"""Tunnel portal and label housing, used four times (mouths in src/scene/courtLayout.ts TUNNELS).
+"""The cuts in the stands, right half: for the two tunnels at x > 0 (work in front, research behind), the concrete side walls
+of the cut with their handrails, the face with its opening and the slim sign bed, and the corridor behind it. Mirror the model
+with scale.x = -1 for the left half (projects, press); it is built from the same numbers as bowl_half (layout.py), so the seat
+rows and the walls meet exactly at all four cuts.
 
-Built in the arena's tunnel-local frame, so the scene only places and turns it like today's coded portal: the mouth plane
-is z = 0, the corridor runs 8 m to -z, the frame and the label face the visitor (+z), x is across. Origin at the floor
-centre of the mouth. Sizes: opening 4 x 3.2, frame 4.8 x 3.6 x 0.8 (PORTAL), label 3.8 x 0.75 centred 3.9 high (LABEL).
-Parts: portal_body (frame, wall panel with its opening, label housing, corridor shell with ribs, floor strip, finished
-side walls of the seat gap, stepping up with the lower rows to 3.9 m), light_strips (glow, white: tint per room with the
-material's emissive), label_face (plain quad, UV 0..1, the room name is painted on it at run time).
+World coordinates (origin the centre spot), like bowl_half. Each tunnel's own frame, for the scene's materials: x across, z minus
+the distance behind the mouth; the mouth plane is z = 0, the cut runs to the face at z = -4.3, the corridor to z = -9.
+Parts: front_body, front_strips (work), back_body, back_strips (research). `_body` is vertex colour `vc`; `_strips` are `glow`
+(white; the scene tints them with the room's colour): thin lines on the opening's inner edge, the sign's rim and along the
+corridor. The sign itself is not here: the scene paints it on a plane at the face, 0.02 in front of it, inside the bezel.
 Run: Blender --background --factory-startup --python portal.py -- <out dir>
 """
 import os
@@ -13,80 +15,126 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from common import Model, finish, rgb  # noqa: E402
+from layout import (  # noqa: E402
+    CORRIDOR_END, CUT, FACE_H, FACE_THICK, LOWER, OPEN_H, OPEN_W, SIGN, STEP_ABOVE, TUNNELS, cross, tread, to_world, yaw_deg,
+)
 
-FRAME = rgb("#1a1e26")
-PANEL = rgb("#1c2028")
-WALL = rgb("#252a33")
-FLOORC = rgb("#1d2026")
-CEIL = rgb("#171a20")
-RIB = rgb("#323841")
+WALL = rgb("#2a2e37")  # the same concrete as the bowl's treads
+WALL_TOP = rgb("#343a47")
+FACE = rgb("#23272f")
+FRAME_DARK = rgb("#14171d")
+FLOORC = rgb("#1b1e24")
+CEIL = rgb("#15181e")
+CORR_WALL = rgb("#20242c")
+RIB = rgb("#2d323b")
 STEEL = rgb("#454b56")
-HOUSING = rgb("#12151a")
+RAIL = rgb("#4c5260")
 
 m = Model("portal", floor=False)
-m.material("vc", rough=0.6)
+m.material("vc", rough=0.7)
 m.material("glow", rough=0.4, emit=(1, 1, 1, 1), emit_strength=2.0, vc=False, color=(1, 1, 1, 1))
-m.material("label", rough=0.45, vc=False, color=(0.03, 0.03, 0.035, 1))
-body = m.part("portal_body", "vc")
-strips = m.part("light_strips", "glow", occluder=False, colored=False)
-label = m.part("label_face", "label", occluder=False, uv=True, colored=False, keep_winding=True)
+parts = {}
+for tunnel in TUNNELS:
+    kind = tunnel[4]
+    parts[kind] = (m.part(f"{kind}_body", "vc"), m.part(f"{kind}_strips", "glow", occluder=False, colored=False))
 
-D = 8.0  # corridor depth
-# --- corridor shell (inner faces x +-2, y 0..3.2) ---
-body.box((0, -0.05, -D / 2), (4.6, 0.1, D), FLOORC, bevel=0.0)
-for s in (-1, 1):
-    body.box((s * 2.15, 1.6, -D / 2), (0.3, 3.2, D), WALL, bevel=0.0)
-    body.box((s * 1.97, 0.1, -D / 2), (0.06, 0.2, D - 0.2), STEEL, bevel=0.01, segs=1)  # skirting
-    body.box((s * 1.98, 1.05, -D / 2), (0.04, 0.05, D - 0.2), STEEL, bevel=0.008, segs=1)  # rail
-body.box((0, 3.35, -D / 2), (4.6, 0.3, D), CEIL, bevel=0.0)
-for z in (-1.6, -3.6, -5.6, -7.6):
-    body.box((0, 3.12, z), (4.0, 0.18, 0.18), RIB, bevel=0.025, segs=1)
+FACE_Z = -CUT["face"]
+
+
+def box(t, part, c, size, color, bevel=0.0, segs=1):
+    """A box in a tunnel's frame (c: across, y, z = minus along; size the same axes)."""
+    part.box(to_world(t, c[0], c[1], c[2]), size, color, bevel=bevel, segs=segs, r=(0, yaw_deg(t), 0))
+
+
+def skew_prism(part, pin, pout, color):
+    """A solid from two planar profiles (world points, equal counts): inner face, outer face and the strips between."""
+    n = len(pin)
+    verts = pin + pout
+    faces = [tuple(range(n)), tuple(range(2 * n - 1, n - 1, -1))]
+    for i in range(n):
+        j = (i + 1) % n
+        faces.append((i, j, n + j, n + i))
+    part.mesh(verts, faces, color, smooth=False)
+
+
+def side_wall(t, part, side):
+    """The wall along one side of the cut: it steps up with the rows, 0.2 above each tread, from the front wall to the face."""
+    rows = [i for i in range(LOWER["rows"]) if cross(t, LOWER["r0"] + i * LOWER["depth"], side * (CUT["halfW"] + CUT["wall"] / 2)) < CUT["face"]]
+    face = CUT["face"]
+
+    def profile(across):
+        pts = [(cross(t, LOWER["r0"], across), 0.0)]
+        mids = []
+        for i in rows:
+            a = min(cross(t, LOWER["r0"] + i * LOWER["depth"], across), face)
+            b = min(cross(t, LOWER["r0"] + (i + 1) * LOWER["depth"], across), face)
+            h = tread(LOWER, i) + STEP_ABOVE
+            pts += [(a, h), (b, h)]
+            mids.append((a + b) / 2)
+        pts.append((face, 0.0))
+        return pts, mids
+
+    xin, xout = side * CUT["halfW"], side * (CUT["halfW"] + CUT["wall"])
+    pin, mids = profile(xin)
+    pout, _ = profile(xout)
+    skew_prism(part, [to_world(t, xin, y, -a) for a, y in pin], [to_world(t, xout, y, -a) for a, y in pout], WALL)
+    # handrail: a post in the middle of each step, one rail through their tops (it follows the stairs)
+    xc = side * (CUT["halfW"] + CUT["wall"] / 2)
+    tops = []
+    for i, a in zip(rows, mids):
+        h = tread(LOWER, i) + STEP_ABOVE
+        part.beam(to_world(t, xc, h, -a), to_world(t, xc, h + 0.95, -a), 0.05, 0.05, RAIL, bevel=0)
+        tops.append(to_world(t, xc, h + 0.95, -a))
+    for a, b in zip(tops, tops[1:]):
+        part.beam(a, b, 0.045, 0.045, RAIL, bevel=0)
+
+
+def build(t):
+    body, strips = parts[t[4]]
+    for side in (-1, 1):
+        side_wall(t, body, side)
+    # the face: two jambs and the lintel (the opening OPEN_W x OPEN_H), from the floor to FACE_H, FACE_THICK deep
+    zc = FACE_Z - FACE_THICK / 2
+    jamb_w = (CUT["halfW"] + CUT["wall"]) - OPEN_W / 2
     for s in (-1, 1):
-        body.box((s * 1.91, 1.6, z), (0.18, 3.2, 0.18), RIB, bevel=0.025, segs=1)
-# a shallow recessed ceiling panel between the ribs
-for z in (-0.6, -2.6, -4.6, -6.6):
-    body.box((0, 3.18, z), (3.2, 0.04, 1.2), STEEL, bevel=0.008, segs=1)
+        box(t, body, (s * (OPEN_W / 2 + jamb_w / 2), FACE_H / 2, zc), (jamb_w, FACE_H, FACE_THICK), FACE)
+    box(t, body, (0, (OPEN_H + FACE_H) / 2, zc), (OPEN_W, FACE_H - OPEN_H, FACE_THICK), FACE)
+    box(t, body, (0, FACE_H + 0.02, zc), (CUT["halfW"] * 2 + CUT["wall"] * 2, 0.04, FACE_THICK + 0.04), WALL_TOP)  # cap
+    # the sign's bed: a slim bezel set into the lintel, and a thin rim of the room's colour just inside it
+    sy, sw, sh, bz = SIGN["y"], SIGN["w"], SIGN["h"], SIGN["bezel"]
+    zf = FACE_Z + SIGN["proud"] / 2
+    box(t, body, (0, sy + sh / 2 + bz / 2, zf), (sw + 2 * bz, bz, SIGN["proud"]), FRAME_DARK)
+    box(t, body, (0, sy - sh / 2 - bz / 2, zf), (sw + 2 * bz, bz, SIGN["proud"]), FRAME_DARK)
+    for s in (-1, 1):
+        box(t, body, (s * (sw / 2 + bz / 2), sy, zf), (bz, sh, SIGN["proud"]), FRAME_DARK)
+    for yy in (sy + sh / 2 - 0.006, sy - sh / 2 + 0.006):
+        box(t, strips, (0, yy, FACE_Z + SIGN["proud"] + 0.001), (sw, 0.012, 0.004), None)
+    for s in (-1, 1):
+        box(t, strips, (s * (sw / 2 - 0.006), sy, FACE_Z + SIGN["proud"] + 0.001), (0.012, sh, 0.004), None)
+    # a thin strip on the opening's inner edge
+    for s in (-1, 1):
+        box(t, strips, (s * (OPEN_W / 2 - 0.006), OPEN_H / 2, zc), (0.012, OPEN_H - 0.1, 0.16), None)
+    box(t, strips, (0, OPEN_H - 0.006, zc), (OPEN_W - 0.1, 0.012, 0.16), None)
+    # the corridor behind the face
+    z0, z1 = FACE_Z - FACE_THICK, -CORRIDOR_END
+    ln, zm = z0 - z1, (z0 + z1) / 2
+    box(t, body, (0, -0.05, (FACE_Z + z1) / 2), (OPEN_W + 1.2, 0.1, FACE_Z - z1), FLOORC)
+    for s in (-1, 1):
+        box(t, body, (s * (OPEN_W / 2 + 0.3), 1.7, zm), (0.6, 3.4, ln), CORR_WALL)
+        box(t, body, (s * (OPEN_W / 2 - 0.03), 0.1, zm), (0.06, 0.2, ln - 0.1), STEEL, bevel=0.01)  # skirting
+        box(t, body, (s * (OPEN_W / 2 - 0.02), 1.05, zm), (0.04, 0.05, ln - 0.1), STEEL, bevel=0.008)  # rail
+    box(t, body, (0, OPEN_H + 0.15, (FACE_Z + z1) / 2), (OPEN_W + 1.2, 0.3, FACE_Z - z1), CEIL)
+    for z in (-5.5, -7.1, -8.7):
+        box(t, body, (0, OPEN_H - 0.08, z), (OPEN_W, 0.18, 0.18), RIB, bevel=0.025)
+        for s in (-1, 1):
+            box(t, body, (s * (OPEN_W / 2 - 0.09), OPEN_H / 2, z), (0.18, OPEN_H, 0.18), RIB, bevel=0.025)
+    for s in (-1, 1):
+        box(t, strips, (s * 1.2, OPEN_H - 0.055, zm), (0.08, 0.04, ln - 0.2), None)
+        box(t, strips, (s * (OPEN_W / 2 - 0.08), 0.04, zm), (0.08, 0.03, ln - 0.2), None)
 
-# --- frame: two posts and a lintel, 0.8 deep, on the visitor's side of the mouth plane ---
-for s in (-1, 1):
-    body.box((s * 2.2, 1.775, 0.4), (0.4, 3.55, 0.8), FRAME, bevel=0.03, segs=2)
-body.box((0, 3.4, 0.4), (4.8, 0.4, 0.8), FRAME, bevel=0.03, segs=2)
-for s in (-1, 1):  # plinths
-    body.box((s * 2.2, 0.08, 0.42), (0.5, 0.16, 0.86), STEEL, bevel=0.02, segs=1)
 
-# --- wall panel round the opening: 6.8 wide, 4.4 high, at the mouth plane ---
-for s in (-1, 1):
-    body.box((s * 2.7, 2.2, -0.08), (1.4, 4.4, 0.16), PANEL, bevel=0.0)
-body.box((0, 3.8, -0.08), (4.0, 1.2, 0.16), PANEL, bevel=0.0)
+for tunnel in TUNNELS:
+    build(tunnel)
 
-# --- label housing on top of the lintel, label face on its front ---
-body.box((0, 3.925, 0.46), (4.6, 0.85, 0.92), HOUSING, bevel=0.035, segs=2)
-body.box((0, 4.37, 0.46), (4.7, 0.05, 1.0), STEEL, bevel=0.015, segs=1)  # cap
-label.poly([(1.9, 3.525, 0.925), (-1.9, 3.525, 0.925), (-1.9, 4.275, 0.925), (1.9, 4.275, 0.925)], None, uvs=[(0, 0), (1, 0), (1, 1), (0, 1)])
-body.box((0, 3.525 - 0.025, 0.925), (3.96, 0.05, 0.03), STEEL, bevel=0.005, segs=1)  # label bezel
-body.box((0, 4.275 + 0.025, 0.925), (3.96, 0.05, 0.03), STEEL, bevel=0.005, segs=1)
-for s in (-1, 1):
-    body.box((s * 1.955, 3.9, 0.925), (0.05, 0.8, 0.03), STEEL, bevel=0.005, segs=1)
-
-# --- the seat gap: floor strip and finished side walls (halfW 3.4), stepping up with the lower rows (treads 1.42 + 0.42 i,
-#     0.75 deep, from the mouth plane), the first 3 m beside the court a 1.0 m wall, to the 3.9 m cut line ---
-body.box((0, -0.03, 1.5), (6.8, 0.04, 3.0), FLOORC, bevel=0.0)
-steps = [(0.0, 3.0, 1.0)] + [(-0.75 * (i + 1), -0.75 * i, 1.42 + 0.42 * i) for i in range(6)] + [(-6.0, -4.5, 3.9)]
-profile = [(3.0, 0.0)]
-for z0, z1, h in steps:  # top edge from the court end back to the bowl, one riser per row
-    profile += [(z1, h), (z0, h)]
-profile += [(-6.0, 0.0)]
-for s in (-1, 1):
-    x0, x1 = (3.4, 3.6) if s > 0 else (-3.6, -3.4)
-    body.prism(profile, x0, x1, WALL)
-    strips.box((s * 3.386, 0.6, -1.0), (0.012, 0.05, 7.4), None, bevel=0)  # a strip along each wall, tinted per room
-# --- light strips: ceiling, floor edges, the reveal of the opening ---
-for s in (-1, 1):
-    strips.box((s * 1.2, 3.145, -D / 2 - 0.2), (0.08, 0.04, D - 0.4), None, bevel=0)
-    strips.box((s * 1.92, 0.04, -D / 2 - 0.2), (0.08, 0.03, D - 0.4), None, bevel=0)
-    strips.box((s * 1.98, 1.6, 0.805), (0.05, 3.2, 0.012), None, bevel=0)
-strips.box((0, 3.18, 0.805), (3.9, 0.05, 0.012), None, bevel=0)
-strips.box((0, 4.34, 0.925), (4.2, 0.03, 0.012), None, bevel=0)
-
-m.bake_ao(dist=1.0, rays=28, floor_val=0.4)
+m.bake_ao(dist=1.0, rays=24, floor_val=0.45)
 finish(m)
