@@ -37,6 +37,8 @@ export interface AudienceSet {
   chairs(model: THREE.Object3D): THREE.Object3D;
   people(model: THREE.Object3D): THREE.Object3D;
   setTier(tier: QualityTier): void;
+  /** Chairs standing at the current tier. */
+  chairCount(): number;
   seats: readonly Seat[];
 }
 
@@ -90,6 +92,7 @@ export function createAudience(tier: QualityTier, reveal: RevealUniforms): Audie
   let current = tier;
   return {
     seats,
+    chairCount: () => counts(current).chairs,
     setTier(t) {
       current = t;
       apply();

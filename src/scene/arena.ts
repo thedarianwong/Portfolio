@@ -2,7 +2,7 @@
 // seats, a truss ring, jerseys over the front hoop, a jumbotron and the ball at the top of the key. All numbers are
 // in courtLayout.ts. Plain shapes at real scale: no Blender yet.
 import * as THREE from 'three/webgpu';
-import { abs, attribute, clamp, float, fract, length, max, min, mix, output, positionLocal, positionWorld, smoothstep, step, texture as tslTexture, uniform, uv, vec2, vec3, vec4 } from 'three/tsl';
+import { abs, attribute, clamp, float, fract, length, max, min, mix, normalWorld, output, positionLocal, positionWorld, smoothstep, step, texture as tslTexture, uniform, uv, vec2, vec3, vec4 } from 'three/tsl';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { QualityTier, RoomId, WalkLight } from '../types';
 import { TIER_SETTINGS } from './quality';
@@ -184,18 +184,34 @@ function baked(parts: THREE.BufferGeometry[], t: TunnelSpot, k: number): THREE.B
   });
 }
 
-/** Dark radial blobs under the ball and the hoop bases (shown only where shadow maps are off): one mesh. */
-function contactShadows(): THREE.Mesh {
-  const mat = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false });
-  mat.colorNode = vec3(0, 0, 0) as never;
-  mat.opacityNode = smoothstep(0.5, 0.05, length(uv().sub(0.5))).mul(0.7) as never;
-  const spots: Array<[number, number, number]> = [[0, BALL_AT.z, 0.7], [0, HOOP.baseline, 1.1], [0, -HOOP.baseline, 1.1]];
-  const parts = spots.map(([x, z, r]) => new THREE.PlaneGeometry(r * 2, r * 2).rotateX(-Math.PI / 2).translate(x, 0.012, z));
-  const g = mergeGeometries(parts);
-  parts.forEach((p) => p.dispose());
-  const m = new THREE.Mesh(g, mat);
-  m.name = 'contact-shadows';
-  return m;
+/** How dark a contact shadow is: strong on low (no shadow maps), a light touch where the key's shadows exist. */
+const contactStrength = (tier: QualityTier): number => (TIER_SETTINGS[tier].shadowMapSize === 0 ? 0.7 : 0.35);
+
+/**
+ * Soft dark blobs that sit things on the floor: under the ball, the hoop bases and every courtside chair (round, `chairs`
+ * are drawn from the front of the list, as many as the tier seats), and under the benches and tables (soft boxes).
+ * Two draws; `strength` is the shared darkness.
+ */
+function contactShadows(chairs: ReadonlyArray<{ x: number; z: number }>, strength: ReturnType<typeof uniform>): { round: THREE.Mesh; boxes: THREE.Mesh; setChairs(n: number): void } {
+  const make = (box: boolean): THREE.MeshBasicNodeMaterial => {
+    const mat = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false });
+    mat.colorNode = vec3(0, 0, 0) as never;
+    const c = uv().sub(0.5).abs().mul(2);
+    // A circle for the round ones, a rounded box (exponent 4) for the furniture.
+    const d = box ? c.x.pow(4).add(c.y.pow(4)).pow(0.25) : length(c);
+    mat.opacityNode = smoothstep(1, 0.15, d).mul(strength as never) as never;
+    return mat;
+  };
+  const quad = (x: number, z: number, w: number, d: number): THREE.BufferGeometry => new THREE.PlaneGeometry(w, d).rotateX(-Math.PI / 2).translate(x, 0.012, z);
+  const roundParts = [quad(0, BALL_AT.z, 1.4, 1.4), quad(0, HOOP.baseline, 2.2, 2.2), quad(0, -HOOP.baseline, 2.2, 2.2), ...chairs.map((c) => quad(c.x, c.z, 0.95, 0.95))];
+  const boxParts = [quad(9.0, 7.6, 2.4, 7.6), quad(9.0, -7.6, 2.4, 7.6), quad(9.4, 0, 2.4, 4.4), quad(-9.4, 0, 2.4, 4.4)];
+  const round = new THREE.Mesh(mergeGeometries(roundParts), make(false));
+  const boxes = new THREE.Mesh(mergeGeometries(boxParts), make(true));
+  for (const m of [round, boxes]) m.frustumCulled = false;
+  round.name = 'contact-shadows';
+  boxes.name = 'contact-shadows-furniture';
+  const setChairs = (n: number): void => round.geometry.setDrawRange(0, (3 + n) * 6);
+  return { round, boxes, setChairs };
 }
 
 /** A quad facing `normal`-ward with u running along `right`: the jumbotron's faces, with their atlas cell's uv. */
@@ -556,15 +572,19 @@ export function* buildArenaStaged({ exhibits, palette, palettes, roomNames, hall
   const effects = buildEffects(reveal);
   group.add(effects.group);
   // Low tier has no shadow maps: soft blobs ground the ball and the hoop bases instead.
-  const blobs = contactShadows();
-  group.add(blobs);
+  const audience = createAudience(tier ?? 'high', reveal);
+  let chairsIn = false;
+  const contact = uniform(contactStrength(tier ?? 'high'));
+  const shadows = contactShadows(audience.seats, contact);
+  shadows.setChairs(0); // a chair's blob waits for its chair
+  group.add(shadows.round, shadows.boxes);
   // Everything not claimed above belongs to a house section by where it sits on the court.
   tagReveal(group, { kind: 'house' }, reveal);
-  const audience = createAudience(tier ?? 'high', reveal);
   const onTier = (tier: QualityTier): void => {
     audience.setTier(tier);
     effects.setTier(tier);
-    blobs.visible = TIER_SETTINGS[tier].shadowMapSize === 0;
+    contact.value = contactStrength(tier);
+    if (chairsIn) shadows.setChairs(audience.chairCount());
   };
   const setWalkLevel = (light: WalkLight, level: number): void => {
     if (light === 'tunnel') tunnel.value = level;
@@ -619,7 +639,12 @@ export function* buildArenaStaged({ exhibits, palette, palettes, roomNames, hall
       const m = o as THREE.Mesh;
       if (!m.isMesh) return;
       const mat = m.material as THREE.MeshStandardNodeMaterial;
-      if (mat.name === 'vc' && mat.emissiveNode == null && tone > 0) mat.emissiveNode = attribute('color', 'vec4').xyz.mul(tone) as never;
+      if (mat.name === 'vc' && mat.emissiveNode == null && tone > 0) {
+        // The light comes from above: up-facing parts keep the full glow, sides fall off, a little floor bounce low down.
+        const up = normalWorld.y.clamp(0, 1);
+        const bounce = float(1).sub(smoothstep(0, 0.6, positionWorld.y)).mul(0.25);
+        mat.emissiveNode = attribute('color', 'vec4').xyz.mul(tone).mul(float(0.45).add(up.mul(0.55)).add(bounce)) as never;
+      }
     });
     tagReveal(model, { kind: 'house' }, reveal);
   };
@@ -714,6 +739,8 @@ export function* buildArenaStaged({ exhibits, palette, palettes, roomNames, hall
       name: 'courtside_chair',
       apply(model) {
         group.add(audience.chairs(model));
+        chairsIn = true;
+        shadows.setChairs(audience.chairCount());
       },
     },
     {
