@@ -8,11 +8,11 @@ const CATEGORY_LIST: readonly Category[] = ['real-consumers', 'data', 'software'
 
 const NAMES: Record<RoomId, string> = {
   projects: 'Walk of Fame',
-  work: 'Locker room',
-  research: 'Film room',
-  education: 'Rafters',
-  personal: 'Shoot-around',
-  press: 'Press room',
+  work: 'Locker Room',
+  research: 'Film Study',
+  education: 'The Retirement',
+  personal: 'Shoot Around',
+  press: 'Press Conference',
 };
 const MEANINGS: Record<RoomId, string> = {
   projects: 'Projects',

@@ -439,7 +439,7 @@ describe('review fixes', () => {
 
 describe('walk-in names and interrupted', () => {
   it('Skip names each room, and its link goes to that room', async () => {
-    for (const [room, text] of [['projects', 'Skip to the Walk of Fame'], ['work', 'Skip to the Locker room'], ['research', 'Skip to the Film room']] as const) {
+    for (const [room, text] of [['projects', 'Skip to Walk of Fame'], ['work', 'Skip to Locker Room'], ['research', 'Skip to Film Study']] as const) {
       const r = await setup('/court', 'motion', ['projects', 'work', 'research']);
       r.machine.send({ type: 'PICK', target: { kind: 'room', room } });
       await flush();
