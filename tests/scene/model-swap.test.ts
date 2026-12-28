@@ -92,6 +92,30 @@ describe('the arena slots', () => {
     return g;
   };
 
+  it('both hoops face the court: each rim is nearer the centre spot than its pole', () => {
+    const set = make();
+    const model = new THREE.Group();
+    const pole = new THREE.Mesh(new THREE.BoxGeometry(0.2, 3, 0.2), new THREE.MeshStandardNodeMaterial());
+    pole.name = 'hoop_body';
+    pole.position.set(0, 1.5, 0);
+    const rim = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.05, 0.4), new THREE.MeshStandardNodeMaterial());
+    rim.name = 'rim';
+    rim.position.set(0, 3.05, -2.18); // the model's board and rim are on -z
+    model.add(pole, rim);
+    const before = set.group.children.length;
+    set.models!.find((m) => m.name === 'hoop')!.apply(model);
+    set.group.updateMatrixWorld(true);
+    const hoops = set.group.children.slice(before);
+    expect(hoops).toHaveLength(2);
+    for (const h of hoops) {
+      const a = h.getObjectByName('hoop_body')!.getWorldPosition(new THREE.Vector3());
+      const r = h.getObjectByName('rim')!.getWorldPosition(new THREE.Vector3());
+      expect(Math.hypot(r.x, r.z)).toBeLessThan(Math.hypot(a.x, a.z));
+      expect(Math.abs(r.x)).toBeLessThan(1e-6);
+    }
+    expect(hoops.map((h) => Math.sign(h.position.z)).sort()).toEqual([-1, 1]);
+  });
+
   it('the hoop model stands on both baselines facing the court, and hides the coded hoops', () => {
     const set = make();
     const slot = set.models!.find((m) => m.name === 'hoop')!;

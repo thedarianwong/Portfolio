@@ -706,7 +706,7 @@ export function* buildArenaStaged({ exhibits, palette, palettes, roomNames, hall
         for (const j of codedJerseys) {
           const inst = model.clone();
           inst.position.copy(j.position);
-          inst.rotation.y = j.rotation.y + Math.PI;
+          inst.rotation.set(0, j.rotation.y + Math.PI, 0);
           rafters.add(inst);
           // Hidden, but still the target a tap lands on (the model has no pick data of its own).
           j.userData.pickProxy = true;
@@ -749,10 +749,11 @@ export function* buildArenaStaged({ exhibits, palette, palettes, roomNames, hall
     {
       name: 'bench',
       apply(model) {
+        const copies = { '-1': model, '1': model.clone() };
         for (const side of [-1, 1] as const) {
-          const m = side === 1 ? model.clone() : model;
+          const m = copies[String(side) as '-1' | '1'];
           m.position.set(SIDE.benchX, 0, side * SIDE.benchZ);
-          m.rotation.y = Math.PI / 2;
+          m.rotation.set(0, Math.PI / 2, 0);
           m.scale.x = side === 1 ? -1 : 1;
           group.add(m);
         }
@@ -769,7 +770,7 @@ export function* buildArenaStaged({ exhibits, palette, palettes, roomNames, hall
           const inst = model.clone(true);
           const rot = tunnelRotY(t);
           inst.position.set(t.x, 0, t.z);
-          inst.rotation.y = rot;
+          inst.rotation.set(0, rot, 0);
           const c = new THREE.Color(palettes[t.room].field);
           const tint = vec3(c.r, c.g, c.b);
           const level = reveal[signLight(t.room)];
@@ -848,10 +849,12 @@ export function* buildArenaStaged({ exhibits, palette, palettes, roomNames, hall
       name: 'hoop',
       apply(model) {
         // The model's origin is the stand's base on the baseline, its -z toward the court: the front hoop (z < 0) turns about.
+        // Clone before turning anything: a clone copies the quaternion, and a half turn read back as Euler angles is (PI, 0, PI).
+        const copies = { '-1': model, '1': model.clone() };
         for (const side of [-1, 1] as const) {
-          const m = side === 1 ? model.clone() : model;
+          const m = copies[String(side) as '-1' | '1'];
           m.position.set(0, 0, side * HOOP.baseline);
-          m.rotation.y = side === 1 ? 0 : Math.PI;
+          m.rotation.set(0, side === 1 ? 0 : Math.PI, 0);
           tagReveal(m, { kind: 'house' }, reveal);
           group.add(m);
         }
