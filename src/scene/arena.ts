@@ -1,6 +1,6 @@
-// The round court (M5-C): a circular bowl of seats round a floor turned a quarter, four tunnels at 45 degrees under the
-// seats, a truss ring, jerseys over the front hoop, a jumbotron and the ball at the top of the key. All numbers are
-// in courtLayout.ts. Plain shapes at real scale: no Blender yet.
+// The round court (M5-C): an oval bowl of two tiers of seats round a floor turned a quarter, four tunnels cut in at about 26 and 149
+// degrees from the long axis, a truss ring, jerseys over the front hoop, a jumbotron and the ball at the top of the key. All numbers
+// are in courtLayout.ts. Coded shapes stand in first; the Blender models (public/assets/court/) replace them while the court is covered.
 import * as THREE from 'three/webgpu';
 import { abs, attribute, clamp, float, fract, length, max, min, normalWorld, output, positionLocal, positionWorld, smoothstep, step, texture as tslTexture, uniform, uv, vec2, vec3, vec4 } from 'three/tsl';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';

@@ -59,9 +59,6 @@ export const bowlTop = (p: BowlPart): number => p.y0 + p.rows * p.rise;
 export const rowR = (p: BowlPart, i: number): number => p.r0 + i * p.depth;
 export const rowTread = (p: BowlPart, i: number): number => p.y0 + (i + 1) * p.rise;
 
-/** Segments round the bowl. */
-export const RING_SEGMENTS = 96;
-
 // --- Truss and lamp clusters ----------------------------------------------------------------------
 
 /** A ring of radius 14 at height 12 with 12 lamp clusters, 3 per quarter. Banks 1 to 4: front left, front right, back right, back left. */

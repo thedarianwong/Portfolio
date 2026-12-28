@@ -15,6 +15,8 @@ export interface Swapper {
   check(): void;
   /** How many loaded models still wait for a covered moment. */
   waiting(): number;
+  /** How many loads have neither arrived nor failed yet. */
+  pending(): number;
   /** Names swapped in so far. */
   swapped(): readonly string[];
   dispose(): void;
@@ -31,6 +33,7 @@ export function createSwapper<M>(opts: {
   const done: string[] = [];
   let started = false;
   let disposed = false;
+  let inFlight = 0;
   const check = (): void => {
     if (disposed || loaded.size === 0 || !opts.covered()) return;
     const now: string[] = [];
@@ -52,24 +55,41 @@ export function createSwapper<M>(opts: {
     start() {
       if (started || disposed) return;
       started = true;
-      for (const slot of opts.slots)
+      for (const slot of opts.slots) {
+        inFlight++;
         opts
           .load(slot.name)
           .then((m) => {
+            inFlight--;
             if (disposed) return;
             loaded.set(slot.name, m);
             check();
           })
           .catch(() => {
             // failed: the coded shape stays
+            inFlight--;
           });
+      }
     },
     check,
     waiting: () => loaded.size,
+    pending: () => inFlight,
     swapped: () => done,
     dispose() {
       disposed = true;
       loaded.clear();
     },
   };
+}
+
+/** A load that has not settled this long after the first request stops holding the others back from their one dip. */
+export const SETTLE_MS = 6000;
+
+/**
+ * Whether the court's one dip of the lights should start now: models are waiting, none has been dipped for yet, and every load has
+ * either arrived or failed, or the slow ones have had SETTLE_MS (a failed or never-ending load must not hold the rest back forever).
+ * Models that land after the dip wait for the next covered moment instead of starting another dip.
+ */
+export function dipDue(s: { dipped: boolean; done: boolean; waiting: number; pending: number; sinceStartMs: number }): boolean {
+  return !s.dipped && !s.done && s.waiting > 0 && (s.pending === 0 || s.sinceStartMs > SETTLE_MS);
 }
