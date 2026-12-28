@@ -1,12 +1,12 @@
 import { test, expect } from '@playwright/test';
 import { ALL_ROUTES, mode, stateName, watchErrors } from './wire-helpers';
 
-test('route list has the 27 prerendered routes', () => {
-  expect(ALL_ROUTES).toHaveLength(27);
+test('route list has the 30 prerendered routes', () => {
+  expect(ALL_ROUTES).toHaveLength(30);
 });
 
 for (const m of ['simple', 'motion'] as const) {
-  test(`FR-6/7: deep links to all 27 routes in ${m} mode skip the shot and walk-ins`, async ({ page }) => {
+  test(`FR-6/7: deep links to all 30 routes in ${m} mode skip the shot and walk-ins`, async ({ page }) => {
     test.setTimeout(180_000);
     const errors = watchErrors(page);
     const bad: string[] = [];

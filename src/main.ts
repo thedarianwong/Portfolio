@@ -86,7 +86,13 @@ async function showPlace(state: HallState): Promise<void> {
     return;
   }
   const place = placeFor(state);
-  await active.attachRoom(place);
+  try {
+    await active.attachRoom(place);
+  } catch (error) {
+    // A room that failed to load after the visitor left it is no reason to give up the 3D.
+    if (seq !== placeSeq || scene !== active) return;
+    throw error;
+  }
   // A later state won while the room was loading, or the scene was torn down.
   if (seq !== placeSeq || scene !== active) return;
   if (place !== 'court') courtOnCanvas = false;
@@ -646,8 +652,7 @@ function endWalk(room: RoomId): void {
 async function startWalk(room: RoomId): Promise<void> {
   const seq = ++walkSeq;
   armSkip(() => {
-    if (seq === walkSeq && walkOwns) walks?.paths.skipToEnd();
-    else endWalk(room);
+    if (seq === walkSeq) skipWalk();
   });
   let run: Walks;
   try {
@@ -662,7 +667,9 @@ async function startWalk(room: RoomId): Promise<void> {
   if (seq !== walkSeq) return;
   walkOwns = true;
   try {
-    await run.paths.play(room);
+    const played = run.paths.play(room);
+    if (skipWanted) run.paths.skipToEnd();
+    await played;
   } catch (error) {
     // The room could not be built, one retry included. The screen is black here.
     if (seq === walkSeq) onSceneError(error);
@@ -670,7 +677,26 @@ async function startWalk(room: RoomId): Promise<void> {
   }
   if (seq !== walkSeq) return;
   walkOwns = false;
+  uncover();
   endWalk(room);
+}
+
+/** A skip before the paths have loaded: the canvas goes black at once and the walk-in lands as soon as it can. */
+let skipWanted = false;
+function skipWalk(): void {
+  if (walkOwns) {
+    walks?.paths.skipToEnd();
+    return;
+  }
+  skipWanted = true;
+  const canvas = document.querySelector<HTMLElement>('#hall-stage canvas.hall-canvas');
+  if (canvas !== null) canvas.style.visibility = 'hidden';
+}
+
+function uncover(): void {
+  skipWanted = false;
+  const canvas = document.querySelector<HTMLElement>('#hall-stage canvas.hall-canvas');
+  if (canvas !== null) canvas.style.visibility = '';
 }
 
 /** Room to court. False when there is nothing to play, and the caller shows the court at once. */
@@ -702,11 +728,12 @@ function startBack(next: HallState, prev: HallState): boolean {
 window.addEventListener(
   'click',
   (event) => {
-    if (!walkOwns || machine.state().name !== 'walkIn') return;
+    const state = machine.state();
+    if (state.name !== 'walkIn' || !hasWalk(state.room) || ui.mode() !== 'motion') return;
     if (!(event.target instanceof Element) || event.target.closest('.skip-court') === null) return;
     event.preventDefault();
     event.stopImmediatePropagation();
-    walks?.paths.skipToEnd();
+    skipWalk();
   },
   { capture: true },
 );
@@ -714,6 +741,7 @@ window.addEventListener(
 /** Any state change ends the run: the paths put a lit court back while they still own the scene, then let go. */
 function stopWalk(): void {
   walkSeq++;
+  uncover();
   if (!walkOwns) return;
   walks?.paths.seek('reveal', 'end');
   walkOwns = false;

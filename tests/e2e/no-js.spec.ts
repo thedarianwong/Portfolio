@@ -12,8 +12,8 @@ const PLACE_ROUTES = [
 ];
 const EXHIBIT_ROUTES = EXHIBITS.map((e) => `/${e.room}/${e.id}`);
 
-test('route count is 27', () => {
-  expect(PLACE_ROUTES.length + EXHIBIT_ROUTES.length).toBe(27);
+test('route count is 30', () => {
+  expect(PLACE_ROUTES.length + EXHIBIT_ROUTES.length).toBe(30);
 });
 
 for (const route of [...PLACE_ROUTES, ...EXHIBIT_ROUTES]) {
