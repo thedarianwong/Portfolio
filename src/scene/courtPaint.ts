@@ -17,7 +17,7 @@ function canvas(w: number, h: number): { c: HTMLCanvasElement; g: CanvasRenderin
   const c = document.createElement('canvas');
   c.width = w;
   c.height = h;
-  const g = c.getContext('2d');
+  const g = c.getContext('2d', { willReadFrequently: true });
   return g ? { c, g } : null;
 }
 
@@ -108,9 +108,10 @@ export function paintJumbotron(name: string): Atlas | null {
 /** Where the ring screen's four sides are centred along its u (0..1 once round the ring; the model's own layout, see blender/jumbotron.py). */
 export const RING_U = { south: 0.834, north: 0.334 } as const;
 
-/** The ring band's bottom edge over its top edge along a long side (the model's: 4.6 m over 5.2 m), and the flat frame the words are drawn in (px; 247 px per metre both ways, 5.2 x 0.82 m). */
-export const RING_TAPER = 0.885;
-const WORLD = { w: 1284, h: 203 } as const;
+/** The flat frame the ring's words are drawn in: 5.2 m wide, 0.82 m high, 494 px per metre. */
+const WORLD = { w: 2568, h: 406 } as const;
+/** The straight part of a long side in ring-texture pixels (5.2 m of the 16.57 m ring, over 4096 px). */
+const SIDE_PX = 1285;
 
 export interface Screens {
   /** The two long faces. */
@@ -154,7 +155,8 @@ export function paintScreens(name: string, ringText: string): Screens | null {
   const end = canvas(512, 553);
   const ring = canvas(4096, 128);
   const world = canvas(WORLD.w, WORLD.h);
-  if (!long || !end || !ring || !world) return null;
+  const side = canvas(SIDE_PX, 128);
+  if (!long || !end || !ring || !world || !side) return null;
   const text = name.toUpperCase();
   const words = text.split(/\s+/);
   drawBoard(long.g, { x: 0, y: 0, w: 1024, h: 369 }, [text]);
@@ -181,12 +183,28 @@ export function paintScreens(name: string, ringText: string): Screens | null {
     w.fillStyle = '#eaf4ff';
     w.fillText(t, WORLD.w / 2, WORLD.h / 2);
     w.shadowBlur = 0;
+    // Each long side is one trapezoid of two triangles, so the texture lands on it with a different slant in each half. Undo that
+    // pixel by pixel: for every texel find the metre of the flat frame it ends up on (the model's own numbers) and take the colour there.
+    const src = w.getImageData(0, 0, WORLD.w, WORLD.h).data;
+    const out = side.g.createImageData(SIDE_PX, 128);
     for (let r = 0; r < 128; r++) {
-      const f = RING_TAPER + (1 - RING_TAPER) * (1 - (r + 0.5) / 128);
-      for (const u of [RING_U.south, RING_U.north]) {
-        g.drawImage(world.c, 0, (r * WORLD.h) / 128, WORLD.w, WORLD.h / 128, u * 4096 - WORLD.w / (2 * f), r, WORLD.w / f, 1);
+      const v = 1 - (r + 0.5) / 128;
+      for (let i = 0; i < SIDE_PX; i++) {
+        const u = (i + 0.5) / SIDE_PX;
+        // Triangle A (below the diagonal) and B (above it) of the quad: bottom edge +-2.3 m, top edge +-2.6 m.
+        const x = u >= v ? -2.3 + 4.6 * u + 0.3 * v : -2.3 + 5.2 * u - 0.3 * v;
+        const sx = Math.min(WORLD.w - 1, Math.max(0, Math.floor(((x + 2.6) / 5.2) * WORLD.w)));
+        const sy = Math.min(WORLD.h - 1, Math.floor((1 - v) * WORLD.h));
+        const k = (sy * WORLD.w + sx) * 4;
+        const o = (r * SIDE_PX + i) * 4;
+        out.data[o] = src[k] as number;
+        out.data[o + 1] = src[k + 1] as number;
+        out.data[o + 2] = src[k + 2] as number;
+        out.data[o + 3] = src[k + 3] as number;
       }
     }
+    side.g.putImageData(out, 0, 0);
+    for (const u of [RING_U.south, RING_U.north]) g.drawImage(side.c, Math.round(u * 4096 - SIDE_PX / 2), 0);
     ringTexture.needsUpdate = true;
   };
   const ringTexture = texture(ring.c);
