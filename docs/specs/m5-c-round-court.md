@@ -194,3 +194,23 @@ Press room, rafters retirement, shoot-around and swipe up (batch B). The shot. A
    - **Checks:** the arrow matches the pose within 2 degrees at every stop and mid-turn; reduced motion cuts with the view; no layout shift.
 
 Section 5's "Phone buttons" line, acceptance check 12's phone part and the old question 3 are replaced by point 1.
+
+## Notes on the rough version (Darian 2026-12-27). These win over everything above.
+Darian's seating plan (artifacts/style-refs/court-corners.png, local) shows the tunnels off the **corners of the court**, further out, in the gaps between the seat sections.
+1. **Tunnels go to the corners.** They sit on the diagonals from the centre spot through the corners of the floor (28.2 degrees off the hoop line), not at 45 degrees, and further away.
+
+| Pair | Mouth centre (x, z) | Heading from the visitor | Distance |
+| --- | --- | --- | --- |
+| Front: Walk of Fame left, Locker room right | (∓9.6, -17.9) | ∓25.8 | 22.1 (was 18.9) |
+| Back: Press room left, Film room right | (∓9.6, 17.9) | ∓148.9 | 18.6 (was 16.0) |
+   - Portals still face the visitor. The seats open in a straight-sided gap along each tunnel's direction, as in the plan, with the walls of the gap finished, not dark blocks.
+   - **The bowl becomes an oval,** longer along the hoop line, as in the plan: the first row about 17.5 m from the centre at the sides and about 21 at the ends. scene-dev sets the final numbers in `courtLayout.ts`; the mouths above are fixed.
+   - At 1280x800 both front tunnels now fit whole in the first view.
+   - Walk-ins keep their beats and total under 9 s, at 15 m/s or less. Turns between a front and a back tunnel are about 123 degrees, at most 1.7 s.
+   - The mini map's dots, bowl and arrow follow the new layout.
+2. **Jumbotron higher:** centre at about y 7.0 (was 6.1), jerseys and their beams up with it, everything still clear of the controls at both sizes, with visible space between hoop, jumbotron and jerseys.
+3. **Sharp on phones.** All phones run the low tier, which caps the pixel ratio at 1.5: half an iPhone's detail in each direction.
+   - Touch screens start at up to 2.5, whatever the tier. The renderer watches its own frame times and steps the resolution down (2.0, 1.5) only if frames stay slow, never up and down in a loop, never during a walk-in or a turn.
+   - The tier still decides shadows, bloom and crowd.
+4. **Smooth on arrival.** The other rooms are prepared while the visitor stands on the court, which costs 80 to 580 ms hitches in the first 2 s on a throttled phone. Nothing may run for more than 50 ms at a time at 4x CPU slowdown while the visitor can turn, and preparing pauses during a turn.
+5. **Speed readout,** debug and preview builds only, with `?fps=1`: frames per second, worst frame in the last 2 s, pixel ratio, tier, backend. Darian reads it out from their phone.
