@@ -28,6 +28,9 @@ export const CATEGORIES = ['real-consumers', 'data', 'software'] as const satisf
 /** Locker room walls. */
 export const WALLS = ['work', 'captain'] as const satisfies readonly Wall[];
 
+/** The name on the front door and on the arena's jumbotron (Darian 2026-12-27). Shown as HTML too. */
+export const HALL_OF = 'Darian Wong';
+
 /** Human names for the rooms, used by the prerender script and the court. */
 export const ROOM_NAMES: Record<RoomId, string> = {
   projects: 'Walk of Fame',
