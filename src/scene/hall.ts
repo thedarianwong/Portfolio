@@ -545,13 +545,17 @@ export function createHallScene(deps: SceneDeps): HallScene {
     if (!r || id === 'court' || !live()) return;
     while (warming || initWarm) await (warming ?? initWarm);
     if (!live()) return;
+    // A pre-warm never draws on the visible canvas, on any tier: with the post pass it uses a twin of the pass's target; without one
+    // (the low tier) a small target of its own. The shaders it builds are the same; only the output format differs.
     const target = pipeline?.scenePass.renderTarget ?? null;
-    let drawTarget: THREE.RenderTarget | null = null;
+    const size = r.getDrawingBufferSize(new THREE.Vector2());
+    const direct = !target;
+    const w = direct ? Math.max(64, Math.round(size.x / 4)) : size.x;
+    const h = direct ? Math.max(64, Math.round(size.y / 4)) : size.y;
+    const drawTarget: THREE.RenderTarget = new THREE.RenderTarget(w, h, target ? { type: target.texture.type, samples: target.samples } : {});
     if (target) {
-      const size = r.getDrawingBufferSize(new THREE.Vector2());
-      drawTarget = new THREE.RenderTarget(size.x, size.y, { type: target.texture.type, samples: target.samples });
       drawTarget.texture.name = 'output';
-      drawTarget.depthTexture = new THREE.DepthTexture(size.x, size.y);
+      drawTarget.depthTexture = new THREE.DepthTexture(w, h);
       drawTarget.depthTexture.name = 'depth';
     }
     const parts: THREE.Object3D[] = [];
@@ -579,8 +583,8 @@ export function createHallScene(deps: SceneDeps): HallScene {
     } catch {
       // the visit builds the rest lazily
     } finally {
-      drawTarget?.dispose();
-      drawTarget?.depthTexture?.dispose();
+      drawTarget.dispose();
+      drawTarget.depthTexture?.dispose();
     }
   };
 
