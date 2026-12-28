@@ -48,16 +48,37 @@ export function wideFits(bays: readonly LockerBay[], aspect: number): boolean {
   return bays.every((b) => faceInView(pose, aspect, b.bay, WIDE_FIT));
 }
 
+/** The whole locker, header plate included: the top of its frame. */
+export const LOCKER_TOP = 2.6;
+/** On a wide screen a locker stop fills this share of the half height. */
+export const WIDE_FILL = 0.75;
+const WIDE_LENS_MAX = 60;
+
+/**
+ * The stop that faces `bay` on a window at least as wide as tall: the eyes stay where the walk-in ended (END_FRAMES.work), so
+ * the visitor turns on the spot. The lens is chosen so the whole locker, plate included, fills WIDE_FILL of the height.
+ */
+export function widePose(bay: number): CameraPose {
+  const end = END_FRAMES.work;
+  const p = bayPoint(bay);
+  const at = { x: ORIGIN.x + p.x, y: LOCKER_TOP / 2, z: ORIGIN.z + p.z };
+  const d = Math.hypot(at.x - end.position.x, at.y - end.position.y, at.z - end.position.z);
+  const fov = Math.min(WIDE_LENS_MAX, Math.max(STOP_LENS * 0.3, (2 * Math.atan(LOCKER_TOP / 2 / (WIDE_FILL * d)) * 180) / Math.PI));
+  return { position: { ...end.position }, target: at, fov: Math.round(fov * 10) / 10 };
+}
+
 /**
  * Left to right: one stop per exhibit locker and the middle (id null). Empty for a wide screen that shows everything, and
- * when there are no lockers.
+ * when there are no lockers. From an aspect of 1 up the eyes stay at the walk-in's end position and the middle is exactly
+ * END_FRAMES.work; below 1 the phone's poses are used.
  */
 export function lockerStops(exhibits: readonly Exhibit[], aspect: number): RoomStop[] {
   const bays = lockerBays(exhibits);
   if (bays.length === 0) return [];
-  if (aspect >= 1 && wideFits(bays, aspect)) return [];
+  const wide = aspect >= 1;
+  if (wide && wideFits(bays, aspect)) return [];
   const stops: Array<{ bay: number; id: string | null }> = [{ bay: 0, id: null }, ...bays.map((b) => ({ bay: b.bay, id: b.id }))];
   stops.sort((a, b) => a.bay - b.bay);
-  const middle = END_FRAMES_TALL.work as CameraPose;
-  return stops.map((s) => ({ id: s.id, pose: s.bay === 0 ? { position: { ...middle.position }, target: { ...middle.target }, fov: middle.fov } : stopPose(s.bay) }));
+  const middle = (wide ? END_FRAMES.work : END_FRAMES_TALL.work) as CameraPose;
+  return stops.map((s) => ({ id: s.id, pose: s.bay === 0 ? { position: { ...middle.position }, target: { ...middle.target }, fov: middle.fov } : wide ? widePose(s.bay) : stopPose(s.bay) }));
 }

@@ -2,9 +2,9 @@
 import { describe, expect, it } from 'vitest';
 import { project, yawBetween } from '../../src/scene/frame';
 import { LOCKER_RING, lockerBays } from '../../src/scene/lockerLayout';
-import { faceCorners, faceInView, lockerStops, stopPose, wideFits } from '../../src/scene/lockerView';
+import { faceCorners, faceInView, LOCKER_TOP, lockerStops, stopPose, wideFits, widePose } from '../../src/scene/lockerView';
 import { END_FRAMES, END_FRAMES_TALL, endFrame } from '../../src/scene/rig';
-import type { Exhibit } from '../../src/types';
+import type { CameraPose, Exhibit } from '../../src/types';
 import { FIXTURE_EXHIBITS } from './fixtures';
 
 const base = FIXTURE_EXHIBITS.find((e) => e.id === 'w-1') as Exhibit;
@@ -127,5 +127,64 @@ describe('roomStops', () => {
   it('no logo and no jersey is fine: the stops and lockers do not depend on them', () => {
     const withBoth = roles(4, 2).map((e) => ({ ...e, logo: 'x.png', jersey: '#112233' }));
     expect(lockerStops(withBoth, PHONE).map((s) => s.id)).toEqual(lockerStops(roles(4, 2), PHONE).map((s) => s.id));
+  });
+});
+
+describe('windows between square and wide: the visitor turns on the spot', () => {
+  const ASPECTS = [1.0, 1.33, 1.5, 1.58, 1.6];
+  const many = roles(6, 3); // more than one wide view holds, so there are stops at every aspect
+  const lookAngle = (a: CameraPose, b: CameraPose): number => {
+    const dir = (p: CameraPose) => {
+      const x = p.target.x - p.position.x;
+      const y = p.target.y - p.position.y;
+      const z = p.target.z - p.position.z;
+      return { yaw: Math.atan2(x, -z), pitch: Math.atan2(y, Math.hypot(x, z)) };
+    };
+    const [u, v] = [dir(a), dir(b)];
+    return (Math.hypot(v.yaw - u.yaw, v.pitch - u.pitch) * 180) / Math.PI;
+  };
+  it.each(ASPECTS)('aspect %f: the end pose is the walk-in end pose, with or without stops', (aspect) => {
+    for (const list of [roles(4, 2), many]) {
+      const stops = lockerStops(list, aspect);
+      const standing = stops.length ? stops.find((s) => s.id === null)!.pose : END_FRAMES.work;
+      expect(standing).toEqual(END_FRAMES.work);
+      expect(endFrame('work', aspect)).toEqual(END_FRAMES.work);
+    }
+    for (const s of lockerStops(many, aspect)) expect(s.pose.position).toEqual(END_FRAMES.work.position); // never a step forward
+  });
+  it.each(ASPECTS)('aspect %f: every locker stop has its whole locker in frame, plate included, centred', (aspect) => {
+    const stops = lockerStops(many, aspect);
+    expect(stops.length).toBeGreaterThan(0);
+    for (const bay of lockerBays(many)) {
+      const stop = stops.find((s) => s.id === bay.id)!;
+      expect(faceInView(stop.pose, aspect, bay.bay), bay.id).toBe(true);
+      const top = project(stop.pose, aspect, { ...faceCorners(bay.bay)[0]!, y: LOCKER_TOP });
+      const foot = project(stop.pose, aspect, faceCorners(bay.bay)[0]!);
+      expect(Math.abs(top.y)).toBeLessThanOrEqual(1);
+      expect(Math.abs(foot.y)).toBeLessThanOrEqual(1);
+      const xs = faceCorners(bay.bay).map((c) => project(stop.pose, aspect, c).x);
+      expect((Math.min(...xs) + Math.max(...xs)) / 2).toBeCloseTo(0, 1);
+    }
+  });
+  it.each(ASPECTS)('aspect %f: a step between neighbours turns under 150 degrees a second', (aspect) => {
+    const stops = lockerStops(many, aspect);
+    for (let i = 1; i < stops.length; i++) {
+      const angle = lookAngle(stops[i - 1]!.pose, stops[i]!.pose);
+      expect(angle, `step ${i}`).toBeLessThanOrEqual(20); // one step: 0.45 s, power2.out, peak twice the mean
+      expect((2 * angle) / 0.45).toBeLessThan(150);
+    }
+    expect(lookAngle(stops[0]!.pose, stops[stops.length - 1]!.pose) / 75).toBeGreaterThan(0); // Tab across: 75 deg/s mean, sine.inOut
+  });
+  it('a wide window that fits all lockers still has no stops, and below 1 nothing changed', () => {
+    expect(lockerStops(roles(4, 2), 1.78)).toEqual([]);
+    expect(lockerStops(roles(4, 2), 0.46).find((s) => s.id === null)!.pose).toEqual(END_FRAMES_TALL.work);
+    expect(lockerStops(roles(4, 2), 0.46).find((s) => s.id === 'w0')!.pose).toEqual(stopPose(-1));
+  });
+  it('widePose looks at its own bay and keeps the lens in a sane range', () => {
+    for (const bay of [-10, -4, -1, 1, 4, 10]) {
+      const p = widePose(bay);
+      expect(p.fov).toBeGreaterThanOrEqual(16);
+      expect(p.fov).toBeLessThanOrEqual(60);
+    }
   });
 });
