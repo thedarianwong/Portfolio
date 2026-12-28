@@ -570,8 +570,16 @@ export function buildArena({ exhibits, palette, palettes, roomNames, hallOf, tie
       if (!m.isMesh || (m.material as THREE.Material).name !== 'glow') return;
       if (board && hallOf) {
         // Projected on the panel by its own box: x across (seen from the front, left is +x), y up.
-        m.geometry.computeBoundingBox();
-        const bb = m.geometry.boundingBox as THREE.Box3;
+        // The board is the part of the glow mesh on its front plane (the mesh has other small lit parts above it).
+        const pos = m.geometry.getAttribute('position');
+        let zMin = Infinity;
+        let zMax = -Infinity;
+        for (let i = 0; i < pos.count; i++) {
+          zMin = Math.min(zMin, pos.getZ(i));
+          zMax = Math.max(zMax, pos.getZ(i));
+        }
+        const bb = new THREE.Box3();
+        for (let i = 0; i < pos.count; i++) if (pos.getZ(i) < zMin + (zMax - zMin) * 0.06) bb.expandByPoint(new THREE.Vector3(pos.getX(i), pos.getY(i), pos.getZ(i)));
         const size = bb.getSize(new THREE.Vector3());
         const tex = paintLedBoard([hallOf, 'Hall of Fame'], (size.x * m.scale.x) / Math.max(1e-3, size.y * m.scale.y));
         if (tex) {
