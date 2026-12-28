@@ -1,7 +1,7 @@
 // SceneApi implementation: one renderer, one camera, one scene graph. Sets build on first attach and stay cached.
 import * as THREE from 'three/webgpu';
 import type { CameraPose, Exhibit, PickTarget, PlaceId, QualityTier, RevealLight, RoomStop, SceneApi, SceneDeps, SceneLighting, ScreenRect } from '../types';
-import { buildArena, type ArenaContext } from './arena';
+import { buildArenaStaged, type ArenaContext } from './arena';
 import { courtStops } from './courtLayout';
 import { groupOf, PLACE_ORIGIN, type GroupId } from './layout';
 import { createPicker, type Picker } from './picking';
@@ -50,7 +50,7 @@ type Builder = (ctx: BuildContext) => BuiltSet | StagedBuild;
 
 // A room's code is loaded on first request. The Walk of Fame, the Locker room and the Film room are their own chunks.
 const LOADERS: Record<GroupId, () => Promise<Builder>> = {
-  court: () => Promise.resolve(buildArena),
+  court: () => Promise.resolve(buildArenaStaged),
   projects: () => import('./rooms/projects').then((m) => m.buildProjectsStaged),
   work: () =>
     import('./rooms/work').then((m) => {
@@ -655,7 +655,12 @@ export function createHallScene(deps: SceneDeps): HallScene {
       renderer = made.renderer;
       backend = made.backend;
       tier = initialTier;
-      if (!built.has('court')) void build('court', buildArena);
+      // The court builds in slices (a frame between each), so no task runs long; init resolves when it is whole.
+      if (!built.has('court')) await build('court', buildArenaStaged);
+      if (disposed) {
+        made.renderer.dispose();
+        return;
+      }
       activate(active); // a showPlace that ran before init keeps its place
       applyTier();
       picker = createPicker({

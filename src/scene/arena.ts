@@ -19,7 +19,7 @@ import {
 } from './courtLayout';
 import { paintJumbotron, paintLabels, paintLedBoard, paintScreens, type Atlas } from './courtPaint';
 import type { ModelSlot } from './modelSwap';
-import { box, glow, placeLights, setPick, std, type BuildContext, type BuiltSet } from './rooms/common';
+import { box, glow, placeLights, setPick, std, type BuildContext, type BuiltSet, type StagedBuild } from './rooms/common';
 
 /** What the court needs beyond a room: the words painted over the tunnels and on the jumbotron (both optional: plain boards without). */
 export interface ArenaContext extends BuildContext {
@@ -214,7 +214,16 @@ function faceQuad(c: THREE.Vector3, right: THREE.Vector3, hw: number, hh: number
   return g;
 }
 
-export function buildArena({ exhibits, palette, palettes, roomNames, hallOf, tier }: ArenaContext): BuiltSet {
+/** The whole court at once (tests, tools). The hall builds it in stages instead, so no one task runs long on a slow phone. */
+export function buildArena(ctx: ArenaContext): BuiltSet {
+  const steps = buildArenaStaged(ctx);
+  let step = steps.next();
+  while (!step.done) step = steps.next();
+  return step.value;
+}
+
+/** The court, built in slices: a `yield` between the heavy parts lets the page breathe (the hall waits a frame at each). */
+export function* buildArenaStaged({ exhibits, palette, palettes, roomNames, hallOf, tier }: ArenaContext): StagedBuild {
   const group = new THREE.Group();
   const pickables: THREE.Mesh[] = [];
   const reveal = createRevealUniforms();
@@ -246,6 +255,7 @@ export function buildArena({ exhibits, palette, palettes, roomNames, hallOf, tie
     const w = washScale(c);
     return { x: t.x, z: t.z, rgb: [c.r * w, c.g * w, c.b * w] as const, level: reveal[signLight(t.room)] };
   });
+  yield;
   const bowlMesh = new THREE.Mesh(bowlGeometry(), bowlMaterial(reveal, washes));
   group.add(bowlMesh);
   // A faint ceiling: the dark above the upper bowl catches a little of the house light, so the top of the room is a roof and not a hole.
@@ -260,6 +270,7 @@ export function buildArena({ exhibits, palette, palettes, roomNames, hallOf, tie
 
   // Tunnels. Every corridor, frame, light strip and panel of the four is baked into one mesh per material, so
   // the whole set costs a handful of draws; a vertex knows its room (aRoom) and its place in its corridor (aLocal).
+  yield;
   const roomIdx = attribute('aRoom', 'float') as unknown as N;
   const local = attribute('aLocal', 'vec3');
   const share = (k: number): N => clamp(float(1).sub(abs(roomIdx.sub(k))), 0, 1) as unknown as N;
@@ -354,6 +365,7 @@ export function buildArena({ exhibits, palette, palettes, roomNames, hallOf, tie
     parts.forEach((p) => p.dispose());
     return g;
   };
+  yield;
   const frames = new THREE.Mesh(join(kinds.frame, ['position', 'normal', 'uv']), std(0x14171d, 0.6, 0.3));
   const walkways = new THREE.Mesh(join(kinds.walkway, ['position', 'normal', 'uv']), floorMat);
   walkways.receiveShadow = true;
@@ -405,6 +417,7 @@ export function buildArena({ exhibits, palette, palettes, roomNames, hallOf, tie
   group.add(frames, walkways, panels, gapWalls, gapFloor, shells, spills, trims);
 
   // Labels: the room's name on a plate above each mouth, one mesh each (its own pick), sharing one painted atlas.
+  yield;
   const atlas: Atlas | null = roomNames
     ? paintLabels(TUNNELS.map((t) => ({ key: t.room, text: roomNames[t.room], field: palettes[t.room].field })))
     : null;
@@ -448,6 +461,7 @@ export function buildArena({ exhibits, palette, palettes, roomNames, hallOf, tie
     }
   }
 
+  yield;
   // Rafters and education jerseys over the front hoop. One mesh per jersey (body and trim share a geometry).
   const rafters = new THREE.Group();
   group.add(rafters);
@@ -499,6 +513,7 @@ export function buildArena({ exhibits, palette, palettes, roomNames, hallOf, tie
   pickables.push(ball, proxy);
 
   // Jumbotron: a solid body hung over the front hoop, with DARIAN WONG in lit letters on all four faces and a dark underside.
+  yield;
   const jumbo = new THREE.Group();
   jumbo.position.set(JUMBO.x, JUMBO.y, JUMBO.z);
   const jumboBody = new THREE.MeshStandardNodeMaterial({ color: 0x5b6678, roughness: 0.55, emissive: 0x111c30, emissiveIntensity: 1 });
@@ -536,6 +551,7 @@ export function buildArena({ exhibits, palette, palettes, roomNames, hallOf, tie
     ambient: K.ambient,
   });
   group.add(lights);
+  yield;
   const effects = buildEffects(reveal);
   group.add(effects.group);
   // Low tier has no shadow maps: soft blobs ground the ball and the hoop bases instead.
