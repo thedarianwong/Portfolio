@@ -239,7 +239,7 @@ function landTurn(): void {
 
 // After the scene's own resize handling, which sets the camera's new shape.
 window.addEventListener('resize', () => {
-  if (!inWalkOfFame() && labelledRoom() === null) return;
+  if (ui.mode() !== 'motion' || (!inWalkOfFame() && labelledRoom() === null)) return;
   landTurn();
   requestAnimationFrame(() =>
     requestAnimationFrame(() => {
@@ -291,6 +291,8 @@ function loadScene(): Promise<void> {
       canvas.setAttribute('aria-hidden', 'true');
       // Fill the fixed stage; the scene sizes its drawing buffer from the canvas's client size.
       canvas.style.cssText = 'display:block;width:100%;height:100%;touch-action:none';
+      // Skipped before there was anything to hide: stay black until the walk-in lands.
+      if (skipWanted) canvas.style.visibility = 'hidden';
       stage.append(canvas);
       created = createScene({ bus, exhibits: content.exhibits, palettes: content.palettes });
       // The render loop must not start inside init: showPlace starts it once the place is ready.
@@ -909,3 +911,6 @@ if (import.meta.env.DEV || import.meta.env.VITE_HALL_DEBUG === '1') {
   };
   window.__hall = hall;
 }
+
+// The app is up: from here on a script error is no reason to fall back to the static page (index.html).
+document.documentElement.dataset['started'] = 'true';
