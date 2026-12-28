@@ -2,7 +2,7 @@
 // seats, a truss ring, jerseys over the front hoop, a jumbotron and the ball at the top of the key. All numbers are
 // in courtLayout.ts. Plain shapes at real scale: no Blender yet.
 import * as THREE from 'three/webgpu';
-import { abs, attribute, clamp, float, fract, length, max, min, output, positionLocal, positionWorld, smoothstep, step, texture as tslTexture, uniform, uv, vec2, vec3, vec4 } from 'three/tsl';
+import { abs, attribute, clamp, float, fract, length, max, min, mix, output, positionLocal, positionWorld, smoothstep, step, texture as tslTexture, uniform, uv, vec2, vec3, vec4 } from 'three/tsl';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { QualityTier, RoomId, WalkLight } from '../types';
 import { TIER_SETTINGS } from './quality';
@@ -635,6 +635,22 @@ export function* buildArenaStaged({ exhibits, palette, palettes, roomNames, hall
         const mat = new THREE.MeshBasicNodeMaterial();
         const seatBase = attribute('color', 'vec4').xyz.mul(0.22) as unknown as N;
         mat.colorNode = crowdPaint(reveal, washes, step(5.2, positionWorld.y) as unknown as N, seatBase) as never;
+        // The closed ends of the lowest rows beside a mouth stand inside the portal's side walls and read as black slivers:
+        // they take the wall's own room colour instead (the portal wash), so they look like part of the wall.
+        let colour = crowdPaint(reveal, washes, step(5.2, positionWorld.y) as unknown as N, seatBase) as unknown as N;
+        for (const t of TUNNELS) {
+          const rot = tunnelRotY(t);
+          const dx = positionWorld.x.sub(t.x);
+          const dz = positionWorld.z.sub(t.z);
+          const across = abs(dx.mul(Math.cos(rot)).sub(dz.mul(Math.sin(rot))));
+          const along = dx.mul(Math.sin(rot)).add(dz.mul(Math.cos(rot)));
+          const slab = step(3.5, across).mul(step(across, 6.4)).mul(step(-3, along)).mul(step(along, 6)).mul(step(positionWorld.y, 3.8));
+          const c = new THREE.Color(palettes[t.room].field);
+          const colourN = colour as unknown as ReturnType<typeof vec3>;
+          const dark = float(1).sub(smoothstep(0.012, 0.03, max(max(colourN.x, colourN.y), colourN.z)));
+          colour = mix(colour, vec3(c.r, c.g, c.b).mul(0.3), slab.mul(dark)) as unknown as N;
+        }
+        mat.colorNode = colour as never;
         model.traverse((o) => {
           const m = o as THREE.Mesh;
           if (m.isMesh && (m.material as THREE.Material).name === 'vc') m.material = mat;
