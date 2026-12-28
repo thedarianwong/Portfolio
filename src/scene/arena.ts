@@ -684,6 +684,8 @@ export function* buildArenaStaged({ exhibits, palette, palettes, roomNames, hall
           inst.position.copy(j.position);
           inst.rotation.y = j.rotation.y + Math.PI;
           rafters.add(inst);
+          // Hidden, but still the target a tap lands on (the model has no pick data of its own).
+          j.userData.pickProxy = true;
           j.visible = false;
         }
       },

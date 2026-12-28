@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { PALETTES } from '../../src/data/palettes';
 import { buildArena, COURT_WIDTH } from '../../src/scene/arena';
 import { HOOP, STAND, TUNNELS } from '../../src/scene/courtLayout';
+import { createPicker } from '../../src/scene/picking';
 import { createSwapper, type ModelSlot } from '../../src/scene/modelSwap';
 import { FIXTURE_EXHIBITS } from './fixtures';
 
@@ -149,6 +150,23 @@ describe('the arena slots', () => {
     expect(jerseys.every((j) => !j.visible)).toBe(true);
     const rafters = set.group.children.find((o) => o.children.some((c) => c.position.y === 10))!;
     expect(rafters.children.filter((c) => c.type === 'Group' && c.position.y === 10)).toHaveLength(jerseys.length);
+  });
+
+  it('with the jersey model in, a tap on each rafters jersey still picks that jersey', () => {
+    const set = make();
+    set.models!.find((m) => m.name === 'jersey')!.apply(fake());
+    set.group.updateMatrixWorld(true);
+    const jerseys = set.pickables.filter((p) => p.userData.pick?.kind === 'jersey');
+    expect(jerseys.length).toBeGreaterThan(0);
+    const canvas = { getBoundingClientRect: () => ({ left: 0, top: 0, width: 1280, height: 800 }), addEventListener: () => {}, removeEventListener: () => {}, style: {} } as unknown as HTMLCanvasElement;
+    const camera = new THREE.PerspectiveCamera(60, 1280 / 800, 0.1, 200);
+    camera.position.set(STAND.x, STAND.y, STAND.z);
+    const picker = createPicker({ canvas, camera, bus: { emit: () => {} }, pickables: () => set.pickables });
+    for (const j of jerseys) {
+      camera.lookAt(j.getWorldPosition(new THREE.Vector3()));
+      camera.updateMatrixWorld(true);
+      expect(picker.pick(640, 400)).toEqual(j.userData.pick);
+    }
   });
 
   it('tables and benches stand outside the sidelines, clear of every walk to a tunnel', () => {
