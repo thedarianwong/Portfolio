@@ -534,9 +534,9 @@ describe('one h1 on every page (accessibility tree)', () => {
   const visibleH1s = () =>
     [...document.querySelectorAll('h1')].filter((h) => !h.closest('[hidden]')).map((h) => h.textContent);
 
-  it('motion / has one clipped h1 "Hall of Fame" that is not display:none or focusable', async () => {
+  it('motion / has one clipped h1 "Darian Wong" that is not display:none or focusable', async () => {
     const rig = await setup('/', 'motion');
-    expect(visibleH1s()).toEqual(['Hall of Fame']);
+    expect(visibleH1s()).toEqual(['Darian Wong']);
     const h1 = document.querySelector('h1.sr-only') as HTMLElement;
     expect(h1.hidden).toBe(false);
     expect(h1.hasAttribute('tabindex')).toBe(false);

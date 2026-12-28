@@ -17,6 +17,7 @@ import type {
   RoomViewDeps,
   RoomViewUi,
   ScreenRect,
+  CourtViewUi,
 } from '../types';
 import { enhanceChips } from './chips';
 import { createCourtNav } from './courtNav';
@@ -41,7 +42,7 @@ export interface UiDeps extends Partial<RoomViewDeps> {
   audio?: { setMuted(muted: boolean): void };
 }
 
-export interface Ui extends RoomViewUi {
+export interface Ui extends RoomViewUi, CourtViewUi {
   /** The front-door HTML layer; the lead feeds `control` to createShotInput and calls bindInput. */
   shotControls: ShotControls;
   /** Removes the document listeners and the machine subscription (tests, hot reload). */
@@ -132,10 +133,18 @@ export function mountUi({ bus, machine, content, mode: forced, audio, walkRooms 
     frameLabels?.setCovered(open);
     roomLabels?.setCovered(open);
     roomTurn?.setCovered(open);
+    courtNav.setCovered(open);
   });
   const shotControls = createShotControls({ bus });
   const skip = createSkip(machine);
-  const courtNav = createCourtNav({ stage, header, setCourt: (on) => jumbotron.setCourt(on) });
+  const turnTo: RoomViewDeps['onTurn'] = (goal) => onTurn?.(goal);
+  const courtNav = createCourtNav({
+    stage,
+    header,
+    palettes: content.palettes,
+    onTurn: turnTo,
+    setCourt: (on) => jumbotron.setCourt(on),
+  });
   // The labels are for the Walk of Fame only, so their code loads on first use (a failure leaves them out).
   let frameLabels: FrameLabels | null = null;
   let frameLabelsLoading: Promise<void> | null = null;
@@ -161,7 +170,6 @@ export function mountUi({ bus, machine, content, mode: forced, audio, walkRooms 
   let wantedSpots: readonly RoomLabelSpot[] | null = null;
   let wantedTurn: RoomTurnView | null = null;
   let wantedRoomFocus = false;
-  const turnTo: RoomViewDeps['onTurn'] = (goal) => onTurn?.(goal);
   function syncRoomView(): void {
     const on = mode === 'motion';
     roomLabels?.setCovered(covered);
@@ -240,6 +248,7 @@ export function mountUi({ bus, machine, content, mode: forced, audio, walkRooms 
     }
     toggle.attach(controls);
     mute.attach(controls);
+    courtNav.refresh();
   }
 
   async function render(state: HallState, initial: boolean, moveFocus: boolean): Promise<void> {
@@ -358,7 +367,11 @@ export function mountUi({ bus, machine, content, mode: forced, audio, walkRooms 
       if (roomLabels !== null) syncRoomView();
       else if (spots !== null) withRoomView();
     },
+    setHeading(degrees) {
+      courtNav.setHeading(degrees);
+    },
     setRoomTurn(view) {
+      courtNav.setView(view);
       wantedTurn = view;
       wantedRoomFocus = view !== null && afterWalk;
       if (roomTurn !== null) syncRoomView();

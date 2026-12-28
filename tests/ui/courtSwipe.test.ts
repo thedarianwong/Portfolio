@@ -27,6 +27,12 @@ describe('classifySwipe', () => {
     expect(classifySwipe(p(200, 400, 0), p(100, 400, 601), VIEW)).toBeNull();
     expect(classifySwipe(p(200, 400, 0), p(100, 400, 600), VIEW)).toBe('left');
   });
+  it('a mouse drag has no time limit and no edge zones', () => {
+    expect(classifySwipe(p(200, 400, 0), p(100, 400, 5000), VIEW, true)).toBe('left');
+    expect(classifySwipe(p(5, 400), p(105, 400, 100), VIEW, true)).toBe('right');
+    expect(classifySwipe(p(200, 400), p(156, 400, 100), VIEW, true)).toBeNull();
+    expect(classifySwipe(p(200, 400, 100), p(100, 400, 0), VIEW, true)).toBeNull();
+  });
   it('ignores a swipe that starts within 24 px of the left, right or bottom edge', () => {
     expect(classifySwipe(p(10, 400), p(110, 400, 100), VIEW)).toBeNull();
     expect(classifySwipe(p(380, 400), p(280, 400, 100), VIEW)).toBeNull();
@@ -77,8 +83,35 @@ describe('createCourtSwipe', () => {
     flick(200, 300, 200, 400);
     expect(seen).toEqual(['left', 'right', 'up', 'down']);
   });
-  it('does nothing for a mouse drag', () => {
+  it('does nothing for a mouse drag unless the mouse is switched on', () => {
     flick(300, 400, 200, 400, { pointerType: 'mouse' });
+    expect(seen).toEqual([]);
+  });
+  it('with the mouse on, a drag of 48 px or more counts in any time, in the edge zones too, with the main button only', () => {
+    swipe.setMouse(true);
+    flick(300, 400, 200, 400, { pointerType: 'mouse' });
+    ptr(surface, 'pointerdown', 1, 8, 400, { pointerType: 'mouse' });
+    clock += 5000;
+    ptr(surface, 'pointerup', 1, 108, 400, { pointerType: 'mouse' });
+    flick(200, 835, 200, 735, { pointerType: 'mouse' });
+    expect(seen).toEqual(['left', 'right', 'up']);
+    flick(300, 400, 260, 400, { pointerType: 'mouse' });
+    flick(300, 400, 220, 340, { pointerType: 'mouse' });
+    flick(300, 400, 200, 400, { pointerType: 'mouse', button: 2 });
+    expect(seen).toHaveLength(3);
+    swipe.setMouse(false);
+    flick(300, 400, 200, 400, { pointerType: 'mouse' });
+    expect(seen).toHaveLength(3);
+  });
+  it('touch keeps its limits with the mouse on, and switching the mouse off drops a drag in progress', () => {
+    swipe.setMouse(true);
+    ptr(surface, 'pointerdown', 1, 8, 400);
+    clock += 100;
+    ptr(surface, 'pointerup', 1, 108, 400);
+    expect(seen).toEqual([]);
+    ptr(surface, 'pointerdown', 1, 300, 400, { pointerType: 'mouse' });
+    swipe.setMouse(false);
+    ptr(surface, 'pointerup', 1, 200, 400, { pointerType: 'mouse' });
     expect(seen).toEqual([]);
   });
   it('does nothing while disabled, and a disable mid-swipe cancels it', () => {

@@ -1,6 +1,7 @@
 // Turning the head in a standing room (M5): swipe, "Look left" and "Look right" buttons, and the arrow keys. This
 // file only decides the goal and asks (onTurn); main.ts holds the current stop, runs the turn and sends the view
-// back. Nothing here names a room: any room that gets a view with stops has the controls.
+// back. Nothing here names a room: any room that gets a view with stops has the controls. A view that wraps (the
+// round court, M5-C) also takes a mouse drag, and its look buttons are never disabled.
 import { createCourtSwipe, type CourtDirection } from '../input/courtSwipe';
 import type { RoomTurnView, RoomViewDeps } from '../types';
 
@@ -24,8 +25,9 @@ export function stepForKey(key: string): -1 | 1 | null {
   return key === 'ArrowLeft' ? -1 : key === 'ArrowRight' ? 1 : null;
 }
 
-/** Pure: whether a step stays inside the stops. The goal is the stop faced or being turned to; no wrapping. */
+/** Pure: whether a step stays inside the stops. The goal is the stop faced or being turned to; only the court wraps. */
 export function canStep(view: RoomTurnView, by: -1 | 1): boolean {
+  if (view.wraps === true) return true;
   const next = view.current + by;
   return next >= 0 && next < view.stops.length;
 }
@@ -120,6 +122,10 @@ export function createRoomTurn({ stage, onTurn, now = () => performance.now() }:
       if (on) enabledAt = now();
       swipe.setEnabled(on);
     }
+    const dragging = on && view?.wraps === true;
+    swipe.setMouse(dragging);
+    // A mouse drag must turn the view, not select what is under it.
+    stage.style.userSelect = dragging ? 'none' : '';
     if (view === null) {
       root?.remove();
       root = null;
@@ -135,6 +141,8 @@ export function createRoomTurn({ stage, onTurn, now = () => performance.now() }:
       else buttons[side].removeAttribute('aria-disabled');
     }
     r.dataset['turning'] = view.turning ? 'true' : 'false';
+    if (view.wraps === true) r.dataset['wraps'] = 'true';
+    else delete r.dataset['wraps'];
   }
 
   const onKey = (event: KeyboardEvent): void => {
