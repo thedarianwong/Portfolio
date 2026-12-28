@@ -138,7 +138,8 @@ describe.each(SCREENS)('one move, %s', (_name, _aspect, tall) => {
     /** Metres past the mouth, down the corridor. */
     const inside = (t: number): number => {
       const { position: p } = poseOf(w.sample(t, 'before'));
-      return (mouth.x - p.x + mouth.z - p.z) / Math.SQRT2;
+      const spot = COURT_POSE.position;
+      return Math.hypot(p.x - spot.x, p.z - spot.z) - Math.hypot(mouth.x - spot.x, mouth.z - spot.z);
     };
     let through = 0;
     while (through < w.swapAt && inside(through) < 0) through += 0.001;
