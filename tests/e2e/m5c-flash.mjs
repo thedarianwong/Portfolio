@@ -14,7 +14,7 @@ let made = false; for (let i = 0; i < 12 && !made; i++) { await p.locator('.door
 await p.waitForFunction(() => window.__hall.state().name === 'court', null, { timeout: 20000 }); const t0 = Date.now();
 await cdp.send('Page.startScreencast', { format: 'jpeg', quality: 50, maxWidth: 98, maxHeight: 211 }); await p.waitForTimeout(+secs * 1000); await b.close();
 // Mean brightness of the floor area tells the court from anything else.
-let bad = [];
+
 for (const [i, [t, d]] of frames.entries()) { const f = `${out}/${String(i).padStart(4, '0')}_${t - t0}.jpg`; writeFileSync(f, Buffer.from(d, 'base64')); }
 const lines = execFileSync('sh', ['-c', `cd ${out} && magick *.jpg -crop 60x40+19+155 +repage -colorspace Gray -format "%[fx:mean] %f\\n" info:`], { maxBuffer: 1e8 }).toString().trim().split('\n');
-bad = lines.map((l) => l.split(' ')).filter(([m]) => +m < 0.25); console.log(q, gl || 'webgpu', 'frames', frames.length, 'bad', bad.length, bad.slice(0, 40).map(([, f]) => f.split('_')[1].replace('.jpg', '')).join(' '));
+const bad = lines.map((l) => l.split(' ')).filter(([m]) => +m < 0.25); console.log(q, gl || 'webgpu', 'frames', frames.length, 'bad', bad.length, bad.slice(0, 40).map(([, f]) => f.split('_')[1].replace('.jpg', '')).join(' '));
