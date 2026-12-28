@@ -6,8 +6,8 @@ p3 turned to a neighbour on its -x side; mirror with scale.x = -1 for the other 
 Origin on the floor at the chair; everything faces -z (the court). A person sits exactly on the chair of courtside_chair.
 Tint: every people part has a neutral light vertex colour times baked occlusion. Give each of the three meshes per variant its
 own per-instance colour (InstancedMesh.setColorAt or a BatchedMesh instance colour) with material.color white: skin tone on
-`_skin`, hair colour on `_hair`, outfit colour on `_clothes` (trousers and shoes are baked darker in the same part, so a
-tint gives a darker bottom half, like a two-piece outfit). No faces, logos or lettering.
+`_skin`, hair colour on `_hair`, outfit colour on `_clothes` (trousers and shoes are baked near black in the same part, so any
+tint still leaves them dark and different from the top). No faces, logos or lettering.
 Run: Blender --background --factory-startup --python audience.py -- <out dir>
 """
 import math
@@ -24,8 +24,8 @@ FRAME = rgb("#3b404b")
 SKIN = (0.92, 0.92, 0.92, 1.0)
 HAIR = (0.75, 0.75, 0.75, 1.0)
 SHIRT = (0.95, 0.95, 0.95, 1.0)
-TROUSERS = (0.5, 0.5, 0.5, 1.0)
-SHOES = (0.18, 0.18, 0.18, 1.0)
+TROUSERS = (0.10, 0.10, 0.11, 1.0)  # fixed dark whatever the tint: the tint only colours it faintly
+SHOES = (0.035, 0.035, 0.04, 1.0)
 
 
 def quad(part, pts, color):
@@ -58,69 +58,104 @@ def chair_geometry(part):
             part.mesh(ring0 + ring1, [(0, 1, 4, 3), (1, 2, 5, 4), (2, 0, 3, 5)], FRAME, smooth=False)
 
 
-def limb(part, a, b, r0, r1, color, segs=5, cap=False):
-    """A tapered five-sided limb from point a (radius r0) to b (radius r1); open at the joint end, capped at the free end if `cap`."""
+def limb(part, a, b, r0, r1, color, segs=7, cap=False):
+    """A tapered limb from point a (radius r0) to b (radius r1), smooth shaded; open at both ends unless `cap`."""
     d = (b[0] - a[0], b[1] - a[1], b[2] - a[2])
     ln = math.sqrt(sum(v * v for v in d))
     mid = tuple((a[i] + b[i]) / 2 for i in range(3))
-    # cyl: radius1 at -axis end, radius2 at +axis end, along the tilt direction
-    part.cyl(mid, r0, ln, color, axis="z", segs=segs, r2=r1, caps=False, tilt=d)
-    if cap:
-        end = [(b[0] + r1 * math.cos(2 * math.pi * k / segs), b[1], b[2] + r1 * math.sin(2 * math.pi * k / segs)) for k in range(segs)]
-        part.mesh(end, [tuple(range(segs))], color, smooth=False)
+    part.cyl(mid, r0, ln, color, axis="z", segs=segs, r2=r1, caps=cap, tilt=d)
 
 
-def person(m, tag, torso_lean, torso_yaw, head_at, head_yaw, arms, hair_back=0.04):
+def loft(part, rings, color, to_world):
+    """A smooth tube through elliptical rings [(y, half width, half depth, z centre)], placed by to_world."""
+    from mathutils import Vector
+
+    n = 8
+    verts = []
+    for y, rx, rz, zc in rings:
+        for k in range(n):
+            a = 2 * math.pi * k / n
+            verts.append(tuple(to_world @ Vector((rx * math.cos(a), y, zc + rz * math.sin(a)))))
+    faces = []
+    for r in range(len(rings) - 1):
+        for k in range(n):
+            k2 = (k + 1) % n
+            faces.append((r * n + k, r * n + k2, (r + 1) * n + k2, (r + 1) * n + k))
+    # wind the faces outward: check the first one against the axis
+    f = faces[0]
+    c = [Vector(verts[i]) for i in f]
+    centre = sum(c, Vector()) / 4
+    axis = Vector(verts[(len(rings) // 2) * n]) * 0  # placeholder to keep types simple
+    nrm = (c[1] - c[0]).cross(c[3] - c[0])
+    ring_c = sum((Vector(verts[i]) for i in range(n)), Vector()) / n
+    if nrm.dot(centre - ring_c) < 0:
+        faces = [tuple(reversed(f)) for f in faces]
+    part.mesh(verts, faces, color, smooth=True)
+    # close the bottom (the seat of the trousers) so no thigh end shows
+    low = list(range(n))
+    if nrm.dot(centre - ring_c) < 0:
+        pass
+    part.mesh(verts[:n], [tuple(low)], color, smooth=True)
+
+
+SHIRT_RINGS = [(0.46, 0.17, 0.115, 0.0), (0.80, 0.180, 0.112, -0.01), (0.99, 0.205, 0.100, 0.0), (1.06, 0.075, 0.065, 0.0)]
+
+
+def person(m, tag, torso_lean, torso_yaw, head_off, head_yaw, arms, hair_back=0.04):
+    from mathutils import Matrix, Vector
+
     skin = m.part(f"{tag}_skin", "vc")
     hair = m.part(f"{tag}_hair", "vc")
     cl = m.part(f"{tag}_clothes", "vc")
+    for p in (skin, hair, cl):
+        p.smooth_all = True
     occ = m.part(f"{tag}_chair", "vc")
     occ.export = False
     chair_geometry(occ)
-    lean = math.radians(torso_lean)
-    top = (0.0, 0.6 + 0.48 * math.cos(lean), -0.48 * math.sin(lean))
-    # torso (shirt) and hips
-    cl.box((top[0] * 0.5, 0.6 + 0.24 * math.cos(lean) + 0.0, top[2] * 0.5), (0.40, 0.5, 0.23), SHIRT, bevel=0, r=(-torso_lean, torso_yaw, 0))
+    pivot = Vector((0, 0.55, 0))
+    M = Matrix.Translation(pivot) @ Matrix.Rotation(math.radians(torso_yaw), 4, "Y") @ Matrix.Rotation(math.radians(-torso_lean), 4, "X") @ Matrix.Translation(-pivot)
+
+    def w(x, y, z):
+        return tuple(M @ Vector((x, y, z)))
+
+    loft(cl, SHIRT_RINGS, SHIRT, M)
+    # legs: thighs join the hips (inside the shirt's lower ring), shins join the knees; trousers a fixed dark tone, shoes darker
     for sx in (-1, 1):
-        hip = (sx * 0.09, 0.55, 0.0)
-        knee = (sx * 0.10, 0.53, -0.40)
-        ankle = (sx * 0.10, 0.09, -0.43)
-        limb(cl, hip, knee, 0.075, 0.06, TROUSERS)
-        limb(cl, knee, ankle, 0.06, 0.045, TROUSERS)
-        cl.box((sx * 0.10, 0.04, -0.50), (0.1, 0.07, 0.25), SHOES, bevel=0)
-    # arms: (left shoulder, elbow, hand, right shoulder, elbow, hand) in the chair frame
-    for sh, el, ha in arms:
-        limb(cl, sh, el, 0.055, 0.045, SHIRT)
-        limb(skin, el, ha, 0.04, 0.032, SKIN, cap=True)
-    # head, and hair as a cap on the back and top of it
-    hx, hy, hz = head_at
-    hy -= 0.05  # seats the head on the shoulders without a neck part
-    skin.sphere((hx, hy, hz), 0.122, SKIN, segs=6, rings=4, s=(0.88, 1.1, 1.0))
+        hip, knee, ankle = (sx * 0.085, 0.56, 0.04), (sx * 0.10, 0.52, -0.41), (sx * 0.10, 0.10, -0.45)
+        limb(cl, hip, knee, 0.095, 0.07, TROUSERS, segs=5, cap=True)
+        limb(cl, knee, ankle, 0.07, 0.05, TROUSERS, segs=5)
+        cl.sphere((sx * 0.10, 0.055, -0.50), 0.06, SHOES, segs=4, rings=3, s=(1.0, 0.8, 2.0))
+    # arms: shoulders sit on the torso's shoulder ring
+    for sx, (el, ha) in zip((1, -1), arms):
+        sh = w(sx * 0.19, 0.97, 0.0)
+        limb(cl, sh, el, 0.058, 0.046, SHIRT, segs=5)
+        limb(skin, el, ha, 0.044, 0.032, SKIN, segs=4, cap=True)
+    # neck, head and hair cap
+    base = M @ Vector((0, 1.07 - 0.0, 0.0))
+    hx, hy, hz = base.x + head_off[0], base.y + 0.175 + head_off[1], base.z + head_off[2]
+    limb(skin, tuple(base - Vector((0, 0.03, 0))), (hx, hy - 0.06, hz), 0.052, 0.046, SKIN, segs=4)
+    skin.sphere((hx, hy, hz), 0.118, SKIN, segs=8, rings=4, s=(0.92, 1.08, 1.0))
     ya = math.radians(head_yaw)
     bx, bz = math.sin(ya) * hair_back, math.cos(ya) * hair_back
-    hair.sphere((hx + bx, hy + 0.03, hz + bz), 0.133, HAIR, segs=6, rings=3, s=(0.95, 0.9, 1.0))
+    hair.sphere((hx + bx, hy + 0.025, hz + bz), 0.128, HAIR, segs=5, rings=3, s=(0.96, 0.92, 1.0))
 
 
 def build_people(folder):
-    m = Model("courtside_people")
-    m.material("vc", rough=0.8)
-    # p0 upright, hands on thighs
-    sh = (0.2, 1.0, 0.0)
-    person(m, "p0", 4, 0, (0.0, 1.26, -0.02), 0, [((0.2, 1.0, 0.0), (0.25, 0.78, -0.08), (0.15, 0.62, -0.3)), ((-0.2, 1.0, 0.0), (-0.25, 0.78, -0.08), (-0.15, 0.62, -0.3))])
-    # p1 leaning forward, elbows on knees
-    person(m, "p1", 26, 0, (0.0, 1.2, -0.33), 0, [((0.2, 1.0, -0.2), (0.22, 0.78, -0.33), (0.07, 0.66, -0.44)), ((-0.2, 1.0, -0.2), (-0.22, 0.78, -0.33), (-0.07, 0.66, -0.44))])
-    # p2 cheering, both arms up, head back a little
-    person(m, "p2", -6, 0, (0.0, 1.28, 0.02), 0, [((0.2, 1.0, 0.0), (0.36, 1.22, -0.04), (0.34, 1.5, -0.1)), ((-0.2, 1.0, 0.0), (-0.36, 1.22, -0.04), (-0.34, 1.5, -0.1))])
-    # p3 turned to the neighbour on its -x side: body 35 degrees, head 55, one hand out
-    person(m, "p3", 6, 35, (-0.05, 1.25, -0.04), 55, [((0.164, 1.0, -0.115), (0.2, 0.78, -0.2), (0.14, 0.62, -0.32)), ((-0.164, 1.0, 0.115), (-0.33, 0.92, -0.08), (-0.46, 1.04, -0.28))])
-    # the four variants stand 4 m apart while the occlusion is baked, so they do not shade each other, then move back
     import bmesh
 
+    m = Model("courtside_people")
+    m.material("vc", rough=0.8)
+    # (elbow, hand) for the person's +x arm first, then the -x arm
+    person(m, "p0", 3, 0, (0, 0, -0.01), 0, [((0.25, 0.78, -0.06), (0.15, 0.64, -0.3)), ((-0.25, 0.78, -0.06), (-0.15, 0.64, -0.3))])
+    person(m, "p1", 26, 0, (0, -0.02, -0.07), 0, [((0.23, 0.80, -0.33), (0.08, 0.67, -0.45)), ((-0.23, 0.80, -0.33), (-0.08, 0.67, -0.45))])
+    person(m, "p2", -6, 0, (0, 0.01, 0.03), 0, [((0.36, 1.22, -0.04), (0.34, 1.5, -0.1)), ((-0.36, 1.22, -0.04), (-0.34, 1.5, -0.1))])
+    person(m, "p3", 6, 35, (-0.03, 0, -0.03), 55, [((0.20, 0.78, -0.2), (0.14, 0.64, -0.32)), ((-0.33, 0.92, -0.08), (-0.46, 1.04, -0.28))])
+    # the four variants stand 4 m apart while the occlusion is baked, so they do not shade each other, then move back
     for k in range(4):
         for p in m.parts:
             if p.name.startswith(f"p{k}_"):
                 bmesh.ops.translate(p.bm, verts=p.bm.verts, vec=(4.0 * k, 0, 0))
-    m.bake_ao(dist=0.45, rays=24, floor_val=0.45)
+    m.bake_ao(dist=0.22, rays=24, floor_val=0.62, strength=0.7)
     for k in range(4):
         for p in m.parts:
             if p.name.startswith(f"p{k}_"):
