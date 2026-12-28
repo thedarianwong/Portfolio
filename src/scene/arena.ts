@@ -157,6 +157,12 @@ function jerseyGeometry(): THREE.ShapeGeometry {
   return new THREE.ShapeGeometry(s, 8);
 }
 
+/** Scale that brings a colour's brightness down to that of the red room's (a bright colour is dimmed, a dark one left alone). */
+export function washScale(c: THREE.Color): number {
+  const luma = 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b;
+  return Math.min(1, 0.3 / Math.max(luma, 1e-4));
+}
+
 type N = ReturnType<typeof float>;
 const DEPTH = PORTAL.depth;
 const SPILL = { w: 9, d: 7.5 };
@@ -233,7 +239,8 @@ export function buildArena({ exhibits, palette, palettes, roomNames, hallOf, tie
   // The bowl: both tiers, concourse and fascia, with the crowd painted on its seats.
   const washes = TUNNELS.map((t) => {
     const c = new THREE.Color(palettes[t.room].field);
-    return { x: t.x, z: t.z, rgb: [c.r, c.g, c.b] as const, level: reveal[signLight(t.room)] };
+    const w = washScale(c);
+    return { x: t.x, z: t.z, rgb: [c.r * w, c.g * w, c.b * w] as const, level: reveal[signLight(t.room)] };
   });
   group.add(new THREE.Mesh(bowlGeometry(), bowlMaterial(reveal, washes)));
   // A faint ceiling: the dark above the upper bowl catches a little of the house light, so the top of the room is a roof and not a hole.
@@ -255,10 +262,14 @@ export function buildArena({ exhibits, palette, palettes, roomNames, hallOf, tie
   type V3N = ReturnType<typeof vec3>;
   let signLevel = float(0) as unknown as N;
   let roomColour = vec3(0, 0, 0) as unknown as V3N;
+  // The floor pools and wall washes use the room's colour at an even brightness: a white room (press) would otherwise glare beside the red, violet and pink.
+  let washColour = vec3(0, 0, 0) as unknown as V3N;
   TUNNELS.forEach((t, k) => {
     const c = fieldOf(t);
     signLevel = signLevel.add(share(k).mul(reveal[signLight(t.room)])) as unknown as N;
     roomColour = roomColour.add(vec3(c.r, c.g, c.b).mul(share(k))) as unknown as V3N;
+    const w = washScale(c);
+    washColour = washColour.add(vec3(c.r * w, c.g * w, c.b * w).mul(share(k))) as unknown as V3N;
   });
   /** The part is its room's sign: black at that room's level 0, untouched at 1 (times `extra`). */
   const bySign = <M extends THREE.Material>(m: M, extra?: N): M => {
@@ -355,12 +366,12 @@ export function buildArena({ exhibits, palette, palettes, roomNames, hallOf, tie
   const spillMat = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
   spillMat.fog = false;
   const across = float(1).sub(smoothstep(0.25, 1, abs(local.x).div(float(2.1).add(local.z.mul(0.35)))));
-  spillMat.colorNode = roomColour as never;
+  spillMat.colorNode = washColour as never;
   spillMat.opacityNode = float(1).sub(local.z.div(SPILL.d)).clamp(0, 1).pow(1.7).mul(across).mul(0.55) as never;
   const spills = new THREE.Mesh(join(kinds.spill, ['position', 'aLocal', 'aRoom']), bySign(spillMat));
   const haloMat = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
   haloMat.fog = false;
-  haloMat.colorNode = roomColour as never;
+  haloMat.colorNode = washColour as never;
   haloMat.opacityNode = float(1).sub(smoothstep(0, HALO.r, length(vec2(local.x, local.z.sub(HALO.at))))).pow(1.6).mul(0.3) as never;
   const halos = new THREE.Mesh(join(kinds.halo, ['position', 'aLocal', 'aRoom']), bySign(haloMat));
   halos.frustumCulled = false;
@@ -371,7 +382,7 @@ export function buildArena({ exhibits, palette, palettes, roomNames, hallOf, tie
   trimMat.colorNode = roomColour.mul(2.2) as never;
   const trims = new THREE.Mesh(join(kinds.trim, ['position', 'aLocal', 'aRoom']), bySign(trimMat, strips as unknown as N));
   for (const m of [shells, spills, trims]) m.frustumCulled = false;
-  const gapMat = std(0x2c2f38, 0.85);
+  const gapMat = std(0x4a4e5a, 0.8);
   gapMat.side = THREE.DoubleSide;
   const gapWalls = new THREE.Mesh(join(wallParts, ['position', 'normal']), gapMat);
   gapWalls.receiveShadow = true;

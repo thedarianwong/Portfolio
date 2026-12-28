@@ -595,7 +595,9 @@ export function createHallScene(deps: SceneDeps): HallScene {
       lastMoveAt = -1e9; // the first pose is not a turn
       // On a touch screen (a slow CPU) the first compile runs here, in slices, before the first frame; elsewhere the first
       // frame compiles as before, which is fast enough there.
-      if (coarse) {
+      // Not with a post pass: compiling its scene pass before any frame has drawn makes WebGPU report the pass's output texture as
+      // used twice (validation errors on tablets at medium and high), so those tiers compile on the first frame as before.
+      if (coarse && !pipeline) {
         const first = warmOnce(made.renderer)
           .catch(() => undefined)
           .then(() => {

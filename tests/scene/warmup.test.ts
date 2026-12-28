@@ -209,6 +209,33 @@ describe('paused front door', () => {
   });
 });
 
+describe('touch screens', () => {
+  it('compile the post pass only after a frame has drawn (before it WebGPU reports the output texture used twice)', async () => {
+    vi.stubGlobal('matchMedia', (q: string) => ({ matches: q.includes('coarse'), addEventListener() {}, removeEventListener() {} }));
+    try {
+      for (const tier of ['medium', 'high'] as const) {
+        passCompile.mockClear();
+        compileAsync.mockClear();
+        const s = make();
+        s.setPaused(true);
+        await s.init(canvas, tier);
+        await tick();
+        expect(passCompile, `${tier} pass compile at init`).not.toHaveBeenCalled();
+        s.dispose();
+      }
+      // The low tier has no post pass: it may compile in slices straight away.
+      compileAsync.mockClear();
+      const low = make();
+      await low.init(canvas, 'low');
+      await tick();
+      expect(compileAsync).toHaveBeenCalled();
+      low.dispose();
+    } finally {
+      vi.stubGlobal('matchMedia', undefined);
+    }
+  });
+});
+
 describe('warmUp tier paths', () => {
   for (const tier of ['high', 'medium', 'low'] as const) {
     it(`${tier}: warms the scene pass its frames render through, not the direct path`, async () => {
