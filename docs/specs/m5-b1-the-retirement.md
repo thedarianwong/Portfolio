@@ -1,6 +1,6 @@
 # M5-B1: The Retirement (the rafters moment for education)
 
-**Owners:** lead, content-dev, scene-dev, camera-dev, ui-dev, test-runner   **Branch:** `feature/m5-b-rafters`, cut once the round court (M5-C, with its floor audience and lighting change) is merged; one PR   **Status:** draft
+**Owners:** lead, content-dev, scene-dev, camera-dev, ui-dev, test-runner   **Branch:** `feature/m5-b-rafters`, cut once the round court (M5-C, with its floor audience and lighting change) is merged; one PR   **Status:** approved by Darian 2026-12-27
 
 ## Goal
 Two school jerseys light up overhead, one after the other, and then Darian's SFU jersey is pulled up between them. Beats, sound and end frame: `docs/walkins/rafters/treatment.md`, approved 2026-12-27. PRD: Storyboard 3 (Rafters), content table. **Covers** FR-6 to FR-16, FR-18, FR-26. **Facts:** only the treatment's schools, jerseys and years, plus SFU's existing entry.
@@ -124,6 +124,7 @@ A `RetirementVoice` in `roomSounds.ts`. `dim`: the murmur falls to a hush. `sixt
 - **Black on black:** MD 18 may read only by its silver. Raise its trim and outline before its light. **The fold** may look stiff. Fallback: a flat folded shape that drops open as it leaves the floor.
 - **Late models:** `hall.ts` swaps them in only when every light is full, which never happens in this room. It must compare with the room's standing light.
 
-## Open questions for Darian
-1. Before the moment, all three jerseys already hang in the rafters. When it starts the lights go out, SFU 26 is back on the floor, and it goes up again, as a flashback. **Recommended: yes.** The alternative is an empty spot in the middle until the visitor has seen it go up.
-2. Colours: CHMS orange with green letters, MD black with silver letters, SFU maroon red with white letters. Is that the right way round? **Recommended: yes, and adjust the exact shades on the rough version.**
+## Darian's answers (2026-12-27)
+1. All three jerseys hang from the start, and the moment plays as a flashback.
+2. The colours are the right way round; shades are tuned on the rough version.
+3. The number is the jersey number, with the short name across the chest above it, "just like regular jersey". It is also the graduation year.
