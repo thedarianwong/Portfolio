@@ -23,10 +23,10 @@ export const END_FRAMES: Record<PlaceId, CameraPose> = {
   work: pose('work', [0, 3.2], { x: 0, y: 1.3, z: -4.6 }, 52),
   // Film room (M5, wide screens): the screen, the tapes on their shelf and the whiteboard.
   research: pose('research', [0, 0], { x: 0, y: 2.1, z: -6 }, 50),
-  // Education hangs in the rafters: look up from the court.
-  education: pose('education', [0, 4], { x: 0, y: 9, z: -6 }, 70),
+  // Education hangs in the rafters: look up from the court (M5-C: 6.8 m up the court with the rest).
+  education: pose('education', [0, -2.8], { x: 0, y: 9, z: -12.8 }, 70),
   // Personal interests are played on the court floor: look at the ball at centre.
-  personal: pose('personal', [-5, 5.5], { x: 0, y: 0.5, z: 0 }, 60),
+  personal: pose('personal', [-5, -1.3], { x: 0, y: 0.5, z: -6.8 }, 60),
   // Press room: podium and backdrop.
   press: pose('press', [0, 5], { x: 0, y: 1.6, z: -4.5 }, 52),
 };
