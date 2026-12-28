@@ -120,7 +120,10 @@ describe('the arena slots', () => {
       model.add(m);
     }
     set.models!.find((m) => m.name === 'portal')!.apply(model);
-    const added = set.group.children.slice(before);
+    // Four models, and a glowing cap closing each corridor's far end.
+    const all = set.group.children.slice(before);
+    expect(all).toHaveLength(8);
+    const added = all.filter((o) => o.type === 'Group');
     expect(added).toHaveLength(4);
     expect(added.map((o) => [o.position.x, o.position.z]).sort()).toEqual(TUNNELS.map((t) => [t.x, t.z]).sort());
     // The painted plate is the picking target and stays; the model's own plate is not drawn.
