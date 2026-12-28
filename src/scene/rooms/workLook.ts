@@ -69,7 +69,7 @@ export const LOCKER_LOOK = {
   },
   jersey: { width: 0.75, height: 0.9, hangs: [0, 1.52, -0.2] as V3, pipe: 0.024, bulge: 0.05, fold: 0.012, curl: 0.03, selfLit: 0.55, subdivide: 2,
     /** The company logo sewn on the chest: a square box `size` wide, its centre `centreY` below the hanger line, `lift` off the cloth, with a stitched edge. */
-    logo: { size: 0.34, centreY: -0.43, lift: 0.014, edge: 0.01, radius: 0.026, segments: 12 },
+    logo: { size: 0.37, centreY: -0.48, lift: 0.014, edge: 0.01, radius: 0.026, segments: 12 },
     /** The plate lamp's pool of light on the jersey: strength, centre (share of jersey height) and spread. */
     lamp: { strength: 0.22, centre: -0.4, spread: 0.5 },
   },
