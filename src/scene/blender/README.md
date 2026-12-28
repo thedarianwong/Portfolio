@@ -20,3 +20,13 @@ Run one with `/Applications/Blender.app/Contents/MacOS/Blender --background --fa
 | scorer_table, announcer_table | floor, table centre; lit front faces -z, chairs at +z | table_body (vc), table_glow (glow) |
 | bench | floor, centre of the chairs; ball rack at +x 3.1 | bench_body (vc) |
 Materials are named `vc` (vertex colour x baked occlusion, roughness about 0.6), `glow` (emissive, set `emissive` per use), `glass`, `screen`, `label`. All `vc` parts can be merged into one mesh after their transforms are applied.
+
+## Hoop facing (beyond doubt)
+The hoop model stands with its pole at the origin and the **board on the -z side**: -z is the playing side, +z is the pole and the back of the hoop. Place the hoop with its origin at the pole base on the baseline. The hoop at z = -14.6 (in front of the visitor) needs a yaw of 180 degrees (its board then looks toward +z, centre court). The hoop at z = +14.6 needs **yaw 0** (unrotated: board toward -z, centre court). A hoop that shows its back to centre court is turned the wrong way. Positions across x: the model is symmetric.
+
+## Courtside audience (audience.py)
+| File | Parts | Triangles | Size |
+| --- | --- | --- | --- |
+| courtside_chair | `chair` | 44 | 3.2 KB |
+| courtside_people | `p0_skin`, `p0_hair`, `p0_clothes` ... `p3_*` (p0 upright, p1 leans forward, p2 cheering, p3 turned to a neighbour at its -x side; mirror with scale.x = -1) | 182 per person (62 skin, 24 hair, 96 clothes) | 35.9 KB |
+Origin on the floor at the chair, facing -z. A person sits exactly on the chair. Tint: all people parts carry a neutral light vertex colour times baked occlusion (trousers and shoes are baked darker inside `_clothes`). Use `material.color = white` and one per-instance colour per mesh (`InstancedMesh.setColorAt` or a `BatchedMesh` instance colour): skin tone on `_skin`, hair on `_hair`, outfit on `_clothes`. That is three draw calls per variant, or three in all if the four variants are packed into one `BatchedMesh` per part kind.

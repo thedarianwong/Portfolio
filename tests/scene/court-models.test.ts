@@ -20,6 +20,8 @@ const PARTS: Record<string, string[]> = {
   scorer_table: ['table_body', 'table_glow'],
   announcer_table: ['table_body', 'table_glow'],
   bench: ['bench_body'],
+  courtside_chair: ['chair'],
+  courtside_people: [0, 1, 2, 3].flatMap((k) => ['skin', 'hair', 'clothes'].map((p) => `p${k}_${p}`)),
 };
 
 async function read(name: string) {
@@ -46,6 +48,7 @@ describe('court models', () => {
     expect(files.length).toBe(Object.keys(PARTS).length);
     // the portal and hoop are used 4 and 2 times, the bowl 2 times, from one file each
     expect(total).toBeLessThan(700 * 1024);
+    expect(statSync(join(DIR, 'courtside_chair.glb')).size).toBeLessThan(8 * 1024);
   });
 
   for (const [name, parts] of Object.entries(PARTS)) {
