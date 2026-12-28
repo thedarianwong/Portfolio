@@ -159,8 +159,12 @@ export function hoopPose(): CameraPose {
 
 // --- Rows the crowd and the cut share -------------------------------------------------------------
 
-/** True where the bowl's row `i` of `part` is cut away for a tunnel at this heading from the centre. */
+/** True where row `i` of `part` is cut away at every tunnel window: the rows whose tread is lower than CUT.below. */
+export function rowIsCut(part: BowlPart, i: number): boolean {
+  return rowTread(part, i) < CUT.below;
+}
+
+/** True where row `i` is missing at this heading from the centre (inside a tunnel's window). */
 export function rowCutAt(part: BowlPart, i: number, headingFromCentre: number): boolean {
-  if (rowTread(part, i) >= CUT.below) return false;
-  return TUNNELS.some((t) => Math.abs(angleDiff(headingFromCentre, angleOf(t.x, t.z))) < CUT.deg);
+  return rowIsCut(part, i) && TUNNELS.some((t) => Math.abs(angleDiff(headingFromCentre, angleOf(t.x, t.z))) < CUT.deg);
 }

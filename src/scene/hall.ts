@@ -1,7 +1,8 @@
 // SceneApi implementation: one renderer, one camera, one scene graph. Sets build on first attach and stay cached.
 import * as THREE from 'three/webgpu';
 import type { CameraPose, Exhibit, PickTarget, PlaceId, QualityTier, RevealLight, RoomStop, SceneApi, SceneDeps, SceneLighting, ScreenRect } from '../types';
-import { buildArena } from './arena';
+import { buildArena, type ArenaContext } from './arena';
+import { courtStops } from './courtLayout';
 import { groupOf, PLACE_ORIGIN, type GroupId } from './layout';
 import { createPicker, type Picker } from './picking';
 import { setLookTime } from './lighting';
@@ -148,7 +149,7 @@ export function createHallScene(deps: SceneDeps): HallScene {
   // promise (a font) is waited for briefly, and a disposed scene or a set built meanwhile ends it. The set is
   // not in the scene until it is whole.
   const build = async (id: GroupId, builder: Builder): Promise<void> => {
-    const ctx: BuildContext = { exhibits: deps.exhibits, palette: deps.palettes[id], palettes: deps.palettes, tier };
+    const ctx: ArenaContext = { exhibits: deps.exhibits, palette: deps.palettes[id], palettes: deps.palettes, tier, roomNames: deps.roomNames, hallOf: deps.hallOf };
     const made = builder(ctx);
     if ('group' in made) {
       finishBuild(id, made);
@@ -605,6 +606,8 @@ export function createHallScene(deps: SceneDeps): HallScene {
     endFrame: (place) => endFrame(place, camera.aspect),
 
     roomStops(place): readonly RoomStop[] {
+      // The court's five (M5-C) are the same on every screen and need no code to load.
+      if (place === 'court') return courtStops();
       // Empty until the room's code is in: nobody stands in a room that is not built.
       return place === 'work' && workStops ? workStops(deps.exhibits, camera.aspect) : [];
     },

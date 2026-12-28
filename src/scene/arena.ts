@@ -1,6 +1,8 @@
-// The court hub: floor, lines, hoops, tunnels with sign blocks, rafter jerseys, ball, jumbotron block.
+// The round court (M5-C): a circular bowl of seats round a floor turned a quarter, four tunnels at 45 degrees under the
+// seats, a truss ring, jerseys over the front hoop, a jumbotron and the ball at the top of the key. All numbers are
+// in courtLayout.ts. Plain shapes at real scale: no Blender yet.
 import * as THREE from 'three/webgpu';
-import { abs, float, fract, length, max, min, positionLocal, smoothstep, step, uniform, uv, vec2, vec3 } from 'three/tsl';
+import { abs, attribute, clamp, float, fract, length, max, min, output, smoothstep, step, uniform, uv, vec2, vec3, vec4 } from 'three/tsl';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { QualityTier, RoomId, WalkLight } from '../types';
 import { TIER_SETTINGS } from './quality';
@@ -10,13 +12,23 @@ import { buildEffects, floorMaterial } from './lighting';
 import { COURT_LOOK } from './look';
 import { createRevealUniforms, tagReveal } from './revealNodes';
 import { TUNNEL_FRONT, TUNNEL_STRIPS_FULL } from './walk';
+import { bowlGeometry, bowlMaterial } from './courtBowl';
+import {
+  BALL_AT, BEAM_Y, FLOOR, HOOP, JERSEY_ROWS, JUMBO, LABEL, LOWER, PANEL, PORTAL, RIM_HEIGHT as RIM, TUNNELS, WALKWAY,
+  tunnelRotY, walkwayLength, type TunnelSpot,
+} from './courtLayout';
+import { paintJumbotron, paintLabels, type Atlas } from './courtPaint';
 import { box, glow, placeLights, setPick, std, type BuildContext, type BuiltSet } from './rooms/common';
 
-export const COURT_LENGTH = 28;
-export const COURT_WIDTH = 15;
-export const RIM_HEIGHT = 3.05;
-const WALL_X = 16.5;
-const WALL_Z = 9.5;
+/** What the court needs beyond a room: the words painted over the tunnels and on the jumbotron (both optional: plain boards without). */
+export interface ArenaContext extends BuildContext {
+  roomNames?: Readonly<Record<RoomId, string>>;
+  hallOf?: string;
+}
+
+export const COURT_LENGTH = FLOOR.length;
+export const COURT_WIDTH = FLOOR.width;
+export const RIM_HEIGHT = RIM;
 const LINE_Y = 0.006;
 const LINE_W = 0.07;
 
@@ -145,39 +157,54 @@ function jerseyGeometry(): THREE.ShapeGeometry {
   return new THREE.ShapeGeometry(s, 8);
 }
 
-interface TunnelDef {
-  room: RoomId;
-  x: number;
-  z: number;
-  rotY: number;
-  fieldOf: 'projects' | 'work' | 'research' | 'press';
+type N = ReturnType<typeof float>;
+const DEPTH = PORTAL.depth;
+const SPILL = { w: 6, d: 6.5 };
+
+/** Bakes a tunnel's local pieces into world space: each vertex keeps its local position (`aLocal`) and its room's number (`aRoom`). */
+function baked(parts: THREE.BufferGeometry[], t: TunnelSpot, k: number): THREE.BufferGeometry[] {
+  const m = new THREE.Matrix4().compose(new THREE.Vector3(t.x, 0, t.z), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), tunnelRotY(t)), new THREE.Vector3(1, 1, 1));
+  return parts.map((p) => {
+    const g = p.clone();
+    const pos = g.getAttribute('position');
+    g.setAttribute('aLocal', new THREE.Float32BufferAttribute(Float32Array.from(pos.array), 3));
+    g.setAttribute('aRoom', new THREE.Float32BufferAttribute(new Float32Array(pos.count).fill(k), 1));
+    return g.applyMatrix4(m);
+  });
 }
 
-// PRD Experience map: Press north, Walk of Fame west, Locker east, Film south.
-const TUNNELS: readonly TunnelDef[] = [
-  { room: 'press', x: 0, z: -WALL_Z, rotY: 0, fieldOf: 'press' },
-  { room: 'projects', x: -WALL_X, z: -6, rotY: Math.PI / 2, fieldOf: 'projects' },
-  { room: 'work', x: WALL_X, z: -6, rotY: -Math.PI / 2, fieldOf: 'work' },
-  { room: 'research', x: 0, z: WALL_Z, rotY: Math.PI, fieldOf: 'research' },
-];
-
-/** Dark radial blobs under the ball and the hoop bases (shown only where shadow maps are off). */
-function contactShadows(): THREE.Group {
-  const g = new THREE.Group();
-  g.name = 'contact-shadows';
+/** Dark radial blobs under the ball and the hoop bases (shown only where shadow maps are off): one mesh. */
+function contactShadows(): THREE.Mesh {
   const mat = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false });
   mat.colorNode = vec3(0, 0, 0) as never;
   mat.opacityNode = smoothstep(0.5, 0.05, length(uv().sub(0.5))).mul(0.7) as never;
-  const spots: Array<[number, number, number]> = [[0, 0, 0.7], [COURT_LENGTH / 2 + 0.6, 0, 1.1], [-(COURT_LENGTH / 2 + 0.6), 0, 1.1]];
-  for (const [x, z, r] of spots) {
-    const m = new THREE.Mesh(new THREE.PlaneGeometry(r * 2, r * 2).rotateX(-Math.PI / 2), mat);
-    m.position.set(x, 0.012, z);
-    g.add(m);
-  }
+  const spots: Array<[number, number, number]> = [[0, BALL_AT.z, 0.7], [0, HOOP.baseline, 1.1], [0, -HOOP.baseline, 1.1]];
+  const parts = spots.map(([x, z, r]) => new THREE.PlaneGeometry(r * 2, r * 2).rotateX(-Math.PI / 2).translate(x, 0.012, z));
+  const g = mergeGeometries(parts);
+  parts.forEach((p) => p.dispose());
+  const m = new THREE.Mesh(g, mat);
+  m.name = 'contact-shadows';
+  return m;
+}
+
+/** A quad facing `normal`-ward with u running along `right`: the jumbotron's faces, with their atlas cell's uv. */
+function faceQuad(c: THREE.Vector3, right: THREE.Vector3, hw: number, hh: number, cell: readonly [number, number, number, number]): THREE.BufferGeometry {
+  const up = new THREE.Vector3(0, 1, 0);
+  const p = [
+    c.clone().addScaledVector(right, -hw).addScaledVector(up, -hh),
+    c.clone().addScaledVector(right, hw).addScaledVector(up, -hh),
+    c.clone().addScaledVector(right, hw).addScaledVector(up, hh),
+    c.clone().addScaledVector(right, -hw).addScaledVector(up, hh),
+  ];
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(p.flatMap((v) => [v.x, v.y, v.z]), 3));
+  const [u0, v0, u1, v1] = cell;
+  g.setAttribute('uv', new THREE.Float32BufferAttribute([u0, v0, u1, v0, u1, v1, u0, v1], 2));
+  g.setIndex([0, 1, 2, 0, 2, 3]);
   return g;
 }
 
-export function buildArena({ exhibits, palette, palettes }: BuildContext): BuiltSet {
+export function buildArena({ exhibits, palette, palettes, roomNames, hallOf }: ArenaContext): BuiltSet {
   const group = new THREE.Group();
   const pickables: THREE.Mesh[] = [];
   const reveal = createRevealUniforms();
@@ -187,138 +214,222 @@ export function buildArena({ exhibits, palette, palettes }: BuildContext): Built
   const stripFront = tunnel.div(TUNNEL_STRIPS_FULL).clamp(0, 1);
   const glowGate = smoothstep(TUNNEL_STRIPS_FULL, 1, tunnel);
 
-  // Lit court floor on a dark arena floor.
+  // Lit court floor on a dark arena floor that runs out to the bowl's front wall.
   const floorMat = floorMaterial(reveal);
-  const floor = new THREE.Mesh(new THREE.PlaneGeometry(COURT_LENGTH, COURT_WIDTH), floorMat);
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(FLOOR.width, FLOOR.length), floorMat);
   floor.rotation.x = -Math.PI / 2;
   floor.receiveShadow = true;
-  const surround = new THREE.Mesh(new THREE.PlaneGeometry(WALL_X * 2, WALL_Z * 2), std(0x15171d, 0.9));
+  const surround = new THREE.Mesh(new THREE.CircleGeometry(LOWER.r0 + 0.01, 96), std(0x15171d, 0.9));
   surround.rotation.x = -Math.PI / 2;
   surround.position.y = -0.01;
   surround.receiveShadow = true;
-  group.add(floor, surround, courtLines(), hoop(1), hoop(-1));
+  // Lines and hoops are built along x, then the whole set is turned a quarter: the hoops end up at z = +-12.42.
+  const turned = new THREE.Group();
+  turned.rotation.y = Math.PI / 2;
+  turned.add(courtLines(), hoop(1), hoop(-1));
+  group.add(floor, surround, turned);
 
-  // Arena walls.
-  const wall = std(0x0e1015, 0.95);
-  const wallH = 12;
-  // Each wall has one opening (4 x 3.2 at the floor) where its tunnel's corridor begins; `at` is its centre along the wall.
-  for (const [w, x, z, ry, at] of [
-    [WALL_X * 2, 0, -WALL_Z, 0, 0],
-    [WALL_X * 2, 0, WALL_Z, Math.PI, 0],
-    [WALL_Z * 2, -WALL_X, 0, Math.PI / 2, 6],
-    [WALL_Z * 2, WALL_X, 0, -Math.PI / 2, -6],
-  ] as const) {
-    const sh = new THREE.Shape();
-    sh.moveTo(-w / 2, -wallH / 2);
-    for (const [px, py] of [[at - 2, 0], [at - 2, 3.2], [at + 2, 3.2], [at + 2, 0], [w / 2, 0], [w / 2, wallH], [-w / 2, wallH]] as const) sh.lineTo(px, py - wallH / 2);
-    const m = new THREE.Mesh(new THREE.ShapeGeometry(sh), wall);
-    m.position.set(x, wallH / 2, z);
-    m.rotation.y = ry;
-    group.add(m);
-  }
+  // The bowl: both tiers, concourse and fascia, with the crowd painted on its seats.
+  group.add(new THREE.Mesh(bowlGeometry(), bowlMaterial(reveal)));
 
-  // Tunnels: a real corridor behind the wall (floor, walls, ceiling, rib frames, light strips), a portal
-  // frame, a floor spill and a walkway of court planks to the mouth. Geometry is shared by all four; the
-  // materials differ only by room colour and sign level. No lights, no lettering.
-  const frameMat = std(0x14171d, 0.6, 0.3);
-  const DEPTH = 8;
+  // Tunnels. Every corridor, frame, light strip and panel of the four is baked into one mesh per material, so
+  // the whole set costs a handful of draws; a vertex knows its room (aRoom) and its place in its corridor (aLocal).
+  const roomIdx = attribute('aRoom', 'float') as unknown as N;
+  const local = attribute('aLocal', 'vec3');
+  const share = (k: number): N => clamp(float(1).sub(abs(roomIdx.sub(k))), 0, 1) as unknown as N;
+  const fieldOf = (t: TunnelSpot): THREE.Color => new THREE.Color(palettes[t.room].field);
+  type V3N = ReturnType<typeof vec3>;
+  let signLevel = float(0) as unknown as N;
+  let roomColour = vec3(0, 0, 0) as unknown as V3N;
+  TUNNELS.forEach((t, k) => {
+    const c = fieldOf(t);
+    signLevel = signLevel.add(share(k).mul(reveal[signLight(t.room)])) as unknown as N;
+    roomColour = roomColour.add(vec3(c.r, c.g, c.b).mul(share(k))) as unknown as V3N;
+  });
+  /** The part is its room's sign: black at that room's level 0, untouched at 1 (times `extra`). */
+  const bySign = <M extends THREE.Material>(m: M, extra?: N): M => {
+    m.userData.revealPart = { kind: 'own' };
+    const k = extra ? signLevel.mul(extra) : signLevel;
+    (m as unknown as { outputNode: unknown }).outputNode = vec4(output.rgb.mul(k), output.a);
+    return m;
+  };
+
   const ribs: THREE.BufferGeometry[] = [];
   for (const z of [-1.6, -3.6, -5.6, -7.6]) ribs.push(bx(4, 0.14, 0.14, 0, 3.13, z), bx(0.14, 3.2, 0.14, -1.93, 1.6, z), bx(0.14, 3.2, 0.14, 1.93, 1.6, z));
-  const frame = mergeGeometries([bx(0.4, 3.55, 0.8, -2.2, 1.775, 0.4), bx(0.4, 3.55, 0.8, 2.2, 1.775, 0.4), bx(4.8, 0.4, 0.8, 0, 3.4, 0.4), ...ribs]);
+  const frame = mergeGeometries([bx(0.4, PORTAL.frameH - 0.05, 0.8, -2.2, 1.775, 0.4), bx(0.4, PORTAL.frameH - 0.05, 0.8, 2.2, 1.775, 0.4), bx(4.8, 0.4, 0.8, 0, 3.4, 0.4), ...ribs]);
   const trim = mergeGeometries([
     bx(0.05, 3.2, 0.1, -1.98, 1.6, 0.8), bx(0.05, 3.2, 0.1, 1.98, 1.6, 0.8), bx(3.9, 0.05, 0.1, 0, 3.18, 0.8),
     bx(0.08, 0.06, DEPTH - 0.4, -1.2, 3.15, -DEPTH / 2), bx(0.08, 0.06, DEPTH - 0.4, 1.2, 3.15, -DEPTH / 2),
     bx(0.08, 0.05, DEPTH - 0.4, -1.9, 0.03, -DEPTH / 2), bx(0.08, 0.05, DEPTH - 0.4, 1.9, 0.03, -DEPTH / 2),
   ]);
-  const shell = new THREE.BoxGeometry(4, 3.2, DEPTH).translate(0, 1.6, -DEPTH / 2);
-  const walkway = new THREE.PlaneGeometry(4.8, 2.6).rotateX(-Math.PI / 2).translate(0, 0.003, 1.3);
-  const SPILL = { w: 6, d: 6.5 };
+  const shell = new THREE.BoxGeometry(PORTAL.openW, PORTAL.openH, DEPTH).translate(0, PORTAL.openH / 2, -DEPTH / 2);
   const spillGeo = new THREE.PlaneGeometry(SPILL.w, SPILL.d).rotateX(-Math.PI / 2).translate(0, 0.02, SPILL.d / 2);
+  const panelShape = new THREE.Shape();
+  panelShape.moveTo(-PANEL.w / 2, 0);
+  for (const [px, py] of [[-2, 0], [-2, PORTAL.openH], [2, PORTAL.openH], [2, 0], [PANEL.w / 2, 0], [PANEL.w / 2, PANEL.h], [-PANEL.w / 2, PANEL.h]] as const) panelShape.lineTo(px, py);
+  const panel = new THREE.ShapeGeometry(panelShape);
+  const kinds: Record<'frame' | 'walkway' | 'panel' | 'shell' | 'spill' | 'trim', THREE.BufferGeometry[]> = { frame: [], walkway: [], panel: [], shell: [], spill: [], trim: [] };
+  TUNNELS.forEach((t, k) => {
+    const len = walkwayLength(t);
+    const walkway = new THREE.PlaneGeometry(WALKWAY.w, len).rotateX(-Math.PI / 2).translate(0, 0.003, len / 2);
+    kinds.frame.push(...baked([frame], t, k));
+    kinds.walkway.push(...baked([walkway], t, k));
+    kinds.panel.push(...baked([panel], t, k));
+    kinds.shell.push(...baked([shell], t, k));
+    kinds.spill.push(...baked([spillGeo], t, k));
+    kinds.trim.push(...baked([trim], t, k));
+  });
+  const join = (parts: THREE.BufferGeometry[], keep: string[]): THREE.BufferGeometry => {
+    // mergeGeometries wants the same attributes everywhere: keep only the ones named.
+    for (const g of parts) for (const name of Object.keys(g.attributes)) if (!keep.includes(name)) g.deleteAttribute(name);
+    const g = mergeGeometries(parts);
+    parts.forEach((p) => p.dispose());
+    return g;
+  };
+  const frames = new THREE.Mesh(join(kinds.frame, ['position', 'normal', 'uv']), std(0x14171d, 0.6, 0.3));
+  const walkways = new THREE.Mesh(join(kinds.walkway, ['position', 'normal', 'uv']), floorMat);
+  walkways.receiveShadow = true;
+  const panels = new THREE.Mesh(join(kinds.panel, ['position', 'normal', 'uv']), std(0x08090c, 0.95));
+
+  // Corridor shell, seen from inside: dark at the mouth, the room's colour glowing from the far end and along the floor.
+  const shellMat = new THREE.MeshBasicNodeMaterial({ side: THREE.BackSide });
+  const far = local.z.negate().div(DEPTH).clamp(0, 1);
+  // The walk-in's deep red walls: they light from the mouth inward with the tunnel level and give way to the far-end glow above
+  // TUNNEL_STRIPS_FULL. The term is exactly 0 at level 1, so the standing court is unchanged. Brightest beside the light strips.
+  const nearStrip = max(
+    float(1).sub(smoothstep(0, 1.5, length(vec2(abs(local.x).sub(1.2), local.y.sub(3.15))))),
+    float(1).sub(smoothstep(0, 1.3, length(vec2(abs(local.x).sub(1.9), local.y.sub(0.03))))),
+  );
+  const wallRed = stripFront.mul(1 + TUNNEL_FRONT).sub(far).div(TUNNEL_FRONT).clamp(0, 1).mul(float(1).sub(glowGate)).mul(nearStrip.mul(0.8).add(0.2)).mul(float(1).sub(far.mul(0.7)));
+  shellMat.colorNode = roomColour.mul(smoothstep(0.4, 1, far).mul(0.7).add(smoothstep(0.7, 0, local.y).mul(far).mul(0.3)).mul(glowGate).add(0.012).add(wallRed.mul(0.75))) as never;
+  const shells = new THREE.Mesh(join(kinds.shell, ['position', 'aLocal', 'aRoom']), bySign(shellMat));
+  const spillMat = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
+  spillMat.fog = false;
+  const across = float(1).sub(smoothstep(0.25, 1, abs(local.x).div(float(2.1).add(local.z.mul(0.35)))));
+  spillMat.colorNode = roomColour as never;
+  spillMat.opacityNode = float(1).sub(local.z.div(SPILL.d)).clamp(0, 1).pow(1.7).mul(across).mul(0.55) as never;
+  const spills = new THREE.Mesh(join(kinds.spill, ['position', 'aLocal', 'aRoom']), bySign(spillMat));
+  // Corridor strips (z < 0) follow the tunnel level from the mouth inward; the portal trim (z > 0) does not.
+  const strips = max(stripFront.mul(1 + TUNNEL_FRONT).sub(far).div(TUNNEL_FRONT).clamp(0, 1), step(0, local.z));
+  const trimMat = new THREE.MeshBasicNodeMaterial();
+  trimMat.colorNode = roomColour.mul(2.2) as never;
+  const trims = new THREE.Mesh(join(kinds.trim, ['position', 'aLocal', 'aRoom']), bySign(trimMat, strips as unknown as N));
+  for (const m of [shells, spills, trims]) m.frustumCulled = false;
+  group.add(frames, walkways, panels, shells, spills, trims);
+
+  // Labels: the room's name on a plate above each mouth, one mesh each (its own pick), sharing one painted atlas.
+  const atlas: Atlas | null = roomNames
+    ? paintLabels(TUNNELS.map((t) => ({ key: t.room, text: roomNames[t.room], field: palettes[t.room].field })))
+    : null;
   for (const t of TUNNELS) {
-    const g = new THREE.Group();
-    g.position.set(t.x, 0, t.z);
-    g.rotation.y = t.rotY;
-    const c = new THREE.Color(palettes[t.fieldOf].field);
-    const col3 = vec3(c.r, c.g, c.b);
-    g.add(new THREE.Mesh(frame, frameMat), new THREE.Mesh(walkway, floorMat));
-    const lit = new THREE.Group();
-    // Corridor shell, seen from inside: dark at the mouth, the room's colour glowing from the far end and along the floor.
-    const shellMat = new THREE.MeshBasicNodeMaterial({ side: THREE.BackSide });
-    const far = positionLocal.z.negate().div(DEPTH).clamp(0, 1);
-    // The walk-in's deep red walls: they light from the mouth inward with the tunnel level and give way to the
-    // far-end glow above TUNNEL_STRIPS_FULL. The term is exactly 0 at level 1, so the standing court is unchanged.
-    // Depth: brightest beside the light strips (ceiling x +-1.2, floor x +-1.9), darker toward the far end.
-    const nearStrip = max(
-      float(1).sub(smoothstep(0, 1.5, length(vec2(abs(positionLocal.x).sub(1.2), positionLocal.y.sub(3.15))))),
-      float(1).sub(smoothstep(0, 1.3, length(vec2(abs(positionLocal.x).sub(1.9), positionLocal.y.sub(0.03))))),
-    );
-    const wallRed = stripFront.mul(1 + TUNNEL_FRONT).sub(far).div(TUNNEL_FRONT).clamp(0, 1).mul(float(1).sub(glowGate)).mul(nearStrip.mul(0.8).add(0.2)).mul(float(1).sub(far.mul(0.7)));
-    shellMat.colorNode = col3.mul(smoothstep(0.4, 1, far).mul(0.7).add(smoothstep(0.7, 0, positionLocal.y).mul(far).mul(0.3)).mul(glowGate).add(0.012).add(wallRed.mul(0.75))) as never;
-    const spillMat = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
-    spillMat.fog = false;
-    const dist = positionLocal.z.div(SPILL.d);
-    const across = float(1).sub(smoothstep(0.25, 1, abs(positionLocal.x).div(float(2.1).add(positionLocal.z.mul(0.35)))));
-    spillMat.colorNode = col3 as never;
-    spillMat.opacityNode = float(1).sub(dist).clamp(0, 1).pow(1.7).mul(across).mul(0.55) as never;
-    const trimMesh = new THREE.Mesh(trim, glow(palettes[t.fieldOf].field, 2.2));
-    lit.add(new THREE.Mesh(shell, shellMat), new THREE.Mesh(spillGeo, spillMat), trimMesh);
-    g.add(lit);
-    // Corridor strips (z < 0) follow the tunnel level from the mouth inward; the portal trim (z > 0) does not.
-    const depthFar = positionLocal.z.negate().div(DEPTH).clamp(0, 1);
-    const strips = max(stripFront.mul(1 + TUNNEL_FRONT).sub(depthFar).div(TUNNEL_FRONT).clamp(0, 1), step(0, positionLocal.z));
-    tagReveal(trimMesh, { kind: 'light', light: signLight(t.fieldOf) }, reveal, strips as never);
-    const sign = box(glow(palettes[t.fieldOf].field, 2.5), 3.2, 0.7, 0.2, 0, 3.9, 0.15, g);
-    tagReveal(lit, { kind: 'light', light: signLight(t.fieldOf) }, reveal);
-    tagReveal(sign, { kind: 'light', light: signLight(t.fieldOf) }, reveal);
-    setPick(sign, { kind: 'room', room: t.room });
-    pickables.push(sign);
-    group.add(g);
+    const g = new THREE.PlaneGeometry(LABEL.w, LABEL.h);
+    const mat = new THREE.MeshBasicNodeMaterial();
+    const cell = atlas?.rects[t.room];
+    if (cell) {
+      const [u0, v0, u1, v1] = cell;
+      const uvs = g.getAttribute('uv');
+      for (let i = 0; i < uvs.count; i++) uvs.setXY(i, u0 + uvs.getX(i) * (u1 - u0), v0 + uvs.getY(i) * (v1 - v0));
+      mat.map = (atlas as Atlas).texture;
+      mat.color.setScalar(1.35);
+    } else mat.color.copy(fieldOf(t)).multiplyScalar(1.4);
+    const label = new THREE.Mesh(g, mat);
+    const rot = tunnelRotY(t);
+    const at = new THREE.Vector3(0, LABEL.y, PORTAL.frameDepth + 0.02).applyAxisAngle(new THREE.Vector3(0, 1, 0), rot);
+    label.position.set(t.x + at.x, at.y, t.z + at.z);
+    label.rotation.y = rot;
+    setPick(label, { kind: 'room', room: t.room });
+    tagReveal(label, { kind: 'light', light: signLight(t.room) }, reveal);
+    group.add(label);
+    pickables.push(label);
+    // Mouth and frame take a tap too: invisible proxies of the same size (a proxy is never drawn, but is hit).
+    const proxyMat = new THREE.MeshBasicNodeMaterial({ side: THREE.DoubleSide });
+    const mouth = new THREE.Mesh(new THREE.PlaneGeometry(PORTAL.openW, PORTAL.openH), proxyMat);
+    const post = new THREE.Mesh(new THREE.BoxGeometry(PORTAL.frameW, PORTAL.frameH, PORTAL.frameDepth), proxyMat);
+    const mAt = new THREE.Vector3(0, PORTAL.openH / 2, 0.5).applyAxisAngle(new THREE.Vector3(0, 1, 0), rot);
+    const pAt = new THREE.Vector3(0, PORTAL.frameH / 2, PORTAL.frameDepth / 2).applyAxisAngle(new THREE.Vector3(0, 1, 0), rot);
+    mouth.position.set(t.x + mAt.x, mAt.y, t.z + mAt.z);
+    post.position.set(t.x + pAt.x, pAt.y, t.z + pAt.z);
+    for (const m of [mouth, post]) {
+      m.rotation.y = rot;
+      m.visible = false;
+      m.userData.pickProxy = true;
+      setPick(m, { kind: 'room', room: t.room });
+      group.add(m);
+      pickables.push(m);
+    }
   }
 
-  // Rafters and education jerseys.
+  // Rafters and education jerseys over the front hoop. One mesh per jersey (body and trim share a geometry).
   const rafters = new THREE.Group();
   group.add(rafters);
-  const beam = std(0x15181e, 0.85);
-  box(beam, COURT_LENGTH - 4, 0.3, 0.3, 0, 10.1, -4.5, rafters);
-  box(beam, COURT_LENGTH - 4, 0.3, 0.3, 0, 10.1, -6.1, rafters);
-  const jGeo = jerseyGeometry();
-  // Jerseys are far from the key pool: they carry their own pale glow so the rafters level lights them.
-  const jMat = new THREE.MeshStandardNodeMaterial({ color: palettes.education.field, roughness: 0.7, side: THREE.DoubleSide, emissive: palettes.education.field, emissiveIntensity: 0.55 });
-  const trimMat = new THREE.MeshStandardNodeMaterial({ color: palettes.education.accent, roughness: 0.6, side: THREE.DoubleSide, emissive: palettes.education.accent, emissiveIntensity: 0.4 });
+  const beamGeos = JERSEY_ROWS.map((z) => new THREE.BoxGeometry(17, 0.3, 0.3).translate(0, BEAM_Y, z));
+  const beams = new THREE.Mesh(mergeGeometries(beamGeos), std(0x15181e, 0.85));
+  beamGeos.forEach((g) => g.dispose());
+  rafters.add(beams);
+  const jerseyGeo = (() => {
+    const body = jerseyGeometry();
+    const trim = jerseyGeometry().scale(1.09, 1.09, 1).translate(0, 0, -0.02);
+    const paint = (g: THREE.BufferGeometry, hex: string): THREE.BufferGeometry => {
+      const c = new THREE.Color(hex);
+      const n = g.getAttribute('position').count;
+      g.setAttribute('color', new THREE.Float32BufferAttribute(Array.from({ length: n }, () => [c.r, c.g, c.b]).flat(), 3));
+      return g;
+    };
+    const parts = [paint(trim, palettes.education.accent), paint(body, palettes.education.field)].map((g) => {
+      g.deleteAttribute('uv');
+      g.deleteAttribute('normal');
+      return g;
+    });
+    return mergeGeometries(parts);
+  })();
+  // Jerseys are far from the key pool: they are self-lit so the rafters level lights them.
+  const jMat = new THREE.MeshBasicNodeMaterial({ side: THREE.DoubleSide, vertexColors: true });
+  jMat.colorNode = (attribute('color', 'vec3') as unknown as N).mul(0.8) as never;
   for (const s of jerseySlots(exhibits)) {
-    const trim = new THREE.Mesh(jGeo, trimMat);
-    trim.scale.setScalar(1.09);
-    trim.position.set(s.x, s.y, s.z - 0.02);
-    const body = new THREE.Mesh(jGeo, jMat);
-    body.position.set(s.x, s.y, s.z);
-    for (const m of [trim, body]) {
-      m.rotation.y = s.rotY;
-      setPick(m, { kind: 'jersey', id: s.id });
-      pickables.push(m);
-      rafters.add(m);
-    }
+    const m = new THREE.Mesh(jerseyGeo, jMat);
+    m.position.set(s.x, s.y, s.z);
+    m.rotation.y = s.rotY;
+    setPick(m, { kind: 'jersey', id: s.id });
+    pickables.push(m);
+    rafters.add(m);
   }
   tagReveal(rafters, { kind: 'light', light: 'rafters' }, reveal);
 
-  // Centre-court ball, with an invisible larger hit proxy so it is easy to tap.
+  // The ball, at the top of the key, with an invisible larger hit proxy so it is easy to tap.
   const ball = new THREE.Mesh(new THREE.SphereGeometry(0.12, 20, 14), std(0xd9631c, 0.6));
-  ball.position.set(0, 0.12, 0);
+  ball.position.set(BALL_AT.x, BALL_AT.y, BALL_AT.z);
   ball.castShadow = true;
   const proxy = new THREE.Mesh(new THREE.SphereGeometry(0.5, 8, 6));
   proxy.visible = false;
   proxy.userData.pickProxy = true;
-  proxy.position.set(0, 0.3, 0);
+  proxy.position.set(BALL_AT.x, 0.3, BALL_AT.z);
   for (const m of [ball, proxy]) setPick(m, { kind: 'room', room: 'personal' });
   group.add(ball, proxy);
   pickables.push(ball, proxy);
 
-  // Jumbotron block: no text, no pick.
+  // Jumbotron: a solid body hung over the front hoop, with DARIAN WONG in lit letters on all four faces and a dark underside.
   const jumbo = new THREE.Group();
-  jumbo.position.set(0, 6, -7.5); // behind the rafter jerseys, above the north tunnel sign
-  // A solid, slightly lit body with a faint blue edge glow, so beams passing it never erase it.
+  jumbo.position.set(JUMBO.x, JUMBO.y, JUMBO.z);
   const jumboBody = new THREE.MeshStandardNodeMaterial({ color: 0x5b6678, roughness: 0.55, emissive: 0x111c30, emissiveIntensity: 1 });
-  // Self-lit block: it must not cast a rectangular shadow onto the court floor.
-  for (const m of [box(jumboBody, 5, 2.4, 2.4, 0, 0, 0, jumbo), box(glow(palettes.court.field, 1.4), 5.02, 1.5, 2.42, 0, 0, 0, jumbo)]) m.castShadow = false;
+  const bodyMesh = box(jumboBody, JUMBO.w, JUMBO.h, JUMBO.d, 0, 0, 0, jumbo);
+  bodyMesh.castShadow = false; // self-lit block: no rectangular shadow on the court
+  const board = hallOf ? paintJumbotron(hallOf) : null;
+  const e = 0.012;
+  const hw = JUMBO.w / 2;
+  const hd = JUMBO.d / 2;
+  const hh = JUMBO.h / 2;
+  const wide = board?.rects['wide'] ?? [0, 0, 1, 1];
+  const tall = board?.rects['tall'] ?? [0, 0, 1, 1];
+  const faces = mergeGeometries([
+    faceQuad(new THREE.Vector3(0, 0, hd + e), new THREE.Vector3(1, 0, 0), hw, hh, wide),
+    faceQuad(new THREE.Vector3(0, 0, -hd - e), new THREE.Vector3(-1, 0, 0), hw, hh, wide),
+    faceQuad(new THREE.Vector3(hw + e, 0, 0), new THREE.Vector3(0, 0, -1), hd, hh, tall),
+    faceQuad(new THREE.Vector3(-hw - e, 0, 0), new THREE.Vector3(0, 0, 1), hd, hh, tall),
+  ]);
+  const faceMat = new THREE.MeshBasicNodeMaterial();
+  if (board) faceMat.map = board.texture;
+  faceMat.color.copy(board ? new THREE.Color(1.5, 1.5, 1.5) : new THREE.Color(palettes.court.field).multiplyScalar(1.1));
+  jumbo.add(new THREE.Mesh(faces, faceMat));
   group.add(jumbo);
   tagReveal(jumbo, { kind: 'light', light: 'jumbotron' }, reveal);
 

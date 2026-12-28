@@ -81,14 +81,16 @@ describe('standing poses and stops', () => {
     wide.dispose();
     tall.dispose();
   });
-  it('roomStops: seven on a phone, none on a desktop that shows all six, none for other rooms', async () => {
+  it('roomStops: seven on a phone, none on a desktop that shows all six, five on the court, none for other rooms', async () => {
     const wide = await ready(1280, 800);
     const tall = await ready(390, 844);
     expect(tall.roomStops!('work')).toEqual([]); // nobody stands in a room whose code is not in yet
     await Promise.all([wide.attachRoom('work'), tall.attachRoom('work')]);
     expect(tall.roomStops!('work').map((x) => x.id)).toEqual(['w3', 'w2', 'w1', 'w0', null, 'l0', 'l1']);
     expect(wide.roomStops!('work')).toEqual([]);
-    for (const room of ['court', 'projects', 'research', 'press', 'education', 'personal'] as const) expect(tall.roomStops!(room)).toEqual([]);
+    for (const room of ['projects', 'research', 'press', 'education', 'personal'] as const) expect(tall.roomStops!(room)).toEqual([]);
+    // The court's five are the same on every screen (M5-C).
+    for (const s of [wide, tall]) expect(s.roomStops!('court').map((x) => x.id)).toEqual(['press', 'projects', null, 'work', 'research']);
     wide.dispose();
     tall.dispose();
   });

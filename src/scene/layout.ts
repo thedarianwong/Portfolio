@@ -1,5 +1,6 @@
 // Pure slot layout from exhibits (no three import). Coordinates are local to the place's group.
 import type { Category, Exhibit, PlaceId, Vec3 } from '../types';
+import { JERSEY_ROWS, JERSEY_Y } from './courtLayout';
 
 /** Where each place's group sits in the one scene graph. Rooms are far apart so they never overlap. */
 export const PLACE_ORIGIN: Record<PlaceId, Vec3> = {
@@ -40,15 +41,15 @@ export interface Slot {
 
 export const FRAME_CATEGORIES: readonly Category[] = ['real-consumers', 'data', 'software'];
 
-/** Education jerseys hang from the court rafters, staggered in depth. */
+/** Education jerseys hang from the court rafters over the front hoop (M5-C), staggered in depth. */
 export function jerseySlots(exhibits: readonly Exhibit[]): Slot[] {
   const list = exhibits.filter((e) => e.room === 'education');
   const gap = 2.6;
   return list.map((e, i) => ({
     id: e.id,
     x: (i - (list.length - 1) / 2) * gap,
-    y: 9,
-    z: -4.5 - (i % 2) * 1.6,
+    y: JERSEY_Y,
+    z: JERSEY_ROWS[i % 2] as number,
     rotY: 0,
   }));
 }

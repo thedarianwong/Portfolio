@@ -1,5 +1,6 @@
 // Standing visitor poses. Eye height 1.6 m everywhere (FR-26). No tweens in M2.
 import type { CameraPose, PlaceId, Vec3 } from '../types';
+import { hoopPose } from './courtLayout';
 import { PLACE_ORIGIN } from './layout';
 
 export const EYE_HEIGHT = 1.6;
@@ -14,8 +15,8 @@ function pose(place: PlaceId, pos: [number, number], target: Vec3, fov: number):
 }
 
 export const END_FRAMES: Record<PlaceId, CameraPose> = {
-  // Centre court, looking across at the north tunnel and the jumbotron.
-  court: pose('court', [0, 8.8], { x: 0, y: 8.4, z: -10 }, 75),
+  // Centre court (M5-C), looking at the front hoop, the jerseys and the jumbotron: the hoop view, the first one.
+  court: hoopPose(),
   // Walk of Fame: standing on the carpet at the hall's door end, looking up the hall at the three frames (camera-dev's final pose, M4-1).
   projects: pose('projects', [0, 0.6], { x: 0, y: 3.4, z: -17.4 }, 62),
   // Locker room (M5, wide screens): inside the door, the ring of lockers from bay -4 to 4 in frame.

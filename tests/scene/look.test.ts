@@ -36,10 +36,14 @@ describe('cluster layout', () => {
     expect(all.slice(0, 4).map((c) => c.bank)).toEqual([1, 2, 3, 4]);
     for (const b of [1, 2, 3, 4]) expect(all.slice(0, 8).filter((c) => c.bank === b)).toHaveLength(2);
   });
-  it('banks 3 and 4 hang just south of the centre line, 1 and 2 north of it', () => {
-    for (const c of all) expect(c.bank >= 3 ? c.pos[2] > 0 && c.pos[2] < 3 : c.pos[2] < 0).toBe(true);
+  it('clusters sit on the truss ring, radius 14 at height 12; banks 1 and 2 are in front (north), 3 and 4 behind', () => {
+    for (const c of all) {
+      expect(Math.hypot(c.pos[0], c.pos[2])).toBeCloseTo(14, 9);
+      expect(c.pos[1]).toBe(12);
+      expect(c.bank <= 2 ? c.pos[2] < 0 : c.pos[2] > 0).toBe(true);
+    }
   });
-  it('banks sit in their house section by x', () => {
+  it('banks sit in their house section by x: 1 front left, 2 front right, 3 back right, 4 back left', () => {
     for (const c of all) expect(c.bank === 1 || c.bank === 4 ? c.pos[0] < 0 : c.pos[0] > 0).toBe(true);
   });
   it('every beam points down and its dir is a unit vector', () => {
@@ -59,8 +63,8 @@ describe('tier caps', () => {
     expect([t.high.clusters, t.medium.clusters, t.low.clusters]).toEqual([12, 8, 4]);
     expect([t.high.lamps, t.medium.lamps, t.low.lamps]).toEqual([8, 6, 4]);
     expect([t.high.haze, t.medium.haze, t.low.haze]).toEqual([true, true, false]);
-    expect([t.high.figures, t.medium.figures, t.low.figures]).toEqual([2000, 1000, 0]);
-    expect(t.low.phones).toBeLessThanOrEqual(300);
+    expect([t.high.figures, t.medium.figures, t.low.figures]).toEqual([2000, 1200, 800]);
+    expect([t.high.phones, t.medium.phones, t.low.phones]).toEqual([1400, 900, 600]);
   });
   it('one beam peaks at or under 0.25 before tone mapping', () => {
     expect(COURT_LOOK.beam.peak * Math.max(...COURT_LOOK.beam.color)).toBeLessThanOrEqual(0.25);

@@ -3,7 +3,7 @@
 import * as THREE from 'three/webgpu';
 import {
   abs, cameraPosition, clamp, dot, exp, float, floor, fract, instancedBufferAttribute, instanceIndex, max, min,
-  mix, normalize, normalView, normalWorld, output, positionLocal, positionWorld, sin, smoothstep, uniform, vec2, vec3, vec4,
+  mix, normalize, normalView, output, positionLocal, positionWorld, sin, smoothstep, uniform, vec2, vec3, vec4,
 } from 'three/tsl';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { QualityTier } from '../types';
@@ -13,11 +13,12 @@ import {
   clusterLayout, COURT_LOOK as L, lampOffsets, MAX_CLUSTERS, type Cluster,
 } from './look';
 import type { RevealUniforms } from './revealNodes';
+import { intervals, shirtOf } from './courtBowl';
+import { FLOOR, LOWER, RIBBON, rowIsCut, rowR, rowTread, UPPER, type BowlPart } from './courtLayout';
 
 type N = ReturnType<typeof float>;
-const WALL_X = 16.5;
-const WALL_Z = 9.5;
-const COURT_HALF = [14, 7.5] as const;
+/** Half the floor's width (x) and length (z), for the honey's fade into the dark surround. */
+const COURT_HALF = [FLOOR.width / 2, FLOOR.length / 2] as const;
 
 /** Seconds, advanced by the render loop only while it runs and motion is allowed: paused, seeking and reduced motion hold it. */
 const lookFrame = uniform(0);
@@ -66,10 +67,6 @@ function ribbonOf(u: RevealUniforms): N {
   return smoothstep(0.9, 1, min(min(u['house:1'], u['house:2']), min(u['house:3'], u['house:4']))) as unknown as N;
 }
 
-function boxGeo(w: number, h: number, d: number, x: number, y: number, z: number): THREE.BufferGeometry {
-  return new THREE.BoxGeometry(w, h, d).translate(x, y, z);
-}
-
 function merged(parts: THREE.BufferGeometry[]): THREE.BufferGeometry {
   const g = mergeGeometries(parts) as THREE.BufferGeometry;
   parts.forEach((p) => p.dispose());
@@ -84,70 +81,59 @@ function own<T extends THREE.Material>(m: T): T {
 
 // --- Trusses, lamp housings and the crowd's terraces: one dark merged mesh ---------------------------
 
-const GAP_X = 3.4; // tunnel portals (2.4 wide each side, plus 1 m clear) in the north and south walls
-const GAP_Z = -2.7; // east and west: the portal at z = -6 ends at -3.6; stands start here
+/** Seats of one crowd ring: a heading and radius per person, in front of the row's riser. */
+interface Spot {
+  x: number;
+  y: number;
+  z: number;
+  /** Heading from the centre in radians, clockwise from forward. */
+  a: number;
+  rotY: number;
+}
 
-/** Standing spots along the four walls for every terrace row, outside the tunnel mouths. */
-function crowdSpots(): Array<{ x: number; z: number; y: number; rotY: number }> {
-  const { rows, rowStep, rowRise, firstInset, spacing } = L.crowd;
-  const out: Array<{ x: number; z: number; y: number; rotY: number }> = [];
-  for (let r = 0; r < rows; r++) {
-    const inset = firstInset + r * rowStep;
-    const y = (rows - r) * rowRise;
-    const run = (from: number, to: number, f: (t: number) => void): void => {
-      for (let t = from + spacing / 2; t < to; t += spacing) if (rnd(t * 5.3 + r * 2.1) > 0.2) f(t + (rnd(t * 9.1 + r) - 0.5) * 0.12);
-    };
-    for (const sx of [-1, 1]) {
-      run(GAP_X, 13.6, (t) => out.push({ x: sx * t, z: -WALL_Z + inset, y, rotY: 0 }));
-      run(GAP_X, 13.6, (t) => out.push({ x: sx * t, z: WALL_Z - inset, y, rotY: Math.PI }));
+/** Every seat of both tiers outside the tunnel windows, with some left empty and each a little off its mark. */
+function crowdSpots(): Spot[] {
+  const out: Spot[] = [];
+  const parts: Array<[BowlPart, number]> = [[LOWER, 0], [UPPER, 1]];
+  for (const [p, pi] of parts) {
+    for (let i = 0; i < p.rows; i++) {
+      const r = rowR(p, i) + p.depth * 0.5;
+      const step = L.crowd.spacing / r;
+      for (const [d0, d1] of intervals(rowIsCut(p, i))) {
+        for (let a = (d0 * Math.PI) / 180 + step / 2; a < (d1 * Math.PI) / 180; a += step) {
+          if (rnd(a * 91 + i * 7.1 + pi * 3.3) < 0.15) continue;
+          const j = a + (rnd(a * 13 + i) - 0.5) * step * 0.3;
+          out.push({ x: r * Math.sin(j), y: rowTread(p, i), z: -r * Math.cos(j), a: j, rotY: -j });
+        }
+      }
     }
-    // West and east walls: z from the far tunnel to the south corner.
-    run(GAP_Z, 8.9, (t) => out.push({ x: -WALL_X + inset, z: t, y, rotY: Math.PI / 2 }));
-    run(GAP_Z, 8.9, (t) => out.push({ x: WALL_X - inset, z: t, y, rotY: -Math.PI / 2 }));
   }
   return out;
 }
 
+/** The ring truss: two rails and posts in 32 straight pieces, a housing under every cluster. One dark mesh. */
 function structureGeometry(): THREE.BufferGeometry {
   const { truss } = L;
   const parts: THREE.BufferGeometry[] = [];
-  for (const z of [truss.zFar, truss.zNear]) {
-    parts.push(boxGeo(29, truss.thick, truss.thick, 0, truss.y + 0.5, z), boxGeo(29, truss.thick, truss.thick, 0, truss.y - 0.1, z));
-    for (let x = -14; x <= 14; x += 1.75) parts.push(boxGeo(0.12, 0.6, 0.12, x, truss.y + 0.2, z));
+  const piece = (w: number, h: number, d: number, a: number, r: number, y: number): THREE.BufferGeometry =>
+    new THREE.BoxGeometry(w, h, d).rotateY(-a).translate(r * Math.sin(a), y, -r * Math.cos(a));
+  const chord = 2 * truss.r * Math.sin(Math.PI / truss.segments) + 0.04;
+  for (let k = 0; k < truss.segments; k++) {
+    const a = ((k + 0.5) / truss.segments) * Math.PI * 2;
+    parts.push(piece(chord, truss.thick, truss.thick, a, truss.r, truss.y + 0.5), piece(chord, truss.thick, truss.thick, a, truss.r, truss.y - 0.1), piece(0.12, 0.6, 0.12, a, truss.r, truss.y + 0.2));
   }
-  for (const c of clusterLayout()) parts.push(boxGeo(1.7, 0.16, 1.0, c.pos[0], c.pos[1] - 0.12, c.pos[2]));
-  // Terraces for the crowd: a block per row and wall segment, rising toward the wall.
-  const { rows, rowStep, rowRise, firstInset } = L.crowd;
-  for (let r = 0; r < rows; r++) {
-    const inset = firstInset + r * rowStep;
-    const h = (rows - r) * rowRise;
-    const c = h / 2;
-    for (const sx of [-1, 1]) {
-      const mid = (GAP_X + 13.6) / 2 + 1;
-      const len = 13.6 - GAP_X + 2;
-      parts.push(boxGeo(len, h, rowStep, sx * mid, c, -WALL_Z + inset), boxGeo(len, h, rowStep, sx * mid, c, WALL_Z - inset));
-      parts.push(boxGeo(rowStep, h, 8.9 - GAP_Z, sx * (WALL_X - inset), c, (GAP_Z + 8.9) / 2));
-    }
+  for (const c of clusterLayout()) {
+    const a = Math.atan2(c.pos[0], -c.pos[2]);
+    parts.push(piece(1.7, 0.16, 1.0, a, truss.r, c.pos[1] - 0.12));
   }
   return merged(parts);
 }
 
 // --- Ribbons -----------------------------------------------------------------------------------------
 
+/** Two thin bands round the fascia, seen from inside. */
 function ribbonGeometry(): THREE.BufferGeometry {
-  const { ribbon } = L;
-  const parts: THREE.BufferGeometry[] = [];
-  for (const y of [ribbon.yLower, ribbon.yUpper]) {
-    const x = WALL_X - ribbon.inset;
-    const z = WALL_Z - ribbon.inset;
-    const t = 0.05;
-    parts.push(
-      boxGeo(x * 2, ribbon.height, t, 0, y, -z),
-      boxGeo(x * 2, ribbon.height, t, 0, y, z),
-      boxGeo(t, ribbon.height, z * 2, -x, y, 0),
-      boxGeo(t, ribbon.height, z * 2, x, y, 0),
-    );
-  }
+  const parts = RIBBON.y.map((y) => new THREE.CylinderGeometry(RIBBON.r, RIBBON.r, RIBBON.height, 96, 1, true).translate(0, y, 0));
   return merged(parts);
 }
 
@@ -232,75 +218,70 @@ interface Crowd {
   setTier(t: QualityTier): void;
 }
 
-function shuffled<T>(a: T[]): T[] {
+function shuffled<T>(a: T[], salt = 3.7): T[] {
   const r = a.slice();
   for (let i = r.length - 1; i > 0; i--) {
-    const j = Math.floor(rnd(i * 3.7) * (i + 1));
+    const j = Math.floor(rnd(i * salt) * (i + 1));
     [r[i], r[j]] = [r[j] as T, r[i] as T];
   }
   return r;
 }
 
+/** A bust cut-out of 8 triangles (a 10-sided outline: shoulders, neck, head), facing +z. */
+function figureGeometry(): THREE.BufferGeometry {
+  const { w, h } = L.crowd.figure;
+  const s = new THREE.Shape();
+  const pts: Array<[number, number]> = [[-0.5, 0], [0.5, 0], [0.5, 0.45], [0.16, 0.6], [0.2, 0.76], [0.1, 1], [-0.1, 1], [-0.2, 0.76], [-0.16, 0.6], [-0.5, 0.45]];
+  pts.forEach(([x, y], i) => (i === 0 ? s.moveTo(x * w, y * h) : s.lineTo(x * w, y * h)));
+  s.closePath();
+  const g = new THREE.ShapeGeometry(s);
+  g.deleteAttribute('uv');
+  g.deleteAttribute('normal');
+  return g;
+}
+
 function buildCrowd(u: RevealUniforms): Crowd {
   const c = L.crowd;
-  const spots = shuffled(crowdSpots());
-  const nFig = Math.min(spots.length, L.tiers.high.figures, Math.floor(18500 / 84));
-  // A smooth low-poly bust, revolved: seat, shoulders, neck, head. 6 segments, 84 triangles. Shoulders about 2.2 head widths, sloping, tall torso.
-  const geo = new THREE.LatheGeometry(
-    ([[0.001, 0], [0.2, 0.02], [0.25, 0.3], [0.07, 0.38], [0.06, 0.46], [0.115, 0.56], [0.09, 0.66], [0.001, 0.7]] as const).map(([x, y]) => new THREE.Vector2(x, y)),
-    6,
-  );
+  const spots = crowdSpots();
+  const figSpots = shuffled(spots).slice(0, L.tiers.high.figures);
+  const nFig = figSpots.length;
   const fillA = new Float32Array(nFig);
   const secA = new Float32Array(nFig);
+  const tintA = new Float32Array(nFig);
   const mat4 = new THREE.Matrix4();
   const fm = new THREE.MeshBasicNodeMaterial();
-  const figures = new THREE.InstancedMesh(geo, fm, nFig);
-  spots.slice(0, nFig).forEach((s, i) => {
-    // Height, lean and a slight turn vary per person.
-    const sc = 1.15 + rnd(i * 1.3) * 0.6;
-    const q = new THREE.Quaternion().setFromEuler(new THREE.Euler((rnd(i * 2.1) - 0.5) * 0.14, s.rotY + (rnd(i * 3.7) - 0.5) * 0.5, (rnd(i * 5.9) - 0.5) * 0.2));
-    mat4.compose(new THREE.Vector3(s.x, s.y, s.z), q, new THREE.Vector3(sc * (1 + rnd(i * 7.7) * 0.15), sc, sc * 0.7));
+  const figures = new THREE.InstancedMesh(figureGeometry(), fm, nFig);
+  figSpots.forEach((s, i) => {
+    // Height and a slight turn vary per person; a flat cut-out faces the centre.
+    const sc = 0.95 + rnd(i * 1.3) * 0.3;
+    const q = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), s.rotY + (rnd(i * 3.7) - 0.5) * 0.4);
+    mat4.compose(new THREE.Vector3(s.x, s.y, s.z), q, new THREE.Vector3(sc, sc * (0.9 + rnd(i * 2.2) * 0.2), 1));
     figures.setMatrixAt(i, mat4);
     const sec = section(s.x, s.z);
     secA[i] = sec;
     fillA[i] = fillAt(sec, i);
+    tintA[i] = rnd(i * 5.9);
   });
   const fillN = instancedBufferAttribute(new THREE.InstancedBufferAttribute(fillA, 1)) as unknown as N;
   const secN = instancedBufferAttribute(new THREE.InstancedBufferAttribute(secA, 1)) as unknown as N;
+  const tintN = instancedBufferAttribute(new THREE.InstancedBufferAttribute(tintA, 1)) as unknown as N;
   const fill = smoothstep(fillN, fillN.add(0.1), u.crowd) as unknown as N;
   const lit = bankByIndex(u, secN);
-  const top = clamp(positionLocal.y.div(0.7), 0, 1);
-  fm.colorNode = mix(col(c.empty), col(c.silhouette).add(col([0.16, 0.22, 0.34]).mul(lit).mul(clamp(normalWorld.y, 0, 1).pow(2)).mul(top.mul(0.6).add(0.4)).mul(0.2)), fill) as never;
+  const top = clamp(positionLocal.y.div(c.figure.h), 0, 1);
+  const shirt = shirtOf(tintN);
+  fm.colorNode = mix(col(c.empty), shirt.mul(tintN.mul(0.5).add(0.5)).mul(c.shirt * 1.2).mul(top.mul(0.5).add(0.6)).mul(lit), fill) as never;
   fm.positionNode = positionLocal.add(vec3(sin(swayPhase.add(fillN.mul(40))).mul(c.sway).mul(top), 0, 0)) as never;
   own(fm);
   figures.frustumCulled = false;
 
-  // Phone lights in the upper stands: flat quads on the wall faces, 2 triangles each.
-  const walls: Array<{ x: number; z: number; rotY: number; len: number; axis: 'x' | 'z' }> = [
-    { x: 0, z: -WALL_Z + 0.05, rotY: 0, len: 13.4, axis: 'x' },
-    { x: 0, z: WALL_Z - 0.05, rotY: Math.PI, len: 13.4, axis: 'x' },
-    { x: -WALL_X + 0.05, z: 0, rotY: Math.PI / 2, len: 8.6, axis: 'z' },
-    { x: WALL_X - 0.05, z: 0, rotY: -Math.PI / 2, len: 8.6, axis: 'z' },
-  ];
-  const pts: Array<{ x: number; y: number; z: number; rotY: number }> = [];
-  for (const w of walls) {
-    for (let r = 0; r < c.phone.rows; r++) {
-      const y = c.phone.y0 + ((c.phone.y1 - c.phone.y0) * r) / (c.phone.rows - 1);
-      for (let t = -w.len; t <= w.len; t += c.phone.spacing) {
-        const j = t + (rnd(t * 7 + r * 13 + w.rotY) - 0.5) * 0.4;
-        // Keep clear of the tunnel signs' columns and the jumbotron block on the north wall.
-        if (w.axis === 'x' && Math.abs(j) < 3.2 && w.z < 0 && y < 7.6) continue;
-        if (rnd(j * 3.3 + y * 9) < 0.28) continue;
-        pts.push(w.axis === 'x' ? { x: j + w.x, y, z: w.z, rotY: w.rotY } : { x: w.x, y, z: j + w.z, rotY: w.rotY });
-      }
-    }
-  }
-  const sp = shuffled(pts).slice(0, L.tiers.high.phones);
+  // Phone lights among the seats: flat quads, 2 triangles each, at chest height.
+  const sp = shuffled(spots, 5.3).slice(0, L.tiers.high.phones);
   const pm = new THREE.MeshBasicNodeMaterial();
   const phones = new THREE.InstancedMesh(new THREE.PlaneGeometry(c.phone.size, c.phone.size * 1.7), pm, sp.length);
   const pf = new Float32Array(sp.length);
   sp.forEach((s, i) => {
-    mat4.compose(new THREE.Vector3(s.x, s.y, s.z), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), s.rotY), new THREE.Vector3(1, 1, 1));
+    const up = 0.5 + rnd(i * 4.1) * 0.35;
+    mat4.compose(new THREE.Vector3(s.x, s.y + up, s.z), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), s.rotY), new THREE.Vector3(1, 1, 1));
     phones.setMatrixAt(i, mat4);
     pf[i] = fillAt(section(s.x, s.z), i + 900);
   });
@@ -315,7 +296,7 @@ function buildCrowd(u: RevealUniforms): Crowd {
     phones,
     setTier(t) {
       const k = L.tiers[t];
-      figures.count = Math.min(Math.floor(nFig * k.share), k.figures);
+      figures.count = Math.min(nFig, k.figures);
       figures.visible = k.figures > 0;
       phones.count = Math.min(sp.length, k.phones);
     },
@@ -364,6 +345,7 @@ export function buildEffects(u: RevealUniforms): Effects {
   };
 
   const ribbonMat = new THREE.MeshBasicNodeMaterial();
+  ribbonMat.side = THREE.BackSide;
   ribbonMat.colorNode = col(L.ribbon.color).mul(L.ribbon.intensity).mul(ribbonOf(u)) as never;
   own(ribbonMat);
   const ribbons = new THREE.Mesh(ribbonGeometry(), ribbonMat);
@@ -380,8 +362,12 @@ export function buildEffects(u: RevealUniforms): Effects {
     let n = 0;
     const offs = lampOffsets(k.lamps);
     clusters.slice(0, k.clusters).forEach((c) => {
+      // A cluster's lamps run along the ring's tangent there.
+      const a = Math.atan2(c.pos[0], -c.pos[2]);
+      const qa = new THREE.Quaternion().setFromAxisAngle(down.clone().negate(), a);
       for (const o of offs) {
-        lamps.setMatrixAt(n, m4.makeTranslation(c.pos[0] + o[0], c.pos[1] + o[1], c.pos[2] + o[2]));
+        const at = new THREE.Vector3(o[0], o[1], o[2]).applyQuaternion(qa).add(new THREE.Vector3(...c.pos));
+        lamps.setMatrixAt(n, m4.compose(at, qa, new THREE.Vector3(1, 1, 1)));
         lampBank[n++] = c.bank - 1;
       }
     });

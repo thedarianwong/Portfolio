@@ -1,10 +1,12 @@
 // Dev-only harness (scene-harness.html). Fixture exhibits, a console bus, ?place=, ?quality=, ?stats=1,
 // ?lights=0|house|1 (reveal light levels: all dark, house sections only, all lit),
 // ?real=1 (the real exhibits, for the flag titles),
+// ?stop=0..4 puts the camera on a court stop (press, projects, hoop, work, research).
 // ?walk=0|1|room:key:0.5,tunnel:0,room:move:3:0 (walk-in light and prop levels: all lights, or a list of name:level).
 import { FIXTURE_EXHIBITS } from '../../tests/scene/fixtures';
 import { EXHIBITS } from '../data/exhibits';
 import { PALETTES } from '../data/palettes';
+import { ROOM_NAMES } from '../data/schema';
 import type { Exhibit, HallEventName, HallEvents, PlaceId } from '../types';
 import { createHallScene } from './hall';
 import { chooseTier, readSignals } from './quality';
@@ -48,7 +50,7 @@ function sized(list: Exhibit[]): Exhibit[] {
   }
   return out;
 }
-const scene = createHallScene({ bus, exhibits: sized(params.get('real') === '1' ? EXHIBITS : FIXTURE_EXHIBITS), palettes: PALETTES });
+const scene = createHallScene({ bus, exhibits: sized(params.get('real') === '1' ? EXHIBITS : FIXTURE_EXHIBITS), palettes: PALETTES, roomNames: ROOM_NAMES, hallOf: 'DARIAN WONG' });
 const harness = { scene, events, async go(next: PlaceId) {
   await scene.attachRoom(next);
   scene.setCameraPose(scene.endFrame(next));
@@ -73,6 +75,11 @@ async function start(): Promise<void> {
     }
   }
   await harness.go(place);
+  const stop = Number(params.get('stop'));
+  if (params.has('stop') && place === 'court') {
+    scene.setCameraPose((scene.roomStops('court')[stop] ?? scene.roomStops('court')[2]!).pose);
+    await scene.renderNow();
+  }
   document.documentElement.dataset.ready = '1';
   if (params.get('stats') === '1') showStats();
 }
