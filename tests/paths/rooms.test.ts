@@ -9,6 +9,7 @@ import { WALK_TUNING } from '../../src/paths/tuning';
 import { buildWork, WORK_BEATS } from '../../src/paths/work';
 import { PLACE_ORIGIN } from '../../src/scene/layout';
 import type { CameraPose, RoomMove, Vec3 } from '../../src/types';
+import { inTunnel } from './solids';
 import { distance, EVERY_LIGHT, flush, inFrame, ndc, rig, viewAngleDeg, type Rig } from './support';
 
 const WIDE = 1280 / 800;
@@ -119,8 +120,7 @@ describe.each(EACH)('%s', (room) => {
   });
 
   it('on a phone the tunnel mouth is in the middle half of the screen at pull', () => {
-    const mouth = room === 'work' ? { x: 16.5, y: 1.6, z: -6 } : { x: 0, y: 1.6, z: 9.5 };
-    const q = ndc(poseOf(at(build(false, true), beats.pull as number)), TALL, mouth);
+    const q = ndc(poseOf(at(build(false, true), beats.pull as number)), TALL, inTunnel(room, 0, 1.6, 0));
     expect(q.depth).toBeGreaterThan(0);
     expect(Math.abs(q.x)).toBeLessThan(0.5);
     expect(Math.abs(q.y)).toBeLessThan(0.5);

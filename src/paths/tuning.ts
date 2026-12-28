@@ -5,16 +5,19 @@ import type { CameraPose } from '../types';
 
 /** The court's standing visitor pose. scene-dev copies it to END_FRAMES.court (src/scene/rig.ts). */
 const END: CameraPose = {
-  // On the south sideline in front of the research tunnel mouth, eyes at 1.6 m.
-  position: { x: 0, y: 1.6, z: 8.8 },
-  // Pitch +19.9 deg: the roof, the banks and the rafters over the jumbotron, the floor below.
-  target: { x: 0, y: 8.4, z: -10 },
-  // 15.6 mm. The narrowest lens that still holds the west and east tunnel signs at 1280x800.
+  // Centre court, just behind the centre circle, eyes at 1.6 m, facing the front hoop (M5-C).
+  position: { x: 0, y: 1.6, z: 2 },
+  // Pitch +12 deg: the jerseys, the jumbotron, the hoop and both crowd tiers, the ball below.
+  target: { x: 0, y: 5.2, z: -15 },
+  // 15.6 mm. Holds both front tunnel labels at 1280x800.
   fov: 75,
 };
 
 export const REVEAL_TUNING = {
   end: END,
+
+  /** The ball, at the top of the key. The whole intro is placed from it, so it moves with the ball. */
+  ball: { x: 0, y: 0.12, z: -6.8 },
 
   /**
    * The first 3D frame under the crossfade. The door's last frame (followThrough(1), src/shot/view.ts)
@@ -54,10 +57,10 @@ export const REVEAL_TUNING = {
     /** Backpedal from the ball to the end position. */
     position: { at: 0.15, duration: 2.85, ease: 'power2.inOut' },
     /**
-     * Look up at the north roof while the four banks come on (0.25 to 1.15 s), peaking about
-     * 32 deg up at 1.25 s, then settle down to the end target. Peak head speed stays under 150 deg/s.
+     * Look up over the front hoop while the four banks come on (0.25 to 1.15 s), peaking about
+     * 28 deg up at 1.3 s, then settle down to the end target. Peak head speed stays under 150 deg/s.
      */
-    lookUp: { at: 0, duration: 1.35, ease: 'power2.inOut', target: { x: 0, y: 8, z: -8.6 } },
+    lookUp: { at: 0, duration: 1.35, ease: 'power2.inOut', target: { x: 0, y: 8, z: -15.4 } },
     settle: { at: 1.35, duration: 1.5, ease: 'power2.inOut' },
     /** 50 -> 75 deg, wide early so the roof is in frame while the banks come on. */
     lens: { at: 0, duration: 1.6, ease: 'power2.inOut' },
@@ -83,19 +86,19 @@ export const REVEAL_TUNING = {
 } as const;
 
 /**
- * The way over the court to each tunnel, on the floor plan (x, z). `mouth` and `heading` (degrees, 0 =
- * north, + = right) are where the tunnel is (TUNNELS, src/scene/arena.ts); `bend` holds the curve's two
- * handles between the standing spot and the run-up to the mouth. press is not in use yet.
+ * Where each tunnel is, on the floor plan (x, z), and its heading in degrees from the standing spot (0 = the
+ * front hoop, + = right). The way there is one straight line from the standing spot (REVEAL_TUNING.end) down
+ * the tunnel, so `mouth` has to lie on it. scene-dev builds the arena from the same numbers.
  */
 export const WALK_ROUTES = {
-  /** West: the hoop slides past on the left. */
-  projects: { mouth: { x: -16.5, z: -6 }, heading: -90, bend: [{ x: -3.4, z: 4.2 }, { x: -9.4, z: -6 }] },
-  /** East, the same way mirrored. */
-  work: { mouth: { x: 16.5, z: -6 }, heading: 90, bend: [{ x: 3.4, z: 4.2 }, { x: 9.4, z: -6 }] },
-  /** North, straight over the centre circle. */
-  press: { mouth: { x: 0, z: -9.5 }, heading: 0, bend: [{ x: 0, z: 3 }, { x: 0, z: -3 }] },
-  /** South, 0.7 m behind the standing spot: out onto the court and round by the left, back into the mouth. */
-  research: { mouth: { x: 0, z: 9.5 }, heading: -180, bend: [{ x: 4.5, z: 5 }, { x: 0, z: 2 }] },
+  /** Front left, 18.9 m away. */
+  projects: { mouth: { x: -13.33, z: -11.33 }, heading: -45 },
+  /** Front right. */
+  work: { mouth: { x: 13.33, z: -11.33 }, heading: 45 },
+  /** Behind the left shoulder, 16 m away. No walk-in yet. */
+  press: { mouth: { x: -11.33, z: 13.33 }, heading: -135 },
+  /** Behind the right shoulder. */
+  research: { mouth: { x: 11.33, z: 13.33 }, heading: 135 },
 } as const;
 
 /**
@@ -112,23 +115,26 @@ export const WALK_TUNING = {
     turn: {
       duration: 1.2,
       ease: 'power2.inOut',
-      /** Seconds into the beat when the feet start: the drift is already on as the swing lands. */
-      driftAt: 0.2,
+      /** Seconds into the beat when the feet start: at once, so a visitor who already faces the tunnel never waits. */
+      driftAt: 0.1,
       dim: { ease: 'sine.inOut', level: 0.2 },
       strips: { at: 0, duration: 0.8, ease: 'sine.inOut' },
     },
 
-    /** One flight from the court into the black: a curve to the mouth, then straight on. */
+    /** One straight flight from the court into the black. */
     pull: {
       duration: 2.3,
-      /** Speed over the whole flight, drift to swap: always rising, never a pause between beats. */
-      ease: 'sine.in',
+      /**
+       * Speed over the whole flight, drift to swap: always rising, never a pause between beats. An even push:
+       * with sine.in and this early a start, a phone would enter the hall faster than it left the court.
+       */
+      ease: 'power1.in',
       /** Vertical FOV on the way in: 55 deg = 23 mm, there as the tunnel's own lens move starts. */
       lens: 55,
       lensEase: 'sine.inOut',
       /** The eyes stay on the mouth (a phone would lose it), then go on down the corridor and beyond. */
       lookOn: { ease: 'power3.in' },
-      /** Holds the glimmer until the hoop has slid past, then the dark closes in. */
+      /** Holds the glimmer over the first half of the way, then the dark closes in. */
       dim: { ease: 'power2.in' },
     },
 
@@ -408,12 +414,28 @@ export const WALK_TUNING = {
       rise: { ease: 'sine.out' },
     },
 
-    /** Turning the head to another locker. Degrees and seconds; a turn is as long as its angle needs. */
+    /** The way over the court into a tunnel (M5-C). */
+    approach: {
+      /** A head with more than `over` degrees to go takes angle / `speed` seconds, or the turn beat if that is longer. */
+      farTurn: { over: 50, speed: 90, ease: 'sine.inOut' },
+      /** Weight going from foot to foot: metres to either side, strides a second. Gone at the mouth. 0 m = off. */
+      sway: { metres: 0.015, hz: 1.1 },
+    },
+
+    /** Facing a tunnel from the standing spot: the height the eyes aim at over its mouth, and the lens. 52 deg = 25 mm. */
+    tunnelStop: { lookHeight: 2.6, lens: 52 },
+
+    /** Turning the head to another locker, or to another tunnel. Degrees and seconds; a turn is as long as its angle needs. */
     turn: {
       /** One step, and any new goal while still turning, which has to keep its speed. Peaks at 3 x `speed`. */
       step: { seconds: 0.45, speed: 45, ease: 'power2.out', upTo: 20, upToMoving: 45 },
-      /** Several steps at once (Tab). */
+      /** Several steps at once (Tab), and every turn on the court. Peaks at 1.57 x `speed`. */
       far: { seconds: 0.45, speed: 75, ease: 'sine.inOut' },
+      /**
+       * Seconds a turning head takes to lose its speed when a new goal or a walk-in takes over (the court only):
+       * `most` when there is far to go the same way, `least` when it has to stop or turn back.
+       */
+      carry: { least: 0.35, most: 0.8 },
       /** Close enough to land without a visible jump. */
       settled: 0.05,
     },

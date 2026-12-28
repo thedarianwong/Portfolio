@@ -9,6 +9,7 @@ import { WALK_TUNING } from '../../src/paths/tuning';
 import { frameSlots, HALL_BANNER, PLACE_ORIGIN } from '../../src/scene/layout';
 import { stripLit } from '../../src/scene/walk';
 import type { CameraPose, Vec3 } from '../../src/types';
+import { inTunnel } from './solids';
 import { distance, EVERY_LIGHT, flush, inFrame, ndc, pitchDeg, rig, viewAngleDeg, type Rig } from './support';
 
 const LABELS = ['turn', 'pull', 'tunnel', 'hold', 'hit', 'glide', 'crown', 'end'] as const;
@@ -133,17 +134,20 @@ describe.each(SCREENS)('one move, %s', (_name, _aspect, tall) => {
   });
 
   it('reaches the mouth on the tunnel beat and is still in the corridor when its lights go', () => {
-    const when = (x: number): number => {
-      let t = 0;
-      while (w.sample(t, 'before').px > x) t += 0.001;
-      return t;
+    const mouth = inTunnel('projects', 0, 1.6, 0);
+    /** Metres past the mouth, down the corridor. */
+    const inside = (t: number): number => {
+      const { position: p } = poseOf(w.sample(t, 'before'));
+      return (mouth.x - p.x + mouth.z - p.z) / Math.SQRT2;
     };
-    expect(Math.abs(when(-16.5) - WALK_BEATS.tunnel)).toBeLessThan(0.1);
-    expect(w.sample(WALK_BEATS.hold, 'before').px).toBeGreaterThan(-24.5);
+    let through = 0;
+    while (through < w.swapAt && inside(through) < 0) through += 0.001;
+    expect(Math.abs(through - WALK_BEATS.tunnel)).toBeLessThan(0.1);
+    expect(inside(WALK_BEATS.hold)).toBeLessThan(8);
     // Strips are lit in front of the camera all the way down.
-    for (let t = when(-16.5); t < WALK_BEATS.tunnel + T.tunnel.out.at; t += 0.01) {
+    for (let t = through; t < WALK_BEATS.tunnel + T.tunnel.out.at; t += 0.01) {
       const s = w.sample(t, 'before');
-      const far = Math.min(1, (-16.5 - s.px) / 8);
+      const far = Math.min(1, inside(t) / 8);
       expect(stripLit(far, s.tunnel), `${t.toFixed(2)} s`).toBeGreaterThan(0.9);
       expect(s.tunnel).toBeLessThanOrEqual(0.95);
     }
@@ -187,7 +191,7 @@ describe.each(SCREENS)('the black, %s', (_name, aspect, tall) => {
       const s = w.sample(t, 'before');
       return strips.some(([z, y]) => {
         for (let d = 0.2; d <= 7.8; d += 0.1) {
-          if (stripLit(d / 8, s.tunnel) * s.signProjects > 0.05 && inFrame(poseOf(s), aspect, [{ x: -16.5 - d, y, z: -6 + z }])) return true;
+          if (stripLit(d / 8, s.tunnel) * s.signProjects > 0.05 && inFrame(poseOf(s), aspect, [inTunnel('projects', z, y, d)])) return true;
         }
         return false;
       });
@@ -250,7 +254,7 @@ describe('framing', () => {
 
   it('the tunnel mouth is in the middle half of the screen at pull, at both sizes', () => {
     for (const a of [WIDE, TALL]) {
-      const q = ndc(pose('pull'), a, { x: -16.5, y: 1.6, z: -6 });
+      const q = ndc(pose('pull'), a, inTunnel('projects', 0, 1.6, 0));
       expect(q.depth).toBeGreaterThan(0);
       expect(Math.abs(q.x)).toBeLessThan(0.5);
       expect(Math.abs(q.y)).toBeLessThan(0.5);
@@ -259,7 +263,7 @@ describe('framing', () => {
 
   it('the mouth never leaves the frame on the way in, at both sizes', () => {
     for (let t = WALK_BEATS.pull; t < WALK_BEATS.tunnel - 0.3; t += 0.05) {
-      for (const a of [WIDE, TALL]) expect(inFrame(poseOf(at(w, t)), a, [{ x: -16.5, y: 1.6, z: -6 }]), `${t.toFixed(2)} s, aspect ${a.toFixed(2)}`).toBe(true);
+      for (const a of [WIDE, TALL]) expect(inFrame(poseOf(at(w, t)), a, [inTunnel('projects', 0, 1.6, 0)]), `${t.toFixed(2)} s, aspect ${a.toFixed(2)}`).toBe(true);
     }
   });
 

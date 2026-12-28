@@ -1,47 +1,39 @@
-// M3-L lane C: what the court end frame (REVEAL_TUNING.end = END_FRAMES.court) holds at both sizes,
-// against scene-dev's real lamp banks and ribbons (COURT_LOOK, src/scene/look.ts).
+// What the visitor sees standing on the court (docs/specs/m5-c-round-court.md, section 2): the first view and
+// the four tunnel stops at both sizes, clear of the controls. The arena's numbers are the spec's (solids.ts).
 import { describe, expect, it } from 'vitest';
-import { BALL, COURT_POSE } from '../../src/paths/poses';
+import { BALL, COURT_POSE, COURT_STOPS, DROP_LAND, DROP_TOP, PLACE_POSES } from '../../src/paths/poses';
 import { WORK_LIGHT } from '../../src/paths/track';
-import { clusterLayout, COURT_LOOK, lampOffsets } from '../../src/scene/look';
-import type { Vec3 } from '../../src/types';
-import { inFrame, pitchDeg } from './support';
+import { REVEAL_TUNING } from '../../src/paths/tuning';
+import { COURT_LOOK } from '../../src/scene/look';
+import type { CameraPose, RoomStop, Vec3 } from '../../src/types';
+import { ARENA, inTunnel, type Tunnel } from './solids';
+import { inFrame, ndc, pitchDeg } from './support';
 
-// Arena geometry, from src/scene/arena.ts (sign faces, jumbotron front, jerseys from layout.ts).
-const SIGN = {
-  press: [{ x: -1.6, y: 3.55, z: -9.25 }, { x: 1.6, y: 4.25, z: -9.25 }],
-  projects: [{ x: -16.25, y: 3.55, z: -7.6 }, { x: -16.25, y: 4.25, z: -4.4 }],
-  work: [{ x: 16.25, y: 3.55, z: -7.6 }, { x: 16.25, y: 4.25, z: -4.4 }],
-  research: [{ x: -1.6, y: 3.55, z: 9.25 }, { x: 1.6, y: 4.25, z: 9.25 }],
-} satisfies Record<string, Vec3[]>;
-const JUMBOTRON: Vec3[] = [{ x: -2.5, y: 4.8, z: -6.3 }, { x: 2.5, y: 7.2, z: -6.3 }];
-const JERSEYS: Vec3[] = [{ x: -3.9, y: 8.25, z: -4.5 }, { x: 3.9, y: 9.75, z: -4.5 }];
+/** Width and height in CSS px, and the band between the controls at the top and the bottom. */
+const SCREENS = [
+  ['1280x800', 1280, 800, 68, 696],
+  ['390x844', 390, 844, 68, 700],
+] as const;
 
-const WIDE = 1280 / 800;
-const TALL = 390 / 844;
-const v = (p: readonly [number, number, number]): Vec3 => ({ x: p[0], y: p[1], z: p[2] });
+const slab = (width: number, y: readonly [number, number], z: number): Vec3[] => [-width / 2, width / 2].flatMap((x) => y.map((at) => ({ x, y: at, z })));
+const { jumbotron: J, rim, label, mouth } = ARENA;
+const JUMBOTRON = slab(J.width, [J.y - J.height / 2, J.y + J.height / 2], J.z + J.deep / 2);
+/** The board: 1.8 x 1.05, its middle 0.3 above the rim, 0.38 behind it. */
+const BOARD = slab(1.86, [rim.height - 0.27, rim.height + 0.87], -rim.z - 0.38);
+const RIM = slab(0.46, [rim.height, rim.height], -rim.z);
+const JERSEYS = ARENA.jerseys.z.flatMap((z) => slab(1, [ARENA.jerseys.y - 0.75, ARENA.jerseys.y + 0.75], z));
+/** The middle of a row of heads, either side of the hoop's line. */
+const seats = (radius: number, y: number): Vec3[] => [-14, 14].map((deg) => ({ x: radius * Math.sin((deg * Math.PI) / 180), y, z: -radius * Math.cos((deg * Math.PI) / 180) }));
 
-/** One cluster per bank: the first four, built on every tier (clusterLayout is tier-prefix ordered). */
-const BANKS = clusterLayout(4);
+const labelOf = (room: Tunnel): Vec3[] => [-label.width / 2, label.width / 2].flatMap((x) => [-label.height / 2, label.height / 2].map((y) => inTunnel(room, x, label.y + y, -0.8)));
+const openingOf = (room: Tunnel): Vec3[] => [-mouth.width / 2, mouth.width / 2].flatMap((x) => [0, mouth.height].map((y) => inTunnel(room, x, y, 0)));
+const frameOf = (room: Tunnel): Vec3[] => [-2.4, 2.4].flatMap((x) => [0, 3.6].map((y) => inTunnel(room, x, y, -0.8)));
 
-/** Points on a beam's axis from its cluster down to where it fades out (COURT_LOOK.beam.fadeY[0]). */
-function beamAxis(c: (typeof BANKS)[number]): Vec3[] {
-  const { length, fadeY } = COURT_LOOK.beam;
-  const out: Vec3[] = [];
-  for (let k = 0; k <= 40; k++) {
-    const p = v([c.pos[0] + c.dir[0] * length * (k / 40), c.pos[1] + c.dir[1] * length * (k / 40), c.pos[2] + c.dir[2] * length * (k / 40)]);
-    if (p.y >= fadeY[0]) out.push(p);
-  }
-  return out;
-}
-
-const someInFrame = (aspect: number, pts: Vec3[]): boolean => pts.some((p) => inFrame(COURT_POSE, aspect, [p]));
-
-/** The north run of a ribbon (the one the camera faces), sampled every metre. */
-function ribbonNorth(y: number): Vec3[] {
-  const { inset } = COURT_LOOK.ribbon;
-  return Array.from({ length: 33 }, (_, i) => ({ x: -16 + i, y, z: -(9.5 - inset) }));
-}
+const px = (pose: CameraPose, w: number, h: number, p: Vec3): { x: number; y: number } => {
+  const q = ndc(pose, w / h, p);
+  expect(q.depth).toBeGreaterThan(0);
+  return { x: ((q.x + 1) / 2) * w, y: ((1 - q.y) / 2) * h };
+};
 
 describe('work light', () => {
   it("WORK_LIGHT is COURT_LOOK's 0.1 off point, so banks are fully off in the dark", () => {
@@ -49,52 +41,74 @@ describe('work light', () => {
   });
 });
 
-describe('end frame', () => {
-  it('1280x800: the press, west and east tunnel signs, the jumbotron, the rafters and the ball', () => {
-    const a = 1280 / 800;
-    for (const pts of [SIGN.press, SIGN.projects, SIGN.work]) expect(inFrame(COURT_POSE, a, pts)).toBe(true);
-    expect(inFrame(COURT_POSE, a, [...JUMBOTRON, ...JERSEYS, BALL], 0.1)).toBe(true);
-  });
-
-  it('390x844: the jumbotron, the rafters, the press sign and the ball', () => {
-    const a = 390 / 844;
-    expect(inFrame(COURT_POSE, a, [...JUMBOTRON, ...SIGN.press, BALL], 0.1)).toBe(true);
-    expect(inFrame(COURT_POSE, a, JERSEYS, 0.05)).toBe(true);
-  });
-
-  it('390x844: the west and east signs are out of frame; the jumbotron is their fallback (spec Decisions 5)', () => {
-    expect(someInFrame(TALL, SIGN.projects)).toBe(false);
-    expect(someInFrame(TALL, SIGN.work)).toBe(false);
-  });
-
-  it('the Film room tunnel is behind the camera at both sizes, reached by its button (Darian 2026-12-26)', () => {
-    // On the south wall, over the camera's shoulder: behind it on the floor plan and out of frame.
-    for (const p of SIGN.research) expect(p.z).toBeGreaterThan(COURT_POSE.position.z);
-    expect(someInFrame(WIDE, SIGN.research)).toBe(false);
-    expect(someInFrame(TALL, SIGN.research)).toBe(false);
-  });
-
-  it('1280x800: beams from all four banks are at least partly in frame (spec check 15)', () => {
-    for (const c of BANKS) expect(someInFrame(WIDE, beamAxis(c)), `bank ${c.bank}`).toBe(true);
-  });
-
-  it('390x844: banks 1 and 2 are in frame with their lamps, and their beams', () => {
-    for (const c of BANKS.filter((b) => b.bank <= 2)) {
-      const lamps = lampOffsets(COURT_LOOK.tiers.low.lamps).map((o) => v([c.pos[0] + o[0], c.pos[1] + o[1], c.pos[2] + o[2]]));
-      expect(inFrame(COURT_POSE, TALL, lamps), `bank ${c.bank} lamps`).toBe(true);
-      expect(someInFrame(TALL, beamAxis(c)), `bank ${c.bank} beam`).toBe(true);
+describe.each(SCREENS)('the first view, %s', (_name, w, h, top, bottom) => {
+  it('holds the jerseys, the jumbotron, the backboard, the rim, the ball and both crowd tiers, clear of every control', () => {
+    for (const p of [...JERSEYS, ...JUMBOTRON, ...BOARD, ...RIM, BALL, ...seats(20.5, 3), ...seats(27, 9)]) {
+      const at = px(COURT_POSE, w, h, p);
+      expect(at.x).toBeGreaterThan(0);
+      expect(at.x).toBeLessThan(w);
+      expect(at.y).toBeGreaterThan(top);
+      expect(at.y).toBeLessThan(bottom);
     }
   });
 
-  it('both ribbons are in frame at both sizes', () => {
-    for (const a of [WIDE, TALL]) {
-      for (const y of [COURT_LOOK.ribbon.yLower, COURT_LOOK.ribbon.yUpper]) expect(someInFrame(a, ribbonNorth(y)), `y ${y}`).toBe(true);
+  it("puts them where the spec's table says, to 6 px", () => {
+    const [jumbo, rimY, ball] = w === 1280 ? [[311, 407], 457, 606] : [[328, 429], 482, 639];
+    const ys = JUMBOTRON.map((p) => px(COURT_POSE, w, h, p).y);
+    expect(Math.abs(Math.min(...ys) - (jumbo[0] as number))).toBeLessThan(6);
+    expect(Math.abs(Math.max(...ys) - (jumbo[1] as number))).toBeLessThan(6);
+    expect(Math.abs(px(COURT_POSE, w, h, { x: 0, y: rim.height, z: -rim.z }).y - rimY)).toBeLessThan(6);
+    expect(Math.abs(px(COURT_POSE, w, h, BALL).y - ball)).toBeLessThan(6);
+  });
+});
+
+describe('the first view', () => {
+  it('1280x800: both front labels are whole; on a phone they are out of view', () => {
+    for (const room of ['projects', 'work'] as const) {
+      expect(inFrame(COURT_POSE, 1280 / 800, labelOf(room)), room).toBe(true);
+      expect(labelOf(room).some((p) => inFrame(COURT_POSE, 390 / 844, [p])), room).toBe(false);
     }
   });
 
-  it('is a standing pose at eye height, looking up about 20 deg through a 75 deg lens', () => {
-    expect(COURT_POSE.position.y).toBe(1.6);
-    expect(pitchDeg(COURT_POSE)).toBeCloseTo(19.9, 1);
+  it('from a 1.7 to 1 window, 16:9 included, both front openings are whole too', () => {
+    for (const aspect of [1.7, 16 / 9]) for (const room of ['projects', 'work'] as const) expect(inFrame(COURT_POSE, aspect, openingOf(room)), `${room} ${aspect}`).toBe(true);
+  });
+
+  it('stands at eye height on the one spot, looking 12 deg up through a 75 deg lens', () => {
+    expect(COURT_POSE.position).toEqual({ x: 0, y: 1.6, z: 2 });
+    expect(pitchDeg(COURT_POSE)).toBeCloseTo(12, 1);
     expect(COURT_POSE.fov).toBe(75);
+  });
+});
+
+const TUNNEL_STOPS = COURT_STOPS.filter((stop): stop is RoomStop & { id: Tunnel } => stop.id !== null);
+describe.each(SCREENS)('facing a tunnel, %s', (_name, w, h, top, bottom) => {
+  it.each(TUNNEL_STOPS.map((stop) => [stop.id, stop.pose] as const))('%s: its mouth is centred, the whole portal and its label are in frame, clear of every control', (room, pose) => {
+    expect(px(pose, w, h, inTunnel(room, 0, 1.6, 0)).x).toBeCloseTo(w / 2, 6);
+    for (const p of [...openingOf(room), ...frameOf(room), ...labelOf(room)]) {
+      const at = px(pose, w, h, p);
+      expect(at.x).toBeGreaterThan(0);
+      expect(at.x).toBeLessThan(w);
+      expect(at.y).toBeGreaterThan(top);
+      expect(at.y).toBeLessThan(bottom);
+    }
+    expect(pitchDeg(pose)).toBeGreaterThan(3);
+    expect(pitchDeg(pose)).toBeLessThan(4);
+  });
+});
+
+describe('the intro moved 6.8 m with the ball', () => {
+  it('drop, landing and backpedal keep their distances; it lands at the top of the key and backs to centre court', () => {
+    expect(BALL).toEqual({ x: 0, y: 0.12, z: -6.8 });
+    // As approved in M3-L, with the ball on the centre spot: 1.976 m south of it, standing 8.8 m south.
+    expect(DROP_TOP.position).toEqual({ x: -0.53, y: 2.314, z: expect.closeTo(1.976 - 6.8, 9) as number });
+    expect(DROP_LAND.position.z).toBeCloseTo(1.976 - 6.8, 9);
+    expect(COURT_POSE.position.z).toBeCloseTo(8.8 - 6.8, 9);
+    expect(REVEAL_TUNING.reveal.lookUp.target.z).toBeCloseTo(-8.6 - 6.8, 9);
+  });
+
+  it('the rafters and the shoot-around moved with it', () => {
+    expect(PLACE_POSES.education).toEqual({ position: { x: 0, y: 1.6, z: -2.8 }, target: { x: 0, y: 9, z: -12.8 }, fov: 70 });
+    expect(PLACE_POSES.personal).toEqual({ position: { x: -5, y: 1.6, z: -1.3 }, target: { x: 0, y: 0.5, z: -6.8 }, fov: 60 });
   });
 });

@@ -13,7 +13,7 @@ import { buildProjects } from './projects';
 import { buildResearch } from './research';
 import { buildReveal } from './reveal';
 import { playSwap, type SwapRun } from './swapRun';
-import { labelsOf, LIT, makeState, type SwapTimeline, type Track } from './track';
+import { labelsOf, LIT, makeState, poseChannels, type SwapTimeline, type Track } from './track';
 import { createTurn } from './turn';
 import { buildWork } from './work';
 
@@ -49,6 +49,7 @@ export function createPathsWithClock(deps: PathDeps, clock: Clock, aspect: () =>
   const walkIns = Object.fromEntries(
     Object.entries(WALK_INS).map(([room, build]) => [room, { wide: build(deps.reducedMotion), tall: build(deps.reducedMotion, true) }]),
   ) as Record<WalkRoom, { wide: SwapTimeline; tall: SwapTimeline }>;
+  /** From the court's standing pose. */
   const walkIn = (room: WalkRoom): SwapTimeline => walkIns[room][isTall(aspect()) ? 'tall' : 'wide'];
   const director = createDirector({ frontDoor: deps.frontDoor, doorLayer: deps.doorLayer, clock });
   const turn = createTurn(director, deps.reducedMotion);
@@ -217,13 +218,26 @@ export function createPathsWithClock(deps: PathDeps, clock: Clock, aspect: () =>
     return swap.done;
   }
 
-  function stand(id: PathId): void {
-    director.setDesired(makeState(endPose(id), { door: 1, doorOpacity: 0, ...LIT }));
+  /**
+   * A walk-in from where the visitor stands. A turn still running hands over its live view and its speed; the
+   * first frame is what is on screen, which trails that a little, so the head never stops or jumps.
+   */
+  function walkFrom(room: WalkRoom, from?: CameraPose): SwapTimeline {
+    const live = turn.live();
+    if (live === null && from === undefined) return walkIn(room);
+    const walk = WALK_INS[room](deps.reducedMotion, isTall(aspect()), live ?? { pose: copyPose(from as CameraPose) });
+    if (live === null) return walk;
+    const seen = poseChannels(director.actual());
+    return { ...walk, sample: (t, side) => (t === 0 ? { ...walk.sample(t, side), ...seen } : walk.sample(t, side)) };
+  }
+
+  function stand(id: PathId, pose = endPose(id)): void {
+    director.setDesired(makeState(pose, { door: 1, doorOpacity: 0, ...LIT }));
     director.snapAndApply();
   }
 
-  /** `pose` is where the visitor stands; a turn still running knows better than the caller. */
-  function back(from: RoomId, pose?: CameraPose): Promise<void> {
+  /** `pose` is where the visitor stands; a turn still running knows better than the caller. `to` is where they land. */
+  function back(from: RoomId, pose?: CameraPose, to: CameraPose = endPose('reveal')): Promise<void> {
     if (swap?.active() && goingBack) return swap.done;
     if (isWalk(from)) {
       // Cut short before the swap, the visitor is still on the court: dim and rise from there.
@@ -231,12 +245,12 @@ export function createPathsWithClock(deps: PathDeps, clock: Clock, aspect: () =>
         ? { state: swap.state(), from: swap.side() === 'before' ? 'court' as const : from }
         : { state: makeState(turn.active() ? director.actual() : (pose ?? endPose(from)), LIT), from };
       finish(false);
-      return startSwap(buildBack(deps.reducedMotion, now.from, now.state), null);
+      return startSwap(buildBack(deps.reducedMotion, now.from, now.state, copyPose(to)), null);
     }
     // The other rooms cut to the court until they get their walk-ins.
     finish(false);
     const shown = sceneState === 'failed' ? Promise.resolve() : show('court');
-    stand('reveal');
+    stand('reveal', copyPose(to));
     return shown;
   }
 
@@ -252,13 +266,15 @@ export function createPathsWithClock(deps: PathDeps, clock: Clock, aspect: () =>
   }
 
   return {
-    play(id) {
+    play(id, from) {
       if (isTimeline(id)) return start([id]);
-      finish(false);
       if (isWalk(id)) {
+        const walk = walkFrom(id, from);
+        finish(false);
         returnToCourt();
-        return startSwap(walkIn(id), id);
+        return startSwap(walk, id);
       }
+      finish(false);
       // The other rooms stand on their end frame until they get their walk-ins.
       stand(id);
       return Promise.resolve();
@@ -292,10 +308,10 @@ export function createPathsWithClock(deps: PathDeps, clock: Clock, aspect: () =>
     skipToEnd() {
       finish(true);
     },
-    turnTo(to, from) {
+    turnTo(to, from, way) {
       // Nothing to turn on the way in or out: the press that skips a walk-in must not also turn.
       if (sceneState === 'failed' || run !== null || swap?.active()) return Promise.resolve();
-      return turn.to(to, from);
+      return turn.to(to, from, way);
     },
     back,
     endPose,
