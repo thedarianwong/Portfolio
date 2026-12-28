@@ -205,6 +205,7 @@ function syncRoomView(): void {
   const { stops, current } = stopsIn(active, machine.state());
   // The controls first: after a walk-in on a phone, focus belongs to them and not to the first label.
   ui.setRoomTurn(stops.length > 0 ? { stops: stops.map((stop) => stop.id), current, turning: turnOwns, wraps: place === 'court' } : null);
+  if (place === 'court') active.setFaced?.(stops[current]?.id ?? null);
   if (turnOwns) return;
   if (place === 'court') {
     showHeading(standingPose(active, machine.state()));

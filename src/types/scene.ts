@@ -102,6 +102,11 @@ export interface SceneApi extends SceneLighting {
    * shows everything. The court has the same five on every screen, and its last leads to its first (M5-C).
    */
   roomStops(room: PlaceId): readonly RoomStop[];
+  /**
+   * The court stop faced, or being turned to (M5-C): a room id, or null for the hoop. The jumbotron's ring
+   * screen names it. Optional only until the models are in.
+   */
+  setFaced?(id: string | null): void;
   /** Render one frame now; resolves after it is on screen (used by window.__hall.seek). */
   renderNow(): Promise<void>;
   /**
