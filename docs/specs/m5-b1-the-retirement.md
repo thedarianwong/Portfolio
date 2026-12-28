@@ -128,3 +128,10 @@ A `RetirementVoice` in `roomSounds.ts`. `dim`: the murmur falls to a hush. `sixt
 1. All three jerseys hang from the start, and the moment plays as a flashback.
 2. The colours are the right way round; shades are tuned on the rough version.
 3. The number is the jersey number, with the short name across the chest above it, "just like regular jersey". It is also the graduation year.
+
+## Notes on the rough version (Darian 2026-12-27)
+"The jerseys, they all look awesome!" One fix: SFU 26 touches the ground at the start.
+- **No fold.** SFU 26 hangs whole on its bar from the start, "SFU" and "26" both readable, its hem about 0.7 m above the floor, so the bar starts at about 3.8 m (was 2.1). `retire:rise` 0 to 0.9 is the bar's height from there to 11.4 m. This replaces the fold in section 3 and in the treatment.
+- The eyes drop to the middle of the hanging jersey, not to 1.4 m. The heave and the pull keep their times.
+- Timing and colours stay. Darian said nothing about the sound yet; ask again.
+- Then the dressing: rope, hanger and swing.

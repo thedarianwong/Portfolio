@@ -261,3 +261,10 @@ Darian: "Awesome! Natural now", but the tunnels look like portals; they should "
 **3. Limits:** calls and triangles stay within 58 / 75k, 68 / 110k, 76 / 135k. Removing the frames, housings and dark panels should pay for the two rows on top.
 
 **Checks:** all five stops and both walk-ins from the front, both sizes, next to today's (artifacts/lead/v2d.jpg, v2p.jpg); no gap, dark slab or floating person at any of the four cuts; walk recordings unchanged. This also has to settle the thin black strips by Film Study.
+
+**From Darian's screenshot of the old tunnel (2026-12-27, artifacts/style-refs/tunnel-blocks-crowd.png):** "push the tunnel back a bit more", and people "shouldn't get blocked at all. Maybe remove the crowds around that area".
+4. **No half-hidden people from the visitor's side either.** From all five stops, nobody on the floor or in the lower bowl is partly covered by a tunnel wall, face or sign, a rail, a hoop's stand or pad, a table or a bench: they are fully visible from the waist up, or not there. Hoop glass and net don't count, nor do people in front of other people.
+   - **An aisle on each side of every cut,** about 1.2 m wide, with steps and no seats or people, as real arenas have. So nobody ever stands against the wall.
+   - **Over the opening:** the row right above the sign stays empty or gets a low parapet with nobody behind it; people start where they are seen whole.
+   - **Behind the hoops:** nobody within the width of the pad plus one seat on each side, seen from the stops.
+   - A test projects every figure and chair at the five stops against those solids.
