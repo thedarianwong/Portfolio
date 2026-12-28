@@ -160,6 +160,21 @@ class Part:
                 lp[self.uv].uv = uv
         return f
 
+    def prism(self, profile, x0, x1, color):
+        """A solid from a polygon given as (z, y) points, extruded from x0 to x1. Flat shaded, one piece (no seams between steps)."""
+        a = [self.bm.verts.new(Vector((x0, y, z))) for z, y in profile]
+        b = [self.bm.verts.new(Vector((x1, y, z))) for z, y in profile]
+        n = len(profile)
+        faces = [self.bm.faces.new(a), self.bm.faces.new(list(reversed(b)))]
+        for i in range(n):
+            j = (i + 1) % n
+            faces.append(self.bm.faces.new((a[i], a[j], b[j], b[i])))
+        self._paint(faces, color)
+        for f in faces:
+            f.smooth = False
+        bmesh.ops.recalc_face_normals(self.bm, faces=faces)
+        return faces
+
     def mesh(self, verts, faces, color, smooth=True):
         """Raw triangles or quads. `color` may be a function of the face centre returning RGBA."""
         vs = [self.bm.verts.new(Vector(p)) for p in verts]

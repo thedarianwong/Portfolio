@@ -42,7 +42,9 @@ window.run = async (name, hung, views) => {
   const fill = new THREE.DirectionalLight(0xdfe6ff, 0.5); fill.target.position.copy(mid); scene.add(fill, fill.target);
   const cam = new THREE.PerspectiveCamera(36, W / H, 0.05, 200);
   const shots = [];
-  for (const [az, el, dist] of views) {
+  for (const view of views) {
+    if (view.length === 6) { cam.position.set(view[0], view[1], view[2]); fill.position.set(view[0], view[1] + 0.5, view[2]); cam.lookAt(view[3], view[4], view[5]); renderer.render(scene, cam); shots.push(renderer.domElement.toDataURL('image/png')); continue; }
+    const [az, el, dist] = view;
     const d = R * dist;
     cam.position.set(mid.x + Math.sin(az) * Math.cos(el) * d, mid.y + Math.sin(el) * d, mid.z - Math.cos(az) * Math.cos(el) * d);
     fill.position.copy(cam.position).add(new THREE.Vector3(0, R * 0.4, 0));
@@ -76,10 +78,12 @@ page.on('pageerror', (e) => errors.push(String(e)));
 await page.goto(`http://localhost:${port}/`);
 await page.waitForFunction('window.ready === true');
 const VIEWS = [[-0.75, 0.35, 1.9], [0.8, 0.3, 1.9], [Math.PI + 0.5, 0.3, 1.9]];
+// a tunnel portal: from the court at an angle, straight on from the visitor's side, and from inside the mouth looking out of the corridor end
+const PORTAL_VIEWS = [[Math.PI + 0.6, 0.12, 1.5], [0, 1.6, 9, 0, 2.2, 0], [0.9, 1.5, 0.6, -0.3, 1.4, -8]];
 const HUNG_VIEWS = [[-0.75, -0.3, 1.7], [0.8, -0.45, 1.5], [Math.PI + 0.5, 0.25, 1.9]]; // hung things are seen from below
 for (const spec of names) {
   const [name, flag] = spec.split(':');
-  const r = await page.evaluate(([n, h, v]) => window.run(n, h, v), [name, flag === 'hung', flag === 'hung' ? HUNG_VIEWS : VIEWS]);
+  const r = await page.evaluate(([n, h, v]) => window.run(n, h, v), [name, flag === 'hung', flag === 'hung' ? HUNG_VIEWS : flag === 'portal' ? PORTAL_VIEWS : VIEWS]);
   r.shots.forEach((s, i) => writeFileSync(join(outDir, `${name}-${i}.png`), Buffer.from(s.split(',')[1], 'base64')));
   console.log(`${name}: drawCalls ${r.info.calls} (per view, shadow pass included), triangles ${r.info.triangles}, bbox ${r.info.size.join(' x ')}`);
 }
