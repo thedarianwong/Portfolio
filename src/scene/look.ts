@@ -33,6 +33,10 @@ export const COURT_LOOK = {
   },
   ribbon: { yLower: RIBBON.y[0] as number, yUpper: RIBBON.y[1] as number, height: RIBBON.height, intensity: 1.3, color: [0.5, 0.62, 1] as V3 },
   floorStreak: { strength: 0.55, width: 0.55, length: 5.5, color: [0.9, 0.85, 0.95] as V3 },
+  /** Where a beam lands: a faint, wide pool of its own light on the floor. */
+  pool: { radius: 2.6, strength: 0.05, color: [0.86, 0.9, 1] as V3 },
+  /** The jumbotron's reflection in the floor. */
+  jumbo: { width: 1.4, length: 7, strength: 0.28 },
   crowd: {
     /** Seat spacing along a row, and the figure cut-outs' size (8 triangles each, facing the centre). */
     spacing: 0.55,

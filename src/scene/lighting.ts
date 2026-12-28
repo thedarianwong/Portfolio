@@ -14,7 +14,7 @@ import {
 } from './look';
 import type { RevealUniforms } from './revealNodes';
 import { shirtOf } from './courtBowl';
-import { FLOOR, inGap, LOWER, ovalAt, OVAL_LONGER, RIBBON, rowIsCut, rowR, rowTread, UPPER, type BowlPart } from './courtLayout';
+import { FLOOR, inGap, JUMBO, LOWER, ovalAt, OVAL_LONGER, RIBBON, rowIsCut, rowR, rowTread, UPPER, type BowlPart } from './courtLayout';
 
 type N = ReturnType<typeof float>;
 /** Half the floor's width (x) and length (z), for the honey's fade into the dark surround. */
@@ -199,7 +199,13 @@ export function floorMaterial(u: RevealUniforms, clusterCap = MAX_CLUSTERS): THR
   // Only the clusters the tier draws: every one is a loop pass for every floor pixel, and phones fill a lot of floor.
   const clusters = clusterLayout(clusterCap);
   let streaks: N = float(0) as unknown as N;
+  // Where each beam lands, a soft pool of light on the floor (in the same loop, so no extra draw and no extra pass).
+  let pools: N = float(0) as unknown as N;
   clusters.forEach((c, i) => {
+    const reach = -c.pos[1] / c.dir[1];
+    const aim = vec2(c.pos[0] + c.dir[0] * reach, c.pos[2] + c.dir[2] * reach);
+    const pd = p.sub(aim);
+    pools = pools.add(exp(dot(pd, pd).div(L.pool.radius * L.pool.radius).negate()).mul(bankOf(u, c.bank)).mul(clamp(clusterCount.sub(i), 0, 1))) as unknown as N;
     const centre = vec2(c.pos[0], c.pos[2]);
     const toCam = normalize(cameraPosition.xz.sub(centre));
     const d = p.sub(centre);
@@ -210,9 +216,20 @@ export function floorMaterial(u: RevealUniforms, clusterCap = MAX_CLUSTERS): THR
     const along = smoothstep(-0.9, 0.5, a).mul(exp(max(a, 0).div(s.length).mul(2.2).negate()));
     streaks = streaks.add(across.mul(along).mul(bankOf(u, c.bank)).mul(clamp(clusterCount.sub(i), 0, 1))) as unknown as N;
   });
+  // The jumbotron's own streak, toward the viewer like a lamp's, in its cool light and at the jumbotron's level.
+  {
+    const centre = vec2(JUMBO.x, JUMBO.z);
+    const toCam = normalize(cameraPosition.xz.sub(centre));
+    const d = p.sub(centre);
+    const a = dot(d, toCam);
+    const b = d.x.mul(toCam.y).sub(d.y.mul(toCam.x));
+    const across = exp(b.div(float(1).add(max(a, 0).mul(0.1)).mul(L.jumbo.width)).pow(2).negate());
+    const along = smoothstep(0, 4, a).mul(exp(max(a, 0).div(L.jumbo.length).mul(2.2).negate()));
+    streaks = streaks.add(across.mul(along).mul(u.jumbotron as unknown as N).mul(L.jumbo.strength / s.strength)) as unknown as N;
+  }
   const broken = h2.mul(0.5).add(0.6).mul(float(1).sub(seam.mul(0.5)));
   // A faint warm self-glow keeps the dark floor corners brown: cool light on near-black reads teal after tone mapping.
-  m.emissiveNode = col(s.color).mul(streaks).mul(broken).mul(s.strength).add(col([0.97, 0.52, 0.15]).mul(f.warmGlow).mul(tone)) as never;
+  m.emissiveNode = col(s.color).mul(streaks).mul(broken).mul(s.strength).add(col(L.pool.color).mul(pools).mul(L.pool.strength).mul(tone)).add(col([0.97, 0.52, 0.15]).mul(f.warmGlow).mul(tone)) as never;
   return m;
 }
 
