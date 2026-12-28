@@ -19,7 +19,7 @@ import {
 } from './courtLayout';
 import { paintJumbotron, paintLabels, paintLedBoard, paintScreens, type Atlas } from './courtPaint';
 import type { ModelSlot } from './modelSwap';
-import { createAudience } from './courtAudienceMesh';
+import type { AudienceSet, createAudience } from './courtAudienceMesh';
 import { box, glow, placeLights, setPick, std, type BuildContext, type BuiltSet, type StagedBuild } from './rooms/common';
 
 /** What the court needs beyond a room: the words painted over the tunnels and on the jumbotron (both optional: plain boards without). */
@@ -188,11 +188,10 @@ function baked(parts: THREE.BufferGeometry[], t: TunnelSpot, k: number): THREE.B
 const contactStrength = (tier: QualityTier): number => (TIER_SETTINGS[tier].shadowMapSize === 0 ? 0.7 : 0.35);
 
 /**
- * Soft dark blobs that sit things on the floor: under the ball, the hoop bases and every courtside chair (round, `chairs`
- * are drawn from the front of the list, as many as the tier seats), and under the benches and tables (soft boxes).
- * Two draws; `strength` is the shared darkness.
+ * Soft dark blobs that sit things on the floor: under the ball and the hoop bases (round) and under the benches and tables (soft boxes).
+ * Two draws (the audience's chairs bring their own); `strength` is the shared darkness.
  */
-function contactShadows(chairs: ReadonlyArray<{ x: number; z: number }>, strength: ReturnType<typeof uniform>): { round: THREE.Mesh; boxes: THREE.Mesh; setChairs(n: number): void } {
+function contactShadows(strength: ReturnType<typeof uniform>): { round: THREE.Mesh; boxes: THREE.Mesh } {
   const make = (box: boolean): THREE.MeshBasicNodeMaterial => {
     const mat = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false });
     mat.colorNode = vec3(0, 0, 0) as never;
@@ -203,15 +202,14 @@ function contactShadows(chairs: ReadonlyArray<{ x: number; z: number }>, strengt
     return mat;
   };
   const quad = (x: number, z: number, w: number, d: number): THREE.BufferGeometry => new THREE.PlaneGeometry(w, d).rotateX(-Math.PI / 2).translate(x, 0.012, z);
-  const roundParts = [quad(0, BALL_AT.z, 1.4, 1.4), quad(0, HOOP.baseline, 2.2, 2.2), quad(0, -HOOP.baseline, 2.2, 2.2), ...chairs.map((c) => quad(c.x, c.z, 0.95, 0.95))];
+  const roundParts = [quad(0, BALL_AT.z, 1.4, 1.4), quad(0, HOOP.baseline, 2.2, 2.2), quad(0, -HOOP.baseline, 2.2, 2.2)];
   const boxParts = [quad(9.0, 7.6, 2.4, 7.6), quad(9.0, -7.6, 2.4, 7.6), quad(9.4, 0, 2.4, 4.4), quad(-9.4, 0, 2.4, 4.4)];
   const round = new THREE.Mesh(mergeGeometries(roundParts), make(false));
   const boxes = new THREE.Mesh(mergeGeometries(boxParts), make(true));
   for (const m of [round, boxes]) m.frustumCulled = false;
   round.name = 'contact-shadows';
   boxes.name = 'contact-shadows-furniture';
-  const setChairs = (n: number): void => round.geometry.setDrawRange(0, (3 + n) * 6);
-  return { round, boxes, setChairs };
+  return { round, boxes };
 }
 
 /** A quad facing `normal`-ward with u running along `right`: the jumbotron's faces, with their atlas cell's uv. */
@@ -572,19 +570,20 @@ export function* buildArenaStaged({ exhibits, palette, palettes, roomNames, hall
   const effects = buildEffects(reveal);
   group.add(effects.group);
   // Low tier has no shadow maps: soft blobs ground the ball and the hoop bases instead.
-  const audience = createAudience(tier ?? 'high', reveal);
-  let chairsIn = false;
+  // The seats and instanced meshes come with the model chunk (the loader hands over `createAudience`).
+  let audience: AudienceSet | null = null;
+  let currentTier: QualityTier = tier ?? 'high';
+  const audienceOf = (model: THREE.Object3D): AudienceSet => (audience ??= (model.userData.createAudience as typeof createAudience)(currentTier, reveal, contact));
   const contact = uniform(contactStrength(tier ?? 'high'));
-  const shadows = contactShadows(audience.seats, contact);
-  shadows.setChairs(0); // a chair's blob waits for its chair
+  const shadows = contactShadows(contact);
   group.add(shadows.round, shadows.boxes);
   // Everything not claimed above belongs to a house section by where it sits on the court.
   tagReveal(group, { kind: 'house' }, reveal);
   const onTier = (tier: QualityTier): void => {
-    audience.setTier(tier);
+    currentTier = tier;
+    audience?.setTier(tier);
     effects.setTier(tier);
     contact.value = contactStrength(tier);
-    if (chairsIn) shadows.setChairs(audience.chairCount());
   };
   const setWalkLevel = (light: WalkLight, level: number): void => {
     if (light === 'tunnel') tunnel.value = level;
@@ -738,15 +737,13 @@ export function* buildArenaStaged({ exhibits, palette, palettes, roomNames, hall
     {
       name: 'courtside_chair',
       apply(model) {
-        group.add(audience.chairs(model));
-        chairsIn = true;
-        shadows.setChairs(audience.chairCount());
+        group.add(audienceOf(model).chairs(model));
       },
     },
     {
       name: 'courtside_people',
       apply(model) {
-        group.add(audience.people(model));
+        group.add(audienceOf(model).people(model));
       },
     },
     {

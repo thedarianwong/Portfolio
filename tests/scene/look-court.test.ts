@@ -213,7 +213,7 @@ describe('court lights and contact shadows', () => {
     expect(lights.filter((l) => (l as THREE.AmbientLight).isAmbientLight)[0]!.intensity).toBeLessThanOrEqual(0.1);
   });
 
-  it('every tier grounds the ball, hoop bases, benches and tables with soft contact shadows; a chair\'s waits for its chair', () => {
+  it('every tier grounds the ball, hoop bases, benches and tables with soft contact shadows; the chairs bring their own', () => {
     const set = buildArena(ctx);
     const round = set.group.getObjectByName('contact-shadows')! as THREE.Mesh;
     const boxes = set.group.getObjectByName('contact-shadows-furniture')! as THREE.Mesh;
@@ -221,8 +221,8 @@ describe('court lights and contact shadows', () => {
       set.onTier!(tier);
       expect(round.visible && boxes.visible, tier).toBe(true);
     }
-    // Before the chairs are in: the ball and the two hoop bases only (3 quads, 6 indices each).
-    expect(round.geometry.drawRange.count).toBe(18);
+    // The ball and the two hoop bases (3 quads); the chairs' blobs come with the chairs.
+    expect(round.geometry.getAttribute('position').count).toBe(12);
     expect(boxes.geometry.getAttribute('position').count).toBe(16);
   });
 

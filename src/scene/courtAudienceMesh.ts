@@ -1,7 +1,7 @@
 // The courtside audience as instances: one chair mesh, and four figure variants of three parts each (skin, hair, clothes),
 // every instance tinted on its own. They idle with a slow sway in the vertex shader.
 import * as THREE from 'three/webgpu';
-import { attribute, float, instanceIndex, instancedBufferAttribute, mix, positionLocal, smoothstep, sin, step, time, vec3, vec4 } from 'three/tsl';
+import { attribute, float, length, uniform, uv, instanceIndex, instancedBufferAttribute, mix, positionLocal, smoothstep, sin, step, time, vec3, vec4 } from 'three/tsl';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { QualityTier } from '../types';
 import { audienceSeats, type Seat } from './courtAudience';
@@ -42,7 +42,7 @@ export interface AudienceSet {
   seats: readonly Seat[];
 }
 
-export function createAudience(tier: QualityTier, reveal: RevealUniforms): AudienceSet {
+export function createAudience(tier: QualityTier, reveal: RevealUniforms, contact: ReturnType<typeof uniform>): AudienceSet {
   const seats = audienceSeats('high');
   const seated = new Map<QualityTier, number>();
   const counts = (t: QualityTier): { chairs: number } => {
@@ -85,8 +85,10 @@ export function createAudience(tier: QualityTier, reveal: RevealUniforms): Audie
     tmp.updateMatrix();
     mesh.setMatrixAt(i, tmp.matrix);
   };
+  let blob: THREE.Mesh | null = null;
   const apply = (): void => {
     const n = counts(current).chairs;
+    blob?.geometry.setDrawRange(0, n * 6);
     for (const { mesh, seatOf } of meshes) mesh.count = seatOf.filter((s) => s < n).length;
   };
   let current = tier;
@@ -110,6 +112,14 @@ export function createAudience(tier: QualityTier, reveal: RevealUniforms): Audie
         group.add(mesh);
         meshes.push({ mesh, seatOf: seats.map((_, i) => i) });
       }
+      // A soft dark blob under every chair, as many as the tier seats.
+      const blobMat = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false });
+      blobMat.colorNode = vec3(0, 0, 0) as never;
+      blobMat.opacityNode = smoothstep(1, 0.15, length(uv().sub(0.5).abs().mul(2))).mul(contact as never) as never;
+      const quads = seats.map((s) => new THREE.PlaneGeometry(0.95, 0.95).rotateX(-Math.PI / 2).translate(s.x, 0.012, s.z));
+      blob = new THREE.Mesh(mergeGeometries(quads), blobMat);
+      blob.frustumCulled = false;
+      group.add(blob);
       tagReveal(group, { kind: 'house' }, reveal);
       apply();
       return group;

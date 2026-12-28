@@ -21,7 +21,7 @@ export const CLOTH_TONES: readonly number[] = [
 ];
 
 /** Chairs allowed per tier (the people are about 92% of them). */
-export const SEATS_PER_TIER: Record<QualityTier, number> = { low: 60, medium: 66, high: 104 };
+export const SEATS_PER_TIER: Record<QualityTier, number> = { low: 60, medium: 60, high: 100 };
 
 /** Spacing of chairs along a row, metres. */
 export const CHAIR_PITCH = 0.64;

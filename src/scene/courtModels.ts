@@ -4,6 +4,7 @@ import * as THREE from 'three/webgpu';
 import { attribute, vec3, vec4 } from 'three/tsl';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
+import { createAudience } from './courtAudienceMesh';
 
 /** How much brighter than its vertex colour a `glow` part shines. */
 export const GLOW_GAIN = 2;
@@ -57,5 +58,7 @@ export async function loadCourtModel(name: string): Promise<THREE.Group> {
     mesh.castShadow = now.name !== 'glass' && now.name !== 'glow';
     mesh.receiveShadow = false;
   });
+  // The audience's instancing code lives in this chunk too: its models carry the builder with them.
+  if (name.startsWith('courtside_')) gltf.scene.userData.createAudience = createAudience;
   return gltf.scene;
 }
