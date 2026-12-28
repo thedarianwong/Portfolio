@@ -101,7 +101,7 @@ def loft(part, rings, color, to_world):
 SHIRT_RINGS = [(0.46, 0.17, 0.115, 0.0), (0.80, 0.180, 0.112, -0.01), (0.99, 0.205, 0.100, 0.0), (1.06, 0.075, 0.065, 0.0)]
 
 
-def person(m, tag, torso_lean, torso_yaw, head_off, head_yaw, arms, hair_back=0.04):
+def person(m, tag, torso_lean, torso_yaw, head_off, head_yaw, arms, style="short"):
     from mathutils import Matrix, Vector
 
     skin = m.part(f"{tag}_skin", "vc")
@@ -135,9 +135,47 @@ def person(m, tag, torso_lean, torso_yaw, head_off, head_yaw, arms, hair_back=0.
     hx, hy, hz = base.x + head_off[0], base.y + 0.175 + head_off[1], base.z + head_off[2]
     limb(skin, tuple(base - Vector((0, 0.03, 0))), (hx, hy - 0.06, hz), 0.052, 0.046, SKIN, segs=4)
     skin.sphere((hx, hy, hz), 0.118, SKIN, segs=8, rings=4, s=(0.92, 1.08, 1.0))
+    make_hair(hair, (hx, hy, hz), head_yaw, style)
+
+
+def make_hair(part, head, head_yaw, style):
+    """A thick cap from a sphere cut at a hairline on the forehead and down to the ears (short), over the ears and
+    to the nape (long), or short plus a ponytail (tied). The cut is done in the head's own frame, so a turned head keeps it."""
+    import bmesh
+
+    hx, hy, hz = head
     ya = math.radians(head_yaw)
-    bx, bz = math.sin(ya) * hair_back, math.cos(ya) * hair_back
-    hair.sphere((hx + bx, hy + 0.025, hz + bz), 0.128, HAIR, segs=5, rings=3, s=(0.96, 0.92, 1.0))
+    cs, sn = math.cos(ya), math.sin(ya)
+    new = part.sphere((hx, hy + 0.012, hz), 0.136, HAIR, segs=8, rings=5, s=(0.97, 1.0, 1.03))
+    bad = []
+    side_low, back_low = {"short": (-0.01, -0.07), "long": (-0.11, -0.17), "tied": (-0.01, -0.07)}[style]
+    for f in new:
+        for v in f.verts:
+            rx, ry, rz = v.co.x - hx, v.co.y - hy, v.co.z - hz
+            lx, lz = rx * cs - rz * sn, rx * sn + rz * cs  # head frame: lz < 0 is the face
+            if lz < -0.03:
+                keep = ry > 0.052 + (0.02 if abs(lx) > 0.07 else 0.0)  # hairline on the forehead, a little lower at the temples
+            elif abs(lx) > 0.06:
+                keep = ry > side_low
+            else:
+                keep = ry > back_low
+            if not keep:
+                bad.append(f)
+                break
+    bmesh.ops.delete(part.bm, geom=bad, context="FACES")
+    part.bm.verts.ensure_lookup_table()
+    loose = [v for v in part.bm.verts if not v.link_faces]
+    if loose:
+        bmesh.ops.delete(part.bm, geom=loose, context="VERTS")
+    if style == "long":  # a curtain of hair down the back of the neck
+        lc = (0.0, -0.1, 0.1)
+        part.box((hx + lc[0] * cs + lc[2] * sn, hy + lc[1], hz - lc[0] * sn + lc[2] * cs), (0.22, 0.2, 0.06), HAIR, bevel=0, r=(0, head_yaw, 0))
+    if style == "tied":
+        a = (0.0, 0.03, 0.115)
+        b = (0.0, -0.13, 0.17)
+        wa = (hx + a[0] * cs + a[2] * sn, hy + a[1], hz - a[0] * sn + a[2] * cs)
+        wb = (hx + b[0] * cs + b[2] * sn, hy + b[1], hz - b[0] * sn + b[2] * cs)
+        limb(part, wa, wb, 0.045, 0.02, HAIR, segs=5, cap=True)
 
 
 def build_people(folder):
@@ -146,10 +184,10 @@ def build_people(folder):
     m = Model("courtside_people")
     m.material("vc", rough=0.8)
     # (elbow, hand) for the person's +x arm first, then the -x arm
-    person(m, "p0", 3, 0, (0, 0, -0.01), 0, [((0.25, 0.78, -0.06), (0.15, 0.64, -0.3)), ((-0.25, 0.78, -0.06), (-0.15, 0.64, -0.3))])
-    person(m, "p1", 26, 0, (0, -0.02, -0.07), 0, [((0.23, 0.80, -0.33), (0.08, 0.67, -0.45)), ((-0.23, 0.80, -0.33), (-0.08, 0.67, -0.45))])
-    person(m, "p2", -6, 0, (0, 0.01, 0.03), 0, [((0.36, 1.22, -0.04), (0.34, 1.5, -0.1)), ((-0.36, 1.22, -0.04), (-0.34, 1.5, -0.1))])
-    person(m, "p3", 6, 35, (-0.03, 0, -0.03), 55, [((0.20, 0.78, -0.2), (0.14, 0.64, -0.32)), ((-0.33, 0.92, -0.08), (-0.46, 1.04, -0.28))])
+    person(m, "p0", 3, 0, (0, 0, -0.01), 0, [((0.25, 0.78, -0.06), (0.15, 0.64, -0.3)), ((-0.25, 0.78, -0.06), (-0.15, 0.64, -0.3))], "short")
+    person(m, "p1", 26, 0, (0, -0.02, -0.07), 0, [((0.23, 0.80, -0.33), (0.08, 0.67, -0.45)), ((-0.23, 0.80, -0.33), (-0.08, 0.67, -0.45))], "tied")
+    person(m, "p2", -6, 0, (0, 0.01, 0.03), 0, [((0.36, 1.22, -0.04), (0.34, 1.5, -0.1)), ((-0.36, 1.22, -0.04), (-0.34, 1.5, -0.1))], "long")
+    person(m, "p3", 6, 35, (-0.03, 0, -0.03), 55, [((0.20, 0.78, -0.2), (0.14, 0.64, -0.32)), ((-0.33, 0.92, -0.08), (-0.46, 1.04, -0.28))], "short")
     # the four variants stand 4 m apart while the occlusion is baked, so they do not shade each other, then move back
     for k in range(4):
         for p in m.parts:
