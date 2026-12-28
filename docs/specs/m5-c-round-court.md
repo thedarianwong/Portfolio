@@ -230,3 +230,12 @@ Added to the Blender list, after the portal, hoop, seats and jumbotron:
 - The reveal still dims everything: models take their light from the same house, sign and jumbotron levels.
 - Order: hoop, ball, jumbotron, portal, seats, jerseys, tables, benches.
 - **Size (lead, 2026-12-27):** the main 3D chunk may reach 262 KB gzip. three's own GLTFLoader keeps about 6 KB more of three in it; a hand-written loader would save that and cost more in upkeep. It loads in the background, outside the 200 KB before the shot. Splitting it stays on the M6 list.
+
+## Notes on the dressed court (Darian 2026-12-27). "Overall, the structure is really awesome!"
+1. **Back hoop faces the wrong way:** the visitor sees its back. Both boards face centre court.
+2. **One colour per tunnel:** frame, label border on all four sides, strips, rails and wash are all that room's colour. Today some edges carry another room's (Locker room's label has a pink edge, Walk of Fame's a purple one, Press room's a red one).
+3. **An audience on the floor:** courtside chairs with people in them on the side opposite the team benches (around the announcers' table) and behind both hoops, in two rows where there is room, and near the tunnel mouths, so the floor beside the tunnels no longer looks empty. The team benches stay as they are. All of it stays at least 1 m clear of every walk to a tunnel and off the playing floor.
+   - Courtside people are 6 to 15 m away, so flat cut-outs won't do: a few simple seated figures with real volume, about 150 triangles each, instanced, in varied clothes. No faces, no logos.
+   - Limits (lead): low stays at 58 calls / 75k triangles; medium 68 / 110k; high 76 / 135k.
+4. **A lighting review of the whole court,** then the changes it finds: does the light look natural from every stop, where does it come from, what is too dark, flat or glaring. The mood stays: a dark arena with the house lights up.
+5. After this: the PR, then the Rafters, then the Press room.

@@ -59,6 +59,7 @@ class Part:
         self.uv = self.bm.loops.layers.uv.new("UVMap") if uv else None
         self.kind = self.bm.faces.layers.int.new("kind")  # 1 = bevel surface
         self.smooth_all = False
+        self.export = True  # False: only occludes (ambient occlusion), is not written
         self.default_segs = 2  # a part may cap its bevels at 1 segment to save triangles
 
     def _paint(self, faces, color, kind=0):
@@ -286,6 +287,9 @@ class Model:
         objs, stats = [], []
         for p in self.parts:
             bm = p.bm
+            if not p.export:
+                bm.free()
+                continue
             if not p.keep_winding:
                 bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
             bm.normal_update()

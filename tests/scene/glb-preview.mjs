@@ -55,6 +55,34 @@ window.run = async (name, hung, views) => {
   gltf.scene.traverse((o) => { if (o.geometry) o.geometry.dispose(); });
   return { shots, info };
 };
+window.runRow = async (views) => {
+  const scene = new THREE.Scene(); scene.background = new THREE.Color(0x07090d);
+  const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+  const [chair, people] = await Promise.all([loader.loadAsync('/glb/courtside_chair.glb'), loader.loadAsync('/glb/courtside_people.glb')]);
+  const floor = new THREE.Mesh(new THREE.CircleGeometry(40, 48).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x2a1c12, roughness: 0.5 }));
+  floor.receiveShadow = true; scene.add(floor);
+  const skins = [0xf1c9a5, 0xc68863, 0x8d5a3b, 0xe0ac86], hairs = [0x15110e, 0x3a2412, 0x6b4a2a, 0x22201e], shirts = [0x2a55b8, 0xb83a32, 0xd9d9d9, 0x2f8a6e, 0xd0a030, 0x6c4fb0, 0x1c1c22];
+  const rnd = (n) => { let s = n * 9301 + 49297; return () => ((s = (s * 9301 + 49297) % 233280) / 233280); };
+  const r = rnd(7);
+  for (let i = 0; i < 10; i++) {
+    const g = new THREE.Group(); g.position.set((i - 4.5) * 0.78, 0, 0);
+    g.add(chair.scene.clone(true));
+    const v = i % 4, pg = new THREE.Group();
+    people.scene.children.forEach((c) => {
+      if (!c.name.startsWith('p' + v + '_')) return;
+      const m = c.clone(); const tint = c.name.endsWith('skin') ? skins[Math.floor(r() * 4)] : c.name.endsWith('hair') ? hairs[Math.floor(r() * 4)] : shirts[Math.floor(r() * shirts.length)];
+      m.material = c.material.clone(); m.material.color.setHex(tint); pg.add(m);
+    });
+    g.add(pg); g.rotation.y = (r() - 0.5) * 0.3; scene.add(g);
+  }
+  scene.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+  const key = new THREE.SpotLight(0xffe9d0, 14 * 100, 0, 0.7, 0.7, 2); key.position.set(-3, 9, -9); key.target.position.set(0, 0.8, 0);
+  key.castShadow = true; key.shadow.mapSize.set(2048, 2048); key.shadow.bias = -0.0005;
+  scene.add(key, key.target, new THREE.DirectionalLight(0x4a78ff, 0.8), new THREE.HemisphereLight(0x2a3552, 0x120c08, 0.6));
+  const cam = new THREE.PerspectiveCamera(36, W / H, 0.05, 200); const shots = [];
+  for (const v of views) { cam.position.set(v[0], v[1], v[2]); cam.lookAt(v[3], v[4], v[5]); renderer.render(scene, cam); shots.push(renderer.domElement.toDataURL('image/png')); }
+  return { shots, info: { calls: renderer.info.render.calls, triangles: renderer.info.render.triangles, size: [0, 0, 0] } };
+};
 window.ready = true;
 </script></body></html>`;
 
@@ -86,6 +114,12 @@ const FRONT_VIEWS = [[-0.35, 0.08, 2.4], [0.5, 0.05, 2.4], [0, 0, 2.2]]; // a fl
 const HUNG_VIEWS = [[-0.75, -0.3, 1.7], [0.8, -0.45, 1.5], [Math.PI + 0.5, 0.25, 1.9]]; // hung things are seen from below
 for (const spec of names) {
   const [name, flag] = spec.split(':');
+  if (name === 'audience') {
+    const rr = await page.evaluate((v) => window.runRow(v), [[0, 1.5, -8, 0, 0.8, 0], [0.9, 1.0, -2.2, 0.3, 0.7, 0], [-1.6, 1.0, -2.0, -0.4, 0.75, 0]]);
+    rr.shots.forEach((s, i) => writeFileSync(join(outDir, `audience-${i}.png`), Buffer.from(s.split(',')[1], 'base64')));
+    console.log('audience: row of ten at 8 m, close ups; drawCalls', rr.info.calls, 'triangles', rr.info.triangles);
+    continue;
+  }
   const r = await page.evaluate(([n, h, v]) => window.run(n, h, v), [name, flag === 'hung' || flag === 'front', flag === 'front' ? FRONT_VIEWS : flag === 'hung' ? HUNG_VIEWS : flag === 'portal' ? PORTAL_VIEWS : flag === 'bowl' ? BOWL_VIEWS : VIEWS]);
   r.shots.forEach((s, i) => writeFileSync(join(outDir, `${name}-${i}.png`), Buffer.from(s.split(',')[1], 'base64')));
   console.log(`${name}: drawCalls ${r.info.calls} (per view, shadow pass included), triangles ${r.info.triangles}, bbox ${r.info.size.join(' x ')}`);
