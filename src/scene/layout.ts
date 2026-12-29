@@ -22,7 +22,7 @@ export function groupOf(place: PlaceId): GroupId {
 
 export const ROOM_SIZE = { width: 10, depth: 16, height: 4.2 } as const;
 
-/** The Walk of Fame hall (M4 spec): z runs 18 to -18, so the far wall is at z = -18. */
+/** The Hall of Fame hall (M4 spec): z runs 18 to -18, so the far wall is at z = -18. */
 export const HALL_SIZE = { width: 14, depth: 36, height: 12 } as const;
 /** Five column pairs at x = +-5, three banner pairs at x = +-2.6 (hanging y 8.5 to 5.0, closer to the carpet since the round 1 notes), a carpet 3.2 wide. */
 export const HALL_COLUMN_X = 5;
@@ -90,7 +90,7 @@ export interface FrameSlot extends Slot {
   spot: FrameSpot;
 }
 
-/** The three Walk of Fame frames on the far wall, left to right: Real Consumers, Data (centre), Software. */
+/** The three Hall of Fame frames on the far wall, left to right: Real Consumers, Data (centre), Software. */
 export function frameSlots(): FrameSlot[] {
   return FRAME_CATEGORIES.map((category, i) => {
     const centre = i === 1;

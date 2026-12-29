@@ -16,6 +16,8 @@ export interface AudioDeps {
   mode?: Mode;
   /** Reduced motion plays the walk-in's beats in 2.4 s, so the sound shortens with them. Defaults to the media query. */
   reducedMotion?: boolean;
+  /** How many interests the Shoot Around's arc carries, one note each. Defaults to Darian's seven. */
+  interests?: number;
   /** Tests inject a fake context. */
   createContext?: () => AudioContext;
 }
@@ -31,13 +33,13 @@ export interface HallAudio {
 
 const GESTURES = ['pointerdown', 'touchend', 'keydown'] as const;
 
-export function createAudio({ bus, mode = 'motion', createContext, reducedMotion }: AudioDeps): HallAudio {
+export function createAudio({ bus, mode = 'motion', createContext, reducedMotion, interests }: AudioDeps): HallAudio {
   let muted = readMuted();
   let simple = mode === 'simple';
   let ctx: AudioContext | null = null;
   let prepared = false;
   let master: GainNode | null = null;
-  // Each walk-in's sound is its own chunk (the Walk of Fame's, and one shared by the Locker and Film rooms). They start
+  // Each walk-in's sound is its own chunk (the Hall of Fame's, and one shared by the Locker, Film, Press and Shoot Around rooms). They start
   // loading as soon as the context exists, which is when Sound is on and the visitor has acted, so the first beat
   // finds them ready. A chunk that fails to load leaves those walk-ins silent and the rest of the site as it was.
   const walks: Partial<Record<string, WalkSounds>> = {};
@@ -51,7 +53,7 @@ export function createAudio({ bus, mode = 'motion', createContext, reducedMotion
     stop: (): void => all().forEach((w) => w.stop()),
     beat: (room: string, c: AudioContext, out: AudioNode, name: string, skipped: boolean, play: boolean): void => {
       // A new walk-in starts clean: whatever another room's walk is still ringing out goes now.
-      if (name === 'turn' || name === 'dim') for (const [id, w] of Object.entries(walks)) if (id !== room) w?.stop();
+      if (name === 'turn' || name === 'dim' || name === 'alone') for (const [id, w] of Object.entries(walks)) if (id !== room) w?.stop();
       walks[room]?.beat(c, out, name, skipped, play);
     },
   };
@@ -78,6 +80,8 @@ export function createAudio({ bus, mode = 'motion', createContext, reducedMotion
           walks['work'] = m.createLockerSounds({ compact });
           walks['research'] = m.createFilmSounds({ compact });
           walks['education'] = m.createRetirementSounds({ compact });
+          walks['press'] = m.createPressSounds({ compact });
+          walks['personal'] = m.createShootAroundSounds({ compact, interests });
           walks['work'].prepare(made);
         })
         .catch(() => {

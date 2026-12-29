@@ -5,7 +5,7 @@ export type QualityTier = 'high' | 'medium' | 'low';
 
 export type PickTarget =
   | { kind: 'room'; room: RoomId }
-  /** Walk of Fame frames. */
+  /** Hall of Fame frames. */
   | { kind: 'category'; category: Category }
   /** Lockers, tapes. */
   | { kind: 'exhibit'; id: string }

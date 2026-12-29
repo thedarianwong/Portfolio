@@ -468,41 +468,7 @@ html[data-phase='intro'] .back-to-court {
   display: none;
 }
 
-html[data-mode='motion'] main#simple {
-  position: fixed;
-  z-index: 20;
-  top: calc(var(--bar-h) + var(--s-2));
-  right: 0;
-  bottom: 0;
-  width: min(560px, 44vw);
-  max-width: none;
-  overflow-y: auto;
-  padding: var(--s-8) var(--s-5) var(--s-8);
-  background: var(--ink-1);
-  border: 1px solid var(--line);
-  border-right: 0;
-  border-radius: 6px 0 0 6px;
-}
-html[data-mode='motion'] main#simple::before {
-  content: '';
-  position: absolute;
-  inset: 0 0 auto 0;
-  height: 3px;
-  background: var(--room-field);
-  transform-origin: left;
-}
-html[data-mode='motion'] main#simple[data-panel='open'] {
-  animation: lights-on 200ms var(--ease-settle) both;
-}
-html[data-mode='motion'] main#simple[data-panel='open']::before {
-  animation: stripe-draw 320ms var(--ease-settle) both;
-}
-html[data-mode='motion'] .panel-close {
-  position: fixed;
-  z-index: 25;
-  top: calc(var(--bar-h) + var(--s-4));
-  right: var(--s-4);
-}
+/* The pop-up that main#simple becomes over a room lives in popup.css. */
 html[data-mode='motion'] .room-list-btn {
   position: fixed;
   z-index: 20;
@@ -628,22 +594,6 @@ html[data-mode='simple'] .room-list-btn {
   html[data-mode='motion'] .jumbotron {
     top: calc(var(--bar-h) - 2px);
   }
-  html[data-mode='motion'] main#simple {
-    --sheet-h: 80vh;
-    top: auto;
-    left: 0;
-    width: auto;
-    height: var(--sheet-h);
-    max-height: 85vh;
-    padding-top: var(--s-8);
-    border: 1px solid var(--line);
-    border-bottom: 0;
-    border-radius: 6px 6px 0 0;
-  }
-  html[data-mode='motion'] .panel-close {
-    top: auto;
-    bottom: calc(80vh - 56px);
-  }
   html[data-mode='motion'] .room-list-btn {
     left: var(--s-3);
   }
@@ -661,20 +611,17 @@ html[data-mode='simple'] .room-list-btn {
   }
 }
 
-@keyframes lights-on {
-  from {
-    opacity: 0;
+/* 320 to 359 px: Back to court, Motion and Sound need about 25 px more than the row has, so the three drop to 14 px lettering and
+   6 px padding (still 44 px tall, still bold). 360 px and wider are exactly as above. */
+@media (max-width: 359px) {
+  html[data-mode='motion'] #hall-bar {
+    gap: 2px;
+    padding-inline: 4px;
   }
-  to {
-    opacity: 1;
-  }
-}
-@keyframes stripe-draw {
-  from {
-    transform: scaleX(0);
-  }
-  to {
-    transform: scaleX(1);
+  html[data-mode='motion'] #hall-bar .back-to-court,
+  html[data-mode='motion'] #hall-bar .hall-btn {
+    padding-inline: 6px;
+    font-size: 14px;
   }
 }
 
@@ -949,28 +896,13 @@ html[data-input='pointer'] .frame-label a:focus {
   outline: none;
 }
 
-/* The heading and the three frame labels over the room (src/ui/frameLabels.ts). Positions are inline,
+/* The three frame links over the room (src/ui/frameLabels.ts). Positions are inline,
    in CSS px, from the scene's screenRect. Each frame has an invisible link over it (see .frame-label a). */
 .frame-labels {
   position: fixed;
   inset: 0;
   z-index: 15;
   pointer-events: none;
-}
-.frame-heading {
-  position: absolute;
-  left: 50%;
-  top: calc(var(--bar-h) - 2px);
-  transform: translateX(-50%);
-  max-width: calc(100vw - var(--s-4) * 2);
-  margin: 0;
-  padding: var(--s-2) var(--s-5);
-  background: var(--ink-1);
-  border: 1px solid var(--line);
-  color: var(--text-1);
-  font: 700 28px/1.05 var(--font-display);
-  text-align: center;
-  white-space: nowrap;
 }
 .frame-labels nav {
   position: absolute;
@@ -1005,13 +937,6 @@ html[data-input='pointer'] .frame-label a:focus {
     opacity: 1;
   }
 }
-@media (max-width: 760px), (orientation: portrait) {
-  /* The room menu already names the room here, so the plate would say it twice. */
-  .frame-heading {
-    display: none;
-  }
-}
-
 /* ---------- Standing rooms (M5): labels under each exhibit, and the controls for turning the head ---------- */
 .room-labels,
 .room-turn {

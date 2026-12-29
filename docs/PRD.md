@@ -1,10 +1,13 @@
-# Hall of Fame portfolio: PRD
+# MyCareer portfolio: PRD
+
+> Names, approved by Darian 2026-12-28: the site is "MyCareer" (was Hall of Fame); the projects room is "Hall of Fame" (was
+> Walk of Fame). Older specs, decisions and file names keep the old words.
 
 Dec 19, 2026 · @Darian Wong
 
 ## Summary
 
-Darian’s portfolio is a basketball Hall of Fame. The site opens on a hoop; swipe up to shoot, alone in a dark gym, and a make lights up the arena as the stands fill (ADR-003). From center court, three tunnels lead to the Walk of Fame (projects), the locker room (work and leadership) and the film room (research). Education hangs in the rafters overhead, personal interests are played on the court floor, and a small press room holds contact details and the resume. Every room is entered through a short first-person 3D moment, and a motion toggle turns all of it into a fast, plain site with the same content.
+Darian’s portfolio is a basketball career, told as an arena (site name: MyCareer). The site opens on a hoop; swipe up to shoot, alone in a dark gym, and a make lights up the arena as the stands fill (ADR-003). From center court, three tunnels lead to the Hall of Fame (projects), the locker room (work and leadership) and the film room (research). Education hangs in the rafters overhead, personal interests are played on the court floor, and a small press room holds contact details and the resume. Every room is entered through a short first-person 3D moment, and a motion toggle turns all of it into a fast, plain site with the same content.
 
 ### Goals
 
@@ -47,7 +50,7 @@ The court is the hub of a round arena (Darian 2026-12-27): four tunnels under th
 ```
 [Front door] --make or skip--> [THE COURT (hub)], facing the hoop
 
-  Walk of Fame  \      hoop      /  Locker room
+  Hall of Fame  \      hoop      /  Locker room
   projects       \   jumbotron  /   work | leadership
                   \   rafters  /    
                     [ visitor ]      swipe, drag or arrows turn; tap a tunnel to walk in
@@ -82,16 +85,16 @@ The front door is a lightweight 2D canvas with no 3D library, so it is playable 
 
 1. The arena is dark. Lights come on section by section, then the stands fill.
 2. The jumbotron flickers on; the rafters catch a spotlight.
-3. Tunnel signs light up one at a time: Walk of Fame, Locker Room, Film Room, Press Room.
+3. Tunnel signs light up one at a time: Hall of Fame, Locker Room, Film Room, Press Room.
 4. End frame: standing behind center court in a full, lit arena, facing the hoop, with the jumbotron and the rafters above it. Turning shows the four tunnels.
 
 ### 3. The court (hub)
 
 - **Jumbotron (navigation).** Carries Darian’s name in lights. Its menu lists every destination; tap one to go. Also the always-available way out of any room.
 - **The Retirement (Education, Darian 2026-12-27).** Three jerseys hang in the rafters: CHMS 16, SFU 26 in the middle, MD 18. Tap one, or use the menu, and the flashback plays: the lights fall, CHMS 16 and MD 18 light up, and SFU 26 is pulled up between them to applause. Each jersey then opens its own page.
-- **Shoot-around (Personal interests).** Tap the ball at the top of the key: the house lights and the crowd fade to one key light, so you are alone again, shooting for fun; the camera drops to player eye height and the ball bounces into your hands. “Back to court” brings the lights and crowd back in under a second. Glowing spots on the floor (corner three, free-throw line, the logo) each hold one interest. Tap a spot to jog there in about a second, facing the hoop, then swipe to shoot. A make lights the jumbotron with that interest: a title, a picture or short clip, and one line on why. After two misses the jumbotron shows it anyway, and a “Just show me” button skips shooting. It reuses the front-door shot code. Simple mode lists the interests. Fallback if shooting feels like a chore: courtside seats, one object per interest, tap to open.
+- **Shoot Around (Personal Interests, Darian 2026-12-27).** Tap the ball at the top of the key, or use the menu: the house and the crowd fade out and you are alone again. Two dribbles, a step back, and a three in slow motion; every half second an interest lights up along the arc. When the ball drops, the arc stays in the air and each interest on it opens its page. Simple mode lists the interests. The earlier idea, a shooting game with a spot per interest, is parked.
 
-### 4. Walk of Fame (Projects)
+### 4. Hall of Fame (Projects)
 
 1. Walk-in: camera dollies down a red carpet; project banners pass on both sides.
 2. End frame: three large framed certificates at the end of the hall: **Real Consumers**, **Data**, **Software**.
@@ -111,8 +114,8 @@ The front door is a lightweight 2D canvas with no 3D library, so it is playable 
 
 ### 7. Press room (Contact)
 
-1. Walk-in: a calm walk past the press backdrop to the podium, with no action beat; the change of pace is deliberate.
-2. End frame: podium, mic, backdrop with Darian’s name. Contact links, resume link and socials appear as the “press release”.
+1. Walk-in (Darian 2026-12-27): up the side of the stage, camera flashes from the reporters, sit down at the mic. Flashes stay soft and rare (at most three a second), and there are none with reduced motion.
+2. End frame: from the seat, over the mic. A reporter asks how to reach you, and the answers are the contact links: email, LinkedIn, GitHub, resume. Only links Darian has supplied are shown.
 
 ### Leaving any room
 
@@ -166,12 +169,12 @@ All content lives in `src/data/exhibits.ts` (typed entries) plus one `content/<i
 
 | Room | Spot | Exhibit | Status |
 | --- | --- | --- | --- |
-| Walk of Fame | Data frame | Unified Quant System (2026) | Live |
-| Walk of Fame | Data frame | News Digest (2026) | Scoped |
-| Walk of Fame | Software frame | Cafe Shift Scheduler (2025) | Shipped |
-| Walk of Fame | Software frame | Software Factory (2026) | Brainstorm |
-| Walk of Fame | To be placed (not Real Consumers until people use it) | Munch (2026) | Planning |
-| Walk of Fame | To be placed (not Real Consumers until people use it) | moodscapist (2026) | Concept |
+| Hall of Fame | Data frame | Unified Quant System (2026) | Live |
+| Hall of Fame | Data frame | News Digest (2026) | Scoped |
+| Hall of Fame | Software frame | Cafe Shift Scheduler (2025) | Shipped |
+| Hall of Fame | Software frame | Software Factory (2026) | Brainstorm |
+| Hall of Fame | To be placed (not Real Consumers until people use it) | Munch (2026) | Planning |
+| Hall of Fame | To be placed (not Real Consumers until people use it) | moodscapist (2026) | Concept |
 | Film room | Tape | Factor Research (2026); see also Unified Quant System | Live |
 | Film room | Tape | Sentiment vs Prediction Markets (2026) | Study |
 | Film room | Tape | The Agent Company Question (2026); see also Software Factory | Study |
@@ -188,7 +191,7 @@ All content lives in `src/data/exhibits.ts` (typed entries) plus one `content/<i
 | Court | Shoot-around spots | Personal interests (to be supplied) |  |
 | Press room | Podium | Contact links, resume, socials (to be supplied) |  |
 
-The study lives in the film room and the thing built lives in the Walk of Fame; `seeAlso` links them both ways.
+The study lives in the film room and the thing built lives in the Hall of Fame; `seeAlso` links them both ways.
 
 **Real Consumers** means products that real people use today. Planned and concept products stay out of that frame until they have users; Darian places them with the final content.
 
@@ -219,13 +222,13 @@ Each requirement is written so a test or a reviewer can say yes or no.
 
 ### Exhibits
 
-- **FR-13** Exhibit panels are real HTML over the canvas: selectable text, readable by screen readers.
-- **FR-14** A panel shows title, year, status chip, role and org where present, one line, links, the markdown story and see-also links.
+- **FR-13** Exhibit panels are real HTML over the canvas: selectable text, readable by screen readers. In motion mode they open as one centre pop-up, the same in every room, in the room's colours (docs/specs/m5-d-popup-and-names.md, Darian 2026-12-28).
+- **FR-14** A panel shows title, one line, a facts list (year or dates, status chip, kind, role, built with, result; empty ones left out), the markdown story, links and see-also links.
 - **FR-15** Status chips only use the status list.
 
 ### Simple mode and motion
 
-- **FR-16** A motion toggle is visible on every screen. Off means no canvas, no camera moves, no shot.
+- **FR-16** A motion toggle is visible on every screen. It hides with the top bar while a pop-up is open (M5-D) and is back when it closes. Off means no canvas, no camera moves, no shot.
 - **FR-17** `prefers-reduced-motion` starts the site in simple mode; the toggle can override it.
 - **FR-18** The build writes static HTML for every route. With JavaScript off, those pages still show all content.
 - **FR-19** If WebGL and WebGPU are both unavailable, the site falls back to simple mode with a one-line note.
@@ -424,7 +427,7 @@ An early example of the format, since replaced by a layup. The final beats and t
 | deflect | 2.2–2.8 s | Hold | Ball pinned, crowd sound peaks |
 | reveal | 2.8–3.6 s | Fast pull-back | It was tape on the film-room screen; land on the end frame |
 
-Template first: the Walk of Fame walk-in is built and approved before the other rooms copy its pattern.
+Template first: the Hall of Fame walk-in is built and approved before the other rooms copy its pattern.
 
 ## Milestones
 
@@ -433,7 +436,7 @@ Seven milestones, each closed by a gate Darian approves. Placeholder content fro
 1. **M1 Scaffold.** Repo, `CLAUDE.md`, wave 1 skills, schema and placeholder exhibits, prerender script, Cloudflare Pages preview, renderer spike. Gate: the preview opens on Darian’s phone; spike result recorded.
 2. **M2 Playable skeleton.** Arena and rooms in primitives, court hub, jumbotron, all routes and deep links, exhibit panels, simple mode, motion toggle. Gate: real-phone test passes; Lighthouse accessibility 100 in simple mode; every FR in Navigation, Exhibits and Simple mode passes.
 3. **M3 Front door and reveal.** Wave 2 skills; the shot (FR-1 to FR-5), the reveal, first sounds and mute. Gate: most testers make the shot within three tries; the front door is playable within the JavaScript budget.
-4. **M4 Template walk-in.** Write `hall-director`; take the Walk of Fame walk-in and the three frames through treatment, greybox and dress. Gate: Darian approves the template.
+4. **M4 Template walk-in.** Write `hall-director`; take the Hall of Fame walk-in and the three frames through treatment, greybox and dress. Gate: Darian approves the template.
 5. **M5 Other rooms.** Locker room (trade walk-in, two walls), film room (chase-down reveal), press room, rafters retirement, and shoot-around (reusing the M3 shot code). At most 2–3 in parallel. Gate: each passes greybox review, then look review.
 6. **M6 Polish.** Wave 3 skills, performance traces, Blender hero assets (the round court's come earlier, in M5-C), sound pass, accessibility audit. Gate: every budget met on a mid-range phone.
 7. **M7 Content and launch.** Darian’s full list becomes exhibits and stories; final status check against the honesty rules. Gate: Darian reads every exhibit and merges.
@@ -457,6 +460,6 @@ Backend, CMS, accounts, comments, analytics, multiplayer, generated video as the
 
 1. **Project placement:** where Munch, moodscapist and the Cafe Shift Scheduler sit, given that Real Consumers means used by real people today. Darian supplies details with the final content.
 2. **Personal interests:** which interests go on the floor spots.
-3. **Jumbotron order:** proposed Walk of Fame, Locker Room, Film Room, Rafters, Shoot-around, Press Room.
+3. **Jumbotron order:** proposed Hall of Fame, Locker Room, Film Room, Rafters, Shoot-around, Press Room.
 4. **Renderer:** confirm WebGPU with TSL after the M1 spike.
 5. **Press room links:** which contacts, which socials, which resume file.

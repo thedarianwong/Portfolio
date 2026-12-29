@@ -14,7 +14,7 @@
 import { gsap } from 'gsap';
 import type { CameraPose, RoomMove, TurnWay, Vec3, WalkLight } from '../types';
 import { COURT_POSE, headingTo, inRoom, PLACE_POSES, type TunnelRoom } from './poses';
-import { BLACK, createTrack, LEVEL_CHANNELS, LIGHT_CHANNELS, LIT, makeState, MOVE_CHANNELS, type Channel, type Lights, type PathState, type SwapTimeline, type Track } from './track';
+import { BLACK, createTrack, LEVEL_CHANNELS, LIGHT_CHANNELS, LIT, makeState, MOVE_CHANNELS, SPOTS_OUT, type Channel, type Lights, type PathState, type SwapTimeline, type Track } from './track';
 import { WALK_ROUTES, WALK_TUNING } from './tuning';
 
 /** When something happens inside its beat, how long it takes and its curve. */
@@ -501,7 +501,7 @@ export const isTall = (aspect: number): boolean => aspect < WALK_TUNING.every.ta
  * same step lands on the court's standing spot, facing the way `to` does. Starting from the court (a walk-in
  * cut short before the swap), the camera holds still for the dim.
  */
-export function buildBack(reducedMotion: boolean, from: 'court' | TunnelRoom, now?: PathState, to: CameraPose = COURT_POSE): SwapTimeline {
+export function buildBack(reducedMotion: boolean, from: 'court' | 'personal' | TunnelRoom, now?: PathState, to: CameraPose = COURT_POSE): SwapTimeline {
   const B = WALK_TUNING.every.back;
   const start = now ?? makeState(PLACE_POSES[from], LIT);
   const swapAt = B.dim.duration;
@@ -526,10 +526,10 @@ export function buildBack(reducedMotion: boolean, from: 'court' | TunnelRoom, no
       track.tl.time(time);
       const s = track.state;
       if (side === 'before') {
-        const lights = Object.fromEntries(Object.keys(BLACK).map((k) => [k, start[k as keyof PathState] * s.dim]));
+        // The spotlights of The Retirement and Shoot Around go too; they are 0 everywhere else.
+        const lights = Object.fromEntries(Object.keys({ ...BLACK, ...SPOTS_OUT }).map((k) => [k, start[k as keyof PathState] * s.dim]));
         const k = (s.step * stepBack) / flat;
-        // The rafters' spotlight goes too; it is 0 everywhere but in The Retirement.
-        return { ...start, ...lights, retireSpot: start.retireSpot * s.dim, door: 1, doorOpacity: 0, px: start.px - dx * k, tx: start.tx - dx * k, pz: start.pz - dz * k, tz: start.tz - dz * k };
+        return { ...start, ...lights, door: 1, doorOpacity: 0, px: start.px - dx * k, tx: start.tx - dx * k, pz: start.pz - dz * k, tz: start.tz - dz * k };
       }
       const rising = Object.fromEntries(Object.keys(BLACK).map((k) => [k, s.rise]));
       const pose = makeState(to, rising);

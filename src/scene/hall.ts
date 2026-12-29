@@ -1,6 +1,6 @@
 // SceneApi implementation: one renderer, one camera, one scene graph. Sets build on first attach and stay cached.
 import * as THREE from 'three/webgpu';
-import type { CameraPose, Exhibit, PickTarget, PlaceId, QualityTier, RetireLevel, RevealLight, RoomStop, SceneApi, SceneDeps, SceneLighting, ScreenRect } from '../types';
+import type { CameraPose, Exhibit, PickTarget, PlaceId, QualityTier, RetireLevel, RevealLight, RoomStop, SceneApi, SceneDeps, SceneLighting, ScreenRect, ShootLevel } from '../types';
 import { buildArenaStaged, type ArenaContext } from './arena';
 import { courtStops } from './courtLayout';
 import { groupOf, PLACE_ORIGIN, type GroupId } from './layout';
@@ -12,10 +12,10 @@ import { createGovernor, dprCapFor, TIER_SETTINGS } from './quality';
 import { createBloomPipeline, createRenderer, type BackendName, type BloomPipeline } from './renderer';
 import { clampLevel, REVEAL_LIGHTS, uniformLevels } from './reveal';
 import { endFrame } from './rig';
-import { buildPress } from './rooms/press';
 import { disposeTree, type BuildContext, type BuiltSet, type StagedBuild } from './rooms/common';
 import { pickKey, screenRectOf, type ProjectedPoint } from './screenRect';
 import { isRetireLevel, RETIRE_LEVELS, RETIRE_REST } from './retireLayout';
+import { isShootLevel, SHOOT_LEVELS } from './shootLevels';
 import { STANDING_LIGHT, type LevelName } from './rig';
 import { isRoomMove, isWalkLight, ROOM_MOVES, uniformMoveLevels, uniformWalkLevels, WALK_LIGHTS, type MoveLevels, type WalkLevels } from './walk';
 
@@ -50,7 +50,7 @@ let workStops: ((exhibits: readonly Exhibit[], aspect: number) => RoomStop[]) | 
 // A room is built at once, or in stages (a generator): see StagedBuild.
 type Builder = (ctx: BuildContext) => BuiltSet | StagedBuild;
 
-// A room's code is loaded on first request. The Walk of Fame, the Locker room and the Film room are their own chunks.
+// A room's code is loaded on first request. The Hall of Fame, the Locker room and the Film room are their own chunks.
 const LOADERS: Record<GroupId, () => Promise<Builder>> = {
   court: () => Promise.resolve(buildArenaStaged),
   projects: () => import('./rooms/projects').then((m) => m.buildProjectsStaged),
@@ -60,7 +60,7 @@ const LOADERS: Record<GroupId, () => Promise<Builder>> = {
       return m.buildWork;
     }),
   research: () => import('./rooms/research').then((m) => m.buildResearch),
-  press: () => Promise.resolve(buildPress),
+  press: () => import('./rooms/press').then((m) => m.buildPress),
 };
 
 // After a new place's compile and first draw, the renderer still finishes work asynchronously: a light level raised
@@ -123,6 +123,8 @@ export function createHallScene(deps: SceneDeps): HallScene {
   const walk = uniformWalkLevels(1);
   const moves = uniformMoveLevels(1);
   const retire: Record<RetireLevel, number> = { ...RETIRE_REST };
+  /** Shoot Around's levels: all 0 on the standing court. */
+  const shoot: Record<ShootLevel, number> = { 'shoot:key': 0, 'shoot:play': 0, 'shoot:flight': 0 };
   /** The place whose standing light is applied (attachRoom); a place the paths light themselves is left alone. */
   let standing: PlaceId | null = null;
   // The tier each set's shaders were last compiled for; a set shown for the first time, or after a tier change, compiles first.
@@ -155,6 +157,7 @@ export function createHallScene(deps: SceneDeps): HallScene {
     if (set.setWalkLevel) for (const l of WALK_LIGHTS) set.setWalkLevel(l, walk[l]);
     if (set.setMoveLevel) for (const m of ROOM_MOVES) set.setMoveLevel(m, moves[m]);
     if (set.setRetireLevel) for (const l of RETIRE_LEVELS) set.setRetireLevel(l, retire[l] as number);
+    if (set.setShootLevel) for (const l of SHOOT_LEVELS) set.setShootLevel(l, shoot[l]);
   };
 
   // A room's standing light (a deep link plays no timeline; a walk-in ends in it). Leaving the room puts the standing court back.
@@ -167,6 +170,7 @@ export function createHallScene(deps: SceneDeps): HallScene {
     for (const l of REVEAL_LIGHTS) levels[l] = at(l, 1);
     for (const l of WALK_LIGHTS) walk[l] = at(l, 1);
     for (const l of RETIRE_LEVELS) retire[l] = at(l, RETIRE_REST[l]);
+    for (const l of SHOOT_LEVELS) shoot[l] = at(l, 0);
     built.forEach((set) => {
       applyLevels(set);
       applyWalk(set);
@@ -220,7 +224,7 @@ export function createHallScene(deps: SceneDeps): HallScene {
       job = LOADERS[id]()
         .then(async (builder) => {
           if (!disposed && !built.has(id)) await build(id, builder);
-          // A late asset (the Walk of Fame's font) is waited for only briefly: its flags repaint when it arrives.
+          // A late asset (the Hall of Fame's font) is waited for only briefly: its flags repaint when it arrives.
           const late = built.get(id)?.ready;
           if (late && !disposed) return Promise.race([late, new Promise<void>((resolve) => window.setTimeout(resolve, READY_WAIT_MS))]);
           return undefined;
@@ -289,6 +293,7 @@ export function createHallScene(deps: SceneDeps): HallScene {
       set.group.visible = id === g;
     });
     fog.density = deps.palettes[place].fogDensity;
+    built.get(g)?.fit?.(camera);
     swapper?.check();
   };
 
@@ -305,14 +310,17 @@ export function createHallScene(deps: SceneDeps): HallScene {
   let dress: { phase: 'idle' | 'hold' | 'dip' | 'rise'; at: number; started: boolean } = { phase: 'idle', at: 0, started: false };
   const dipPlan = createDipPlan();
   let modelsAt = 0;
-  const dark = (): boolean => REVEAL_LIGHTS.every((l) => levels[l] * shade <= 0.01);
+  // Shoot Around plays on a dark court that is in view, so it is never a covered moment. The test is the light, not the place: during
+  // a walk-in `active` is still 'court' while the key light comes up, and on the way back it is still 'personal' while the black holds.
+  const shootLit = (): boolean => shoot['shoot:key'] > 0.01;
+  const dark = (): boolean => !shootLit() && REVEAL_LIGHTS.every((l) => levels[l] * shade <= 0.01);
   const allIn = (): boolean => !!swapper && swapper.swapped().length + swapper.waiting() >= (built.get('court')?.models?.length ?? 0);
   const courtCovered = (): boolean => {
     // Not while a compile runs: the models come in the moment it ends (see initWarm), so the hold is not longer, and what a warm-up
     // collected before the swap is never restored over it.
     if (warming || initWarm) return false;
     if (!framed || groupOf(active) !== 'court') return true;
-    if (dress.phase === 'hold') return allIn() || performance.now() - dress.at > HOLD_MS;
+    if (dress.phase === 'hold') return !shootLit() && (allIn() || performance.now() - dress.at > HOLD_MS);
     return dark();
   };
   const setShade = (k: number): void => {
@@ -330,7 +338,7 @@ export function createHallScene(deps: SceneDeps): HallScene {
       } else if (
         !initWarm &&
         dipPlan.due({ done, waiting: swapper.waiting(), pending: swapper.pending(), sinceStartMs: now - modelsAt }) &&
-        calm() && REVEAL_LIGHTS.every(full) && !reduceMotion
+        calm() && !shootLit() && REVEAL_LIGHTS.every(full) && !reduceMotion
       ) {
         // One dip for every model that has landed by now; later ones wait for the next covered moment.
         dipPlan.begin();
@@ -365,6 +373,13 @@ export function createHallScene(deps: SceneDeps): HallScene {
       setShade(k);
       if (k >= 1) dress = { phase: 'idle', at: now, started: true };
     }
+  };
+  // Shoot Around's code and icons come in the first time the room is asked for; its new materials compile in the dark, like a model's.
+  const shootIn = async (): Promise<void> => {
+    const set = built.get('court');
+    if (!set?.loadShoot) return;
+    const fresh = await set.loadShoot().catch(() => false);
+    if (fresh && renderer && warmedEver && !warming && !disposed) warming = warmJob(renderer, false);
   };
   const startModels = (): void => {
     const set = built.get('court');
@@ -709,7 +724,11 @@ export function createHallScene(deps: SceneDeps): HallScene {
         canvas,
         camera,
         bus: deps.bus,
-        pickables: () => [...built.values()].flatMap((s) => s.pickables),
+        pickables: () => {
+          camera.updateMatrixWorld();
+          built.get(groupOf(active))?.fit?.(camera); // a tap before the first drawn frame meets the layout for this camera
+          return [...built.values()].flatMap((s) => s.pickables);
+        },
       });
       // Hover (mouse and pen only): the shown place may light a pickable under the pointer.
       onMove = (e: PointerEvent): void => {
@@ -752,18 +771,29 @@ export function createHallScene(deps: SceneDeps): HallScene {
       const mine = ++request;
       setStanding(place);
       if (built.has(id)) {
+        if (place === 'personal') {
+          return shootIn().then(() => {
+            if (!disposed && mine === request) activate(place);
+          });
+        }
         activate(place);
         return Promise.resolve();
       }
-      return ensureBuilt(id).then(() => {
-        if (!disposed && mine === request) activate(place);
-      });
+      return ensureBuilt(id)
+        .then(() => (place === 'personal' ? shootIn() : undefined))
+        .then(() => {
+          if (!disposed && mine === request) activate(place);
+        });
     },
 
     async prepareRoom(place) {
       const id = groupOf(place);
       if (!built.has(id) && !demanded.has(id) && !calm()) await quiet(() => demanded.has(id));
       await ensureBuilt(id);
+      if (place === 'personal') {
+        await quiet(); // a first load never freezes a turn
+        await shootIn();
+      }
       startPreheat(id);
     },
 
@@ -876,6 +906,9 @@ export function createHallScene(deps: SceneDeps): HallScene {
       } else if (isRetireLevel(light)) {
         retire[light] = clampLevel(level);
         built.forEach((set) => set.setRetireLevel?.(light, retire[light] as number));
+      } else if (isShootLevel(light)) {
+        shoot[light] = clampLevel(level);
+        built.forEach((set) => set.setShootLevel?.(light, shoot[light]));
       } else if (isRoomMove(light)) {
         moves[light] = clampLevel(level);
         built.forEach((set) => set.setMoveLevel?.(light, moves[light]));
@@ -885,6 +918,7 @@ export function createHallScene(deps: SceneDeps): HallScene {
     screenRect(target: PickTarget): ScreenRect | null {
       const set = built.get(groupOf(active));
       if (!renderer || !canvasEl || !set) return null;
+      set.fit?.(camera); // the layout for the camera's present shape, whether or not a frame has been drawn since the pose or the resize
       const key = pickKey(target);
       const ofKey = set.pickables.filter((m) => {
         const t = m.userData.pick as PickTarget | undefined;

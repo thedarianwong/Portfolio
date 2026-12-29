@@ -439,7 +439,7 @@ describe('review fixes', () => {
 
 describe('walk-in names and interrupted', () => {
   it('Skip names each room, and its link goes to that room', async () => {
-    for (const [room, text] of [['projects', 'Skip to Walk of Fame'], ['work', 'Skip to Locker Room'], ['research', 'Skip to Film Study']] as const) {
+    for (const [room, text] of [['projects', 'Skip to Hall of Fame'], ['work', 'Skip to Locker Room'], ['research', 'Skip to Film Study']] as const) {
       const r = await setup('/court', 'motion', ['projects', 'work', 'research']);
       r.machine.send({ type: 'PICK', target: { kind: 'room', room } });
       await flush();
@@ -465,7 +465,7 @@ describe('walk-in names and interrupted', () => {
     await flush();
     expect(r.beats).toHaveLength(1);
   });
-  it('without walkRooms only the Walk of Fame has a walk-in, as before', async () => {
+  it('without walkRooms only the Hall of Fame has a walk-in, as before', async () => {
     const r = await setup('/court');
     r.machine.send({ type: 'PICK', target: { kind: 'room', room: 'work' } });
     await flush();

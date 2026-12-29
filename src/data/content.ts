@@ -8,6 +8,9 @@ import { exhibitPath, normaliseRoute, routes } from './routes';
 // The scene's labels come from here, so main.ts imports them from this facade (not from schema.ts). Both are plain
 // constants; the validation code in schema.ts is tree-shaken out of the entry unless something in the entry calls it.
 export { HALL_OF, ROOM_NAMES } from './schema';
+// The Press Conference question and answers (M5-B2). Same route as the names: the entry imports them from here.
+export { CONTACT, linkedAnswers, validateContact } from './contact';
+export type { Contact, ContactAnswer } from './contact';
 
 export function createContent(): HallContent {
   const exhibits: readonly Exhibit[] = EXHIBITS;

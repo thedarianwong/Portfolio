@@ -49,8 +49,25 @@ describe('status list', () => {
 
 describe('validateExhibits', () => {
   it('accepts the real exhibits', () => {
-    expect(EXHIBITS).toHaveLength(19);
+    expect(EXHIBITS).toHaveLength(26);
     expect(validateExhibits(EXHIBITS)).toEqual([]);
+  });
+
+  it('accepts built-with and result when they are non-empty text, and leaves them out when absent', () => {
+    expect(validateExhibits([exhibit({ builtWith: 'TypeScript', result: 'Live' })])).toEqual([]);
+    expect(validateExhibits([exhibit()])).toEqual([]);
+  });
+
+  it('rejects built-with or result that is empty or not text', () => {
+    expect(validateExhibits([exhibit({ builtWith: '  ' })])).toEqual([
+      'exhibit "fixture": builtWith must be a non-empty string when present',
+    ]);
+    expect(validateExhibits([exhibit({ result: '' })])).toEqual([
+      'exhibit "fixture": result must be a non-empty string when present',
+    ]);
+    expect(validateExhibits([exhibit({ result: 42 as unknown as string })])).toEqual([
+      'exhibit "fixture": result must be a non-empty string when present',
+    ]);
   });
 
   it('accepts an education exhibit with no status', () => {

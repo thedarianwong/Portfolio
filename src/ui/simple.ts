@@ -1,6 +1,7 @@
 // Simple mode and the room look (FR-16, ADR-002 "Simple mode"). Same content, same URLs, no canvas.
 import type { Mode, PageHtml, Palettes, PlaceId } from '../types';
 import { enhanceChips } from './chips';
+import { enhanceFacts } from './facts';
 
 /** Sets html[data-mode] and shows or hides the stage. */
 export function applyMode(root: HTMLElement, stage: HTMLElement | null, mode: Mode): void {
@@ -29,12 +30,13 @@ export function renderMain(main: HTMLElement, page: PageHtml): boolean {
   }
   main.dataset['room'] = page.room;
   enhanceChips(main);
+  enhanceFacts(main);
   return replaced;
 }
 
-export function focusHeading(main: HTMLElement): void {
+export function focusHeading(main: HTMLElement, preventScroll = false): void {
   const heading = main.querySelector('h1');
   if (heading === null) return;
   heading.tabIndex = -1;
-  heading.focus({ preventScroll: false });
+  heading.focus({ preventScroll });
 }

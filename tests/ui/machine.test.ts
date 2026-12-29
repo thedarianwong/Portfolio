@@ -103,7 +103,7 @@ describe('walk-ins (FR-12)', () => {
 });
 
 describe('picking and closing', () => {
-  it('a jersey from the court plays The Retirement; in the room it opens that jersey\'s page; spot opens the personal room', () => {
+  it('a jersey from the court plays The Retirement; in the room it opens that jersey\'s page; the ball plays the Shoot Around and a sign opens its interest', () => {
     const a = make('/court');
     a.send({ type: 'PICK', target: { kind: 'jersey', id: 'sfu' } });
     expect(a.machine.state()).toEqual({ name: 'walkIn', room: 'education' });
@@ -117,10 +117,25 @@ describe('picking and closing', () => {
     expect(simple.machine.state()).toEqual({ name: 'exhibit', room: 'education', id: 'sfu' });
     const b = make('/court');
     b.send({ type: 'PICK', target: { kind: 'spot', id: 'ball' } });
+    expect(b.machine.state()).toEqual({ name: 'walkIn', room: 'personal' });
+    b.send({ type: 'TIMELINE_END' });
     expect(b.machine.state()).toEqual({ name: 'room', room: 'personal' });
+    // A sign is a spot named for its interest: it opens /personal/<id>, in the room or from the court.
+    b.send({ type: 'PICK', target: { kind: 'spot', id: 'badminton' } });
+    expect(b.machine.state()).toEqual({ name: 'exhibit', room: 'personal', id: 'badminton' });
+    const c = make('/court');
+    c.send({ type: 'PICK', target: { kind: 'spot', id: 'stock-market' } });
+    expect(c.machine.state()).toEqual({ name: 'exhibit', room: 'personal', id: 'stock-market' });
+    // Simple mode has no moment: the ball goes straight to the room. A spot that is no interest changes nothing.
+    const simple2 = make('/court', 'simple');
+    simple2.send({ type: 'PICK', target: { kind: 'spot', id: 'ball' } });
+    expect(simple2.machine.state()).toEqual({ name: 'room', room: 'personal' });
+    const d = make('/court');
+    d.send({ type: 'PICK', target: { kind: 'spot', id: 'nothing' } });
+    expect(d.machine.state()).toEqual({ name: 'court' });
   });
 
-  it('category frames open a gallery and CLOSE returns to the Walk of Fame', () => {
+  it('category frames open a gallery and CLOSE returns to the Hall of Fame', () => {
     const { machine, send } = make('/projects');
     send({ type: 'PICK', target: { kind: 'category', category: 'data' } });
     expect(machine.state()).toEqual({ name: 'room', room: 'projects', category: 'data' });

@@ -190,7 +190,8 @@ export function paintScreens(name: string, ringText: string): Screens | null {
     // stretched by what the band's width is at that height: the letters stand upright and even in the world.
     const w = world.g;
     w.clearRect(0, 0, WORLD.w, WORLD.h);
-    const px = fit(w, [t], WORLD.w * 0.92, WORLD.h * 0.5);
+    // Tall as the band allows (0.66 of it), so a short word like MYCAREER stands large; a long one is held by the width.
+    const px = fit(w, [t], WORLD.w * 0.92, WORLD.h * 0.66);
     w.font = `800 ${px}px ${FONT}`;
     w.textAlign = 'center';
     w.textBaseline = 'middle';

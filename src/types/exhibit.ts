@@ -3,7 +3,7 @@
 /** Places reached from the court. The court itself is a place, not a RoomId. */
 export type RoomId = 'projects' | 'work' | 'research' | 'education' | 'personal' | 'press';
 
-/** Walk of Fame frames (projects only). */
+/** Hall of Fame frames (projects only). */
 export type Category = 'real-consumers' | 'data' | 'software';
 
 /** Locker room walls (work only). */
@@ -63,4 +63,8 @@ export interface Exhibit {
   seeAlso: string[];
   /** Locker shelf; empty for now. */
   highlights: string[];
+  /** Fact "Built with" (M5-D). Left out of the page when absent. */
+  builtWith?: string;
+  /** Fact "Result" (M5-D). Left out of the page when absent. */
+  result?: string;
 }

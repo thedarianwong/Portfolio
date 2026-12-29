@@ -57,7 +57,7 @@ beforeAll(async () => {
 });
 
 describe('focus is never lost', () => {
-  it('1. a room with no walk-in keeps the Hall menu button, and Skip is for the Walk of Fame only', async () => {
+  it('1. a room with no walk-in keeps the Hall menu button, and Skip is for the Hall of Fame only', async () => {
     const { machine } = await setup('/court');
     machine.send({ type: 'PICK', target: { kind: 'room', room: 'work' } });
     await flush();
@@ -126,7 +126,7 @@ describe('focus is never lost', () => {
 });
 
 describe('the walk-in sound stops when the visitor leaves the room', () => {
-  it('tells the sound to stop when going from the Walk of Fame back to the court', async () => {
+  it('tells the sound to stop when going from the Hall of Fame back to the court', async () => {
     const bus = createBus();
     const beats: string[] = [];
     bus.on('walkin:beat', (b) => beats.push(b.beat));

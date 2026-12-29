@@ -78,16 +78,16 @@ test('court nav: arrow keys turn and wrap, up and down do nothing, one nav landm
   await toCourt(page);
   await page.waitForTimeout(1500);
   expect(await page.locator('nav.jumbotron').count()).toBe(1);
-  // Ring order from the hoop: Locker, Film, Press, Walk of Fame, hoop.
-  for (const name of ['Locker', 'Film', 'Press', 'Walk of Fame', 'the hoop']) {
+  // Ring order from the hoop: Locker, Film, Press, Hall of Fame, hoop.
+  for (const name of ['Locker', 'Film', 'Press', 'Hall of Fame', 'the hoop']) {
     await page.keyboard.press('ArrowRight');
     await expect.poll(() => facing(page), { timeout: 15_000 }).toContain(name);
   }
   await page.keyboard.press('ArrowLeft');
-  await expect.poll(() => facing(page), { timeout: 15_000 }).toContain('Walk of Fame');
+  await expect.poll(() => facing(page), { timeout: 15_000 }).toContain('Hall of Fame');
   for (const key of ['ArrowUp', 'ArrowDown']) await page.keyboard.press(key);
   await page.waitForTimeout(500);
-  expect(await facing(page)).toContain('Walk of Fame');
+  expect(await facing(page)).toContain('Hall of Fame');
   expect(path(page), 'arrows never travel').toBe('/court');
 });
 

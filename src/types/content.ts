@@ -6,7 +6,7 @@ import type { PlaceId } from './scene';
 export interface PageHtml {
   /** Normalised, no trailing slash; '/' is the front door. */
   route: string;
-  /** Full <title> text, e.g. "Film room | Hall of Fame". */
+  /** Full <title> text, e.g. "Film Study | MyCareer". */
   title: string;
   room: PlaceId;
   /** Inner HTML of <header id="hall-bar">. */

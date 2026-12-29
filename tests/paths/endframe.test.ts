@@ -2,7 +2,7 @@
 // rough version): the first view and the four tunnel stops at both sizes, clear of the controls. The arena's
 // sizes are scene-dev's (src/scene/courtLayout.ts).
 import { describe, expect, it } from 'vitest';
-import { BALL, COURT_POSE, COURT_STOPS, DROP_LAND, DROP_TOP, PLACE_POSES } from '../../src/paths/poses';
+import { BALL, COURT_POSE, COURT_STOPS, DROP_LAND, DROP_TOP } from '../../src/paths/poses';
 import { WORK_LIGHT } from '../../src/paths/track';
 import { REVEAL_TUNING } from '../../src/paths/tuning';
 import { HOOP, JERSEY_ROWS, JERSEY_Y, JUMBO, LABEL, PORTAL, RIM_HEIGHT } from '../../src/scene/courtLayout';
@@ -102,9 +102,5 @@ describe('the intro moved 6.8 m with the ball', () => {
     expect(DROP_LAND.position.z).toBeCloseTo(1.976 - 6.8, 9);
     expect(COURT_POSE.position.z).toBeCloseTo(8.8 - 6.8, 9);
     expect(REVEAL_TUNING.reveal.lookUp.target.z).toBeCloseTo(-8.6 - 6.8, 9);
-  });
-
-  it('the shoot-around moved with it', () => {
-    expect(PLACE_POSES.personal).toEqual({ position: { x: -5, y: 1.6, z: -1.3 }, target: { x: 0, y: 0.5, z: -6.8 }, fov: 60 });
   });
 });

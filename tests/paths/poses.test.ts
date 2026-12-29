@@ -7,8 +7,8 @@ import { distance, rig, viewAngleDeg } from './support';
 
 describe('poses', () => {
   // The Locker and Film rooms join this once scene-dev's half (rig.ts) is merged; until then the spec's table below is the check.
-  // The rafters (M5-B1) check their own copy in education.test.ts.
-  it.each(['court', 'projects', 'personal', 'press'] as const)('%s: the copy of the end frame matches src/scene/rig.ts exactly', (place) => {
+  // The rafters, the press room and Shoot Around check their own copies in their own tests.
+  it.each(['court', 'projects'] as const)('%s: the copy of the end frame matches src/scene/rig.ts exactly', (place) => {
     expect(PLACE_POSES[place]).toEqual(END_FRAMES[place]);
   });
 
@@ -43,15 +43,13 @@ describe('poses', () => {
     for (const [room, degrees] of [['projects', -25.8], ['work', 25.8], ['press', -148.9], ['research', 148.9]] as const) expect(headingTo(room), room).toBeCloseTo(degrees, 1);
   });
 
-  it("endPose('reveal') is the M2 court frame within 1 cm and 0.5 deg; rooms keep theirs", async () => {
+  it("endPose('reveal') is the M2 court frame within 1 cm and 0.5 deg; the hall keeps its own", async () => {
     const { paths } = await rig();
     const p = paths.endPose('reveal');
     expect(distance(p, END_FRAMES.court)).toBeLessThan(0.01);
     expect(viewAngleDeg(p, END_FRAMES.court)).toBeLessThan(0.5);
     expect(p.fov).toBe(END_FRAMES.court.fov);
-    for (const room of ['projects', 'personal', 'press'] as const) {
-      expect(paths.endPose(room)).toEqual(END_FRAMES[room]);
-    }
+    expect(paths.endPose('projects')).toEqual(END_FRAMES.projects);
     // endPose hands out copies.
     p.position.x = 99;
     expect(paths.endPose('reveal').position.x).toBe(0);

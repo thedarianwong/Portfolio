@@ -10,7 +10,7 @@ import { createBus } from './state/events';
 import { createMachine } from './state/machine';
 import { initialMode, readStoredMode } from './state/mode';
 import { normalizePath, startRouter } from './state/router';
-import type { CameraPose, Category, FrontDoorApi, HallDebug, HallState, PathApi, PathId, PlaceId, RetireLevel, RevealLight, RoomId, RoomMove, RoomStop, SceneApi, ScreenRect, ShotInputApi, WalkLight } from './types';
+import type { CameraPose, Category, FrontDoorApi, HallDebug, HallState, PathApi, PathId, PlaceId, RetireLevel, RevealLight, RoomId, ShootLevel, RoomMove, RoomStop, SceneApi, ScreenRect, ShotInputApi, WalkLight } from './types';
 import { mountUi } from './ui';
 
 const UNSUPPORTED_NOTE =
@@ -33,9 +33,9 @@ bus.on('scene:picked', ({ target }) => {
 bus.on('shot:made', () => machine.send({ type: 'SHOT_MADE' }));
 
 const machine = createMachine({ content, mode, path: normalizePath(window.location.pathname), bus });
-const audio = createAudio({ bus, mode });
+const audio = createAudio({ bus, mode, interests: content.exhibits.filter((exhibit) => exhibit.room === 'personal').length });
 /** Rooms with a real walk-in, in the order the court prepares them. The rest of M5 adds the others. */
-const WALK_ROOMS: readonly RoomId[] = ['projects', 'work', 'research', 'education'];
+const WALK_ROOMS: readonly RoomId[] = ['projects', 'work', 'research', 'education', 'personal', 'press'];
 const ui = mountUi({ bus, machine, content, mode, audio, walkRooms: WALK_ROOMS, onTurn });
 startRouter({ machine, content });
 
@@ -128,7 +128,7 @@ async function showPlace(state: HallState): Promise<void> {
   prepareWalks(state);
 }
 
-// The Walk of Fame's frame titles are HTML over the 3D (M4-3): placed once the room stands still, again
+// The Hall of Fame's frame titles are HTML over the 3D (M4-3): placed once the room stands still, again
 // on a resize, and removed as soon as the visitor leaves.
 const FRAMES = ['real-consumers', 'data', 'software'] as const satisfies readonly Category[];
 
@@ -158,7 +158,7 @@ let facing: { place: Standing; id: string | null } | null = null;
 let turnOwns = false;
 let turnSeq = 0;
 
-/** The place the visitor stands in, if it can have stops or general labels (the Walk of Fame has its own). */
+/** The place the visitor stands in, if it can have stops or general labels (the Hall of Fame has its own). */
 function standingIn(state: HallState = machine.state()): Standing | null {
   if (state.name === 'court') return 'court';
   if (state.name !== 'room' && state.name !== 'exhibit') return null;
@@ -213,16 +213,16 @@ function syncRoomView(): void {
     return;
   }
   const faced = stops[current]?.id;
-  // The Retirement's exhibits are the jerseys in the rafters.
-  const kind = place === 'education' ? 'jersey' : 'exhibit';
+  // The Retirement's exhibits are the jerseys in the rafters, Shoot Around's the signs along the arc.
+  const kind = place === 'education' ? 'jersey' : place === 'personal' ? 'spot' : 'exhibit';
   const spots = content.exhibits
     .filter((exhibit) => exhibit.room === place)
     .map(({ id }) => ({ id, rect: stops.length === 0 || id === faced ? active.screenRect({ kind, id }) : null }));
-  // Tab follows what is seen: the stops' order, or row by row and left to right.
+  // Tab follows what is seen: the stops' order, the shot from the visitor to the hoop (the data's order), or row by row and left to right.
   if (stops.length > 0) {
     const order = stops.map((stop) => stop.id);
     spots.sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id));
-  } else spots.sort((a, b) => readingOrder(a.rect, b.rect));
+  } else if (place !== 'personal') spots.sort((a, b) => readingOrder(a.rect, b.rect));
   ui.placeRoomLabels(spots);
 }
 
@@ -336,7 +336,10 @@ function loadScene(): Promise<void> {
       created = createScene({ bus, exhibits: content.exhibits, palettes: content.palettes, roomNames: ROOM_NAMES, hallOf: HALL_OF });
       // The render loop must not start inside init: showPlace starts it once the place is ready.
       created.setPaused(true);
-      await created.init(canvas, chooseTier(readSignals(), startSearch));
+      const tier = chooseTier(readSignals(), startSearch);
+      // The styles read the tier (the pop-up does not blur the room on low); later changes arrive as 'quality:changed'.
+      document.documentElement.dataset['tier'] = tier;
+      await created.init(canvas, tier);
       scene = created;
       await showPlace(machine.state());
     } catch (error) {
@@ -549,7 +552,7 @@ function startIntro(): Promise<IntroRun | null> {
         setCameraPose: (pose: CameraPose): void => {
           if (intro === run) active.setCameraPose(pose);
         },
-        setLightLevel: (light: RevealLight | WalkLight | RoomMove | RetireLevel, level: number): void => {
+        setLightLevel: (light: RevealLight | WalkLight | RoomMove | RetireLevel | ShootLevel, level: number): void => {
           if (intro === run) active.setLightLevel(light, level);
         },
         prepareRoom: (room: PlaceId): Promise<void> => active.prepareRoom(room),
@@ -630,7 +633,7 @@ async function loadWalks(active: SceneApi): Promise<Walks> {
             active.setCameraPose(pose);
             if (turnOwns && machine.state().name === 'court') showHeading(pose);
           },
-          setLightLevel: (light: RevealLight | WalkLight | RoomMove | RetireLevel, level: number): void => {
+          setLightLevel: (light: RevealLight | WalkLight | RoomMove | RetireLevel | ShootLevel, level: number): void => {
             if (owns()) active.setLightLevel(light, level);
           },
           prepareRoom: (room: PlaceId): Promise<void> => active.prepareRoom(room),

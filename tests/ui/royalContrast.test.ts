@@ -65,7 +65,7 @@ describe('Royal text pairs (>= 4.5)', () => {
   });
 });
 
-describe('projects.css is scoped to the Walk of Fame', () => {
+describe('projects.css is scoped to the Hall of Fame', () => {
   it('every rule outside @font-face and @media starts at body[data-room=projects]', () => {
     const stripped = css.replace(/\/\*[\s\S]*?\*\//g, '').replace(/@font-face\s*{[^}]*}/g, '').replace(/@media[^{]*{/g, '');
     const selectors = [...stripped.matchAll(/(?:^|[}{])\s*([^{}@][^{}]*)\{/g)].map((m) => m[1]!.trim());
@@ -78,7 +78,7 @@ describe('projects.css is scoped to the Walk of Fame', () => {
   });
 });
 
-describe('the Walk of Fame frames after M5', () => {
+describe('the Hall of Fame frames after M5', () => {
   it('the icon and name are painted in 3D, so no HTML icon or plaque colours remain', () => {
     const hall = readFileSync(new URL('../../src/ui/hall.css', import.meta.url), 'utf8');
     expect(hall).not.toMatch(/\.frame-icon|\.frame-plaque|\.frame-face/);

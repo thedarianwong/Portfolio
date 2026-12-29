@@ -434,7 +434,7 @@ describe('the jerseys belong to this moment', () => {
     const set = r.scene.setLightLevel.bind(r.scene);
     r.scene.setLightLevel = (l, v) => {
       set(l, v);
-      if (l.startsWith('retire:')) expect(v, l).toBe(RETIRE_REST[LEVEL_CHANNELS[l]]);
+      if (l.startsWith('retire:')) expect(v, l).toBe(RETIRE_REST[LEVEL_CHANNELS[l as RetireLevel]]);
     };
     void r.paths.playIntro();
     await play(r, 5);

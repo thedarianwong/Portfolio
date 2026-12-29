@@ -2,6 +2,13 @@
 // one place, so one note changes one number. Units: metres, seconds, degrees (vertical FOV), GSAP ease names.
 // Pure data.
 import type { CameraPose } from '../types';
+import { PRESS_SET, SHOOT_LOOK, SHOOT_LOOK_TALL, SHOOT_STAND, SLOW_SECONDS } from './roomSets';
+
+/**
+ * An even pace. Only for a clock the scene reads something else from (the pattern of the flashes, a ball that brings
+ * its own curve); never for the camera, a light or anything with weight.
+ */
+const CLOCK = 'power0';
 
 /** The court's standing visitor pose. scene-dev copies it to END_FRAMES.court (src/scene/rig.ts). */
 const END: CameraPose = {
@@ -95,7 +102,7 @@ export const WALK_ROUTES = {
   projects: { mouth: { x: -9.6, z: -17.9 } },
   /** Front right. */
   work: { mouth: { x: 9.6, z: -17.9 } },
-  /** Behind the left shoulder: 148.9 degrees round, 18.6 m away. No walk-in yet. */
+  /** Behind the left shoulder: 148.9 degrees round, 18.6 m away. */
   press: { mouth: { x: -9.6, z: 17.9 } },
   /** Behind the right shoulder. */
   research: { mouth: { x: 9.6, z: 17.9 } },
@@ -503,6 +510,171 @@ export const WALK_TUNING = {
       out: { duration: 0.75, ease: 'sine.inOut' },
       house: { duration: 1.2, ease: 'sine.inOut' },
       light: { duration: 0.4, ease: 'sine.inOut' },
+    },
+  },
+
+  /**
+   * WALK_TUNING.press: the Press Conference walk-in, "Next Question" (docs/walkins/press-conference/treatment.md,
+   * docs/specs/m5-b2-press-and-shoot-around.md). Room numbers are in the room's own coordinates: the stage's front
+   * edge is z = 0, the reporters sit towards -z. The set itself is PRESS_SET (roomSets.ts).
+   */
+  press: {
+    turn: { duration: 1.8, ease: 'sine.inOut', driftAt: 0.1, dim: { ease: 'sine.inOut', level: 0.2 }, strips: { at: 0, duration: 0.8, ease: 'sine.inOut' } },
+    pull: { duration: 1.0, ease: 'sine.in', lens: 55, lensEase: 'sine.inOut', lookOn: { ease: 'power3.in' }, dim: { ease: 'power2.in' } },
+    tunnel: {
+      duration: 0.4,
+      lead: 0.8,
+      strips: { duration: 0.9, ease: 'power1.in', level: 0.95 },
+      lens: { at: -0.4, duration: 0.6, ease: 'sine.inOut', fov: 80 },
+      out: { at: 0.3, duration: 0.1, ease: 'power2.in' },
+    },
+    hold: { duration: 0.3, swapAt: 0.07 },
+
+    /** Up the side of the stage, one step after the other, eyes on the table. */
+    stairs: {
+      duration: 1.5,
+      eyes: 1.6,
+      /** 62 deg = 20 mm, a phone 74 deg = 16 mm. */
+      lens: 62,
+      lensTall: 74,
+      look: { x: 0, y: 1.35, z: 0.7 },
+      /** Swap to the end of the beat: quick to the steps, slower and slower up them. */
+      walk: { duration: 1.73, ease: 'sine.out', toX: -3.8 },
+      /** Over to the middle of the steps, before the first one. */
+      aside: { duration: 0.75, ease: 'sine.out', toZ: 2.8 },
+      /** Each step lifts the eyes on its own, a moment after the foot is on it. `at` is the first. */
+      step: { at: 0.28, every: 0.23, duration: 0.23, ease: 'sine.inOut' },
+      rise: { at: 0, duration: 0.6, ease: 'sine.out' },
+      key: { at: 0.4, duration: 0.8, ease: 'sine.inOut', level: 0.6 },
+    },
+
+    /** The head turns out to the room, and the cameras go off. */
+    flash: {
+      duration: 1.6,
+      walk: { at: 0, duration: 1.4, ease: 'sine.inOut', to: { x: -1, z: 1.9 } },
+      look: { at: 0, duration: 1.25, ease: 'sine.inOut', target: { x: 0.3, y: 1.5, z: -5 } },
+      /** Weight going from foot to foot behind the table. */
+      gait: { at: 0, duration: 1.45, metres: 0.015, hz: 1.8 },
+      /** The clock of the flashes, the whole beat; at 1 there are none. */
+      flashes: { ease: CLOCK },
+      fill: { at: 0, duration: 1.0, ease: 'sine.inOut', level: 0.5 },
+    },
+
+    /** Into the chair: over to it, down, a little too far, and up again. Then nothing moves. */
+    sit: {
+      duration: 1.2,
+      over: { at: 0, duration: 0.65, ease: 'sine.inOut' },
+      down: { at: 0.1, duration: 0.55, ease: 'sine.inOut' },
+      /** Metres under the seated eyes, and the time to come back up. */
+      dip: { metres: 0.05, duration: 0.25, ease: 'sine.inOut' },
+      look: { at: 0, duration: 0.85, ease: 'sine.inOut' },
+      key: { at: 0.2, duration: 0.7, ease: 'sine.inOut' },
+      fill: { at: 0.3, duration: 0.8, ease: 'sine.inOut' },
+    },
+
+    /** One hand goes up. */
+    question: {
+      duration: 0.8,
+      hand: { at: 0, duration: 0.55, ease: 'power2.out' },
+      asker: { at: 0.1, duration: 0.5, ease: 'sine.out' },
+    },
+
+    /** The view from the chair; scene-dev copies both to rig.ts. 52 deg = 25 mm, 66 deg = 18 mm. A phone looks lower: the panel covers its bottom 45%. */
+    end: { position: PRESS_SET.seat.eyes, target: { x: 0, y: 1.35, z: -4.5 }, lens: 52 },
+    endTall: { position: PRESS_SET.seat.eyes, target: { x: 0, y: 0.45, z: -4.5 }, lens: 66 },
+
+    /** The room comes up as it is at the end: no walk, no flashes, the hand already up. */
+    reduced: {
+      beats: { turn: 0, pull: 0.35, tunnel: 0.6, hold: 0.8, stairs: 1.0, flash: 1.3, sit: 1.6, question: 1.9, end: 2.4 },
+      swapAt: 0.9,
+      out: { duration: 0.75, ease: 'sine.inOut' },
+      light: { duration: 0.5, ease: 'sine.inOut' },
+    },
+  },
+
+  /**
+   * WALK_TUNING.personal: Shoot Around, "Step Back" (docs/walkins/shoot-around/treatment.md, same spec). No tunnel and
+   * no black, as The Retirement. Court coordinates; `pitch` is degrees up. Where the visitor stands, the arc and the
+   * signs are in roomSets.ts, which the scene reads too.
+   */
+  personal: {
+    /** Seconds the whole moment may last. A far turn makes `alone` longer; what goes over this comes out of the slow motion. */
+    longest: 8.95,
+
+    /** From the first dribble to the release: wide, so the ball in the hands and the hoop are both in view. 62 deg = 20 mm, a phone 74 deg = 16 mm. */
+    lens: 62,
+    lensTall: 74,
+
+    /** Everybody leaves; the visitor turns to the hoop and is on the way to the line at once. */
+    alone: {
+      /** Or angle / `speed` (degrees a second), if that is longer. */
+      duration: 1.2,
+      speed: 90,
+      ease: 'sine.inOut',
+      pitch: -8,
+      /** 6.6 m to the line, `into` seconds into the dribbles: the first is taken on the move. */
+      walk: { into: 0.9, ease: 'sine.inOut' },
+      house: { at: 0, duration: 1.0, ease: 'sine.inOut' },
+      crowd: { at: 0.2, duration: 0.9, ease: 'sine.inOut' },
+      key: { at: 0.3, duration: 0.8, ease: 'sine.inOut', level: 0.85 },
+      /** Seconds the ball takes from the floor into the hands, as the beat ends. */
+      pickUp: 0.7,
+    },
+
+    /** Two dribbles, and a lean into the second. */
+    dribble: {
+      duration: 1.2,
+      look: { at: 0, duration: 0.35, ease: 'sine.inOut', pitch: -13 },
+      lean: { at: 0.6, duration: 0.5, ease: 'sine.inOut', metres: 0.1 },
+    },
+
+    /** Back behind the line, and up. */
+    stepback: {
+      duration: 0.8,
+      step: { at: 0, duration: 0.65, ease: 'sine.inOut' },
+      up: { at: 0.15, duration: 0.6, ease: 'sine.inOut' },
+      look: { at: 0, duration: 0.6, ease: 'sine.inOut', pitch: 6 },
+      /** The light tightens. */
+      key: { at: 0, duration: 0.5, ease: 'sine.inOut' },
+    },
+
+    /** The ball leaves the hand as this beat ends. */
+    release: { duration: 0.5 },
+
+    /** Slow motion: the whole arc, one sign after the other. */
+    flight: {
+      duration: SLOW_SECONDS,
+      /** The eyes go up after the ball. `at` counts from this beat: they start as it goes past them. */
+      find: { at: -0.45, duration: 0.8, ease: 'sine.inOut' },
+      /** Between the hoop (0) and the ball (1): both stay in the picture. */
+      share: 0.65,
+      /** Seconds they are behind it. */
+      behind: 0.12,
+      /** The shooter drifts to the right and back, down from the shot, turning with the ball: from the side the arc is a curve. */
+      drift: { at: 0, duration: 1.4, ease: 'sine.inOut' },
+      /** They let the ball go near the top of the arc and come to rest on the end view, where it falls into the rim. */
+      settle: { at: -0.35, duration: 1, ease: 'sine.inOut' },
+    },
+
+    /** Real speed again: the net, the floor, two bounces (DROP_SECONDS, roomSets.ts). */
+    swish: { duration: 1.3 },
+
+    /** The clock of the ball, in the hands and in the air. Its curves are in roomSets.ts. */
+    ball: { ease: CLOCK },
+
+    /** The light at the end, and on a deep link: everything else is off. scene-dev copies it to STANDING_LIGHT.personal (rig.ts). */
+    light: { reveal: 0, tunnel: 0, key: 1, play: 1, flight: 1 },
+
+    /** Standing visitor view; scene-dev copies both to rig.ts. 54 deg = 24 mm, 74 deg = 16 mm. */
+    end: { position: SHOOT_STAND.end, target: SHOOT_LOOK, lens: 54 },
+    endTall: { position: SHOOT_STAND.endTall, target: SHOOT_LOOK_TALL, lens: 74 },
+
+    /** Everything out, the view cuts in the black, and the finished arc lights up sign by sign with `shoot:key`. */
+    reduced: {
+      beats: { alone: 0, dribble: 1.0, stepback: 1.2, release: 1.4, flight: 1.6, swish: 2.0, end: 2.4 },
+      swapAt: 0.9,
+      out: { duration: 0.75, ease: 'sine.inOut' },
+      key: { duration: 1.3, ease: 'sine.inOut' },
     },
   },
 

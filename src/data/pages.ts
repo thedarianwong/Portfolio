@@ -3,8 +3,9 @@
 // Markup contract: docs/specs/m2-c-content.md. Every text value is HTML-escaped.
 import { Marked, type Token } from 'marked';
 import type { Category, Exhibit, PageHtml, PlaceId, RoomId } from '../types';
-import { CATEGORIES, CATEGORY_NAMES, HALL_OF, PLACEHOLDER, ROOM_IDS, ROOM_MEANINGS, ROOM_NAMES } from './schema';
+import { CATEGORIES, CATEGORY_NAMES, HALL_OF, PLACEHOLDER, ROOM_IDS, ROOM_MEANINGS, ROOM_NAMES, SITE_NAME } from './schema';
 import { categoryPath, exhibitPath, normaliseRoute, roomPath, routes } from './routes';
+import { CONTACT, isAllowedContactHref, linkedAnswers, type Contact } from './contact';
 
 export { routes };
 
@@ -14,16 +15,33 @@ export function escapeHtml(text: string): string {
   return text.replace(/[&<>"']/g, (c) => ESCAPES[c] ?? c);
 }
 
-/** The front door title is exactly "Hall of Fame"; every other page is "<page> | Hall of Fame". */
+/** The front door title is exactly "MyCareer"; every other page is "<page> | MyCareer" (M5-D). */
 export function pageTitle(route: string, title: string): string {
-  return route === '/' ? 'Hall of Fame' : `${title} | Hall of Fame`;
+  return route === '/' ? SITE_NAME : `${title} | ${SITE_NAME}`;
 }
 
 /** Shown in place of exhibits on rooms that have no content yet (the PRD says "to be supplied"). */
 const EMPTY_NOTE: Partial<Record<RoomId, string>> = {
   personal: `${ROOM_MEANINGS.personal}, to be supplied.`,
-  press: 'Contact links, resume and socials, to be supplied.',
 };
+
+/** Shown when no contact answer has a link yet (M5-B2). Honest: nothing is guessed. */
+export const CONTACT_EMPTY = 'Contact links are coming.';
+
+/**
+ * The Press Conference question and its linked answers (M5-B2). The block keeps the class press-question: ui-dev
+ * restyles this same block into the panel. Answers with href null are not shown. Throws on a link the contact
+ * rules refuse, so a bad href cannot reach the page.
+ */
+export function renderPressQuestion(contact: Contact = CONTACT): string {
+  const links = linkedAnswers(contact).map((a) => {
+    if (!isAllowedContactHref(a.href)) throw new Error(`contact answer "${a.id}": href must be mailto:, https: or a site path`);
+    const external = a.href.startsWith('https://') ? ' rel="noopener"' : '';
+    return `<li><a href="${escapeHtml(a.href)}"${external}>${escapeHtml(a.label)}</a></li>`;
+  });
+  const answers = links.length > 0 ? `<ul class="answers">${links.join('')}</ul>` : `<p class="empty">${escapeHtml(CONTACT_EMPTY)}</p>`;
+  return `<section class="press-question"><h2>${escapeHtml(contact.question)}</h2>${answers}</section>`;
+}
 
 const CATEGORY_DESCRIPTION: Partial<Record<Category, string>> = {
   'real-consumers': 'Products real people use today. Planned and concept work stays out until it has users.',
@@ -91,7 +109,7 @@ function plaque(e: Exhibit): string {
   const paint = words ? ` <span class="painted">${escapeHtml(words)}</span>` : '';
   return (
     `<li class="plaque"><a href="${escapeHtml(exhibitPath(e))}">${escapeHtml(e.title)}</a>${paint}` +
-    ` <span class="year">(${escapeHtml(e.year)})</span>${chip(e.status)}` +
+    `${e.year ? ` <span class="year">(${escapeHtml(e.year)})</span>` : ''}${chip(e.status)}` +
     ` <span class="one-line">${escapeHtml(e.oneLine)}</span></li>`
   );
 }
@@ -105,6 +123,38 @@ function emptyOr(list: readonly Exhibit[], note: string): string {
 }
 
 const BACK_TO_COURT = '<p><a href="/court">Back to court</a></p>';
+
+/** Fact labels: the locker room speaks of dates and titles, the school room of what was studied (M5-D section 4). */
+export function factLabels(room: RoomId): { year: string; role: string } {
+  if (room === 'work') return { year: 'Dates', role: 'Title' };
+  if (room === 'education') return { year: 'Year', role: 'Studied' };
+  return { year: 'Year', role: 'My role' };
+}
+
+/** An escaped value, or null when there is no value (a blank string counts as none). */
+function factValue(value: string | undefined): string | null {
+  return value === undefined || value.trim() === '' ? null : escapeHtml(value);
+}
+
+/**
+ * The facts list (M5-D section 4): one div per fact that has a value, in the order year, status, kind, role,
+ * built with, result. A fact with no value is left out, never printed as a placeholder. '' when none.
+ */
+export function factsList(e: Exhibit): string {
+  const labels = factLabels(e.room);
+  const rows: Array<[string, string, string | null]> = [
+    ['year', labels.year, factValue(e.year)],
+    ['status', 'Status', e.status !== undefined ? chip(e.status).trim() : null],
+    ['kind', 'Kind', e.category !== undefined ? escapeHtml(CATEGORY_NAMES[e.category]) : null],
+    ['role', labels.role, factValue(e.role)],
+    ['built-with', 'Built with', factValue(e.builtWith)],
+    ['result', 'Result', factValue(e.result)],
+  ];
+  const items = rows
+    .filter((row): row is [string, string, string] => row[2] !== null)
+    .map(([fact, label, value]) => `<div data-fact="${fact}"><dt>${label}</dt><dd>${value}</dd></div>`);
+  return items.length > 0 ? `<dl class="facts">${items.join('')}</dl>` : '';
+}
 
 function exhibitBody(e: Exhibit, markdown: string, exhibits: readonly Exhibit[]): string {
   const where = `exhibit "${e.id}"`;
@@ -128,16 +178,12 @@ function exhibitBody(e: Exhibit, markdown: string, exhibits: readonly Exhibit[])
     return `<li><a href="${escapeHtml(exhibitPath(target))}">${escapeHtml(target.title)}</a></li>`;
   });
 
-  const parts = [
-    `<article class="exhibit">`,
-    `<p class="year">${escapeHtml(e.year)}${chip(e.status)}</p>`,
-    `<h1>${escapeHtml(e.title)}</h1>`,
-  ];
+  const parts = [`<article class="exhibit">`, `<h1>${escapeHtml(e.title)}</h1>`];
   const words = painted(e);
   if (words) parts.push(`<p class="painted">${escapeHtml(words)}</p>`);
-  if (e.role !== undefined) parts.push(`<p class="role">${escapeHtml(e.role)}</p>`);
-  if (e.org !== undefined) parts.push(`<p class="org">${escapeHtml(e.org)}</p>`);
   parts.push(`<p class="one-line">${escapeHtml(e.oneLine)}</p>`);
+  const facts = factsList(e);
+  if (facts) parts.push(facts);
   if (links.length > 0) parts.push(`<ul class="links">${links.join('')}</ul>`);
   parts.push(`<section class="story"><h2>Story</h2>${renderStory(markdown)}</section>`);
   if (seeAlso.length > 0) parts.push(`<section class="see-also"><h2>See also</h2><ul>${seeAlso.join('')}</ul></section>`);
@@ -199,7 +245,23 @@ function workBuilt(exhibits: readonly Exhibit[]): Built {
   };
 }
 
-function roomBuilt(room: 'research' | 'education' | 'personal' | 'press', exhibits: readonly Exhibit[]): Built {
+/** The words painted on the press wall and the name plate (CLAUDE.md: the same words are always in the page). */
+const PRESS_PAINTED = `${HALL_OF}, ${SITE_NAME}`;
+
+function pressBuilt(): Built {
+  return {
+    room: 'press',
+    title: ROOM_NAMES.press,
+    body: [
+      `<h1>${escapeHtml(ROOM_NAMES.press)}</h1>`,
+      `<p class="painted">${escapeHtml(PRESS_PAINTED)}</p>`,
+      renderPressQuestion(),
+      BACK_TO_COURT,
+    ].join('\n'),
+  };
+}
+
+function roomBuilt(room: 'research' | 'education' | 'personal', exhibits: readonly Exhibit[]): Built {
   const list = exhibits.filter((e) => e.room === room);
   return {
     room,
@@ -212,20 +274,21 @@ function roomBuilt(room: 'research' | 'education' | 'personal' | 'press', exhibi
   };
 }
 
-/** The main heading of the front door and the court: the name, then the Hall of Fame line. Exactly one h1. */
+/** The main heading of the front door and the court: the name, then the site name line (MyCareer). Exactly one h1. */
 function hallHeading(): string {
-  return `<h1>${escapeHtml(HALL_OF)}</h1>\n<p class="hall-of">Hall of Fame</p>`;
+  return `<h1>${escapeHtml(HALL_OF)}</h1>\n<p class="hall-of">${escapeHtml(SITE_NAME)}</p>`;
 }
 
 /** Builds the page for one normalised route, or null when the route is unknown. */
 function build(route: string, exhibits: readonly Exhibit[], stories: ReadonlyMap<string, string>): Built | null {
-  if (route === '/') return { room: 'court', title: 'Hall of Fame', body: hallHeading() };
+  if (route === '/') return { room: 'court', title: SITE_NAME, body: hallHeading() };
   if (route === '/court') return { room: 'court', title: 'Court', body: hallHeading() };
   if (route === roomPath('projects')) return projectsBuilt(exhibits);
   const category = CATEGORIES.find((c) => route === categoryPath(c));
   if (category) return categoryBuilt(category, exhibits);
   if (route === roomPath('work')) return workBuilt(exhibits);
-  for (const room of ['research', 'education', 'personal', 'press'] as const) {
+  if (route === roomPath('press')) return pressBuilt();
+  for (const room of ['research', 'education', 'personal'] as const) {
     if (route === roomPath(room)) return roomBuilt(room, exhibits);
   }
   const exhibit = exhibits.find((e) => exhibitPath(e) === route);

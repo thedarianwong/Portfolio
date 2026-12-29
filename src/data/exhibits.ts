@@ -1,10 +1,10 @@
-// The 19 exhibits (PRD "Where today's content goes"). Values come only from the PRD. Anything the PRD
+// The 26 exhibits (PRD "Where today's content goes"). Values come only from the PRD. Anything the PRD
 // does not give is PLACEHOLDER. Real Consumers stays empty until a product has real users.
 import type { Exhibit } from '../types';
 import { PLACEHOLDER } from './schema';
 
 export const EXHIBITS: Exhibit[] = [
-  // Walk of Fame (projects)
+  // Hall of Fame (projects)
   {
     id: 'unified-quant-system',
     room: 'projects',
@@ -270,6 +270,77 @@ export const EXHIBITS: Exhibit[] = [
     title: 'Chung Hwa Middle School',
     status: 'Graduated',
     org: 'Chung Hwa Middle School',
+    oneLine: PLACEHOLDER,
+    links: {},
+    seeAlso: [],
+    highlights: [],
+  },
+  // Shoot Around (personal): the seven interests, in Darian's order (2026-12-28). One-liners and stories are placeholders.
+  {
+    id: 'basketball',
+    room: 'personal',
+    year: '',
+    title: 'Basketball',
+    oneLine: PLACEHOLDER,
+    links: {},
+    seeAlso: [],
+    highlights: [],
+  },
+  {
+    id: 'badminton',
+    room: 'personal',
+    year: '',
+    title: 'Badminton',
+    oneLine: PLACEHOLDER,
+    links: {},
+    seeAlso: [],
+    highlights: [],
+  },
+  {
+    id: 'volleyball',
+    room: 'personal',
+    year: '',
+    title: 'Volleyball',
+    oneLine: PLACEHOLDER,
+    links: {},
+    seeAlso: [],
+    highlights: [],
+  },
+  {
+    id: 'photography-videography',
+    room: 'personal',
+    year: '',
+    title: 'Photography & Videography',
+    oneLine: PLACEHOLDER,
+    links: {},
+    seeAlso: [],
+    highlights: [],
+  },
+  {
+    id: 'building-projects',
+    room: 'personal',
+    year: '',
+    title: 'Building Projects & Coding',
+    oneLine: PLACEHOLDER,
+    links: {},
+    seeAlso: [],
+    highlights: [],
+  },
+  {
+    id: 'stock-market',
+    room: 'personal',
+    year: '',
+    title: 'Stock Market',
+    oneLine: PLACEHOLDER,
+    links: {},
+    seeAlso: [],
+    highlights: [],
+  },
+  {
+    id: 'shows-and-anime',
+    room: 'personal',
+    year: '',
+    title: 'Shows & Anime',
     oneLine: PLACEHOLDER,
     links: {},
     seeAlso: [],

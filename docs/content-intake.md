@@ -4,7 +4,7 @@ Darian fills this in for M7. content-dev turns it into exhibits; nothing here is
 Statuses must come from the list in docs/PRD.md (Concept, Brainstorm, Scoped, Planning, Study,
 Shipped, Live, Current, Past, Graduated, Transferred).
 
-## Projects (Walk of Fame)
+## Projects (Hall of Fame)
 Frame: Real Consumers (used by real people today), Data, or Software.
 | Title | Year | Frame | Status | One line | Links (repo, demo, write-up) | See also |
 | --- | --- | --- | --- | --- | --- | --- |

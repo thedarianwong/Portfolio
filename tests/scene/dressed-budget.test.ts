@@ -7,12 +7,11 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { describe, expect, it } from 'vitest';
 import { PALETTES } from '../../src/data/palettes';
-import { ROOM_NAMES } from '../../src/data/schema';
 import type { CameraPose } from '../../src/types';
 import { buildArena } from '../../src/scene/arena';
 import { courtStops } from '../../src/scene/courtLayout';
 import { dressCourtModel } from '../../src/scene/courtModels';
-import { FIXTURE_EXHIBITS } from './fixtures';
+import { FIXTURE_EXHIBITS, ROOM_NAMES_FIXTURE } from './fixtures';
 
 const DIR = join(__dirname, '../../public/assets/court');
 const LIMIT = { low: [58, 75_000], medium: [68, 110_000], high: [76, 135_000] } as const;
@@ -81,7 +80,7 @@ function views(): Array<{ pose: CameraPose; aspect: number }> {
 describe('the dressed court stays within the budgets', () => {
   for (const tier of ['low', 'medium', 'high'] as const) {
     it(`${tier}: what is drawn at the five stops and mid-turn (frustum culled) is within ${LIMIT[tier][0]} / ${LIMIT[tier][1]}`, async () => {
-      const set = buildArena({ exhibits: FIXTURE_EXHIBITS, palette: PALETTES.court, palettes: PALETTES, roomNames: ROOM_NAMES });
+      const set = buildArena({ exhibits: FIXTURE_EXHIBITS, palette: PALETTES.court, palettes: PALETTES, roomNames: ROOM_NAMES_FIXTURE });
       set.onTier!(tier);
       for (const slot of set.models!) slot.apply(await load(slot.name));
       let calls = 0;

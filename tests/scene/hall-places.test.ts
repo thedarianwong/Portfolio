@@ -39,7 +39,7 @@ vi.mock('../../src/scene/renderer', () => ({
   },
 }));
 
-// The Walk of Fame loads through a dynamic import: count the builds and fail the first load on demand.
+// The Hall of Fame loads through a dynamic import: count the builds and fail the first load on demand.
 const probe = { builds: 0, fail: false };
 vi.mock('../../src/scene/rooms/projects', async (importOriginal) => {
   const real = await importOriginal<typeof import('../../src/scene/rooms/projects')>();

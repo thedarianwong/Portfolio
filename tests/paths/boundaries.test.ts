@@ -27,6 +27,11 @@ describe('src/paths boundaries', () => {
     }
   });
 
+  it('an even pace is only ever a clock for the scene: the flashes and the ball', () => {
+    for (const f of files) expect(read(f).match(/power0/g) ?? [], f).toHaveLength(f === 'tuning.ts' ? 1 : 0);
+    expect(read('tuning.ts').match(/.*\bCLOCK\b.*/g)).toEqual(["const CLOCK = 'power0';", '      flashes: { ease: CLOCK },', '    ball: { ease: CLOCK },']);
+  });
+
   it('setCameraPose is called only in director.ts; no window listeners', () => {
     for (const f of files) {
       if (f !== 'director.ts') expect(read(f), f).not.toMatch(/\.setCameraPose\(/);

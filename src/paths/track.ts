@@ -2,7 +2,7 @@
 // tween is a fromTo whose start value is the channel's previous value, and tweens on one channel
 // never overlap. So the state is a pure function of the timeline's time, whatever was seeked before.
 import { gsap } from 'gsap';
-import type { CameraPose, PlaceId, RetireLevel, RevealLight, RoomMove, WalkLight } from '../types';
+import type { CameraPose, PlaceId, RetireLevel, RevealLight, RoomMove, ShootLevel, WalkLight } from '../types';
 
 export interface PathState {
   px: number;
@@ -47,6 +47,10 @@ export interface PathState {
   retireMiddle: number;
   retireSpot: number;
   retireRise: number;
+  /** Shoot Around (M5-B2): at SHOOT_REST unless it or its way back is playing. Never part of the black. */
+  shootKey: number;
+  shootPlay: number;
+  shootFlight: number;
 }
 
 export type Channel = keyof PathState;
@@ -85,9 +89,12 @@ export const RETIRE_CHANNELS: Record<RetireLevel, Channel> = {
   'retire:rise': 'retireRise',
 };
 
-/** Every level the paths drive: the reveal's lights, the walk-ins', their moves and the jerseys. */
-export type Level = RevealLight | WalkLight | RoomMove | RetireLevel;
-export const LEVEL_CHANNELS: Record<Level, Channel> = { ...LIGHT_CHANNELS, ...MOVE_CHANNELS, ...RETIRE_CHANNELS };
+/** The one light, the ball in the hands, and the ball in the air. */
+export const SHOOT_CHANNELS: Record<ShootLevel, Channel> = { 'shoot:key': 'shootKey', 'shoot:play': 'shootPlay', 'shoot:flight': 'shootFlight' };
+
+/** Every level the paths drive: the reveal's lights, the walk-ins', their moves, the jerseys and the shot. */
+export type Level = RevealLight | WalkLight | RoomMove | RetireLevel | ShootLevel;
+export const LEVEL_CHANNELS: Record<Level, Channel> = { ...LIGHT_CHANNELS, ...MOVE_CHANNELS, ...RETIRE_CHANNELS, ...SHOOT_CHANNELS };
 export const LEVELS = Object.keys(LEVEL_CHANNELS) as Level[];
 
 /** Dim work light in the dark: every house section at this level (tune in notes). */
@@ -127,6 +134,12 @@ export const WALK_LIT: Lights = {
 /** The standing court's jerseys: all three lit and hung, no spotlight. */
 export const RETIRE_REST: Lights = { retireLeft: 1, retireRight: 1, retireMiddle: 1, retireSpot: 0, retireRise: 1 };
 
+/** The two moments on the court have a light of their own: off in a black too, but never part of BLACK (the house lights). */
+export const SPOTS_OUT: Lights = { retireSpot: 0, shootKey: 0 };
+
+/** The standing court has no shot: the ball lies at the top of the key. */
+export const SHOOT_REST: Lights = { shootKey: 0, shootPlay: 0, shootFlight: 0 };
+
 /** Every light on: the reveal's end and the M2 default. */
 export const LIT: Lights = Object.fromEntries(Object.values(LIGHT_CHANNELS).map((k) => [k, 1]));
 
@@ -142,7 +155,7 @@ export function poseOf(s: PathState): CameraPose {
 }
 
 export function makeState(pose: CameraPose, rest: Lights): PathState {
-  return { ...(poseChannels(pose) as Pick<PathState, 'px'>), door: 1, doorOpacity: 0, ...DARK, ...WALK_LIT, ...RETIRE_REST, ...rest } as PathState;
+  return { ...(poseChannels(pose) as Pick<PathState, 'px'>), door: 1, doorOpacity: 0, ...DARK, ...WALK_LIT, ...RETIRE_REST, ...SHOOT_REST, ...rest } as PathState;
 }
 
 export interface Track<S extends object = PathState> {

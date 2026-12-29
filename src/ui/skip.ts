@@ -1,5 +1,5 @@
 // The skip link (ADR-002, FR-5): "Skip to the court", top left, visible from the first frame and during
-// the reveal, first in the tab order. During a walk-in (M4, M5) the same link names the room: "Skip to Walk of Fame", "Skip to Locker Room" and so on, with the name the page's own jumbotron sign carries (no name is typed here). It is a real link to /court, so it
+// the reveal, first in the tab order. During a walk-in (M4, M5) the same link names the room: "Skip to Hall of Fame", "Skip to Locker Room" and so on, with the name the page's own jumbotron sign carries (no name is typed here). It is a real link to /court, so it
 // also works as a plain page if the script has not run.
 import type { HallMachine, HallState, Mode } from '../types';
 
@@ -14,7 +14,7 @@ function nameOf(room: string): string {
   return document.querySelector(`nav.jumbotron > a[data-room="${room}"] .sign`)?.textContent?.trim() || 'the room';
 }
 /** Where the link would go without the script: the room itself. */
-const ROOM_PATH: Partial<Record<string, string>> = { projects: '/projects', work: '/work', research: '/research', education: '/education' };
+const ROOM_PATH: Partial<Record<string, string>> = { projects: '/projects', work: '/work', research: '/research', education: '/education', press: '/press', personal: '/personal' };
 
 export function createSkip(machine: HallMachine): Skip {
   const link = document.createElement('a');

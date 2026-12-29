@@ -3,7 +3,6 @@
 import * as THREE from 'three/webgpu';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { PALETTES } from '../../src/data/palettes';
-import { ROOM_NAMES } from '../../src/data/schema';
 import { buildArena } from '../../src/scene/arena';
 import { alongAtWall, bowlGeometry } from '../../src/scene/courtBowl';
 import {
@@ -16,7 +15,7 @@ import { clusterLayout } from '../../src/scene/look';
 import { pickTargetOf } from '../../src/scene/picking';
 import { endFrame } from '../../src/scene/rig';
 import type { CameraPose } from '../../src/types';
-import { FIXTURE_EXHIBITS } from './fixtures';
+import { FIXTURE_EXHIBITS, ROOM_NAMES_FIXTURE } from './fixtures';
 
 const SIZES = { desk: [1280, 800], phone: [390, 844] } as const;
 const deg = (r: number): number => (r * 180) / Math.PI;
@@ -382,7 +381,7 @@ describe('picking: mouth, frame and label of each tunnel all enter that room', (
   }
   it('a jersey and the ball are still pickable', () => {
     expect(set.pickables.filter((m) => m.userData.pick?.kind === 'jersey')).toHaveLength(3);
-    expect(hit(new THREE.Vector3(BALL_AT.x, 0.3, BALL_AT.z))).toEqual({ kind: 'room', room: 'personal' });
+    expect(hit(new THREE.Vector3(BALL_AT.x, 0.3, BALL_AT.z))).toEqual({ kind: 'spot', id: 'ball' });
   });
   it('the hoops stand at z = +-12.42 and the ball at the top of the key', () => {
     const rims: number[] = [];
@@ -391,7 +390,7 @@ describe('picking: mouth, frame and label of each tunnel all enter that room', (
       if (m.isMesh && m.geometry?.type === 'TorusGeometry') rims.push(new THREE.Vector3().setFromMatrixPosition(m.matrixWorld).z);
     });
     expect(rims.map((z) => Math.round(z * 100) / 100).sort((a, b) => a - b)).toEqual([-12.42, 12.42]);
-    const balls = set.pickables.filter((m) => !m.userData.pickProxy && m.userData.pick?.room === 'personal');
+    const balls = set.pickables.filter((m) => !m.userData.pickProxy && m.userData.pick?.id === 'ball');
     expect(new THREE.Vector3().setFromMatrixPosition(balls[0]!.matrixWorld).z).toBeCloseTo(-6.8, 9);
   });
 });
@@ -440,15 +439,15 @@ describe('painted words', () => {
   it('without a document nothing is painted and the boards stay plain', () => {
     expect(paintLabels([{ key: 'work', text: 'Locker room', field: '#fff' }])).toBeNull();
     expect(paintJumbotron('Darian Wong')).toBeNull();
-    const set = buildArena({ exhibits: FIXTURE_EXHIBITS, palette: PALETTES.court, palettes: PALETTES, roomNames: ROOM_NAMES, hallOf: 'DARIAN WONG' });
+    const set = buildArena({ exhibits: FIXTURE_EXHIBITS, palette: PALETTES.court, palettes: PALETTES, roomNames: ROOM_NAMES_FIXTURE, hallOf: 'DARIAN WONG' });
     expect(set.group.children.length).toBeGreaterThan(10);
   });
 
   it('every label is the room name as the page spells it, with at least 5% padding either side', () => {
     const { texts } = stubDocument();
-    const atlas = paintLabels(TUNNELS.map((t) => ({ key: t.room, text: ROOM_NAMES[t.room], field: PALETTES[t.room].field })));
+    const atlas = paintLabels(TUNNELS.map((t) => ({ key: t.room, text: ROOM_NAMES_FIXTURE[t.room], field: PALETTES[t.room].field })));
     expect(atlas).not.toBeNull();
-    expect(texts.map((t) => t.text)).toEqual(TUNNELS.map((t) => ROOM_NAMES[t.room]));
+    expect(texts.map((t) => t.text)).toEqual(TUNNELS.map((t) => ROOM_NAMES_FIXTURE[t.room]));
     for (const t of texts) {
       const width = t.text.length * t.px * 0.62;
       expect(width / LABEL_CELL.w, t.text).toBeLessThanOrEqual(0.9);
@@ -459,7 +458,7 @@ describe('painted words', () => {
 
   it('label cells never touch: a gutter of dark between them and UVs inset from each cell, so no edge samples a neighbour\'s rim', () => {
     stubDocument();
-    const atlas = paintLabels(TUNNELS.map((t) => ({ key: t.room, text: ROOM_NAMES[t.room], field: PALETTES[t.room].field })))!;
+    const atlas = paintLabels(TUNNELS.map((t) => ({ key: t.room, text: ROOM_NAMES_FIXTURE[t.room], field: PALETTES[t.room].field })))!;
     const H = (LABEL_CELL.h + LABEL_GUTTER) * TUNNELS.length;
     const px = TUNNELS.map((t) => {
       const [, v0, , v1] = atlas.rects[t.room]!;

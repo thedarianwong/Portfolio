@@ -1,0 +1,59 @@
+// The Press Conference's room around the stage: doors and acoustic panels on the back and left walls, ceiling lamps, an exit light.
+// The step-and-repeat walls are in press.ts. Lit by the room's fill (hemisphere) and, for the lamps, by `fill` itself.
+import * as THREE from 'three/webgpu';
+import { uniform, vec3 } from 'three/tsl';
+import { PRESS_SET } from '../../paths/roomSets';
+import { box, std } from './common';
+
+const R = PRESS_SET.room;
+/** The back wall (towards the reporters) and the left wall, where the room is not the step-and-repeat. */
+export function buildPressRoom(): { group: THREE.Group; setFill(level: number): void; dispose(): void } {
+  const group = new THREE.Group();
+  const fill = uniform(0);
+  const mats: THREE.Material[] = [];
+  const keep = <T extends THREE.Material>(m: T): T => (mats.push(m), m);
+  const backZ = PRESS_SET.stage.back - R.depth + 0.04;
+  const leftX = -R.width / 2 + 0.04;
+  // Out of the lights' reach, so each piece carries a little of its own colour, rising with the room's fill.
+  const lit = (hex: number, rough: number, share: number): THREE.MeshStandardNodeMaterial => {
+    const m = keep(std(hex, rough));
+    const c = new THREE.Color(hex);
+    m.emissiveNode = vec3(c.r, c.g, c.b).mul(fill).mul(share) as never;
+    return m;
+  };
+  const panel = lit(0x4a5c88, 0.9, 0.38);
+  const panel2 = lit(0x3a4a74, 0.9, 0.32);
+  const door = lit(0x7a5a3c, 0.7, 0.6);
+  const trim = lit(0x7a8294, 0.5, 0.6);
+  const lamp = keep(new THREE.MeshBasicNodeMaterial({ fog: false }));
+  lamp.colorNode = vec3(1.0, 0.92, 0.78).mul(fill).mul(1.1) as never;
+  const exit = keep(new THREE.MeshBasicNodeMaterial({ fog: false }));
+  exit.colorNode = vec3(0.2, 1.0, 0.45).mul(fill).mul(0.9) as never;
+
+  // Back wall: two doors with an exit light over each, and acoustic panels between them.
+  for (const x of [-4.6, 4.6]) {
+    box(door, 1.2, 2.3, 0.08, x, 1.15, backZ + 0.05, group);
+    box(trim, 1.32, 0.06, 0.1, x, 2.33, backZ + 0.06, group);
+    box(exit, 0.4, 0.14, 0.05, x, 2.62, backZ + 0.06, group);
+  }
+  for (let i = 0; i < 7; i++) box(i % 2 ? panel2 : panel, 2.0, 4.6, 0.07, -7 + i * 2.0 + 1.0, 2.3, backZ - 0.01, group);
+  box(trim, R.width - 0.4, 0.05, 0.09, 0, 1.18, backZ + 0.05, group); // a rail along the wall
+  // Left wall: panels the length of the room.
+  for (let i = 0; i < 6; i++) {
+    const m = box(panel, 0.07, 1.9, 1.9, leftX, 2.2, PRESS_SET.stage.back - 1.4 - i * 2.2, group);
+    m.castShadow = false;
+  }
+  box(trim, 0.09, 0.05, R.depth - 1, leftX, 1.18, PRESS_SET.stage.back - R.depth / 2, group);
+  // Ceiling lamps: three bars over the reporters and two over the stage.
+  for (const z of [3.2, 0.4, -3.2, -6.4, -9.6]) box(lamp, 5.2, 0.05, 0.22, 0, R.height - 0.04, z, group);
+  return {
+    group,
+    setFill(level) {
+      fill.value = level;
+    },
+    dispose() {
+      mats.forEach((m) => m.dispose());
+      group.traverse((o) => (o as THREE.Mesh).geometry?.dispose());
+    },
+  };
+}

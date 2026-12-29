@@ -8,7 +8,7 @@ test('shell loads with title, h1 and no console errors', async ({ page }) => {
   page.on('pageerror', (e) => errors.push(e.message));
 
   await page.goto('/');
-  await expect(page).toHaveTitle('Hall of Fame');
+  await expect(page).toHaveTitle('MyCareer');
   await expect(page.getByRole('heading', { level: 1, name: 'Darian Wong' })).toBeVisible();
   expect(errors).toEqual([]);
 });

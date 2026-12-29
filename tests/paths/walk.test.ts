@@ -491,24 +491,11 @@ describe.each([false, true])('back to the court (reducedMotion=%s)', (reducedMot
   });
 });
 
-describe('back, the other rooms', () => {
+describe('back', () => {
   it('the step keeps its speed through the swap', () => {
     const b = buildBack(false, 'projects');
     const [out, into] = [speed(b, b.swapAt - 0.01, 'before'), speed(b, b.swapAt, 'after')];
     expect(Math.abs(out - into) / Math.max(out, into)).toBeLessThanOrEqual(0.15);
-  });
-
-  it('cut to the lit court at once', async () => {
-    for (const room of ['personal', 'press'] as const) {
-      const r = await rig();
-      await r.paths.play(room);
-      expect(r.scene.last()).toEqual(r.paths.endPose(room));
-      await r.paths.back(room);
-      expect(r.scene.shown.map((s) => s.place)).toEqual(['court']);
-      expect(r.scene.last()).toEqual(COURT_POSE);
-      lit(r);
-      expect(r.beats).toHaveLength(0);
-    }
   });
 });
 

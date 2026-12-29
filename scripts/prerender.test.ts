@@ -56,10 +56,10 @@ function fixture(over: Partial<Exhibit> = {}): Exhibit {
 }
 
 describe('renderSite', () => {
-  it('writes 30 route pages for the real content', async () => {
+  it('writes 37 route pages for the real content', async () => {
     const outDir = join(tmp, 'dist');
     const routes = await renderSite({ shell, exhibits: EXHIBITS, contentDir, outDir });
-    expect(routes).toHaveLength(30);
+    expect(routes).toHaveLength(37);
     expect(routes).toContain('/');
     expect(routes).toContain('/projects/real-consumers');
     expect(routes).toContain('/research/factor-research');
@@ -87,7 +87,7 @@ describe('renderSite', () => {
       const html = await readFile(file, 'utf8');
       expect(html).toContain('<h1>Darian Wong</h1>');
     }
-    expect(await readFile(join(outDir, 'index.html'), 'utf8')).toContain('<title>Hall of Fame</title>');
+    expect(await readFile(join(outDir, 'index.html'), 'utf8')).toContain('<title>MyCareer</title>');
   });
 
   it('shows only chips from the status list', async () => {
@@ -116,6 +116,28 @@ describe('renderSite', () => {
     expect(html).toContain(PLACEHOLDER);
   });
 
+  it('writes no Walk of Fame and no placeholder fact in any built page', async () => {
+    const outDir = join(tmp, 'dist');
+    const routes = await renderSite({ shell, exhibits: EXHIBITS, contentDir, outDir });
+    for (const route of routes) {
+      const file = route === '/' ? join(outDir, 'index.html') : join(outDir, route, 'index.html');
+      const html = await readFile(file, 'utf8');
+      expect(html, route).not.toMatch(/Walk of Fame/i);
+      expect(html, route).not.toMatch(/<dd>\[PLACEHOLDER\]/);
+      expect(html, route).not.toMatch(/To be added/i);
+    }
+  });
+
+  it('renders the facts list with the approved labels on a project page', async () => {
+    const outDir = join(tmp, 'dist');
+    await renderSite({ shell, exhibits: EXHIBITS, contentDir, outDir });
+    const html = await readFile(join(outDir, 'projects', 'unified-quant-system', 'index.html'), 'utf8');
+    expect(html).toContain('<h1>Unified Quant System</h1>');
+    expect(html).toContain('<dl class="facts">');
+    expect(html).toContain('<div data-fact="kind"><dt>Kind</dt><dd>Data</dd></div>');
+    expect(html).not.toContain('class="year"');
+  });
+
   it('renders the painted words on the education exhibit page and drops the removed pages', async () => {
     const outDir = join(tmp, 'dist');
     await renderSite({ shell, exhibits: EXHIBITS, contentDir, outDir });
@@ -124,13 +146,14 @@ describe('renderSite', () => {
     await expect(readFile(join(outDir, 'education', 'rookie-jersey', 'index.html'), 'utf8')).rejects.toThrow();
   });
 
-  it('shows the placeholder on empty rooms and categories', async () => {
+  it('shows the placeholder on empty rooms and categories, and the honest contact line on press', async () => {
     const outDir = join(tmp, 'dist');
     await renderSite({ shell, exhibits: EXHIBITS, contentDir, outDir });
     const realConsumers = await readFile(join(outDir, 'projects', 'real-consumers', 'index.html'), 'utf8');
     expect(realConsumers).toContain(PLACEHOLDER);
     const press = await readFile(join(outDir, 'press', 'index.html'), 'utf8');
-    expect(press).toContain(PLACEHOLDER);
+    expect(press).toContain('<section class="press-question"><h2>How can people reach you?</h2>');
+    expect(press).toContain('href="mailto:thedarianwong@gmail.com"');
   });
 
   it('escapes every text value', async () => {
@@ -142,13 +165,13 @@ describe('renderSite', () => {
     expect(html).not.toContain('<b>study</b>');
   });
 
-  it('sets the front door title to exactly "Hall of Fame" and suffixes other pages', () => {
-    expect(pageTitle('/', 'Hall of Fame')).toBe('Hall of Fame');
-    expect(pageTitle('/court', 'Court')).toBe('Court | Hall of Fame');
-    const html = fillShell(shell, page({ route: '/', title: 'Hall of Fame', body: '<h1>Hall of Fame</h1>' }));
-    expect(html).toContain('<title>Hall of Fame</title>');
-    const court = fillShell(shell, page({ route: '/court', title: 'Court | Hall of Fame', body: '<h1>Court</h1>' }));
-    expect(court).toContain('<title>Court | Hall of Fame</title>');
+  it('sets the front door title to exactly "MyCareer" and suffixes other pages', () => {
+    expect(pageTitle('/', 'Hall of Fame')).toBe('MyCareer');
+    expect(pageTitle('/court', 'Court')).toBe('Court | MyCareer');
+    const html = fillShell(shell, page({ route: '/', title: 'MyCareer', body: '<h1>Darian Wong</h1>' }));
+    expect(html).toContain('<title>MyCareer</title>');
+    const court = fillShell(shell, page({ route: '/court', title: 'Court | MyCareer', body: '<h1>Court</h1>' }));
+    expect(court).toContain('<title>Court | MyCareer</title>');
   });
 
   it('reads the output folder from HALL_OUT_DIR, defaulting to dist', () => {
@@ -157,8 +180,8 @@ describe('renderSite', () => {
   });
 
   it('keeps $ patterns in authored text literal', () => {
-    const html = fillShell(shell, page({ route: '/court', title: 'Cost $& test | Hall of Fame', body: '<p>$& $` $\'</p>' }));
-    expect(html).toContain('<title>Cost $&amp; test | Hall of Fame</title>');
+    const html = fillShell(shell, page({ route: '/court', title: 'Cost $& test | MyCareer', body: '<p>$& $` $\'</p>' }));
+    expect(html).toContain('<title>Cost $&amp; test | MyCareer</title>');
     expect(html).toContain("<p>$& $` $'</p>");
   });
 
@@ -244,7 +267,7 @@ async function fixtureContent(ids: string[]): Promise<string> {
 describe('fillShell markup', () => {
   it('keeps attributes already on main (tabindex) and sets data-route and data-room', () => {
     const tabbed = shell.replace('<main id="simple">', '<main id="simple" tabindex="-1">');
-    const html = fillShell(tabbed, page({ route: '/work', room: 'work', title: 'Locker Room | Hall of Fame', body: '<h1>Locker Room</h1>' }));
+    const html = fillShell(tabbed, page({ route: '/work', room: 'work', title: 'Locker Room | MyCareer', body: '<h1>Locker Room</h1>' }));
     expect(html).toContain('<main id="simple" tabindex="-1" data-route="/work" data-room="work">');
     expect(html.match(/<main\b/g)?.length ?? 0).toBe(1);
   });

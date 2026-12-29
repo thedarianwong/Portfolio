@@ -8,6 +8,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { bake } from './courtAudienceMesh';
 import { JERSEY_SCALE, JERSEY_SIZE, liftPose, ROPE, SPOT_AT, type Hang, type RetireDress } from './retireLayout';
 import { tagReveal, type RevealUniforms } from './revealNodes';
+import { BAND_W, chestLayout, DIST_SCALE, halfWidthAt, MODEL_Y } from './jerseyShape';
 
 const FONT = '"Helvetica Neue", Helvetica, Arial, system-ui, sans-serif';
 /** One atlas cell per jersey: the front of a 1.1 x 1.5 m jersey. */
@@ -27,30 +28,83 @@ export function contrast(a: string, b: string): number {
   return (hi + 0.05) / (lo + 0.05);
 }
 
-/** The words and number on a jersey cell: the name across the chest, the number big under it, outlined where the trim is too close to the body. */
-export function paintJersey(g: CanvasRenderingContext2D, x0: number, slot: { lettering: string; number: string; jersey: string; trim: string }): void {
+/** Cap height over font size for the sans stack (Helvetica, Arial); the painter lays letters out by their cap height. */
+const CAP = 0.716;
+/** Clear cloth kept between the name and the side bands, metres. */
+const SIDE_CLEAR = 0.035;
+
+/**
+ * Where the name and number stand on a jersey cell, in canvas pixels (baselines) and sizes. Pure: the same numbers feed the test.
+ * `outline` is whether the letters carry an outline stroke (its half width is ink above and below the cap height, and counts as letter).
+ * The gap between the two lines is 0.4 of the name's cap height, clear of ink; at least half a cap height stays clear under the neck band.
+ * If that does not fit, the name shrinks (to 90%) first, then the number (to 95%).
+ */
+export function jerseyLetters(measure: (text: string, px: number) => number, name: string, number: string, outline = false): { name: { px: number; base: number }; number: { px: number; base: number }; layout: ReturnType<typeof chestLayout>; nameCapM: number } {
   const { w, h } = CELL;
+  const ppmY = h / (MODEL_Y.max - MODEL_Y.min); // the cell is the model's whole mesh (hem to the top of the hanger cord) and 1 m of width
+  const ppmX = w;
+  const py = (y: number): number => (1 - (y - MODEL_Y.min) / (MODEL_Y.max - MODEL_Y.min)) * h;
+  const fitted = (text: string, max: number, width: number): number => {
+    const wide = measure(text, max);
+    return wide > width ? Math.floor((max * width) / wide) : Math.round(max);
+  };
+  const strokeOf = (px: number): number => (outline ? Math.max(4, px * 0.1) : 0);
+  const ink = (px: number): number => (px * CAP + strokeOf(px)) / ppmY; // metres of ink, stroke included
+  const place = (namePx: number, numPx: number): ReturnType<typeof chestLayout> => chestLayout(ink(namePx), ink(numPx), 0.4 * ((namePx * CAP) / ppmY));
+  let numPx = fitted(number, h * 0.3, w * 0.6);
+  let namePx = Math.round(h * 0.12);
+  let layout = place(namePx, numPx);
+  // The name is as big as it was, held back only by the cloth beside it (the side bands and the armholes).
+  for (let i = 0; i < 3; i++) {
+    const room = 2 * (halfWidthAt(layout.nameTop) - BAND_W - SIDE_CLEAR) * ppmX; // the narrowest the cloth is beside the name is at its top
+    namePx = fitted(name, Math.min(h * 0.12, namePx * 1.5), Math.min(w * 0.66, room));
+    layout = place(namePx, numPx);
+  }
+  const need = (px: number): number => 0.5 * ((px * CAP) / ppmY);
+  const minName = Math.floor(namePx * 0.9);
+  while (layout.clearTop < need(namePx) && namePx > minName) {
+    namePx--;
+    layout = place(namePx, numPx);
+  }
+  const minNum = Math.floor(numPx * 0.95);
+  while (layout.clearTop < need(namePx) && numPx > minNum) {
+    numPx--;
+    layout = place(namePx, numPx);
+  }
+  // A baseline is the ink's bottom lifted by half the stroke.
+  return {
+    name: { px: namePx, base: py(layout.nameBottom) - strokeOf(namePx) / 2 },
+    number: { px: numPx, base: py(layout.numberBottom) - strokeOf(numPx) / 2 },
+    layout,
+    nameCapM: (namePx * CAP) / ppmY,
+  };
+}
+
+/** The words and number on a jersey cell: the name across the chest with clear cloth under the neck band, the big number under it, the pair centred between the neck band and the hem band; outlined where the trim is too close to the body. */
+export function paintJersey(g: CanvasRenderingContext2D, x0: number, slot: { lettering: string; number: string; jersey: string; trim: string }): void {
+  const { w } = CELL;
   g.textAlign = 'center';
-  g.textBaseline = 'middle';
+  g.textBaseline = 'alphabetic';
   g.lineJoin = 'round';
   const outline = contrast(slot.trim, slot.jersey) < 3;
-  const word = (text: string, y: number, max: number, width: number): void => {
-    let px = Math.round(max);
+  const measure = (text: string, px: number): number => {
     g.font = `800 ${px}px ${FONT}`;
-    const wide = g.measureText(text).width;
-    if (wide > width) px = Math.floor((px * width) / wide);
+    return g.measureText(text).width;
+  };
+  const text = slot.lettering.toUpperCase();
+  const put = (t: string, px: number, base: number): void => {
     g.font = `800 ${px}px ${FONT}`;
     if (outline) {
       g.strokeStyle = contrast('#000000', slot.trim) > contrast('#ffffff', slot.trim) ? '#000000' : '#ffffff';
       g.lineWidth = Math.max(4, px * 0.1);
-      g.strokeText(text, x0 + w / 2, y);
+      g.strokeText(t, x0 + w / 2, base);
     }
     g.fillStyle = slot.trim;
-    g.fillText(text, x0 + w / 2, y);
+    g.fillText(t, x0 + w / 2, base);
   };
-  // The scoop of the neck takes the top third: the name sits at 45% down, the number under it.
-  word(slot.lettering.toUpperCase(), h * 0.45, h * 0.12, w * 0.66);
-  word(slot.number, h * 0.7, h * 0.3, w * 0.6);
+  const at = jerseyLetters(measure, text, slot.number, outline);
+  put(text, at.name.px, at.name.base);
+  put(slot.number, at.number.px, at.number.base);
 }
 
 export function createRetirement({ model, hangs, spot, group, reveal, beams }: RetireDress): { setPose(i: number, bar: number, swing: number): void; setRise(rise: number): void; setSpot(level: number): void } {
@@ -99,9 +153,11 @@ export function createRetirement({ model, hangs, spot, group, reveal, beams }: R
     const v = p.y.sub(bb.min.y).div(size.y);
     const ink = tslTexture(atlas, vec2(u.add(i).div(hangs.length), v));
     const front = smoothstep(-0.3, -0.7, normalLocal.z).mul(ink.a);
-    // The model's darker bands (neck, armholes, hem) take the trim colour: piping. The body is shaded by the baked light.
+    // The band along the outline (neck, armholes, sides, hem) takes the trim colour: piping. The body is shaded by the baked light.
     const tone = vc.x.div(0.8);
-    const band = float(1).sub(smoothstep(0.42, 0.58, tone));
+    // The band is where the distance to the outline (the model's UV u) is under BAND_W: one even width all round, smooth at the neck's point.
+    const dist = attribute('uv', 'vec2').x.mul(DIST_SCALE);
+    const band = float(1).sub(smoothstep(BAND_W - 0.003, BAND_W + 0.003, dist));
     const sheen = float(1).sub(v).mul(0.12).add(0.9); // a little more light toward the shoulders
     const cloth = mix(vec3(body.r, body.g, body.b).mul(tone.min(1)).mul(sheen), vec3(trim.r, trim.g, trim.b).mul(0.8), band);
     // The spotlight adds up to 45% on the middle one, strongest on the chest and falling off across the cloth: never so much that the maroon washes out.

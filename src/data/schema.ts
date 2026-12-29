@@ -22,7 +22,7 @@ export const STATUSES = [
 /** Places reached from the court, in PRD order. */
 export const ROOM_IDS = ['projects', 'work', 'research', 'education', 'personal', 'press'] as const satisfies readonly RoomId[];
 
-/** Walk of Fame frames. */
+/** Hall of Fame frames (projects). */
 export const CATEGORIES = ['real-consumers', 'data', 'software'] as const satisfies readonly Category[];
 
 /** Locker Room walls. */
@@ -31,9 +31,12 @@ export const WALLS = ['work', 'captain'] as const satisfies readonly Wall[];
 /** The name on the front door and on the arena's jumbotron (Darian 2026-12-27). Shown as HTML too. */
 export const HALL_OF = 'Darian Wong';
 
+/** The site's name (M5-D, approved 2026-12-28): page titles, the front door title and the line under HALL_OF. */
+export const SITE_NAME = 'MyCareer';
+
 /** Human names for the rooms, used by the prerender script and the court. */
 export const ROOM_NAMES: Record<RoomId, string> = {
-  projects: 'Walk of Fame',
+  projects: 'Hall of Fame',
   work: 'Locker Room',
   research: 'Film Study',
   education: 'The Retirement',
@@ -51,7 +54,7 @@ export const ROOM_MEANINGS: Record<RoomId, string> = {
   press: 'Contact',
 };
 
-/** Human names for the Walk of Fame frames. */
+/** Human names for the Hall of Fame frames. */
 export const CATEGORY_NAMES: Record<Category, string> = {
   'real-consumers': 'Real Consumers',
   data: 'Data',
@@ -108,6 +111,9 @@ export function validateExhibits(list: readonly Exhibit[]): string[] {
       errors.push(`${where}: unknown room "${String(e.room)}"`);
       continue;
     }
+    if (e.year === '' && e.room !== 'personal') {
+      errors.push(`${where}: year is required outside personal`);
+    }
     if (e.status !== undefined) {
       if (!isOneOf(STATUSES, e.status)) {
         errors.push(`${where}: status "${String(e.status)}" is not in the status list`);
@@ -162,6 +168,12 @@ export function validateExhibits(list: readonly Exhibit[]): string[] {
         errors.push(`${where}: lettering is only allowed on education`);
       } else if (!LETTERING.test(e.lettering)) {
         errors.push(`${where}: lettering must be 2 to 5 capitals, e.g. "SFU"`);
+      }
+    }
+    for (const key of ['builtWith', 'result'] as const) {
+      const value = e[key];
+      if (value !== undefined && (typeof value !== 'string' || value.trim() === '')) {
+        errors.push(`${where}: ${key} must be a non-empty string when present`);
       }
     }
     if (e.number !== undefined) {
