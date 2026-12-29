@@ -870,5 +870,25 @@ export function* buildArenaStaged({ exhibits, palette, palettes, roomNames, hall
       },
     },
   ];
-  return { group, pickables, shadowLights: [key], reveal, onTier, setWalkLevel, models, setFaced };
+  // Whatever a model's apply hides (its coded shape) is retired: `visible` is pinned to false for good, so no warm-up, tier change or
+  // place change that restores visibility on parts it collected earlier can bring a replaced coded shape back, whatever the timing.
+  // A retired shape can still be a pick target (picking does not read `visible`).
+  const retire = (o: THREE.Object3D): void => {
+    Object.defineProperty(o, 'visible', { get: () => false, set: () => {}, configurable: true });
+  };
+  const guarded: ModelSlot<THREE.Group>[] = models.map((slot) => ({
+    name: slot.name,
+    apply(model) {
+      const shown: THREE.Object3D[] = [];
+      group.traverse((o) => {
+        if (o.visible) shown.push(o);
+      });
+      try {
+        slot.apply(model);
+      } finally {
+        for (const o of shown) if (!o.visible) retire(o);
+      }
+    },
+  }));
+  return { group, pickables, shadowLights: [key], reveal, onTier, setWalkLevel, models: guarded, setFaced };
 }

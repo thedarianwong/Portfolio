@@ -283,7 +283,9 @@ export function createHallScene(deps: SceneDeps): HallScene {
   const dark = (): boolean => REVEAL_LIGHTS.every((l) => levels[l] * shade <= 0.01);
   const allIn = (): boolean => !!swapper && swapper.swapped().length + swapper.waiting() >= (built.get('court')?.models?.length ?? 0);
   const courtCovered = (): boolean => {
-    if (warming) return false; // a warm-up in flight would put a hidden coded shape back
+    // Not while a compile runs: the models come in the moment it ends (see initWarm), so the hold is not longer, and what a warm-up
+    // collected before the swap is never restored over it.
+    if (warming || initWarm) return false;
     if (!framed || groupOf(active) !== 'court') return true;
     if (dress.phase === 'hold') return allIn() || performance.now() - dress.at > HOLD_MS;
     return dark();
@@ -701,6 +703,7 @@ export function createHallScene(deps: SceneDeps): HallScene {
           .catch(() => undefined)
           .then(() => {
             if (initWarm === first) initWarm = null;
+            swapper?.check();
           });
         initWarm = first;
       }
