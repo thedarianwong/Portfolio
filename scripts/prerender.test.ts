@@ -116,11 +116,12 @@ describe('renderSite', () => {
     expect(html).toContain(PLACEHOLDER);
   });
 
-  it('renders the rookie jersey with no status chip', async () => {
+  it('renders the painted words on the education exhibit page and drops the removed pages', async () => {
     const outDir = join(tmp, 'dist');
     await renderSite({ shell, exhibits: EXHIBITS, contentDir, outDir });
-    const html = await readFile(join(outDir, 'education', 'rookie-jersey', 'index.html'), 'utf8');
-    expect(html).not.toContain('class="chip"');
+    const html = await readFile(join(outDir, 'education', 'simon-fraser-university', 'index.html'), 'utf8');
+    expect(html).toContain('<p class="painted">SFU 26</p>');
+    await expect(readFile(join(outDir, 'education', 'rookie-jersey', 'index.html'), 'utf8')).rejects.toThrow();
   });
 
   it('shows the placeholder on empty rooms and categories', async () => {

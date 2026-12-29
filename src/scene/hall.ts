@@ -1,6 +1,6 @@
 // SceneApi implementation: one renderer, one camera, one scene graph. Sets build on first attach and stay cached.
 import * as THREE from 'three/webgpu';
-import type { CameraPose, Exhibit, PickTarget, PlaceId, QualityTier, RevealLight, RoomStop, SceneApi, SceneDeps, SceneLighting, ScreenRect } from '../types';
+import type { CameraPose, Exhibit, PickTarget, PlaceId, QualityTier, RetireLevel, RevealLight, RoomStop, SceneApi, SceneDeps, SceneLighting, ScreenRect } from '../types';
 import { buildArenaStaged, type ArenaContext } from './arena';
 import { courtStops } from './courtLayout';
 import { groupOf, PLACE_ORIGIN, type GroupId } from './layout';
@@ -15,6 +15,8 @@ import { endFrame } from './rig';
 import { buildPress } from './rooms/press';
 import { disposeTree, type BuildContext, type BuiltSet, type StagedBuild } from './rooms/common';
 import { pickKey, screenRectOf, type ProjectedPoint } from './screenRect';
+import { isRetireLevel, RETIRE_LEVELS, RETIRE_REST } from './retireLayout';
+import { STANDING_LIGHT, type LevelName } from './rig';
 import { isRoomMove, isWalkLight, ROOM_MOVES, uniformMoveLevels, uniformWalkLevels, WALK_LIGHTS, type MoveLevels, type WalkLevels } from './walk';
 
 export interface SceneStats {
@@ -120,6 +122,9 @@ export function createHallScene(deps: SceneDeps): HallScene {
   let shade = 1;
   const walk = uniformWalkLevels(1);
   const moves = uniformMoveLevels(1);
+  const retire: Record<RetireLevel, number> = { ...RETIRE_REST };
+  /** The place whose standing light is applied (attachRoom); a place the paths light themselves is left alone. */
+  let standing: PlaceId | null = null;
   // The tier each set's shaders were last compiled for; a set shown for the first time, or after a tier change, compiles first.
   const compiledTier = new Map<GroupId, QualityTier>();
   // showPlace calls run one after another, so the last request is the one that stays shown.
@@ -149,7 +154,26 @@ export function createHallScene(deps: SceneDeps): HallScene {
   const applyWalk = (set: BuiltSet): void => {
     if (set.setWalkLevel) for (const l of WALK_LIGHTS) set.setWalkLevel(l, walk[l]);
     if (set.setMoveLevel) for (const m of ROOM_MOVES) set.setMoveLevel(m, moves[m]);
+    if (set.setRetireLevel) for (const l of RETIRE_LEVELS) set.setRetireLevel(l, retire[l] as number);
   };
+
+  // A room's standing light (a deep link plays no timeline; a walk-in ends in it). Leaving the room puts the standing court back.
+  const setStanding = (place: PlaceId): void => {
+    const next = STANDING_LIGHT[place] ? place : null;
+    if (next === standing) return;
+    const table = next ? STANDING_LIGHT[next] : undefined;
+    const at = (l: LevelName, rest: number): number => clampLevel(table?.[l] ?? rest);
+    standing = next;
+    for (const l of REVEAL_LIGHTS) levels[l] = at(l, 1);
+    for (const l of WALK_LIGHTS) walk[l] = at(l, 1);
+    for (const l of RETIRE_LEVELS) retire[l] = at(l, RETIRE_REST[l]);
+    built.forEach((set) => {
+      applyLevels(set);
+      applyWalk(set);
+    });
+  };
+  /** The level a light stands at in the place on show: where the models may dress the court. */
+  const full = (l: RevealLight): boolean => levels[l] >= (STANDING_LIGHT[active]?.[l] ?? 1) - 0.01;
 
   // Adds a finished set to the scene, hidden. A staged room reaches here only when it is complete.
   const finishBuild = (id: GroupId, set: BuiltSet): void => {
@@ -306,7 +330,7 @@ export function createHallScene(deps: SceneDeps): HallScene {
       } else if (
         !initWarm &&
         dipPlan.due({ done, waiting: swapper.waiting(), pending: swapper.pending(), sinceStartMs: now - modelsAt }) &&
-        calm() && REVEAL_LIGHTS.every((l) => levels[l] > 0.99) && !reduceMotion
+        calm() && REVEAL_LIGHTS.every(full) && !reduceMotion
       ) {
         // One dip for every model that has landed by now; later ones wait for the next covered moment.
         dipPlan.begin();
@@ -726,6 +750,7 @@ export function createHallScene(deps: SceneDeps): HallScene {
       const id = groupOf(place);
       demanded.add(id);
       const mine = ++request;
+      setStanding(place);
       if (built.has(id)) {
         activate(place);
         return Promise.resolve();
@@ -744,6 +769,7 @@ export function createHallScene(deps: SceneDeps): HallScene {
 
     showPlace(place) {
       const mine = ++request;
+      standing = null; // the paths light the places they walk to
       visiting = groupOf(place);
       demanded.add(visiting);
       const result = swapChain.then(() => show(place, mine));
@@ -802,15 +828,22 @@ export function createHallScene(deps: SceneDeps): HallScene {
       if (disposed || !renderer) return;
       // Props that follow the camera (the Locker room's phone) are placed for the pose just set, so a capture sees them.
       built.get(groupOf(active))?.update?.(performance.now(), camera);
+      const nextFrame = (): Promise<void> =>
+        new Promise<void>((resolve) => {
+          const t = window.setTimeout(resolve, 100); // rAF does not fire in a hidden tab
+          requestAnimationFrame(() => {
+            window.clearTimeout(t);
+            resolve();
+          });
+        });
       frame();
       compiledTier.set(groupOf(active), tier);
-      await new Promise<void>((resolve) => {
-        const t = window.setTimeout(resolve, 100); // rAF does not fire in a hidden tab
-        requestAnimationFrame(() => {
-          window.clearTimeout(t);
-          resolve();
-        });
-      });
+      await nextFrame();
+      // With a post pipeline the first frame after a change shows the one before it: a held frame (paused, seeking) draws once more.
+      if (pipeline) {
+        frame();
+        await nextFrame();
+      }
     },
 
     warmUp() {
@@ -840,6 +873,9 @@ export function createHallScene(deps: SceneDeps): HallScene {
       } else if (isWalkLight(light)) {
         walk[light] = clampLevel(level);
         built.forEach((set) => set.setWalkLevel?.(light, walk[light]));
+      } else if (isRetireLevel(light)) {
+        retire[light] = clampLevel(level);
+        built.forEach((set) => set.setRetireLevel?.(light, retire[light] as number));
       } else if (isRoomMove(light)) {
         moves[light] = clampLevel(level);
         built.forEach((set) => set.setMoveLevel?.(light, moves[light]));
@@ -850,10 +886,13 @@ export function createHallScene(deps: SceneDeps): HallScene {
       const set = built.get(groupOf(active));
       if (!renderer || !canvasEl || !set) return null;
       const key = pickKey(target);
-      const meshes = set.pickables.filter((m) => {
+      const ofKey = set.pickables.filter((m) => {
         const t = m.userData.pick as PickTarget | undefined;
-        return t !== undefined && pickKey(t) === key && !(m.userData.pickProxy as boolean | undefined);
+        return t !== undefined && pickKey(t) === key;
       });
+      // A proxy is an invisible hit target; it gives its rect only when nothing drawn shares its key (a dressed jersey's coded shape).
+      const drawn = ofKey.filter((m) => !(m.userData.pickProxy as boolean | undefined));
+      const meshes = drawn.length > 0 ? drawn : ofKey;
       if (meshes.length === 0) return null;
       set.group.updateWorldMatrix(true, true);
       camera.updateMatrixWorld();

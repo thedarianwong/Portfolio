@@ -499,7 +499,7 @@ describe('back, the other rooms', () => {
   });
 
   it('cut to the lit court at once', async () => {
-    for (const room of ['education', 'personal', 'press'] as const) {
+    for (const room of ['personal', 'press'] as const) {
       const r = await rig();
       await r.paths.play(room);
       expect(r.scene.last()).toEqual(r.paths.endPose(room));

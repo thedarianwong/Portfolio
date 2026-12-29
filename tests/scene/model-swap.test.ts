@@ -166,14 +166,23 @@ describe('the arena slots', () => {
     expect(added.map((o) => o.scale.x).sort()).toEqual([-1, 1]);
   });
 
-  it('the jersey model hangs at every coded jersey, which stay as the pick targets', () => {
+  it('the jersey slot hands the hangs to the Retirement chunk; the coded shapes stay as the hit targets', () => {
     const set = make();
     const jerseys = set.pickables.filter((p) => p.userData.pick?.kind === 'jersey');
-    expect(jerseys.length).toBeGreaterThan(0);
-    set.models!.find((m) => m.name === 'jersey')!.apply(fake());
-    expect(jerseys.every((j) => !j.visible)).toBe(true);
-    const rafters = set.group.children.find((o) => o.children.some((c) => c.position.y === 10))!;
-    expect(rafters.children.filter((c) => c.type === 'Group' && c.position.y === 10)).toHaveLength(jerseys.length);
+    expect(jerseys).toHaveLength(3);
+    let handed = 0;
+    const model = fake();
+    model.userData.createRetirement = (o: { hangs: unknown[] }): { setPose(): void; setRise(): void; setSpot(): void } => {
+      handed = o.hangs.length;
+      return { setPose: () => {}, setRise: () => {}, setSpot: () => {} };
+    };
+    set.models!.find((m) => m.name === 'jersey')!.apply(model);
+    expect(handed).toBe(3);
+    expect(jerseys.every((j) => !j.visible && j.userData.pickProxy === true)).toBe(true);
+    // Without the chunk (a failed load) the plain coded jerseys stay on show.
+    const plain = make();
+    plain.models!.find((m) => m.name === 'jersey')!.apply(fake());
+    expect(plain.pickables.filter((p) => p.userData.pick?.kind === 'jersey').every((j) => j.visible)).toBe(true);
   });
 
   it('with the jersey model in, a tap on each rafters jersey still picks that jersey', () => {

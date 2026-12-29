@@ -103,10 +103,18 @@ describe('walk-ins (FR-12)', () => {
 });
 
 describe('picking and closing', () => {
-  it('jersey opens an education exhibit; spot opens the personal room', () => {
+  it('a jersey from the court plays The Retirement; in the room it opens that jersey\'s page; spot opens the personal room', () => {
     const a = make('/court');
-    a.send({ type: 'PICK', target: { kind: 'jersey', id: 'rookie-jersey' } });
-    expect(a.machine.state()).toEqual({ name: 'exhibit', room: 'education', id: 'rookie-jersey' });
+    a.send({ type: 'PICK', target: { kind: 'jersey', id: 'sfu' } });
+    expect(a.machine.state()).toEqual({ name: 'walkIn', room: 'education' });
+    a.send({ type: 'TIMELINE_END' });
+    expect(a.machine.state()).toEqual({ name: 'room', room: 'education' });
+    a.send({ type: 'PICK', target: { kind: 'jersey', id: 'maktab-duli' } });
+    expect(a.machine.state()).toEqual({ name: 'exhibit', room: 'education', id: 'maktab-duli' });
+    // Simple mode is unchanged: no moment, the page opens at once.
+    const simple = make('/court', 'simple');
+    simple.send({ type: 'PICK', target: { kind: 'jersey', id: 'sfu' } });
+    expect(simple.machine.state()).toEqual({ name: 'exhibit', room: 'education', id: 'sfu' });
     const b = make('/court');
     b.send({ type: 'PICK', target: { kind: 'spot', id: 'ball' } });
     expect(b.machine.state()).toEqual({ name: 'room', room: 'personal' });

@@ -10,7 +10,7 @@ import { createBus } from './state/events';
 import { createMachine } from './state/machine';
 import { initialMode, readStoredMode } from './state/mode';
 import { normalizePath, startRouter } from './state/router';
-import type { CameraPose, Category, FrontDoorApi, HallDebug, HallState, PathApi, PathId, PlaceId, RevealLight, RoomId, RoomMove, RoomStop, SceneApi, ScreenRect, ShotInputApi, WalkLight } from './types';
+import type { CameraPose, Category, FrontDoorApi, HallDebug, HallState, PathApi, PathId, PlaceId, RetireLevel, RevealLight, RoomId, RoomMove, RoomStop, SceneApi, ScreenRect, ShotInputApi, WalkLight } from './types';
 import { mountUi } from './ui';
 
 const UNSUPPORTED_NOTE =
@@ -35,7 +35,7 @@ bus.on('shot:made', () => machine.send({ type: 'SHOT_MADE' }));
 const machine = createMachine({ content, mode, path: normalizePath(window.location.pathname), bus });
 const audio = createAudio({ bus, mode });
 /** Rooms with a real walk-in, in the order the court prepares them. The rest of M5 adds the others. */
-const WALK_ROOMS: readonly RoomId[] = ['projects', 'work', 'research'];
+const WALK_ROOMS: readonly RoomId[] = ['projects', 'work', 'research', 'education'];
 const ui = mountUi({ bus, machine, content, mode, audio, walkRooms: WALK_ROOMS, onTurn });
 startRouter({ machine, content });
 
@@ -213,9 +213,11 @@ function syncRoomView(): void {
     return;
   }
   const faced = stops[current]?.id;
+  // The Retirement's exhibits are the jerseys in the rafters.
+  const kind = place === 'education' ? 'jersey' : 'exhibit';
   const spots = content.exhibits
     .filter((exhibit) => exhibit.room === place)
-    .map(({ id }) => ({ id, rect: stops.length === 0 || id === faced ? active.screenRect({ kind: 'exhibit', id }) : null }));
+    .map(({ id }) => ({ id, rect: stops.length === 0 || id === faced ? active.screenRect({ kind, id }) : null }));
   // Tab follows what is seen: the stops' order, or row by row and left to right.
   if (stops.length > 0) {
     const order = stops.map((stop) => stop.id);
@@ -547,7 +549,7 @@ function startIntro(): Promise<IntroRun | null> {
         setCameraPose: (pose: CameraPose): void => {
           if (intro === run) active.setCameraPose(pose);
         },
-        setLightLevel: (light: RevealLight | WalkLight | RoomMove, level: number): void => {
+        setLightLevel: (light: RevealLight | WalkLight | RoomMove | RetireLevel, level: number): void => {
           if (intro === run) active.setLightLevel(light, level);
         },
         prepareRoom: (room: PlaceId): Promise<void> => active.prepareRoom(room),
@@ -628,7 +630,7 @@ async function loadWalks(active: SceneApi): Promise<Walks> {
             active.setCameraPose(pose);
             if (turnOwns && machine.state().name === 'court') showHeading(pose);
           },
-          setLightLevel: (light: RevealLight | WalkLight | RoomMove, level: number): void => {
+          setLightLevel: (light: RevealLight | WalkLight | RoomMove | RetireLevel, level: number): void => {
             if (owns()) active.setLightLevel(light, level);
           },
           prepareRoom: (room: PlaceId): Promise<void> => active.prepareRoom(room),

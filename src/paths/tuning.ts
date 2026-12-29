@@ -102,6 +102,16 @@ export const WALK_ROUTES = {
 } as const;
 
 /**
+ * The three rafters jerseys (docs/specs/m5-b1-the-retirement.md, section 3): their centres when hanging, in
+ * metres on the court, and how the middle one (SFU 26) goes up. scene-dev builds them from the same numbers.
+ */
+export const JERSEYS = {
+  left: { x: -2.9, y: 9.9, z: -11.3 },
+  middle: { x: 0, y: 9.9, z: -10 },
+  right: { x: 2.9, y: 9.9, z: -11.3 },
+} as const;
+
+/**
  * WALK_TUNING, one block per room. projects: the Walk of Fame walk-in, "The Induction" (docs/specs/m4-walk-of-fame.md, M4-1).
  * Every beat has a `duration`; a beat starts where the one before it ends, so a longer hold moves
  * everything after it by the same amount. A light cue's `at` counts from the start of its own beat; a
@@ -392,6 +402,107 @@ export const WALK_TUNING = {
       swapAt: 0.9,
       out: { duration: 0.75, ease: 'sine.inOut' },
       light: { duration: 0.6, ease: 'sine.inOut' },
+    },
+  },
+
+  /**
+   * WALK_TUNING.education: The Retirement (docs/walkins/rafters/treatment.md, docs/specs/m5-b1-the-retirement.md).
+   * No tunnel and no black: the lights change around the visitor. Court coordinates. A light's `level` is where
+   * it goes; `lens` is wide screens, `lensTall` a phone held upright. 34 deg = 39 mm, 40 deg = 33 mm, 60 deg = 21 mm.
+   */
+  education: {
+    /** Seconds the whole moment may last. A far turn makes `dim` longer; what goes over this comes out of `retired`. */
+    longest: 8.95,
+
+    /** The house falls, the phone lights stay on; the visitor turns to the hoop and steps forward. */
+    dim: {
+      /** Or angle / `speed` (degrees a second), if that is longer. */
+      duration: 1.2,
+      speed: 90,
+      ease: 'sine.inOut',
+      /** The step forward, 1.2 m, to the spot of the end view. */
+      step: { ease: 'sine.inOut', toZ: 0.8 },
+      look: { x: 0, y: 3, z: -10 },
+      lens: 60,
+      lensTall: 66,
+      house: { at: 0, duration: 0.9, ease: 'sine.inOut', level: 0.1 },
+      jumbotron: { at: 0, duration: 0.6, ease: 'sine.inOut', level: 0 },
+      signs: { at: 0, duration: 0.9, ease: 'sine.inOut', level: 0.15 },
+      jerseys: { at: 0, duration: 0.6, ease: 'sine.inOut', level: 0 },
+      /** Seconds into the beat when the unlit middle jersey is let down over the key. */
+      fetchAt: 0.9,
+    },
+
+    /** The left one, 2016. The light comes first and the eyes go to it. */
+    sixteen: {
+      duration: 1.0,
+      look: { at: 0, duration: 0.7, ease: 'sine.inOut' },
+      lens: 34,
+      lensTall: 48,
+      light: { at: 0, duration: 0.4, ease: 'sine.out', level: 1 },
+    },
+
+    /** The right one, 2018. */
+    eighteen: {
+      duration: 1.0,
+      look: { at: 0, duration: 0.6, ease: 'sine.inOut' },
+      lens: 34,
+      lensTall: 48,
+      light: { at: 0, duration: 0.4, ease: 'sine.out', level: 1 },
+    },
+
+    /**
+     * The middle one, whole and low in its spotlight; then it goes up, and the eyes with it. How low it starts is
+     * JERSEY_LIFT.barFrom (jerseyLift.ts), which the scene reads too; the eyes always aim at the jersey's middle.
+     */
+    rise: {
+      duration: 3.6,
+      look: { at: 0, duration: 0.55, ease: 'sine.inOut' },
+      lens: 40,
+      lensTall: 52,
+      /** Its own light and the spotlight, one snap. */
+      light: { at: 0, duration: 0.2, ease: 'sine.out', level: 1 },
+      /** The other two step back. */
+      others: { at: 0, duration: 0.4, ease: 'sine.inOut', level: 0.5 },
+      /** It hangs still until here, then the rope takes the weight: a slow heave of `level` (1 = the whole way up). */
+      weight: { at: 0.7, duration: 0.8, ease: 'sine.inOut', level: 0.045 },
+      /** One long pull, out of the heave and up to the top as the beat ends: fastest half way, slowing to nothing. */
+      pull: { at: 1.0, ease: 'sine.inOut' },
+      /** `retire:rise` at the top of the pull; the rest of it is the settle. */
+      top: 0.9,
+      /** Seconds the eyes are behind the jersey. */
+      behind: 0.1,
+    },
+
+    /** It stops between the other two. */
+    retired: {
+      duration: 1.7,
+      /** The swing dying away, `retire:rise` from `top` to 1; over `still` seconds before the end. */
+      settle: { ease: 'sine.out', still: 0.2 },
+      /** The eyes and the lens open out to all three. */
+      open: { at: 0.1, duration: 1.0, ease: 'sine.inOut' },
+      /** The spotlight eases and the other two come back. */
+      jerseys: { at: 0, duration: 0.4, ease: 'sine.out' },
+      house: { at: 0.1, duration: 1.0, ease: 'sine.inOut' },
+    },
+
+    /** The light the visitor stands in at the end, and on a deep link. scene-dev copies it to STANDING_LIGHT.education (rig.ts). */
+    light: { house: 0.35, jumbotron: 0.35, signs: 0.3, crowd: 1, rafters: 1, tunnel: 1, left: 1, right: 1, middle: 1, spot: 0.7, rise: 1 },
+
+    /** Standing visitor view; scene-dev copies both to rig.ts. */
+    end: { position: { x: 0, y: 1.6, z: 0.8 }, target: { x: 0, y: 8.74, z: -10.2 }, lens: 40 },
+    endTall: { position: { x: 0, y: 1.6, z: 0.8 }, target: { x: 0, y: 7.95, z: -10.2 }, lens: 70 },
+
+    /** One move to the hoop view while the house comes back up. */
+    back: { duration: 0.9, ease: 'sine.inOut', light: { ease: 'sine.inOut' } },
+
+    /** Lights only: everything out, the view cuts in the black, then the same three in the same order, the middle one already up. */
+    reduced: {
+      beats: { dim: 0, sixteen: 1.0, eighteen: 1.3, rise: 1.6, retired: 2.0, end: 2.4 },
+      swapAt: 0.9,
+      out: { duration: 0.75, ease: 'sine.inOut' },
+      house: { duration: 1.2, ease: 'sine.inOut' },
+      light: { duration: 0.4, ease: 'sine.inOut' },
     },
   },
 

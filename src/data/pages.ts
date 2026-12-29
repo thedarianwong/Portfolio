@@ -81,9 +81,16 @@ function bar(route: string, room: PlaceId): string {
   return `${back}<nav class="jumbotron" aria-label="Hall">${links.join('')}</nav><div class="hall-controls"></div>`;
 }
 
+/** The words painted on a jersey, e.g. "SFU 26". Empty when the exhibit has no lettering or number. */
+export function painted(e: Exhibit): string {
+  return e.lettering !== undefined && e.number !== undefined ? `${e.lettering} ${e.number}` : '';
+}
+
 function plaque(e: Exhibit): string {
+  const words = painted(e);
+  const paint = words ? ` <span class="painted">${escapeHtml(words)}</span>` : '';
   return (
-    `<li class="plaque"><a href="${escapeHtml(exhibitPath(e))}">${escapeHtml(e.title)}</a>` +
+    `<li class="plaque"><a href="${escapeHtml(exhibitPath(e))}">${escapeHtml(e.title)}</a>${paint}` +
     ` <span class="year">(${escapeHtml(e.year)})</span>${chip(e.status)}` +
     ` <span class="one-line">${escapeHtml(e.oneLine)}</span></li>`
   );
@@ -126,6 +133,8 @@ function exhibitBody(e: Exhibit, markdown: string, exhibits: readonly Exhibit[])
     `<p class="year">${escapeHtml(e.year)}${chip(e.status)}</p>`,
     `<h1>${escapeHtml(e.title)}</h1>`,
   ];
+  const words = painted(e);
+  if (words) parts.push(`<p class="painted">${escapeHtml(words)}</p>`);
   if (e.role !== undefined) parts.push(`<p class="role">${escapeHtml(e.role)}</p>`);
   if (e.org !== undefined) parts.push(`<p class="org">${escapeHtml(e.org)}</p>`);
   parts.push(`<p class="one-line">${escapeHtml(e.oneLine)}</p>`);

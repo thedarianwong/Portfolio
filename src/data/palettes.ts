@@ -18,7 +18,7 @@ export const PALETTES = {
     accent: '#E3C06A',
     keyLight: '#FFD58A',
     rimLight: null,
-    fogDensity: 0.01,
+    fogDensity: 0.02,
   },
   projects: {
     field: '#8E1B2C',

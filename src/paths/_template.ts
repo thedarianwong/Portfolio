@@ -528,7 +528,8 @@ export function buildBack(reducedMotion: boolean, from: 'court' | TunnelRoom, no
       if (side === 'before') {
         const lights = Object.fromEntries(Object.keys(BLACK).map((k) => [k, start[k as keyof PathState] * s.dim]));
         const k = (s.step * stepBack) / flat;
-        return { ...start, ...lights, door: 1, doorOpacity: 0, px: start.px - dx * k, tx: start.tx - dx * k, pz: start.pz - dz * k, tz: start.tz - dz * k };
+        // The rafters' spotlight goes too; it is 0 everywhere but in The Retirement.
+        return { ...start, ...lights, retireSpot: start.retireSpot * s.dim, door: 1, doorOpacity: 0, px: start.px - dx * k, tx: start.tx - dx * k, pz: start.pz - dz * k, tz: start.tz - dz * k };
       }
       const rising = Object.fromEntries(Object.keys(BLACK).map((k) => [k, s.rise]));
       const pose = makeState(to, rising);

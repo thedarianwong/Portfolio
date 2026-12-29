@@ -101,10 +101,11 @@ describe('renderPage', () => {
   });
 
   it('omits role and org when absent and shows them when present', () => {
-    const plain = render('/education/rookie-jersey').body;
+    const plain = render('/education/maktab-duli').body;
     expect(plain).not.toContain('class="role"');
-    expect(plain).not.toContain('class="org"');
-    expect(plain).not.toContain('class="chip"');
+    expect(plain).toContain('class="org"');
+    expect(plain).toContain('<span class="chip" data-status="Graduated">Graduated</span>');
+    expect(plain).toContain('<p class="painted">MD 18</p>');
     const list = [exhibit({ role: 'Lead', org: 'Team <A>' })];
     const withRoleOrg = render('/research/fixture-study', list, new Map([['fixture-study', '# X\n\nStory.\n']])).body;
     expect(withRoleOrg).toContain('<p class="role">Lead</p>');

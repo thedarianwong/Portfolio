@@ -490,3 +490,24 @@ describe('walk-in names and interrupted', () => {
     expect(document.activeElement).toBe(look('right'));
   });
 });
+
+describe('The Retirement links', () => {
+  it('start with the painted words, then the school', () => {
+    const [sfu] = content.exhibits.filter((e) => e.id === 'sfu');
+    expect(labelText(sfu!)).toEqual({ name: 'SFU 26, Simon Fraser University', role: '' });
+  });
+
+  it('are placed left to right, whatever order the data lists them in', async () => {
+    const r = await setup('/education');
+    r.ui.placeRoomLabels([
+      { id: 'sfu', rect: { x: 540, y: 220, width: 178, height: 193 } },
+      { id: 'maktab-duli', rect: { x: 800, y: 280, width: 165, height: 190 } },
+      { id: 'chung-hwa-middle-school', rect: { x: 330, y: 280, width: 165, height: 190 } },
+    ]);
+    await flush();
+    const links = [...document.querySelectorAll('.room-labels a')];
+    expect(links.map((a) => a.getAttribute('href'))).toEqual(['/education/chung-hwa-middle-school', '/education/sfu', '/education/maktab-duli']);
+    expect(links[1]!.textContent).toBe('SFU 26, Simon Fraser University');
+  });
+});
+

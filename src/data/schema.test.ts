@@ -53,8 +53,8 @@ describe('validateExhibits', () => {
     expect(validateExhibits(EXHIBITS)).toEqual([]);
   });
 
-  it('accepts an exhibit with no status (rookie jersey)', () => {
-    expect(validateExhibits([exhibit({ id: 'rookie', room: 'education' })])).toEqual([]);
+  it('accepts an education exhibit with no status', () => {
+    expect(validateExhibits([exhibit({ id: 'plain', room: 'education' })])).toEqual([]);
   });
 
   it('rejects an id that is not kebab-case', () => {
@@ -200,10 +200,7 @@ describe('logo and jersey', () => {
 
   it('allows logo and jersey only on work', () => {
     const errors = validateExhibits([exhibit({ id: 'a', room: 'education', logo: 'a.png', jersey: '#000000' })]);
-    expect(errors).toEqual([
-      'exhibit "a": logo is only allowed on work',
-      'exhibit "a": jersey is only allowed on work',
-    ]);
+    expect(errors).toEqual(['exhibit "a": logo is only allowed on work']);
   });
 
   it('accepts a #RRGGBB trim on work and rejects a bad trim or a trim outside work', () => {
@@ -211,8 +208,22 @@ describe('logo and jersey', () => {
     expect(validateExhibits([exhibit({ id: 'a', room: 'work', trim: 'white' })])).toEqual([
       'exhibit "a": trim must be #RRGGBB',
     ]);
-    expect(validateExhibits([exhibit({ id: 'a', room: 'education', trim: '#FFFFFF' })])).toEqual([
-      'exhibit "a": trim is only allowed on work',
+    expect(validateExhibits([exhibit({ id: 'a', room: 'education', trim: '#FFFFFF' })])).toEqual([]);
+    expect(validateExhibits([exhibit({ id: 'a', room: 'research', trim: '#FFFFFF', status: 'Live' })])).toEqual([
+      'exhibit "a": trim is only allowed on work and education',
+    ]);
+  });
+
+  it('allows lettering and number only on education, with their formats', () => {
+    expect(validateExhibits([exhibit({ id: 'a', room: 'education', lettering: 'SFU', number: '26' })])).toEqual([]);
+    expect(validateExhibits([exhibit({ id: 'a', room: 'education', lettering: 'S' })])).toEqual([
+      'exhibit "a": lettering must be 2 to 5 capitals, e.g. "SFU"',
+    ]);
+    expect(validateExhibits([exhibit({ id: 'a', room: 'education', number: '123' })])).toEqual([
+      'exhibit "a": number must be 1 or 2 digits, e.g. "26"',
+    ]);
+    expect(validateExhibits([exhibit({ id: 'a', room: 'work', number: '26' })])).toEqual([
+      'exhibit "a": number is only allowed on education',
     ]);
   });
 

@@ -104,8 +104,7 @@ describe('the intro moved 6.8 m with the ball', () => {
     expect(REVEAL_TUNING.reveal.lookUp.target.z).toBeCloseTo(-8.6 - 6.8, 9);
   });
 
-  it('the rafters and the shoot-around moved with it', () => {
-    expect(PLACE_POSES.education).toEqual({ position: { x: 0, y: 1.6, z: -2.8 }, target: { x: 0, y: 9, z: -12.8 }, fov: 70 });
+  it('the shoot-around moved with it', () => {
     expect(PLACE_POSES.personal).toEqual({ position: { x: -5, y: 1.6, z: -1.3 }, target: { x: 0, y: 0.5, z: -6.8 }, fov: 60 });
   });
 });

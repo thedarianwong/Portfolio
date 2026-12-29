@@ -269,7 +269,7 @@ export class WalkVoice {
   // ---- the beats -------------------------------------------------------------------------------
 
   /** The arena murmur, two bands sliding down and out. */
-  private turn(at: number): void {
+  protected turn(at: number): void {
     const len = this.opts.compact ? 0.9 : this.t.turn.duration;
     for (const [freq, end, level] of [[900, 300, 0.9], [380, 160, 0.7]] as const) {
       const g = this.gain(this.bus, 0.35);
@@ -531,11 +531,13 @@ export function createWalkSounds(opts: WalkOptions = {}, make: VoiceFactory = (c
         return;
       }
       // A second 'turn' straight after the first is the same event; a later one is a new walk-in.
-      if (name === 'turn' && voice !== null) {
+      // The Retirement has no turn: its first beat, `dim`, starts the walk.
+      const first = name === 'turn' || name === 'dim';
+      if (first && voice !== null) {
         if (ctx.currentTime - voice.createdAt < 0.5) return;
         end(true);
       }
-      if (name === 'turn') fadeTail();
+      if (first) fadeTail();
       if (voice === null || ctxOf !== ctx) {
         voice = make(ctx, out, opts);
         ctxOf = ctx;

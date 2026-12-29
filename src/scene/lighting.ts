@@ -129,6 +129,10 @@ function beamMaterial(u: RevealUniforms): THREE.MeshBasicNodeMaterial {
 
 // --- Floor -------------------------------------------------------------------------------------------
 
+/** The soft pool of the Retirement's spotlight on the floor under SFU at the start of the lift: 0 at rest. */
+export const retirePool = uniform(0);
+const RETIRE_POOL = { x: 0, z: -10, r: 1.8 } as const;
+
 /** Procedural maple planks plus soft lamp streaks stretched toward the viewer. */
 export function floorMaterial(u: RevealUniforms, clusterCap = MAX_CLUSTERS): THREE.MeshStandardNodeMaterial {
   const f = L.floor;
@@ -183,9 +187,11 @@ export function floorMaterial(u: RevealUniforms, clusterCap = MAX_CLUSTERS): THR
     const along = smoothstep(0, 4, a).mul(exp(max(a, 0).div(L.jumbo.length).mul(2.2).negate()));
     streaks = streaks.add(across.mul(along).mul(u.jumbotron as unknown as N).mul(L.jumbo.strength / s.strength)) as unknown as N;
   }
+  const pd = p.sub(vec2(RETIRE_POOL.x, RETIRE_POOL.z));
+  const pool = exp(dot(pd, pd).div(RETIRE_POOL.r * RETIRE_POOL.r).negate()).mul(retirePool as never);
   const broken = h2.mul(0.5).add(0.6).mul(float(1).sub(seam.mul(0.5)));
   // A faint warm self-glow keeps the dark floor corners brown: cool light on near-black reads teal after tone mapping.
-  m.emissiveNode = col(s.color).mul(streaks).mul(broken).mul(s.strength).add(col(L.pool.color).mul(pools).mul(L.pool.strength).mul(tone)).add(col([0.97, 0.52, 0.15]).mul(f.warmGlow).mul(tone)) as never;
+  m.emissiveNode = col(s.color).mul(streaks).mul(broken).mul(s.strength).add(col([1, 0.93, 0.82]).mul(pool).mul(0.6).mul(tone)).add(col(L.pool.color).mul(pools).mul(L.pool.strength).mul(tone)).add(col([0.97, 0.52, 0.15]).mul(f.warmGlow).mul(tone)) as never;
   return m;
 }
 

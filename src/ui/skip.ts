@@ -14,7 +14,7 @@ function nameOf(room: string): string {
   return document.querySelector(`nav.jumbotron > a[data-room="${room}"] .sign`)?.textContent?.trim() || 'the room';
 }
 /** Where the link would go without the script: the room itself. */
-const ROOM_PATH: Partial<Record<string, string>> = { projects: '/projects', work: '/work', research: '/research' };
+const ROOM_PATH: Partial<Record<string, string>> = { projects: '/projects', work: '/work', research: '/research', education: '/education' };
 
 export function createSkip(machine: HallMachine): Skip {
   const link = document.createElement('a');

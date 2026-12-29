@@ -80,7 +80,7 @@ export const JUMBO = { w: 6.4, h: 3, d: 2.4, x: 0, y: 7, z: -14.3 } as const;
 /** Rafter jerseys: rows at these z, hung at JERSEY_Y, beams with them. */
 export const JERSEY_ROWS: readonly number[] = [-11.3, -12.9];
 export const JERSEY_Y = 10;
-export const BEAM_Y = 11.1;
+export const BEAM_Y = 12;
 
 // --- Tunnels --------------------------------------------------------------------------------------
 

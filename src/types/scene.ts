@@ -57,6 +57,13 @@ export type WalkLight =
 export type RoomMove = 'room:move:1' | 'room:move:2' | 'room:move:3';
 
 /**
+ * The Retirement (M5-B1): the three rafters jerseys, the spotlight on the newest, and how high it hangs
+ * (0 on its bar on the floor, 1 in the rafters). At rest all are 1 except 'retire:spot', which is 0: the
+ * standing court. The reveal and the other walk-ins never touch them.
+ */
+export type RetireLevel = 'retire:left' | 'retire:right' | 'retire:middle' | 'retire:spot' | 'retire:rise';
+
+/**
  * One direction the standing visitor can face (M5). `id` is the exhibit faced, or on the court (M5-C) the room
  * whose tunnel is faced; null is the middle, or on the court the hoop: the place's end frame.
  */
@@ -68,7 +75,7 @@ export interface RoomStop {
 /** Reveal (M3) and walk-in (M4) lighting. SceneApi extends it since the M3 wire step 2. */
 export interface SceneLighting {
   /** 0 dark .. 1 lit; every light is 1 after init, so deep links stay lit. */
-  setLightLevel(light: RevealLight | WalkLight | RoomMove, level: number): void;
+  setLightLevel(light: RevealLight | WalkLight | RoomMove | RetireLevel, level: number): void;
 }
 
 /** CSS pixels, relative to the viewport. */

@@ -187,10 +187,10 @@ describe('paused front door', () => {
     await s.attachRoom('court');
     resizeCbs.at(-1)!();
     expect(render).not.toHaveBeenCalled();
-    await s.renderNow();
-    expect(render).toHaveBeenCalledTimes(1);
-    resizeCbs.at(-1)!();
+    await s.renderNow(); // a held frame draws twice with a post pipeline (the first one after a change shows the one before)
     expect(render).toHaveBeenCalledTimes(2);
+    resizeCbs.at(-1)!();
+    expect(render).toHaveBeenCalledTimes(3);
     s.dispose();
   });
 
@@ -283,7 +283,7 @@ describe('nothing draws while shaders compile', () => {
       await now;
       // High also draws the court in slices after the compile (behind the door); the others only draw once.
       if (tier === 'high') expect(render.mock.calls.length).toBeGreaterThan(1);
-      else expect(render).toHaveBeenCalledTimes(1);
+      else expect(render).toHaveBeenCalledTimes(2);
       s.dispose();
     });
   }
@@ -387,7 +387,7 @@ describe('nothing draws while shaders compile', () => {
     expect(setMRT).toHaveBeenLastCalledWith('mrt');
     render.mockClear();
     await s.renderNow();
-    expect(render).toHaveBeenCalledTimes(1);
+    expect(render).toHaveBeenCalledTimes(2);
     s.dispose();
   });
 

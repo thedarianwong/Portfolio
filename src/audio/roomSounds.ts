@@ -8,6 +8,12 @@
 //   buzz    two buzzes as the phone comes up, then footsteps slowing down the hallway
 //   door    the last two steps, which stop at the door; a latch, then the hinge as it swings
 //   locker  the plate slides in and lands with a solid click; a soft electric tick as its lamp comes on
+// The Retirement (education), docs/walkins/rafters/treatment.md:
+//   dim      the murmur falls to a hush
+//   sixteen  E3, a low note that keeps ringing
+//   eighteen G#3, the next note up
+//   rise     pulley clicks spaced by the lift's own curve; a slow clap that thickens
+//   retired  B3 completes the chord, one deep hit, full applause; the applause is gone 2 s after `end`
 // Film room, "The Layup":
 //   drive   two dribbles and the runner's steps
 //   layup   a breath, then the ball leaves the hand
@@ -22,6 +28,43 @@ const F = WALK_TUNING.research;
 
 /** The projector hum is gone this long after `end` at the latest (the brief says within 4 s). */
 export const HUM_AFTER_END = 2;
+
+/**
+ * The Retirement's cue times in seconds from `dim`, from the walk-in's own numbers (WALK_TUNING.education), so the
+ * sound follows any retiming. The lift is the heave and the pull together.
+ */
+export interface RetirementCues {
+  dim: { duration: number };
+  sixteen: { at: number };
+  eighteen: { at: number };
+  rise: { at: number };
+  /** The lift: SFU on its rope, `sine.inOut`. */
+  lift: { at: number; duration: number };
+  retired: { at: number };
+  end: { at: number };
+}
+export function retirementCues(): RetirementCues {
+  const E = WALK_TUNING.education;
+  const sixteen = E.dim.duration;
+  const eighteen = sixteen + E.sixteen.duration;
+  const rise = eighteen + E.eighteen.duration;
+  const retired = rise + E.rise.duration;
+  const lift = rise + E.rise.weight.at;
+  return {
+    dim: { duration: sixteen },
+    sixteen: { at: sixteen },
+    eighteen: { at: eighteen },
+    rise: { at: rise },
+    lift: { at: lift, duration: retired - lift },
+    retired: { at: retired },
+    end: { at: retired + E.retired.duration },
+  };
+}
+
+/** E3, G#3, B3 (Hz): the chord that completes as SFU settles. */
+const RETIRE_NOTES = { sixteen: 164.81, eighteen: 207.65, retired: 246.94 } as const;
+/** The applause is gone this long after `end`. */
+export const APPLAUSE_AFTER_END = 2;
 
 abstract class RoomVoice extends WalkVoice {
   protected override readonly hasBooms: boolean = false;
@@ -231,6 +274,104 @@ class FilmVoice extends RoomVoice {
   }
 }
 
+class RetirementVoice extends RoomVoice {
+  private readonly cues = retirementCues();
+  private seed = 20260;
+
+  constructor(ctx: Ctx, out: AudioNode, opts: WalkOptions) {
+    const c = retirementCues();
+    super(ctx, out, opts, { turn: c.dim, pull: { duration: 0 }, hold: { duration: 0 } });
+  }
+
+  /** Repeatable chance, so a clap's pitch and timing vary but never differ between runs. */
+  private rnd(): number {
+    this.seed = (this.seed * 1664525 + 1013904223) >>> 0;
+    return this.seed / 0xffffffff;
+  }
+
+  protected override room(name: string, at: number): void {
+    if (name === 'dim') this.turn(at);
+    else if (name === 'sixteen') this.note(at, RETIRE_NOTES.sixteen, 0.2, this.cues.sixteen.at);
+    else if (name === 'eighteen') this.note(at, RETIRE_NOTES.eighteen, 0.2, this.cues.eighteen.at);
+    else if (name === 'rise') this.riseBeat(at);
+    else if (name === 'retired') this.retiredBeat(at);
+  }
+
+  /** Seconds from this beat to `end`, however far it is into the walk. */
+  private toEnd(since: number): number {
+    return this.o(this.cues.end.at - since);
+  }
+
+  /** A soft organ-like note that holds until just after `end` and fades with the applause. `since` is its beat's cue time. */
+  private note(at: number, hz: number, level: number, since: number): void {
+    const g = this.gain(this.bus, 0.55);
+    const gone = at + this.toEnd(since) + APPLAUSE_AFTER_END - 0.4;
+    curve(g.gain, at, [[0, FLOOR], [0.35, level]], true);
+    g.gain.setValueAtTime(level, Math.max(at + 0.35, gone - 1.2));
+    g.gain.exponentialRampToValueAtTime(FLOOR, gone);
+    const lp = this.filter('lowpass', 900, 0.7, g);
+    this.osc('triangle', hz, hz, at, 0, gone + 0.05, lp);
+    this.osc('sine', hz * 2, hz * 2, at, 0, gone + 0.05, lp).detune.value = 4;
+    this.osc('sine', hz / 2, hz / 2, at, 0, gone + 0.05, g);
+  }
+
+  /** One clap: a short band-passed burst, pitched a little differently each time. */
+  private clap(at: number, level: number): void {
+    const f = 900 + this.rnd() * 2400;
+    const g = this.gain(this.bus, 0.25);
+    curve(g.gain, at, [[0, FLOOR], [0.002, level], [0.012 + this.rnd() * 0.02, level * 0.4], [0.05, FLOOR]]);
+    this.noise(at, at + 0.07, this.filter('bandpass', f, 0.7 + this.rnd() * 1.6, g));
+  }
+
+  private riseBeat(at: number): void {
+    const c = this.cues;
+    const from = this.o(c.lift.at - c.rise.at);
+    const len = this.o(c.lift.duration);
+    // Pulley clicks: equal steps of rope, so they bunch where the lift is quick (sine.inOut) and thin out at both ends.
+    const clicks = this.opts.compact ? 6 : 16;
+    for (let k = 1; k < clicks; k++) {
+      const t = (Math.acos(1 - (2 * k) / clicks) / Math.PI) * len;
+      const speed = Math.sin((Math.PI * t) / len);
+      this.burst(at + from + t, 0.07 + 0.07 * speed, 0.02, 'bandpass', 2200 + 900 * speed, 3, 0.15);
+      this.knock(at + from + t + 0.004, 0.05 + 0.05 * speed, 420, 0.1);
+    }
+    // A slow clap: each hit a little sooner than the last, with more hands each time.
+    let t = this.o(0.5);
+    const stop = from + len;
+    for (let k = 0; t < stop; k++) {
+      const hands = Math.min(7, 1 + Math.floor(k * 0.9));
+      for (let h = 0; h < hands; h++) this.clap(at + t + this.rnd() * 0.05 * (1 + k * 0.2), (0.07 + 0.015 * k) * (0.6 + this.rnd() * 0.4));
+      t += this.o(Math.max(0.5, 1 - k * 0.1));
+    }
+  }
+
+  private retiredBeat(at: number): void {
+    this.note(at, RETIRE_NOTES.retired, 0.2, this.cues.retired.at);
+    // One deep hit: a falling sine with upper body a phone can play.
+    const hit = this.gain(this.bus, 0.5);
+    curve(hit.gain, at, [[0, FLOOR], [0.01, 0.6], [0.9, FLOOR]]);
+    this.osc('sine', 90, 40, at, 0.3, at + 1, hit);
+    const body = this.filter('lowpass', 420, 0.8, hit);
+    this.osc('sawtooth', 90, 45, at, 0.3, at + 1, body);
+    this.knock(at, 0.4, 110, 0.4);
+    // Applause: many hands. Density climbs in 0.6 s, holds to `end`, then thins out until it is gone 2 s later.
+    const toEnd = this.toEnd(this.cues.retired.at);
+    const total = toEnd + APPLAUSE_AFTER_END;
+    const rise = Math.min(0.6, toEnd / 2);
+    const shape = (t: number): number => (t < rise ? 0.2 + (0.8 * t) / rise : t < toEnd ? 1 : Math.max(0, 1 - (t - toEnd) / APPLAUSE_AFTER_END));
+    for (let t = 0.02; t < total - 0.05; ) {
+      const s = shape(t);
+      this.clap(at + t, 0.17 * s * (0.35 + this.rnd() * 0.65));
+      t += (1 / (10 + 40 * s)) * (0.5 + this.rnd());
+    }
+    // The room's body under the hands, on the same shape.
+    const bed = this.gain(this.bus, 0.3);
+    curve(bed.gain, at, [[0, FLOOR], [rise, 0.05], [toEnd, 0.05], [total, FLOOR]]);
+    const band = this.filter('bandpass', 1100, 0.45, bed);
+    this.noise(at, at + total + 0.05, band);
+  }
+}
+
 const voice =
   (Make: new (ctx: Ctx, out: AudioNode, opts: WalkOptions) => WalkVoice): VoiceFactory =>
   (ctx, out, opts) =>
@@ -239,6 +380,11 @@ const voice =
 /** The sound of the Locker room's walk-in. */
 export function createLockerSounds(opts: WalkOptions = {}): WalkSounds {
   return createWalkSounds(opts, voice(LockerVoice));
+}
+
+/** The sound of The Retirement's walk-in. */
+export function createRetirementSounds(opts: WalkOptions = {}): WalkSounds {
+  return createWalkSounds(opts, voice(RetirementVoice));
 }
 
 /** The sound of the Film room's walk-in. */

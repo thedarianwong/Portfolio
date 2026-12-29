@@ -35,7 +35,7 @@ The hall is for Darian first: his identity, his vault, a place to show his work 
 
 ### Look and feel
 
-- Black base, sharp blue `#1E63C7`, Hall-of-Fame gold accents, basketball orange as the pop. No green; that is Munch’s colour.
+- Black base, sharp blue `#1E63C7`, Hall-of-Fame gold accents, basketball orange as the pop. No green, which is Munch’s colour; the one exception is the CHMS jersey (Darian 2026-12-27).
 - Each room has its own palette on the shared black base, so it reads as one building.
 - Mobile and desktop share the same navigation skeleton.
 - The arc (ADR-003): alone in the dark for the shot, a lit and full arena for the career rooms, alone again for personal interests. The crowd is stylized (silhouettes and phone lights), never a claim about an audience.
@@ -88,7 +88,7 @@ The front door is a lightweight 2D canvas with no 3D library, so it is playable 
 ### 3. The court (hub)
 
 - **Jumbotron (navigation).** Carries Darian’s name in lights. Its menu lists every destination; tap one to go. Also the always-available way out of any room.
-- **Rafters (Education).** Look up: jerseys hang in a row (SFU, Langara, Capilano, and a rookie jersey for the 2019 move from Brunei). Tap one and its retirement plays: spotlight, the jersey rises, its exhibit card opens.
+- **The Retirement (Education, Darian 2026-12-27).** Three jerseys hang in the rafters: CHMS 16, SFU 26 in the middle, MD 18. Tap one, or use the menu, and the flashback plays: the lights fall, CHMS 16 and MD 18 light up, and SFU 26 is pulled up between them to applause. Each jersey then opens its own page.
 - **Shoot-around (Personal interests).** Tap the ball at the top of the key: the house lights and the crowd fade to one key light, so you are alone again, shooting for fun; the camera drops to player eye height and the ball bounces into your hands. “Back to court” brings the lights and crowd back in under a second. Glowing spots on the floor (corner three, free-throw line, the logo) each hold one interest. Tap a spot to jog there in about a second, facing the hoop, then swipe to shoot. A make lights the jumbotron with that interest: a title, a picture or short clip, and one line on why. After two misses the jumbotron shows it anyway, and a “Just show me” button skips shooting. It reuses the front-door shot code. Simple mode lists the interests. Fallback if shooting feels like a chore: courtside seats, one object per interest, tap to open.
 
 ### 4. Walk of Fame (Projects)
@@ -132,7 +132,10 @@ All content lives in `src/data/exhibits.ts` (typed entries) plus one `content/<i
 | `wall` | enum | `captain` | Locker room only: work, captain |
 | `captain` | boolean | `true` | Captain’s wall only: Darian led the group; not shown |
 | `logo` | string | `bci.png` | Locker room only: file in `public/assets/work/`; optional |
-| `jersey` | string | `#4B2E83` | Locker room only: jersey colour; optional |
+| `jersey` | string | `#4B2E83` | Locker Room and The Retirement: jersey colour; optional |
+| `trim` | string | `#FFFFFF` | Locker Room and The Retirement: second colour; on a rafters jersey also the letters and number; optional |
+| `lettering` | string | `SFU` | The Retirement only: across the chest |
+| `number` | string | `26` | The Retirement only: under the lettering; the highest hangs in the middle |
 | `year` | string | `2024–25` | Year or range |
 | `title` | string | Factor Research |  |
 | `status` | enum | Live | From the status list below |
@@ -156,7 +159,7 @@ All content lives in `src/data/exhibits.ts` (typed entries) plus one `content/<i
 | Live | Running and maintained in public | Projects, research |
 | Current | Role held now | Work, leadership |
 | Past | Role finished | Work, leadership |
-| Graduated | Degree completed | Education |
+| Graduated | Studies completed | Education |
 | Transferred | Studied there, moved on | Education |
 
 ### Where today’s content goes (proposed; confirm when final content arrives)
@@ -179,9 +182,9 @@ All content lives in `src/data/exhibits.ts` (typed entries) plus one `content/<i
 | Locker room | Work | TransLink, Software Test Analyst (Jan to Sep 2024) | Past |
 | Locker room | Leadership | SFU Malaysia-Singaporean Club, President (2024–25) | Past |
 | Locker room | Leadership | SFU Surge, HR Coordinator (2023, two years) | Past |
-| Rafters | Jersey | Simon Fraser University, BSc Math and Computing Science (June 2026) | Graduated |
-| Rafters | Jersey | Langara, then Capilano: the climb, one transfer at a time | Transferred |
-| Rafters | Rookie jersey | 2019: the move from Brunei to Canada | n/a: a story, not a school |
+| The Retirement | Jersey SFU 26 | Simon Fraser University, BSc Math and Computing Science (June 2026) | Graduated |
+| The Retirement | Jersey MD 18 | Maktab Duli (2018) | Graduated |
+| The Retirement | Jersey CHMS 16 | Chung Hwa Middle School (2016) | Graduated |
 | Court | Shoot-around spots | Personal interests (to be supplied) |  |
 | Press room | Podium | Contact links, resume, socials (to be supplied) |  |
 
@@ -314,7 +317,7 @@ Each developer agent edits only its owner’s folders.
 | --- | --- | --- |
 | `frontDoor` | Visit to `/` with motion on | `SHOT_MADE` or `SKIP` → `reveal` |
 | `reveal` | Make or skip | Timeline ends or `SKIP` → `court` |
-| `court` | Reveal ends, back from a room, or `/court` | `PICK(room)` → `walkIn(room)`; `PICK(jersey)` or `PICK(spot)` opens an exhibit in place |
+| `court` | Reveal ends, back from a room, or `/court` | `PICK(room)` → `walkIn(room)`; `PICK(jersey)` → `walkIn(education)`; `PICK(spot)` opens an exhibit in place |
 | `walkIn(room)` | First visit to a room | Timeline ends or any input → `room(room)` |
 | `room(room)` | Walk-in ends, repeat visit, or deep link | `OPEN(id)` → `exhibit(id)`; `BACK` → `court` |
 | `exhibit(id)` | Tap or deep link | `CLOSE` → its room |
