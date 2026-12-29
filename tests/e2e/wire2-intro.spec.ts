@@ -271,7 +271,8 @@ test.describe('the intro after the make', () => {
     await sceneReady(page);
     await makeByClick(page);
     await expectCourtEnd(page);
-    await page.getByRole('link', { name: /Locker room/ }).first().click();
+    if (await page.locator('.jumbo-btn').isVisible()) await page.locator('.jumbo-btn').click();
+    await page.getByRole('link', { name: /Locker Room/ }).first().click();
     await expect(page).toHaveURL(/\/work(\?.*)?$/);
     for (let i = 0; i < 6 && new URL(page.url()).pathname !== '/'; i++) {
       await page.goBack();
@@ -282,11 +283,13 @@ test.describe('the intro after the make', () => {
     expect(await page.locator('#front-door').count()).toBe(0);
   });
 
-  test('court nav is hidden at dark, house and sign-press, visible at end; never with the skip link (M3-N check 7)', async ({ page }) => {
+  test('court nav is hidden at dark, house and sign-press, visible at end; never with the skip link (M3-N check 7)', async ({ page }, info) => {
     test.setTimeout(60_000);
+    const phone = info.project.name === 'portrait';
     await page.goto(URL_MOTION);
     await sceneReady(page);
-    const visible = (): Promise<{ nav: boolean; skip: boolean }> =>
+    // Desktop: a row of six links. Phone: one Rooms button (.jumbo-btn) that opens the six links.
+    const visible = (): Promise<{ links: number; button: boolean; skip: boolean }> =>
       page.evaluate(() => {
         const vis = (el: Element | null): boolean => {
           if (el === null) return false;
@@ -294,25 +297,39 @@ test.describe('the intro after the make', () => {
           const r = el.getBoundingClientRect();
           return s.visibility !== 'hidden' && s.display !== 'none' && Number(s.opacity) > 0.05 && r.width > 0 && r.height > 0;
         };
-        return { nav: vis(document.querySelector('nav.jumbotron a[data-room]')), skip: vis(document.querySelector('.skip-court')) };
+        return {
+          links: [...document.querySelectorAll('nav.jumbotron a[data-room]')].filter(vis).length,
+          button: vis(document.querySelector('.jumbo-btn')),
+          skip: vis(document.querySelector('.skip-court')),
+        };
       });
     const before = await visible();
-    expect(before.nav, 'nav at the door').toBe(false);
+    expect(before.links, 'links at the door').toBe(0);
+    expect(before.button, 'Rooms button at the door').toBe(false);
     const seen: string[] = [];
     for (const label of ['dark', 'house', 'sign-press']) {
       await page.evaluate((l) => window.__hall!.seek(l, 'reveal'), label);
       await page.waitForTimeout(400);
       const v = await visible();
-      seen.push(`${label}: nav=${v.nav} skip=${v.skip}`);
-      expect(v.nav, `nav at ${label}`).toBe(false);
-      expect(v.nav && v.skip, 'nav and skip link together').toBe(false);
+      seen.push(`${label}: links=${v.links} button=${v.button} skip=${v.skip}`);
+      expect(v.links, `links at ${label}`).toBe(0);
+      expect(v.button, `Rooms button at ${label}`).toBe(false);
+      expect((v.links > 0 || v.button) && v.skip, 'nav and skip link together').toBe(false);
     }
     console.log(seen.join(' | '));
     await page.evaluate(() => window.__hall!.seek('end'));
     await page.waitForTimeout(600);
     const end = await visible();
-    expect(end.nav, 'nav at end').toBe(true);
-    expect(end.skip).toBe(false);
+    expect(end.skip, 'skip link at end').toBe(false);
+    if (phone) {
+      expect(end.button, 'Rooms button at end').toBe(true);
+      expect(end.links, 'links stay behind the button until it is tapped').toBe(0);
+      await page.locator('.jumbo-btn').tap();
+      await page.waitForTimeout(500);
+      expect((await visible()).links, 'all six links after tapping Rooms').toBe(6);
+    } else {
+      expect(end.links, 'links at end').toBe(6);
+    }
   });
 
   test('CLS stays <= 0.1 through the make, the intro and the court', async ({ page }) => {
