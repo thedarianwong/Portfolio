@@ -6,6 +6,17 @@ Keep it short: current state, not history. Finished milestones collapse to one l
 ## Now
 - M5-A (Locker room, Film room, filled Walk of Fame frames) is merged (#25, 2026-12-27). Now: **M5-C, the round court**, then batch B (rafters, shoot-around, press room), then M6.
 
+## Direction from Darian (2026-12-28, evening)
+Proposed as a numbered plan; Darian's go-ahead on the whole plan is still awaited. Nothing below is built yet.
+- **Names:** the site becomes "MyCareer" (was Hall of Fame); the projects room becomes "Hall of Fame" (was Walk of Fame). Change both together.
+- **Room titles:** no visible title over a room, the dropdown has it; keep the heading for screen readers.
+- **Exhibit pop-up:** centred, the room dimmed behind it, slightly see-through, frame and colours of its room, same layout in every room. Darian's status-window picture is watermarked: feel only, draw our own.
+- **Hall of Fame room:** glass cases with medals or achievements left and right; brighter, cheerful, glorious. Only real achievements (asked Darian for them); project trophies may fill the rest.
+- **Blender, room by room**, one at a time, each with a phone preview.
+- **After that:** content (every story is still a placeholder), hosting on Cloudflare with Darian's own domain, repeated speed and reload tests.
+- **Delete nothing while developing**; one clean-up at the end, with Darian.
+- **PRs:** both wait on the models race found in the final review (dressTick runs during the first compile). The Retirement's PR needs a new clean branch without the frames of fe78831; the repo is public. Old branches stay as they are.
+
 ## Resume here (2026-12-28, 17:30 MST)
 Agents stopped on the usage limit (lifts 18:10 Vancouver, 19:10 MST). Nothing pushed yet. Darian approved the court, the tunnels, The Retirement and its sound, and asked for both PRs plus Press Conference and Shoot Around.
 
