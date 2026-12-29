@@ -275,6 +275,7 @@ export function createHallScene(deps: SceneDeps): HallScene {
   // A deep link holds its first frame dark for up to HOLD_MS so the models are in before anyone sees the court. Models later than that
   // go in during one short dip of the lights while the visitor stands still, or in the next covered moment, whichever is first.
   const HOLD_MS = 1200;
+  const HOLD_CAP_MS = 4000;
   const DIP_MS = 130;
   const RISE_MS = 320;
   let dress: { phase: 'idle' | 'hold' | 'dip' | 'rise'; at: number; started: boolean } = { phase: 'idle', at: 0, started: false };
@@ -303,6 +304,7 @@ export function createHallScene(deps: SceneDeps): HallScene {
         dress = { phase: 'hold', at: now, started: true };
         setShade(0);
       } else if (
+        !initWarm &&
         dipPlan.due({ done, waiting: swapper.waiting(), pending: swapper.pending(), sinceStartMs: now - modelsAt }) &&
         calm() && REVEAL_LIGHTS.every((l) => levels[l] > 0.99) && !reduceMotion
       ) {
@@ -314,7 +316,10 @@ export function createHallScene(deps: SceneDeps): HallScene {
     }
     if (dress.phase === 'hold') {
       swapper.check();
-      if (done || now - dress.at > HOLD_MS || allIn()) {
+      // While the first compile runs nothing can swap (courtCovered), so the hold does not end on a full set of models or on HOLD_MS:
+      // it waits for the compile, up to HOLD_CAP_MS (a stuck compile never leaves the court dark longer; the dip then brings the models).
+      const held = now - dress.at;
+      if (done || (!initWarm && (held > HOLD_MS || allIn())) || held > HOLD_CAP_MS) {
         swapper.check();
         dress = { phase: 'rise', at: now, started: true };
       }

@@ -872,7 +872,8 @@ export function* buildArenaStaged({ exhibits, palette, palettes, roomNames, hall
   ];
   // Whatever a model's apply hides (its coded shape) is pinned hidden: `visible` is pinned to false for good, so no warm-up, tier change or
   // place change that restores visibility on parts it collected earlier can bring a replaced coded shape back, whatever the timing.
-  // A pinned shape can still be a pick target (picking does not read `visible`).
+  // A pinned shape is skipped by picking like any hidden object (picking.ts isShown), unless it is marked pickProxy: the jerseys' coded
+  // meshes are, so taps still land on them.
   const pinHidden = (o: THREE.Object3D): void => {
     Object.defineProperty(o, 'visible', { get: () => false, set: () => {}, configurable: true });
   };
