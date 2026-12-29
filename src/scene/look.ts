@@ -2,6 +2,7 @@
 // import, so tests and the shader side share one source). M3-L: key light, lamp banks, beams, ribbons,
 // floor streaks, crowd, grain and vignette. A note changes one value here.
 import type { QualityTier } from '../types';
+import { BEAM_AIM_R, bankHeading, CLUSTER_HEADINGS, RIBBON, TRUSS } from './courtLayout';
 
 type V3 = readonly [number, number, number];
 
@@ -9,52 +10,51 @@ export const COURT_LOOK = {
   /** House level at which a bank's lamps, beams and streaks are fully off (the dark work light). */
   workLight: 0.1,
   ambient: 0.04,
-  key: { at: [2, 15, 4] as V3, to: [0, 0, -1.5] as V3, intensity: 700, angle: 0.5, penumbra: 0.9 },
+  key: { at: [0, 16, 0] as V3, to: [0, 0, 0] as V3, intensity: 760, angle: 0.66, penumbra: 0.9 },
   rim: { at: [0, 7, -8] as V3, intensity: 220 },
   /** Honey maple (ADR-002 #C68A4E, warmed). */
-  floor: { color: 0xc98a4a, roughness: 0.3, plank: 0.19, board: 2.6, seam: 0.05, grain: 0.06, edgeFade: 3, edgeDark: 0.3, warmGlow: 0.012 },
-  /** Banks 1 NW, 2 NE, 3 SE, 4 SW: truss height and the z of each truss (3 and 4 hang just south of centre). */
-  truss: { y: 10.6, zFar: -5.2, zNear: 1.4, x0: 2.7, step: 2.9, thick: 0.28 },
-  lamp: { size: 0.24, gap: 0.34, intensity: 2.6, color: [0.82, 0.88, 1] as V3 },
+  floor: { color: 0xc98a4a, roughness: 0.3, plank: 0.19, board: 2.6, seam: 0.05, grain: 0.06, edgeFade: 3, edgeDark: 0.3, warmGlow: 0.03 },
+  /** Banks 1 front left, 2 front right, 3 back right, 4 back left (M5-C): the ring truss, see courtLayout.ts. */
+  truss: TRUSS,
+  lamp: { size: 0.24, gap: 0.34, intensity: 1.25, color: [0.86, 0.92, 1] as V3 },
   beam: {
     length: 11.5,
     radius: 2.1,
     /** Peak brightness before tone mapping (spec: <= 0.25). */
     peak: 0.24,
-    color: [0.58, 0.68, 1] as V3,
+    color: [0.78, 0.84, 1] as V3,
     /** World y at which a beam is gone (3 m above the floor) and where it is fully there. */
     fadeY: [3, 6.5] as const,
-    /** Where each cluster's beam aims, [x out from centre, z signed] metres from the cluster. Far banks (1, 2) fan out to the stands; near banks (3, 4) cross the court. */
-    aim: {
-      far: [[7, -1.8], [6, -3], [5, -3.8]],
-      near: [[2, -4.5], [3, -5.5], [3.5, -6]],
-    } as { far: ReadonlyArray<readonly [number, number]>; near: ReadonlyArray<readonly [number, number]> },
+    /** Where each cluster's beam lands: BEAM_AIM_R of the truss radius out from the centre, on the cluster's own heading (courtLayout.ts). */
     aimY: 3.2,
     /** Haze drift: peak-to-peak brightness (<= 0.1), period in seconds. */
     haze: 0.1,
     hazeSpeed: 0.35,
   },
-  ribbon: { yLower: 4.75, yUpper: 7.7, height: 0.12, inset: 0.12, intensity: 1.3, color: [0.5, 0.62, 1] as V3 },
-  floorStreak: { strength: 0.55, width: 0.55, length: 5.5, color: [0.62, 0.72, 1] as V3 },
+  ribbon: { yLower: RIBBON.y[0] as number, yUpper: RIBBON.y[1] as number, height: RIBBON.height, intensity: 1.3, color: [0.5, 0.62, 1] as V3 },
+  floorStreak: { strength: 0.55, width: 0.55, length: 5.5, color: [0.9, 0.85, 0.95] as V3 },
+  /** Where a beam lands: a faint, wide pool of its own light on the floor. */
+  pool: { radius: 2.6, strength: 0.05, color: [0.86, 0.9, 1] as V3 },
+  /** The jumbotron's reflection in the floor. */
+  jumbo: { width: 1.4, length: 7, strength: 0.28 },
   crowd: {
-    rows: 4,
-    rowStep: 0.46,
-    rowRise: 0.42,
-    firstInset: 0.32,
-    spacing: 0.52,
-    figure: { w: 0.4, h: 0.82 },
-    silhouette: [0.0012, 0.0014, 0.0022] as V3,
+    /** Seat spacing along a row (the painted people's grid). */
+    spacing: 0.55,
+    /** The bowl's painted crowd: seats and people, as colours before the house level. */
+    seat: [0.004, 0.0045, 0.007] as V3,
+    /** Painted people at a full house: a shirt's brightness. */
+    shirt: 0.05,
     empty: [0.0022, 0.0026, 0.0036] as V3,
-    phone: { size: 0.1, intensity: 2.2, color: [0.85, 0.93, 1] as V3, y0: 5.4, y1: 9.2, rows: 5, spacing: 0.7 },
+    phone: { size: 0.08, intensity: 1.9, color: [0.85, 0.93, 1] as V3 },
     sway: 0.012,
     swaySpeed: 1.1,
   },
   post: { vignette: 0.55, vignetteRadius: [0.42, 0.95] as const, grain: 0.012 },
   /** Per-tier caps (spec table). Beams equal lamp clusters; clusters reflected in the floor equal them too. */
   tiers: {
-    high: { clusters: 12, lamps: 8, haze: true, beamWidth: 1, figures: 2000, share: 1, phones: 700, grain: 0.7, vignette: 1 },
-    medium: { clusters: 8, lamps: 6, haze: true, beamWidth: 1, figures: 1000, share: 0.5, phones: 350, grain: 0.35, vignette: 1 },
-    low: { clusters: 4, lamps: 4, haze: false, beamWidth: 0.5, figures: 0, share: 0, phones: 300, grain: 0, vignette: 1 },
+    high: { clusters: 12, lamps: 8, haze: true, beamWidth: 1, phones: 1400, grain: 0.7, vignette: 1 },
+    medium: { clusters: 8, lamps: 6, haze: true, beamWidth: 1, phones: 900, grain: 0.35, vignette: 1 },
+    low: { clusters: 4, lamps: 4, haze: false, beamWidth: 0.4, phones: 600, grain: 0, vignette: 0 },
   } satisfies Record<QualityTier, TierLook>,
 } as const;
 
@@ -64,9 +64,6 @@ export interface TierLook {
   haze: boolean;
   /** Scales every beam's radius, so the summed on-screen beam area fits the tier's overdraw cap. */
   beamWidth: number;
-  figures: number;
-  /** Share of the built figures drawn on this tier (the cap above also applies). */
-  share: number;
   phones: number;
   grain: number;
   vignette: number;
@@ -93,22 +90,21 @@ export interface Cluster {
   dir: V3;
 }
 
-const SIGNS: Record<1 | 2 | 3 | 4, readonly [number, number]> = { 1: [-1, -1], 2: [1, -1], 3: [1, 1], 4: [-1, 1] };
-
 /**
  * Clusters in tier order: index i is bank (i % 4) + 1, so the first 4 are one per bank, the first 8 two
- * per bank and all 12 three per bank. A smaller tier is a prefix of a bigger one.
+ * per bank and all 12 three per bank. A smaller tier is a prefix of a bigger one. They sit on the truss
+ * ring, three per quarter, and each beam points down and inward to a spot on its own heading.
  */
 export function clusterLayout(count = MAX_CLUSTERS): Cluster[] {
   const { truss, beam } = COURT_LOOK;
   return Array.from({ length: count }, (_, i) => {
     const bank = ((i % 4) + 1) as 1 | 2 | 3 | 4;
     const j = Math.floor(i / 4);
-    const [sx, sz] = SIGNS[bank];
-    const x = sx * (truss.x0 + truss.step * j);
-    const z = sz < 0 ? truss.zFar : truss.zNear;
-    const a = (sz < 0 ? beam.aim.far : beam.aim.near)[j % 3] as readonly [number, number];
-    const d: [number, number, number] = [sx * a[0], beam.aimY - truss.y, a[1]];
+    const a = (bankHeading(bank, CLUSTER_HEADINGS[j] as number) * Math.PI) / 180;
+    const x = truss.r * Math.sin(a);
+    const z = -truss.r * Math.cos(a);
+    const k = truss.r * (BEAM_AIM_R[j] as number);
+    const d: [number, number, number] = [k * Math.sin(a) - x, beam.aimY - truss.y, -k * Math.cos(a) - z];
     const len = Math.hypot(...d);
     return { bank, pos: [x, truss.y, z], dir: [d[0] / len, d[1] / len, d[2] / len] };
   });

@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 // M5 lane A3: room labels, the turning controls and the walk-in link names, checks 10, 11 (ui part) and 13.
 import { readFileSync } from 'node:fs';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, beforeAll } from 'vitest';
 import { createBus } from '../../src/state/events';
 import { createMachine } from '../../src/state/machine';
 import { startRouter } from '../../src/state/router';
@@ -10,6 +10,7 @@ import { mountUi } from '../../src/ui/index';
 import { SWIPE_HINT, groupWords, labelText, layoutPlate, linkBoxes, overlaps } from '../../src/ui/roomLabels';
 import { SWIPE_DRAGS_ROOM, canStep, stepForKey, stepForSwipe } from '../../src/ui/roomTurn';
 import { createFixtureContent, prerenderShell } from './fixtures';
+import { preloadLazyChunks } from './lazyChunks';
 
 const content = createFixtureContent();
 const css = readFileSync('src/ui/hall.css', 'utf8');
@@ -85,6 +86,10 @@ const swipe = (x0: number, y0: number, x1: number, y1: number) => {
   touch('pointerup', x1, y1);
 };
 
+beforeAll(async () => {
+  await preloadLazyChunks();
+});
+
 describe('turning: the steps', () => {
   it('one constant sets the swipe direction: the finger drags the room', () => {
     expect(SWIPE_DRAGS_ROOM).toBe(true);
@@ -96,10 +101,13 @@ describe('turning: the steps', () => {
     expect(stepForKey('ArrowRight')).toBe(1);
     expect(stepForKey('ArrowUp')).toBeNull();
   });
-  it('never wraps', () => {
+  it('never wraps, except a view that says it does (the round court)', () => {
     expect(canStep(view(0), -1)).toBe(false);
     expect(canStep(view(0), 1)).toBe(true);
     expect(canStep(view(4), 1)).toBe(false);
+    expect(canStep({ ...view(0), wraps: true }, -1)).toBe(true);
+    expect(canStep({ ...view(4), wraps: true }, 1)).toBe(true);
+    expect(canStep({ ...view(4), wraps: false }, 1)).toBe(false);
   });
 });
 
@@ -431,7 +439,7 @@ describe('review fixes', () => {
 
 describe('walk-in names and interrupted', () => {
   it('Skip names each room, and its link goes to that room', async () => {
-    for (const [room, text] of [['projects', 'Skip to the Walk of Fame'], ['work', 'Skip to the Locker room'], ['research', 'Skip to the Film room']] as const) {
+    for (const [room, text] of [['projects', 'Skip to Walk of Fame'], ['work', 'Skip to Locker Room'], ['research', 'Skip to Film Study']] as const) {
       const r = await setup('/court', 'motion', ['projects', 'work', 'research']);
       r.machine.send({ type: 'PICK', target: { kind: 'room', room } });
       await flush();

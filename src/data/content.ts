@@ -5,6 +5,10 @@ import { EXHIBITS } from './exhibits';
 import { PALETTES } from './palettes';
 import { exhibitPath, normaliseRoute, routes } from './routes';
 
+// The scene's labels come from here, so main.ts imports them from this facade (not from schema.ts). Both are plain
+// constants; the validation code in schema.ts is tree-shaken out of the entry unless something in the entry calls it.
+export { HALL_OF, ROOM_NAMES } from './schema';
+
 export function createContent(): HallContent {
   const exhibits: readonly Exhibit[] = EXHIBITS;
   return {

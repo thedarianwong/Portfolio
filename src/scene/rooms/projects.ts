@@ -359,9 +359,7 @@ export function* buildProjectsStaged({ exhibits, tier = 'medium' }: BuildContext
   // One painted plaque per frame (icon and name differ). A name is painted only once the font is in, so no
   // fallback font ever shows; a font that comes late repaints the faces once.
   let facesWithName = false;
-  const paintFaces = (): void => {
-    facesWithName = fontIn;
-    slots.forEach((slot, i) => {
+  const paintFaceAt = (slot: (typeof slots)[number], i: number): void => {
       faceTextures[i]?.dispose();
       const inner = { w: slot.width - FACE_FRAME * 2, h: slot.height - FACE_FRAME * 2 };
       // Same pixels per metre on every frame, so the centre one is larger and as sharp.
@@ -369,10 +367,17 @@ export function* buildProjectsStaged({ exhibits, tier = 'medium' }: BuildContext
       faceTextures[i] = t;
       const node = faceNodes[i];
       if (node && t) node.value = t;
-    });
   };
-  paintFaces();
-  yield;
+  const paintFaces = (): void => {
+    facesWithName = fontIn;
+    slots.forEach(paintFaceAt);
+  };
+  // First paint, one frame per step: three plaques in one step was a 111 ms task on a throttled phone.
+  facesWithName = fontIn;
+  for (let i = 0; i < slots.length; i++) {
+    paintFaceAt(slots[i] as (typeof slots)[number], i);
+    yield;
+  }
   const t = FACE_FRAME;
   const frameMesh = (w: number, h: number): THREE.BufferGeometry => {
     const g = mergeGeometries([

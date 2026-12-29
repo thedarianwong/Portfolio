@@ -11,19 +11,21 @@ export interface RoomLabelSpot {
 }
 
 export interface RoomTurnView {
-  /** Left to right, as SceneApi.roomStops: exhibit ids, null for the middle. */
+  /** Left to right, as SceneApi.roomStops: exhibit ids (on the court: room ids), null for the middle or the hoop. */
   stops: ReadonlyArray<string | null>;
   /** The stop faced, or being turned to. */
   current: number;
   /** True from the start of a turn until it settles. */
   turning: boolean;
+  /** The last stop leads to the first (the court, M5-C): neither look button is ever disabled. */
+  wraps?: boolean;
 }
 
 /** Added to what mountUi takes. */
 export interface RoomViewDeps {
   /** Rooms with a real walk-in. */
   walkRooms: readonly RoomId[];
-  /** The visitor asks to turn: one stop left or right, or (Tab) to an exhibit's own stop. */
+  /** The visitor asks to turn: one stop left or right, or (Tab) to an exhibit's or, on the court, a room's own stop. */
   onTurn(goal: { by: -1 | 1 } | { id: string }): void;
 }
 
@@ -33,4 +35,13 @@ export interface RoomViewUi {
   placeRoomLabels(spots: readonly RoomLabelSpot[] | null): void;
   /** The turning controls; null when one view shows everything, or on leaving. */
   setRoomTurn(view: RoomTurnView | null): void;
+}
+
+/** Added to what mountUi returns for the court (M5-C). */
+export interface CourtViewUi {
+  /**
+   * Where the visitor looks, for the mini map: degrees clockwise from the front hoop, mid-turn included.
+   * Null hides the map (not on the court, in a walk-in, simple mode).
+   */
+  setHeading(degrees: number | null): void;
 }

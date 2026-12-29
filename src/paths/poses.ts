@@ -1,12 +1,12 @@
 // Camera keys for the intro, and the standing poses. src/paths may import only src/types, so the
 // end frames (src/scene/rig.ts) are copied here; tests/paths/poses.test.ts keeps them in step.
 // Lens: vertical FOV in degrees; mm is the full-frame equivalent (24 mm sensor height).
-import type { CameraPose, PlaceId, Vec3 } from '../types';
-import { REVEAL_TUNING, WALK_TUNING } from './tuning';
+import type { CameraPose, PlaceId, RoomStop, Vec3 } from '../types';
+import { REVEAL_TUNING, WALK_ROUTES, WALK_TUNING } from './tuning';
 
 export const EYE_HEIGHT = 1.6;
-/** The centre-court ball (src/scene/arena.ts): the 3D frame centres on it, as the door's last frame does. */
-export const BALL: Vec3 = { x: 0, y: 0.12, z: 0 };
+/** The ball at the top of the key: the 3D frame centres on it, as the door's last frame does. */
+export const BALL: Vec3 = { ...REVEAL_TUNING.ball };
 
 /** Vertical FOV (deg) for a lens in mm on a 24 mm tall sensor. */
 export function fovFromMm(mm: number): number {
@@ -53,8 +53,8 @@ export const PLACE_POSES: Record<PlaceId, CameraPose> = {
   projects: inRoom('projects', WALK_TUNING.projects.end),
   work: inRoom('work', WALK_TUNING.work.end),
   research: inRoom('research', WALK_TUNING.research.end),
-  education: pose([0, 0], [0, 4], { x: 0, y: 9, z: -6 }, 70),
-  personal: pose([0, 0], [-5, 5.5], { x: 0, y: 0.5, z: 0 }, 60),
+  education: pose([0, 0], [0, -2.8], { x: 0, y: 9, z: -12.8 }, 70),
+  personal: pose([0, 0], [-5, -1.3], { x: 0, y: 0.5, z: -6.8 }, 60),
   press: pose([0, -80], [0, 5], { x: 0, y: 1.6, z: -4.5 }, 52),
 };
 
@@ -66,6 +66,29 @@ export const TALL_POSES: Partial<Record<PlaceId, CameraPose>> = {
 
 /** Reveal end: the court's standing visitor pose (FR-26). */
 export const COURT_POSE: CameraPose = PLACE_POSES.court;
+
+/** Degrees from the front hoop to a tunnel, + right, seen from the standing spot. Its corridor runs the same way. */
+export function headingTo(room: TunnelRoom): number {
+  const { mouth } = WALK_ROUTES[room];
+  const spot = COURT_POSE.position;
+  return (Math.atan2(mouth.x - spot.x, spot.z - mouth.z) * 180) / Math.PI;
+}
+
+/** From the standing spot, facing a tunnel's mouth. */
+function facingTunnel(room: TunnelRoom): RoomStop {
+  const { mouth } = WALK_ROUTES[room];
+  const { lookHeight, lens } = WALK_TUNING.every.tunnelStop;
+  return { id: room, pose: { position: { ...COURT_POSE.position }, target: { x: mouth.x, y: lookHeight, z: mouth.z }, fov: lens } };
+}
+
+/** The court's five stops, left to right; the last leads to the first. The app gets them from roomStops('court'); here for the harness and the tests. */
+export const COURT_STOPS: readonly RoomStop[] = [
+  facingTunnel('press'),
+  facingTunnel('projects'),
+  { id: null, pose: copy(COURT_POSE) },
+  facingTunnel('work'),
+  facingTunnel('research'),
+];
 
 const D = REVEAL_TUNING.drop;
 const toRad = Math.PI / 180;

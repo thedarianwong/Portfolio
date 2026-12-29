@@ -1,0 +1,132 @@
+"""Jumbotron: four screens, a ring screen under them, speakers, lights and the hanging frame.
+
+Origin at the centre of the body (courtLayout JUMBO x, y, z), body 6.4 wide (x), 3.0 high, 2.4 deep (z); the hanging
+frame rises another 0.9 m above the body (top of the eye at y 2.35); speakers sit on the cap. The front screen faces -z.
+Screens are separate plain parts with clean 0..1 UVs, painted at run time: screen_n (-z), screen_s (+z), screen_e (+x),
+screen_w (-x), screen_ring (u runs once round the ring, counter-clockwise seen from above; v 0 bottom, 1 top).
+Run: Blender --background --factory-startup --python jumbotron.py -- <out dir>
+"""
+import math
+import os
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from common import Model, finish, rgb  # noqa: E402
+
+BODY = rgb("#3b424e")
+DARK = rgb("#1a1d23")
+STEEL = rgb("#5a616d")
+GRILLE = rgb("#0d0f12")
+CONE = rgb("#2a2e36")
+BLACK = (0.02, 0.02, 0.025, 1)
+
+m = Model("jumbotron", floor=False)
+m.material("vc", rough=0.5)
+m.material("glow", rough=0.4, emit=(1.0, 0.93, 0.8, 1), emit_strength=2.2, vc=False, color=(1.0, 0.93, 0.8, 1))
+m.material("screen", rough=0.25, vc=False, color=(0.02, 0.02, 0.025, 1))
+
+frame = m.part("jumbo_frame", "vc")
+frame.default_segs = 1
+bar = m.part("light_bar", "glow", occluder=False, colored=False)
+scr = {k: m.part("screen_" + k, "screen", occluder=False, uv=True, colored=False, keep_winding=True) for k in ("n", "s", "e", "w", "ring")}
+
+Y1 = 1.4  # top of the screens; the cap above is 0.1
+Y0 = Y1 - 2.16  # main screens keep their 2.16 m
+SW, SD = 3.0, 1.0  # screen half widths: long faces, short faces
+ZP, XP = 1.16, 3.16  # screen planes (recessed 0.04 behind the post faces)
+YB0 = Y0 - 0.04  # bottom of the thin bezel
+RING_H = 0.7
+YT, YB = YB0, -1.5  # ring screen: from the bezel down to the bottom of the 3.0 m body
+
+# --- screens (viewer's bottom-left, bottom-right, top-right, top-left) ---
+uv = [(0, 0), (1, 0), (1, 1), (0, 1)]
+scr["n"].poly([(SW, Y0, -ZP), (-SW, Y0, -ZP), (-SW, Y1, -ZP), (SW, Y1, -ZP)], None, uvs=uv)
+scr["s"].poly([(-SW, Y0, ZP), (SW, Y0, ZP), (SW, Y1, ZP), (-SW, Y1, ZP)], None, uvs=uv)
+scr["e"].poly([(XP, Y0, SD), (XP, Y0, -SD), (XP, Y1, -SD), (XP, Y1, SD)], None, uvs=uv)
+scr["w"].poly([(-XP, Y0, -SD), (-XP, Y0, SD), (-XP, Y1, SD), (-XP, Y1, -SD)], None, uvs=uv)
+
+# --- body: a thin cap and bezel, so the housing is shallow and the screens keep their size ---
+frame.box((0, Y1 + 0.05, 0), (6.4, 0.1, 2.4), BODY, bevel=0.025, segs=2)  # top cap
+frame.box((0, YB0 + 0.02, 0), (6.4, 0.04, 2.4), BODY, bevel=0.015, segs=1)  # bottom bezel
+for sx in (-1, 1):
+    for sz in (-1, 1):
+        frame.box((sx * 3.09, (Y0 + Y1) / 2, sz * 1.09), (0.22, Y1 - Y0, 0.22), DARK, bevel=0.02)  # corner posts
+for sz in (-1, 1):
+    frame.box((0, Y1 - 0.03, sz * 1.19), (6.0, 0.05, 0.05), DARK, bevel=0.01, segs=1)
+    frame.box((0, Y0 + 0.03, sz * 1.19), (6.0, 0.05, 0.05), DARK, bevel=0.01, segs=1)
+for sx in (-1, 1):
+    frame.box((sx * 3.19, Y1 - 0.03, 0), (0.05, 0.05, 1.96), DARK, bevel=0.01, segs=1)
+    frame.box((sx * 3.19, Y0 + 0.03, 0), (0.05, 0.05, 1.96), DARK, bevel=0.01, segs=1)
+frame.box((0, (Y0 + Y1) / 2, 0), (5.9, Y1 - Y0, 2.0), GRILLE, bevel=0)  # dark core behind the screens
+
+# --- ring screen: a clear band all the way round, 0.7 m high, as wide as the body and tilted down toward the court ---
+A, B, RC = 3.2, 1.2, 0.6
+INSET = 0.42
+STEPS = 8
+
+
+def ring_path(a, b, r):
+    """Points round a rounded rectangle, counter-clockwise seen from above (x right, z down the page), outward normals."""
+    pts = []
+    corners = [((a - r, b - r), 90, 0), ((a - r, -(b - r)), 0, -90), ((-(a - r), -(b - r)), -90, -180), ((-(a - r), b - r), 180, 90)]
+    for (cx, cz), p0, p1 in corners:
+        for i in range(STEPS + 1):
+            ph = math.radians(p0 + (p1 - p0) * i / STEPS)
+            pts.append((cx + r * math.cos(ph), cz + r * math.sin(ph)))
+    return pts
+
+
+top = ring_path(A, B, RC)
+bot = ring_path(A - INSET, B - INSET, RC - 0.12)
+n = len(top)
+d = [0.0]
+for i in range(n):
+    x0, z0 = top[i]
+    x1, z1 = top[(i + 1) % n]
+    d.append(d[-1] + math.hypot(x1 - x0, z1 - z0))
+for i in range(n):
+    j = (i + 1) % n
+    u0, u1 = d[i] / d[-1], d[i + 1] / d[-1]
+    scr["ring"].poly(
+        [(bot[i][0], YB, bot[i][1]), (bot[j][0], YB, bot[j][1]), (top[j][0], YT, top[j][1]), (top[i][0], YT, top[i][1])],
+        None, uvs=[(u0, 0), (u1, 0), (u1, 1), (u0, 1)],
+    )
+frame.poly([(x, YB, z) for x, z in reversed(bot)], DARK)  # underside, facing down
+frame.poly([(x, YT, z) for x, z in top], DARK)  # and the top of the band, closing it against the bezel
+frame.box((0, YB - 0.02, 0), (A * 1.6, 0.04, B * 1.2), STEEL, bevel=0.01, segs=1)
+
+# --- speakers: cabinets on the cap's corners, angled out; never in front of the ring ---
+for sx in (-1, 1):
+    for sz in (-1, 1):
+        cx, cz = sx * 2.82, sz * 0.78
+        frame.box((cx, Y1 + 0.3, cz), (0.62, 0.4, 0.5), DARK, bevel=0.03, segs=2, r=(sz * -10, 0, 0))
+        frame.box((cx, Y1 + 0.3, cz + sz * 0.255), (0.5, 0.3, 0.02), GRILLE, bevel=0.005, segs=1, r=(sz * -10, 0, 0))
+        frame.cyl((cx, Y1 + 0.34, cz + sz * 0.275), 0.11, 0.05, CONE, axis="z", segs=14, r2=0.06)
+        frame.cyl((cx, Y1 + 0.2, cz + sz * 0.265), 0.04, 0.03, CONE, axis="z", segs=10)
+
+# --- lights: spotlight pods on the cap, and glowing strips on the cap faces and the screens' top lips ---
+for sz in (-1, 1):
+    for i in range(5):
+        x = -2.0 + i * 1.0
+        frame.box((x, Y1 + 0.2, sz * 0.82), (0.34, 0.2, 0.3), DARK, bevel=0.02, segs=1, r=(sz * 28, 0, 0))
+        bar.box((x, Y1 + 0.225, sz * 0.82 + sz * 0.13), (0.26, 0.12, 0.012), None, bevel=0, r=(sz * 28, 0, 0))
+    bar.box((0, Y1 + 0.05, sz * 1.206), (5.6, 0.035, 0.01), None, bevel=0)
+for sx in (-1, 1):
+    bar.box((sx * 3.206, Y1 + 0.05, 0), (0.01, 0.035, 1.8), None, bevel=0)
+
+# --- hanging frame: slings from the cap to a lifting frame, 0.75 m above the cap ---
+LY = Y1 + 0.1 + 0.65
+for sx in (-1, 1):
+    for sz in (-1, 1):
+        frame.beam((sx * 2.2, Y1 + 0.1, sz * 0.5), (sx * 1.5, LY, sz * 0.4), 0.05, 0.05, STEEL, bevel=0.01, segs=1)
+        frame.box((sx * 2.2, Y1 + 0.13, sz * 0.5), (0.16, 0.08, 0.16), DARK, bevel=0.015, segs=1)  # lug
+for sz in (-1, 1):
+    frame.box((0, LY, sz * 0.4), (3.2, 0.12, 0.12), STEEL, bevel=0.015)
+for sx in (-1, 1):
+    frame.box((sx * 1.5, LY, 0), (0.12, 0.12, 0.92), STEEL, bevel=0.015)
+frame.box((0, LY, 0), (3.0, 0.1, 0.1), STEEL, bevel=0.012)
+frame.torus((0, LY + 0.2, 0), 0.09, 0.018, STEEL, axis="z", u=14, v=6)  # eye
+frame.box((0, LY + 0.08, 0), (0.18, 0.1, 0.18), DARK, bevel=0.015, segs=1)
+
+m.bake_ao(dist=0.7, rays=32, floor_val=0.4)
+finish(m)

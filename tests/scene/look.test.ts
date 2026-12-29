@@ -36,10 +36,14 @@ describe('cluster layout', () => {
     expect(all.slice(0, 4).map((c) => c.bank)).toEqual([1, 2, 3, 4]);
     for (const b of [1, 2, 3, 4]) expect(all.slice(0, 8).filter((c) => c.bank === b)).toHaveLength(2);
   });
-  it('banks 3 and 4 hang just south of the centre line, 1 and 2 north of it', () => {
-    for (const c of all) expect(c.bank >= 3 ? c.pos[2] > 0 && c.pos[2] < 3 : c.pos[2] < 0).toBe(true);
+  it('clusters sit on the truss ring, radius 14 at height 12; banks 1 and 2 are in front (north), 3 and 4 behind', () => {
+    for (const c of all) {
+      expect(Math.hypot(c.pos[0], c.pos[2])).toBeCloseTo(14, 9);
+      expect(c.pos[1]).toBe(12);
+      expect(c.bank <= 2 ? c.pos[2] < 0 : c.pos[2] > 0).toBe(true);
+    }
   });
-  it('banks sit in their house section by x', () => {
+  it('banks sit in their house section by x: 1 front left, 2 front right, 3 back right, 4 back left', () => {
     for (const c of all) expect(c.bank === 1 || c.bank === 4 ? c.pos[0] < 0 : c.pos[0] > 0).toBe(true);
   });
   it('every beam points down and its dir is a unit vector', () => {
@@ -59,14 +63,13 @@ describe('tier caps', () => {
     expect([t.high.clusters, t.medium.clusters, t.low.clusters]).toEqual([12, 8, 4]);
     expect([t.high.lamps, t.medium.lamps, t.low.lamps]).toEqual([8, 6, 4]);
     expect([t.high.haze, t.medium.haze, t.low.haze]).toEqual([true, true, false]);
-    expect([t.high.figures, t.medium.figures, t.low.figures]).toEqual([2000, 1000, 0]);
-    expect(t.low.phones).toBeLessThanOrEqual(300);
+    expect([t.high.phones, t.medium.phones, t.low.phones]).toEqual([1400, 900, 600]);
   });
   it('one beam peaks at or under 0.25 before tone mapping', () => {
     expect(COURT_LOOK.beam.peak * Math.max(...COURT_LOOK.beam.color)).toBeLessThanOrEqual(0.25);
   });
   it('beam, ribbon and streak hues stay between 200 and 230 degrees', () => {
-    for (const [r, g, b] of [COURT_LOOK.beam.color, COURT_LOOK.ribbon.color, COURT_LOOK.floorStreak.color, COURT_LOOK.lamp.color]) {
+    for (const [r, g, b] of [COURT_LOOK.beam.color, COURT_LOOK.ribbon.color, COURT_LOOK.lamp.color]) {
       const max = Math.max(r, g, b);
       const d = max - Math.min(r, g, b);
       expect(max).toBe(b);
@@ -74,6 +77,14 @@ describe('tier caps', () => {
       expect(hue).toBeGreaterThanOrEqual(200);
       expect(hue).toBeLessThanOrEqual(230);
     }
+  });
+});
+
+describe('floor streak', () => {
+  it('is a faint cool-neutral reflection (blue leads, little saturation), so the floor does not turn teal in the dark', () => {
+    const [r, g, b] = COURT_LOOK.floorStreak.color;
+    expect(b).toBe(Math.max(r, g, b));
+    expect((b - Math.min(r, g, b)) / b).toBeLessThanOrEqual(0.2);
   });
 });
 
@@ -96,12 +107,13 @@ describe('haze', () => {
 });
 
 describe('grain and vignette per tier', () => {
-  it('high full grain, medium reduced, low vignette only', () => {
+  it('high full grain, medium reduced, low none at all (no post pass on phones)', () => {
     const [h, m, l] = [postFor('high'), postFor('medium'), postFor('low')];
     expect(h.grain).toBeGreaterThan(m.grain);
     expect(m.grain).toBeGreaterThan(0);
     expect(l.grain).toBe(0);
-    for (const p of [h, m, l]) expect(p.vignette).toBeGreaterThan(0);
+    for (const p of [h, m]) expect(p.vignette).toBeGreaterThan(0);
+    expect(l.vignette).toBe(0);
   });
 });
 

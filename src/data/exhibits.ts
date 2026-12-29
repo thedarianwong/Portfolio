@@ -75,7 +75,7 @@ export const EXHIBITS: Exhibit[] = [
     seeAlso: [],
     highlights: [],
   },
-  // Film room (research)
+  // Film Study (research)
   {
     id: 'factor-research',
     room: 'research',
@@ -120,7 +120,7 @@ export const EXHIBITS: Exhibit[] = [
     seeAlso: ['munch'],
     highlights: [],
   },
-  // Locker room (work)
+  // Locker Room (work)
   {
     id: 'bci',
     room: 'work',
@@ -225,7 +225,7 @@ export const EXHIBITS: Exhibit[] = [
     seeAlso: [],
     highlights: [],
   },
-  // Rafters (education)
+  // The Retirement (education)
   {
     id: 'simon-fraser-university',
     room: 'education',

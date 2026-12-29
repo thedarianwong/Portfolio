@@ -1,6 +1,7 @@
 // Shared builders for primitive sets. All three.js code here is reachable only through src/scene/index.
 import * as THREE from 'three/webgpu';
 import type { Exhibit, Palettes, PickTarget, QualityTier, RoomMove, RoomPalette, WalkLight } from '../../types';
+import type { ModelSlot } from '../modelSwap';
 import type { RevealUniforms } from '../revealNodes';
 
 export interface BuildContext {
@@ -30,6 +31,10 @@ export interface BuiltSet {
   setHover?: (target: PickTarget | null) => void;
   /** Called every drawn frame (and by renderNow) with the time in ms and the real camera, for eased effects and props that follow the eyes. */
   update?: (nowMs: number, camera: THREE.Camera) => void;
+  /** Blender models that replace coded shapes while the court is covered (the court only; see modelSwap.ts). Each applies a loaded model. */
+  models?: ModelSlot<THREE.Group>[];
+  /** The court stop faced or being turned to: a room id, or null for the hoop (the jumbotron's ring screen names it). */
+  setFaced?: (id: string | null) => void;
   /** Frees what disposeTree cannot reach: textures held by shader nodes. */
   dispose?: () => void;
 }

@@ -1,12 +1,13 @@
 // @vitest-environment happy-dom
 // Keyboard focus must never fall to the body (review of M4-3): four places where it did.
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi, beforeAll } from 'vitest';
 import { createBus } from '../../src/state/events';
 import { createMachine } from '../../src/state/machine';
 import { startRouter } from '../../src/state/router';
 import type { HallMachine, Mode, ScreenRect } from '../../src/types';
 import { mountUi } from '../../src/ui/index';
 import { createFixtureContent, prerenderShell } from './fixtures';
+import { preloadLazyChunks } from './lazyChunks';
 
 const content = createFixtureContent();
 const flush = async () => {
@@ -49,6 +50,10 @@ afterEach(() => {
   rig?.stop();
   rig = null;
   document.body.innerHTML = '';
+});
+
+beforeAll(async () => {
+  await preloadLazyChunks();
 });
 
 describe('focus is never lost', () => {

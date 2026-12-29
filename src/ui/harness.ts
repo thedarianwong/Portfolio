@@ -37,7 +37,41 @@ if (params.get('fail') === '1') {
 // ?view=phone or ?view=desktop (with route=/work&mode=motion) fakes a standing room: brown boxes stand in for the
 // lockers, and the turning controls move a fake current stop, so the labels and buttons can be looked at.
 const viewKind = params.get('view');
-if (viewKind !== null && stage !== null) {
+if (viewKind === 'court') {
+  // ?view=court (with route=/court&mode=motion): the five stops of the round court, turned with the real controls.
+  // &stop=0..4 starts there; &heading=deg shows a fixed heading for the map. The heading glides at 75 degrees a second.
+  const stops: Array<string | null> = ['press', 'projects', null, 'work', 'research'];
+  const stopHeading = [-148.9, -25.8, 0, 25.8, 148.9];
+  let current = Number(params.get('stop') ?? 2);
+  let heading = params.get('heading') !== null ? Number(params.get('heading')) : (stopHeading[current] ?? 0);
+  const show = (turning: boolean) => ui.setRoomTurn({ stops, current, turning, wraps: true });
+  let last = performance.now();
+  let goal = heading;
+  const frame = (now: number) => {
+    const dt = (now - last) / 1000;
+    last = now;
+    const gap = goal - heading;
+    if (Math.abs(gap) > 0.01) {
+      heading += Math.sign(gap) * Math.min(Math.abs(gap), 75 * dt);
+      ui.setHeading(heading);
+      if (Math.abs(goal - heading) <= 0.01) show(false);
+    }
+    requestAnimationFrame(frame);
+  };
+  turnHandler = (goal2) => {
+    const next = 'by' in goal2 ? (current + goal2.by + stops.length) % stops.length : Math.max(0, stops.indexOf(goal2.id) === -1 ? 2 : stops.indexOf(goal2.id));
+    let delta = (stopHeading[next] ?? 0) - (stopHeading[current] ?? 0);
+    if ('by' in goal2) delta = goal2.by * (Math.abs(delta) > 180 ? (360 - Math.abs(delta)) : Math.abs(delta));
+    else if (delta > 180) delta -= 360;
+    else if (delta < -180) delta += 360;
+    current = next;
+    goal = goal + delta;
+    show(true);
+  };
+  ui.setHeading(heading);
+  show(false);
+  requestAnimationFrame(frame);
+} else if (viewKind !== null && stage !== null) {
   const stops: Array<string | null> = ['bci', 'club', null, 'surge', 'sfu-msc'];
   const ids = stops.filter((s): s is string => s !== null);
   const w = document.documentElement.clientWidth;

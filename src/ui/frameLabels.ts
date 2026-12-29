@@ -43,7 +43,7 @@ export interface FrameLabelsDeps {
   heading?: string;
 }
 
-export function createFrameLabels({ stage, loadFrames, heading = 'Walk of Fame' }: FrameLabelsDeps): FrameLabels {
+export function createFrameLabels({ stage, loadFrames, heading }: FrameLabelsDeps): FrameLabels {
   let root: HTMLElement | null = null;
   let items: HTMLElement[] = [];
   let frames: FrameLink[] | null = null;
@@ -61,7 +61,8 @@ export function createFrameLabels({ stage, loadFrames, heading = 'Walk of Fame' 
     title.className = 'frame-heading';
     // The page already has its h1 (a clipped copy while the panel is shut); this one is the visible face.
     title.setAttribute('aria-hidden', 'true');
-    title.textContent = heading;
+    title.textContent =
+      heading ?? document.querySelector('nav.jumbotron > a[data-room="projects"] .sign')?.textContent?.trim() ?? '';
     const nav = document.createElement('nav');
     nav.setAttribute('aria-label', 'Frames');
     const list = document.createElement('ul');

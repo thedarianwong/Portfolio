@@ -1,5 +1,6 @@
 // Court swipe (M3-N): a flick on the stage that points at a tunnel. It only reports a direction;
-// the court nav decides what the direction means. Touch and pen only, so a mouse drag does nothing.
+// the room turn decides what the direction means. Touch and pen always; a mouse drag only when asked (the round
+// court, M5-C), where it is a drag of 48 px or more over any length of time and the edge zones do not apply.
 
 export type CourtDirection = 'left' | 'right' | 'up' | 'down';
 
@@ -26,10 +27,13 @@ export interface Viewport {
   height: number;
 }
 
-export function classifySwipe(start: SwipePoint, end: SwipePoint, viewport: Viewport): CourtDirection | null {
-  if (start.x < SWIPE_EDGE_PX || start.x > viewport.width - SWIPE_EDGE_PX) return null;
-  if (start.y > viewport.height - SWIPE_EDGE_PX) return null;
-  if (end.t - start.t > SWIPE_MAX_MS || end.t < start.t) return null;
+export function classifySwipe(start: SwipePoint, end: SwipePoint, viewport: Viewport, mouse = false): CourtDirection | null {
+  if (!mouse) {
+    if (start.x < SWIPE_EDGE_PX || start.x > viewport.width - SWIPE_EDGE_PX) return null;
+    if (start.y > viewport.height - SWIPE_EDGE_PX) return null;
+    if (end.t - start.t > SWIPE_MAX_MS) return null;
+  }
+  if (end.t < start.t) return null;
   const dx = end.x - start.x;
   const dy = end.y - start.y;
   const ax = Math.abs(dx);
@@ -51,6 +55,8 @@ export interface CourtSwipeOptions {
 
 export interface CourtSwipe {
   setEnabled(enabled: boolean): void;
+  /** Whether a mouse drag also counts. Off by default; a mouse press in progress is dropped when it changes. */
+  setMouse(on: boolean): void;
   dispose(): void;
 }
 
@@ -58,8 +64,10 @@ export function createCourtSwipe({ surface, onSwipe, now = () => performance.now
   surface.style.touchAction = 'none';
   let enabled = false;
   let enabledAt = 0;
+  let mouse = false;
   let pointer: number | null = null;
   let start: SwipePoint | null = null;
+  let mouseDrag = false;
 
   const stamp = (e: Event): number => (e.timeStamp > 0 ? e.timeStamp : now());
   const reset = (): void => {
@@ -69,7 +77,8 @@ export function createCourtSwipe({ surface, onSwipe, now = () => performance.now
 
   const down = (e: PointerEvent): void => {
     if (!enabled || pointer !== null || !e.isPrimary) return;
-    if (e.pointerType !== 'touch' && e.pointerType !== 'pen') return;
+    const isMouse = e.pointerType === 'mouse';
+    if (isMouse ? !mouse || e.button !== 0 : e.pointerType !== 'touch' && e.pointerType !== 'pen') return;
     // The press that switched the court on (a skipped reveal) is not a swipe.
     if (stamp(e) < enabledAt) return;
     // A control takes its own presses, except one that marks itself `data-swipe-through` (a link over a plate that
@@ -78,6 +87,7 @@ export function createCourtSwipe({ surface, onSwipe, now = () => performance.now
     if (control !== null && !control.hasAttribute('data-swipe-through')) return;
     pointer = e.pointerId;
     start = { x: e.clientX, y: e.clientY, t: stamp(e) };
+    mouseDrag = isMouse;
   };
 
   // A second finger anywhere cancels the swipe in progress.
@@ -89,7 +99,7 @@ export function createCourtSwipe({ surface, onSwipe, now = () => performance.now
     if (e.pointerId !== pointer || start === null) return;
     const from = start;
     reset();
-    const direction = classifySwipe(from, { x: e.clientX, y: e.clientY, t: stamp(e) }, { width: window.innerWidth, height: window.innerHeight });
+    const direction = classifySwipe(from, { x: e.clientX, y: e.clientY, t: stamp(e) }, { width: window.innerWidth, height: window.innerHeight }, mouseDrag);
     if (direction !== null) onSwipe(direction);
   };
 
@@ -107,6 +117,11 @@ export function createCourtSwipe({ surface, onSwipe, now = () => performance.now
       if (next && !enabled) enabledAt = now();
       enabled = next;
       if (!next) reset();
+    },
+    setMouse(on) {
+      if (on === mouse) return;
+      mouse = on;
+      if (mouseDrag) reset();
     },
     dispose() {
       surface.removeEventListener('pointerdown', down);

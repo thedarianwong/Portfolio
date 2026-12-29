@@ -1,6 +1,6 @@
 # M5-C: Round court (a bowl with four tunnels, and a visitor who turns between them)
 
-**Owners:** lead, scene-dev, camera-dev, ui-dev, test-runner   **Branch:** `feature/m5-c`, cut once M5-A is merged, lanes cut from it, one PR   **Status:** draft
+**Owners:** lead, scene-dev, camera-dev, ui-dev, test-runner   **Branch:** `feature/m5-c`, cut once M5-A is merged, lanes cut from it, one PR   **Status:** approved by Darian 2026-12-27, with the additions at the end
 
 ## Goal
 Make the arena a round bowl with its tunnels under the seats, and let the visitor stand at centre court, look around and walk into the tunnel they face. PRD: Storyboards 1 to 3, Experience map, Leaving any room. Darian agreed the concept, the 45 degree layout and Blender for the dressing step (2026-12-27).
@@ -184,3 +184,87 @@ Press room, rafters retirement, shoot-around and swipe up (batch B). The shot. A
 1. The ball moves from centre court to the top of the key, because you now stand at centre court. Shoot-around would start there in batch B. **Recommended: yes.**
 2. In a 1280x800 window, the outer edge of the two front tunnels is cut off; in wider windows it isn't. Keep exactly 45 degrees, or bring the front pair in to 42? **Recommended: keep 45.**
 3. On phones, the six room buttons become two rows of three at the bottom, since "left" and "right" change as you turn. **Recommended: yes, and restyle them in M6.**
+
+## Darian's answers and additions (2026-12-27). These win over anything above that disagrees.
+**Approved:** ball at the top of the key; exactly 45 degrees, cropping included ("that's the whole purpose of swiping and arrows").
+1. **Phone room buttons: a dropdown at the top**, not two rows of three. Reuse the menu that rooms already have at the top centre; on the court it reads "Rooms" and lists all six. The bottom of the screen stays clear, so more of the court shows. Desktop keeps its button row. The faced tunnel is marked in the menu.
+2. **Jumbotron carries Darian's name:** DARIAN WONG in big lit letters, readable in the first view on a phone (about 224 px wide), from the page's own name, which is also its HTML heading. It lights on the reveal's `jumbotron` beat. The other faces carry it too, so it is never blank.
+3. **Mini map, as in a game:** a small round map at the top right, under Motion and Sound: the circle of the arena, a dot in each tunnel's colour, the hoops, and an arrow at the centre that turns with the visitor's real view, mid-turn included. About 72 px on a phone, 96 on desktop. HTML or SVG, not in the 3D scene. Display only and hidden from screen readers, because the "Facing the ..." status says the same. Hidden in simple mode, in walk-ins and under panels. It must not cover a label, the jumbotron or the menu at either size.
+   - **Contract (lead):** `Ui.setHeading(degrees: number | null)`, 0 facing the front hoop, clockwise. `main.ts` feeds it from the camera poses the paths apply, at most once a frame.
+   - **Checks:** the arrow matches the pose within 2 degrees at every stop and mid-turn; reduced motion cuts with the view; no layout shift.
+
+Section 5's "Phone buttons" line, acceptance check 12's phone part and the old question 3 are replaced by point 1.
+
+## Notes on the rough version (Darian 2026-12-27). These win over everything above.
+Darian's seating plan (artifacts/style-refs/court-corners.png, local) shows the tunnels off the **corners of the court**, further out, in the gaps between the seat sections.
+1. **Tunnels go to the corners.** They sit on the diagonals from the centre spot through the corners of the floor (28.2 degrees off the hoop line), not at 45 degrees, and further away.
+
+| Pair | Mouth centre (x, z) | Heading from the visitor | Distance |
+| --- | --- | --- | --- |
+| Front: Walk of Fame left, Locker room right | (∓9.6, -17.9) | ∓25.8 | 22.1 (was 18.9) |
+| Back: Press room left, Film room right | (∓9.6, 17.9) | ∓148.9 | 18.6 (was 16.0) |
+   - Portals still face the visitor. The seats open in a straight-sided gap along each tunnel's direction, as in the plan, with the walls of the gap finished, not dark blocks.
+   - **The bowl becomes an oval,** longer along the hoop line, as in the plan: the first row about 17.5 m from the centre at the sides and about 21 at the ends. scene-dev sets the final numbers in `courtLayout.ts`; the mouths above are fixed.
+   - At 1280x800 both front tunnels now fit whole in the first view.
+   - Walk-ins keep their beats and total under 9 s, at 15 m/s or less. Turns between a front and a back tunnel are about 123 degrees, at most 1.7 s.
+   - The mini map's dots, bowl and arrow follow the new layout.
+2. **Jumbotron higher:** centre at about y 7.0 (was 6.1), jerseys and their beams up with it, everything still clear of the controls at both sizes, with visible space between hoop, jumbotron and jerseys.
+3. **Sharp on phones.** All phones run the low tier, which caps the pixel ratio at 1.5: half an iPhone's detail in each direction.
+   - Touch screens start at up to 2.5, whatever the tier. The renderer watches its own frame times and steps the resolution down (2.0, 1.5) only if frames stay slow, never up and down in a loop, never during a walk-in or a turn.
+   - The tier still decides shadows, bloom and crowd.
+4. **Smooth on arrival.** The other rooms are prepared while the visitor stands on the court, which costs 80 to 580 ms hitches in the first 2 s on a throttled phone. Nothing may run for more than 50 ms at a time at 4x CPU slowdown while the visitor can turn, and preparing pauses during a turn.
+5. **Speed readout,** debug and preview builds only, with `?fps=1`: frames per second, worst frame in the last 2 s, pixel ratio, tier, backend. Darian reads it out from their phone.
+
+## For the dressing step (Darian 2026-12-27): "like a standard court"
+Added to the Blender list, after the portal, hoop, seats and jumbotron:
+- **Scorer's table** at half court along one sideline, with chairs, small screens and a lit front panel. **Announcers' table** beside or opposite it, with monitors and headsets.
+- **Two team benches** on the same sideline as the scorer's table, one on each side of it, as in Darian's seating plan. Rows of chairs, towels, bottles, a ball rack.
+- **Padded hoop stands** and courtside seats, if the budget allows.
+- **A fuller jumbotron:** screens on four sides, a ring screen under them, speakers, lights and the hanging frame. DARIAN WONG stays the main face. Lead's idea: the ring screen names the tunnel the visitor faces. Real words only: no made-up scores, stats, sponsors or team names.
+- They stand clear of the walk from centre court to every tunnel, and must be seen: check what each of the five stops and each turn shows.
+- The model table's budgets grow with them: scene-dev proposes new numbers within 1.5 MB for the whole court.
+
+**Layout approved (Darian 2026-12-27).** The corner tunnels, oval stands and jumbotron height stay; dressing changes looks, not positions. How the pieces meet:
+- Models are GLB files in `public/assets/court/` with vertex colours and baked occlusion, no textures; materials `vc` and `glow`. One lazy loader chunk (GLTFLoader and MeshoptDecoder), 25 KB gzip or less.
+- A model replaces its coded shape only while the court is covered, never in view. Late or failed: the coded shape stays for that visit. Nothing waits for a model: not the front door, not the reveal.
+- The reveal still dims everything: models take their light from the same house, sign and jumbotron levels.
+- Order: hoop, ball, jumbotron, portal, seats, jerseys, tables, benches.
+- **Size (lead, 2026-12-27):** the main 3D chunk may reach 265 KB gzip (262 at first; raised with the floor audience and lighting). three's own GLTFLoader keeps about 6 KB more of three in it; a hand-written loader would save that and cost more in upkeep. It loads in the background, outside the 200 KB before the shot. Splitting it stays on the M6 list.
+
+## Notes on the dressed court (Darian 2026-12-27). "Overall, the structure is really awesome!"
+1. **Back hoop faces the wrong way:** the visitor sees its back. Both boards face centre court.
+2. **One colour per tunnel:** frame, label border on all four sides, strips, rails and wash are all that room's colour. Today some edges carry another room's (Locker room's label has a pink edge, Walk of Fame's a purple one, Press room's a red one).
+3. **An audience on the floor:** courtside chairs with people in them on the side opposite the team benches (around the announcers' table) and behind both hoops, in two rows where there is room, and near the tunnel mouths, so the floor beside the tunnels no longer looks empty. The team benches stay as they are. All of it stays at least 1 m clear of every walk to a tunnel and off the playing floor.
+   - Courtside people are 6 to 15 m away, so flat cut-outs won't do: a few simple seated figures with real volume, about 150 triangles each, instanced, in varied clothes. No faces, no logos.
+   - Limits (lead): low stays at 58 calls / 75k triangles; medium 68 / 110k; high 76 / 135k.
+4. **A lighting review of the whole court,** then the changes it finds: does the light look natural from every stop, where does it come from, what is too dark, flat or glaring. The mood stays: a dark arena with the house lights up.
+5. After this: the PR, then the Rafters, then the Press room.
+
+## Tunnels become part of the stands (Darian 2026-12-27)
+Darian: "Awesome! Natural now", but the tunnels look like portals; they should "blend and be as one with the chairs", and no one in the audience may have their view blocked by a hoop or a tunnel.
+
+**1. A cut in the stands, not a frame in front of them.** Today a free-standing frame 4.8 wide stands at the front wall in a gap 6.8 wide, with a dark metre on each side. Instead, as in a real arena:
+
+| Part | Numbers (metres; "behind" means from today's mouth, along the tunnel) |
+| --- | --- |
+| Cut | 4.8 wide, straight, from the front wall to the face. The seat rows end right at it on both sides |
+| Side walls | Concrete, stepping up with the rows, 0.15 to 0.3 above each tread, a handrail on top; the same material and light as the front wall and aisles |
+| Face (opening 4.0 x 3.2) | 4.3 behind, where row 6 (0-based) has its tread at 3.94. Rows 6 and 7 run on over the tunnel, with seats and people like their neighbours |
+| Sign | On the wall over the opening, between it and the row above: about 4.6 x 0.85, centre about 3.65. Slim, set into the wall, one colour rim, no housing |
+| Light | The room's colour comes from inside the tunnel and spills onto the side walls, the floor and the nearest seats, fading out. No glowing outline round the whole opening: a thin strip on the inner edge at most |
+
+- **The paths don't change.** Mouth, heading and distance stay; the camera walks through the cut, then under the seats. The corridor still reaches 8 behind the mouth or a little more, still goes black for the swap, and its strips still light from the mouth inward.
+- The sign's letters stay at least 12 px high from the tunnel stops at 390x844. Taps on the cut, the opening and the sign all enter the room.
+
+**2. Everyone can see.** From each seated head on the floor and in the first three rows of the stands, a straight line to the ball's spot (0, 1.0, -6.8) and to centre court (0, 1.0, 0) is not blocked by a hoop's stand or pad, a tunnel wall, a table or a bench. Whoever is blocked moves or goes; nobody sits right behind a hoop stand or against a tunnel wall. Boards and nets high up don't count. A unit test checks every seat.
+
+**3. Limits:** calls and triangles stay within 58 / 75k, 68 / 110k, 76 / 135k. Removing the frames, housings and dark panels should pay for the two rows on top.
+
+**Checks:** all five stops and both walk-ins from the front, both sizes, next to today's (artifacts/lead/v2d.jpg, v2p.jpg); no gap, dark slab or floating person at any of the four cuts; walk recordings unchanged. This also has to settle the thin black strips by Film Study.
+
+**From Darian's screenshot of the old tunnel (2026-12-27, artifacts/style-refs/tunnel-blocks-crowd.png):** "push the tunnel back a bit more", and people "shouldn't get blocked at all. Maybe remove the crowds around that area".
+4. **No half-hidden people from the visitor's side either.** From all five stops, nobody on the floor or in the lower bowl is partly covered by a tunnel wall, face or sign, a rail, a hoop's stand or pad, a table or a bench: they are fully visible from the waist up, or not there. Hoop glass and net don't count, nor do people in front of other people.
+   - **An aisle on each side of every cut,** about 1.2 m wide, with steps and no seats or people, as real arenas have. So nobody ever stands against the wall.
+   - **Over the opening:** the row right above the sign stays empty or gets a low parapet with nobody behind it; people start where they are seen whole.
+   - **Behind the hoops:** nobody within the width of the pad plus one seat on each side, seen from the stops.
+   - A test projects every figure and chair at the five stops against those solids.

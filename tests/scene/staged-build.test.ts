@@ -54,7 +54,8 @@ vi.stubGlobal('window', { location: { search: '' }, devicePixelRatio: 1, innerWi
 vi.stubGlobal('requestAnimationFrame', (cb: () => void) => setTimeout(cb, 0));
 vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} });
 
-const { createHallScene } = await import('../../src/scene/hall');
+const { createHallScene, compileTuning } = await import('../../src/scene/hall');
+compileTuning.slice = Infinity;
 const { buildProjects, buildProjectsStaged } = await import('../../src/scene/rooms/projects');
 const ctx = { exhibits: FIXTURE_EXHIBITS, palette: PALETTES.projects, palettes: PALETTES };
 const make = () => createHallScene({ bus: { emit: () => {} }, exhibits: FIXTURE_EXHIBITS, palettes: PALETTES });

@@ -1,11 +1,12 @@
 // @vitest-environment happy-dom
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, beforeAll } from 'vitest';
 import { createBus } from '../../src/state/events';
 import { createMachine } from '../../src/state/machine';
 import type { ScreenRect } from '../../src/types';
 import { createFrameLabels, frameBoxes } from '../../src/ui/frameLabels';
 import { createSkip } from '../../src/ui/skip';
 import { createFixtureContent } from './fixtures';
+import { preloadLazyChunks } from './lazyChunks';
 
 const FRAMES = [
   { name: 'Real Consumers', href: '/projects/real-consumers' },
@@ -18,6 +19,10 @@ const flush = async () => {
 const rect = (x: number, y: number, width: number, height: number): ScreenRect => ({ x, y, width, height });
 // The order the lead passes: Real Consumers, Data, Software. On screen Data is left, Real Consumers centre.
 const DESKTOP = [rect(560, 300, 160, 200), rect(400, 330, 130, 170), rect(750, 330, 130, 170)];
+
+beforeAll(async () => {
+  await preloadLazyChunks();
+});
 
 describe('frameBoxes', () => {
   it('puts each link exactly over its frame when the frame is big enough', () => {
@@ -41,7 +46,7 @@ describe('frameBoxes', () => {
 describe('createFrameLabels', () => {
   let stage: HTMLElement;
   beforeEach(() => {
-    document.body.innerHTML = '<div id="hall-stage"></div>';
+    document.body.innerHTML = '<nav class="jumbotron"><a data-room="projects"><span class="sign">Walk of Fame</span></a></nav><div id="hall-stage"></div>';
     stage = document.querySelector('#hall-stage') as HTMLElement;
     Object.defineProperty(document.documentElement, 'clientWidth', { value: 1280, configurable: true });
     Object.defineProperty(document.documentElement, 'clientHeight', { value: 800, configurable: true });
@@ -117,15 +122,17 @@ describe('createFrameLabels', () => {
 });
 
 describe('skip link during a walk-in', () => {
-  it('reads "Skip to the Walk of Fame" and returns to the court wording afterwards', () => {
-    document.body.innerHTML = '';
+  it('names the room as the page spells it, and returns to the court wording afterwards', () => {
+    document.body.innerHTML = '<nav class="jumbotron"><a data-room="projects"><span class="sign">Walk of Fame</span></a><a data-room="education"><span class="sign">The Retirement</span></a></nav>';
     const content = createFixtureContent();
     const machine = createMachine({ content, mode: 'motion', path: '/court', bus: createBus() });
     const skip = createSkip(machine);
     skip.sync({ name: 'walkIn', room: 'projects' }, 'motion');
     expect(skip.el.hidden).toBe(false);
-    expect(skip.el.textContent).toBe('Skip to the Walk of Fame');
+    expect(skip.el.textContent).toBe('Skip to Walk of Fame');
     expect(skip.el.getAttribute('href')).toBe('/projects');
+    skip.sync({ name: 'walkIn', room: 'education' }, 'motion');
+    expect(skip.el.textContent).toBe('Skip to The Retirement');
     skip.sync({ name: 'reveal' }, 'motion');
     expect(skip.el.textContent).toBe('Skip to the court');
     skip.sync({ name: 'court' }, 'motion');

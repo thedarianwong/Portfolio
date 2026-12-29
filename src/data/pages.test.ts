@@ -3,7 +3,7 @@ import type { Exhibit } from '../types';
 import { EXHIBITS } from './exhibits';
 import { pageTitle, renderPage, renderStory, escapeHtml } from './pages';
 import { routes } from './routes';
-import { ROOM_IDS, STATUSES } from './schema';
+import { HALL_OF, ROOM_IDS, ROOM_NAMES, STATUSES } from './schema';
 
 const stories = new Map<string, string>(EXHIBITS.map((e) => [e.id, `# ${e.title}\n\nA story for ${e.id}.\n`]));
 
@@ -61,7 +61,7 @@ describe('renderPage', () => {
     const bar = render('/court').bar;
     const hrefs = [...bar.matchAll(/<a href="(\/[a-z]+)" data-room="([a-z]+)"/g)].map((m) => m[2]);
     expect(hrefs).toEqual([...ROOM_IDS]);
-    expect(bar).toContain('<span class="sign">Shoot-around</span><span class="meaning">Personal interests</span>');
+    expect(bar).toContain('<span class="sign">Shoot Around</span><span class="meaning">Personal Interests</span>');
   });
 
   it('marks exactly one jumbotron link as current on room and category pages', () => {
@@ -147,7 +147,7 @@ describe('renderPage', () => {
 
   it('uses the full title text, with the front door exact', () => {
     expect(render('/').title).toBe('Hall of Fame');
-    expect(render('/research').title).toBe('Film room | Hall of Fame');
+    expect(render('/research').title).toBe('Film Study | Hall of Fame');
     expect(pageTitle('/court', 'Court')).toBe('Court | Hall of Fame');
   });
 
@@ -163,6 +163,27 @@ describe('renderPage', () => {
     const b = exhibit({ id: 'beta-two', seeAlso: ['alpha-one'], title: 'Beta' });
     const page = render('/research/alpha-one', [a, b], new Map([['alpha-one', '# A\n']]));
     expect(page.body).toContain('<section class="see-also"><h2>See also</h2><ul><li><a href="/research/beta-two">Beta</a></li></ul></section>');
+  });
+});
+
+describe('the name on the front door and the court', () => {
+  it('HALL_OF is the name and ROOM_NAMES keeps the room names', () => {
+    expect(HALL_OF).toBe('Darian Wong');
+    expect(ROOM_NAMES.projects).toBe('Walk of Fame');
+  });
+
+  it('shows the name as the only h1 with Hall of Fame under it, on / and /court', () => {
+    for (const route of ['/', '/court']) {
+      const body = render(route).body;
+      expect(body, route).toContain(`<h1>${HALL_OF}</h1>`);
+      expect(body, route).toContain('<p class="hall-of">Hall of Fame</p>');
+      expect(body.match(/<h1[\s>]/g)?.length ?? 0, route).toBe(1);
+    }
+  });
+
+  it('keeps the page titles: front door exactly Hall of Fame, court suffixed', () => {
+    expect(render('/').title).toBe('Hall of Fame');
+    expect(render('/court').title).toBe('Court | Hall of Fame');
   });
 });
 

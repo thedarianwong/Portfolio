@@ -1,5 +1,5 @@
 // The skip link (ADR-002, FR-5): "Skip to the court", top left, visible from the first frame and during
-// the reveal, first in the tab order. During a walk-in (M4, M5) the same link names the room: "Skip to the Walk of Fame", "Skip to the Locker room", "Skip to the Film room". It is a real link to /court, so it
+// the reveal, first in the tab order. During a walk-in (M4, M5) the same link names the room: "Skip to Walk of Fame", "Skip to Locker Room" and so on, with the name the page's own jumbotron sign carries (no name is typed here). It is a real link to /court, so it
 // also works as a plain page if the script has not run.
 import type { HallMachine, HallState, Mode } from '../types';
 
@@ -9,11 +9,10 @@ export interface Skip {
   sync(state: HallState, mode: Mode): void;
 }
 
-const WALK_TARGET: Partial<Record<string, string>> = {
-  projects: 'the Walk of Fame',
-  work: 'the Locker room',
-  research: 'the Film room',
-};
+/** The room's name as the page spells it: the sign in the bar. */
+function nameOf(room: string): string {
+  return document.querySelector(`nav.jumbotron > a[data-room="${room}"] .sign`)?.textContent?.trim() || 'the room';
+}
 /** Where the link would go without the script: the room itself. */
 const ROOM_PATH: Partial<Record<string, string>> = { projects: '/projects', work: '/work', research: '/research' };
 
@@ -41,7 +40,7 @@ export function createSkip(machine: HallMachine): Skip {
     sync(state, mode) {
       const walking = state.name === 'walkIn';
       link.hidden = !(mode === 'motion' && (state.name === 'frontDoor' || state.name === 'reveal' || walking));
-      const text = walking ? ` to ${WALK_TARGET[state.room] ?? 'the room'}` : ' to the court';
+      const text = walking ? ` to ${nameOf(state.room)}` : ' to the court';
       if (tail.textContent !== text) tail.textContent = text;
       link.href = walking ? (ROOM_PATH[state.room] ?? '/court') : '/court';
     },

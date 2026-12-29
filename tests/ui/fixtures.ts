@@ -8,11 +8,11 @@ const CATEGORY_LIST: readonly Category[] = ['real-consumers', 'data', 'software'
 
 const NAMES: Record<RoomId, string> = {
   projects: 'Walk of Fame',
-  work: 'Locker room',
-  research: 'Film room',
-  education: 'Rafters',
-  personal: 'Shoot-around',
-  press: 'Press room',
+  work: 'Locker Room',
+  research: 'Film Study',
+  education: 'The Retirement',
+  personal: 'Shoot Around',
+  press: 'Press Conference',
 };
 const MEANINGS: Record<RoomId, string> = {
   projects: 'Projects',
@@ -56,6 +56,9 @@ export const FIXTURE_EXHIBITS: readonly Exhibit[] = [
 ];
 
 const escape = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+
+// The front door and the court (M5-C): the name is the one h1, with Hall of Fame under it, as src/data/pages.ts.
+const HALL_HEADING = '<h1>Darian Wong</h1>\n<p class="hall-of">Hall of Fame</p>';
 
 function placeOf(route: string): PlaceId {
   const first = route.split('/')[1] ?? '';
@@ -137,10 +140,10 @@ function buildPage(route: string): PageHtml | null {
     title = `${category} | Hall of Fame`;
     body = `<h1>${category}</h1>${plaques(FIXTURE_EXHIBITS.filter((e) => e.category === category))}<p><a href="/projects">Back to Walk of Fame</a></p>`;
   } else if (route === '/') {
-    body = '<h1>Hall of Fame</h1>';
+    body = HALL_HEADING;
   } else if (route === '/court') {
     title = 'Court | Hall of Fame';
-    body = '<h1>Court</h1>';
+    body = HALL_HEADING;
   } else {
     const r = room as RoomId;
     title = `${NAMES[r]} | Hall of Fame`;

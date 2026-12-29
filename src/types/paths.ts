@@ -9,13 +9,19 @@ import type { CameraPose, SceneApi, SceneLighting } from './scene';
  */
 export type PathId = 'frontdoor' | 'reveal' | RoomId;
 
+/** Which way round a turn goes (M5-C): 1 right, -1 left, 'short' the shorter way. */
+export type TurnWay = -1 | 1 | 'short';
+
 /**
  * Camera timelines (FR-10, FR-11). Every timeline ends on the label 'end'.
  * Implementations drive the camera and lights only through the injected scene (see PathDeps).
  */
 export interface PathApi {
-  /** Resolves when the timeline reaches 'end'. */
-  play(id: PathId): Promise<void>;
+  /**
+   * Resolves when the timeline reaches 'end'. `from`: where the visitor stands on the court (M5-C); left out,
+   * endPose('reveal'). A running turn's live pose wins over both.
+   */
+  play(id: PathId, from?: CameraPose): Promise<void>;
   /** 'frontdoor' then 'reveal'; resolves at reveal 'end'. skipToEnd() during either ends both. */
   playIntro(): Promise<void>;
   seek(id: PathId, label: string): void;
@@ -23,14 +29,16 @@ export interface PathApi {
   skipToEnd(): void;
   /**
    * Turns the standing camera (M5). `from` is where it stands; ignored if a turn is already running, which
-   * carries on from where it is. Resolves when it settles; skipToEnd() lands it at once.
+   * carries on from where it is. Resolves when it settles; skipToEnd() lands it at once. `way` left out: past
+   * the middle and never the door, as in a room.
    */
-  turnTo(to: CameraPose, from: CameraPose): Promise<void>;
+  turnTo(to: CameraPose, from: CameraPose, way?: TurnWay): Promise<void>;
   /**
    * Room to court in under 1 s, ending on endPose('reveal') with every light at 1 (M4). `pose` is where the
-   * visitor stands now; left out, the room's end pose.
+   * visitor stands now; left out, the room's end pose. `to` is the court pose to land on (M5-C); left out,
+   * endPose('reveal').
    */
-  back(from: RoomId, pose?: CameraPose): Promise<void>;
+  back(from: RoomId, pose?: CameraPose, to?: CameraPose): Promise<void>;
   /** End frame, used by skip, repeat visits and deep links. */
   endPose(id: PathId): CameraPose;
   /** Beat labels in order; the last is always 'end'. */

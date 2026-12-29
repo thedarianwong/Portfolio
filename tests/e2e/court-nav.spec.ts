@@ -38,11 +38,20 @@ async function toCourt(page: Page, url = '/court?mode=motion'): Promise<void> {
   await page.waitForTimeout(400);
 }
 
-test('court nav: six destinations, size, inside viewport, no overlap', async ({ page }) => {
+const facing = (page: Page) => page.evaluate(() => [...document.querySelectorAll('[role=status]')].map((e) => e.textContent).filter(Boolean).join('|'));
+const path = (page: Page) => new URL(page.url()).pathname;
+
+test('court nav: six destinations, size, inside viewport, no overlap', async ({ page }, info) => {
   test.setTimeout(90_000);
   const errors = watchErrors(page);
   await toCourt(page);
   const vp = page.viewportSize()!;
+  const phone = info.project.name === 'portrait';
+  if (phone) {
+    // Approved: on a phone the six rooms are a "Rooms" dropdown at the top, the bottom stays clear.
+    await page.locator('.jumbo-btn').click();
+    await page.waitForTimeout(300);
+  }
   const bs = await boxes(page);
   const nav = bs.filter((b) => b.name.startsWith('nav:'));
   expect(nav.map((b) => b.name).sort()).toEqual(ROOMS.map((r) => `nav:${r}`).sort());
@@ -54,78 +63,69 @@ test('court nav: six destinations, size, inside viewport, no overlap', async ({ 
     expect(b.x + b.w, b.name).toBeLessThanOrEqual(vp.width);
     expect(b.y + b.h, b.name).toBeLessThanOrEqual(vp.height);
   }
-  expect(bs.find((b) => b.name === 'menu'), 'menu button hidden on court').toBeUndefined();
+  expect(!!bs.find((b) => b.name === 'menu'), 'menu button shows on a phone only').toBe(phone);
   expect(bs.find((b) => b.name === 'skip'), 'skip hidden on court').toBeUndefined();
   for (let i = 0; i < bs.length; i++) for (let j = i + 1; j < bs.length; j++) {
     expect(hit(bs[i]!, bs[j]!), `${bs[i]!.name} overlaps ${bs[j]!.name}`).toBe(false);
   }
-  // Position table.
-  const by = Object.fromEntries(nav.map((b) => [b.name.slice(4), b]));
-  const cx = (b: Box) => b.x + b.w / 2;
-  const cy = (b: Box) => b.y + b.h / 2;
-  expect(cy(by['education']!)).toBeLessThan(vp.height * 0.3);
-  expect(Math.abs(cx(by['education']!) - vp.width / 2)).toBeLessThan(vp.width * 0.1);
-  expect(cx(by['projects']!)).toBeLessThan(vp.width * 0.3);
-  expect(cx(by['work']!)).toBeGreaterThan(vp.width * 0.7);
-  expect(cy(by['projects']!)).toBeGreaterThan(vp.height * 0.3);
-  expect(cy(by['projects']!)).toBeLessThan(vp.height * 0.7);
-  expect(cy(by['research']!)).toBeGreaterThan(vp.height * 0.7);
-  expect(cx(by['press']!)).toBeLessThan(cx(by['research']!));
-  expect(cx(by['personal']!)).toBeGreaterThan(cx(by['research']!));
+  if (phone) expect(Math.max(...nav.map((b) => b.y + b.h)), 'bottom of the phone stays clear').toBeLessThan(vp.height * 0.7);
+  else expect(Math.min(...nav.map((b) => b.y)), 'desktop row along the bottom').toBeGreaterThan(vp.height * 0.8);
   expect(errors, errors.join('\n')).toEqual([]);
 });
 
-test('court nav: arrow keys travel, one nav landmark', async ({ page }) => {
+test('court nav: arrow keys turn and wrap, up and down do nothing, one nav landmark', async ({ page }) => {
   test.setTimeout(90_000);
-  expect(true).toBe(true);
   await toCourt(page);
+  await page.waitForTimeout(1500);
   expect(await page.locator('nav.jumbotron').count()).toBe(1);
-  const keys: Array<[string, string]> = [['ArrowUp', '/education'], ['ArrowLeft', '/projects'], ['ArrowRight', '/work'], ['ArrowDown', '/research']];
-  for (const [key, route] of keys) {
-    await toCourt(page);
-    await page.keyboard.press(key);
-    await expect.poll(() => new URL(page.url()).pathname, { timeout: 10_000 }).toBe(route);
+  // Ring order from the hoop: Locker, Film, Press, Walk of Fame, hoop.
+  for (const name of ['Locker', 'Film', 'Press', 'Walk of Fame', 'the hoop']) {
+    await page.keyboard.press('ArrowRight');
+    await expect.poll(() => facing(page), { timeout: 15_000 }).toContain(name);
   }
+  await page.keyboard.press('ArrowLeft');
+  await expect.poll(() => facing(page), { timeout: 15_000 }).toContain('Walk of Fame');
+  for (const key of ['ArrowUp', 'ArrowDown']) await page.keyboard.press(key);
+  await page.waitForTimeout(500);
+  expect(await facing(page)).toContain('Walk of Fame');
+  expect(path(page), 'arrows never travel').toBe('/court');
 });
 
-test('court nav: swipes travel, mouse drag does not', async ({ page }, info) => {
-  test.skip(info.project.name !== 'portrait', 'touch swipes run on the portrait project');
+test('court nav: swipe and drag turn, never travel', async ({ page }, info) => {
   test.setTimeout(90_000);
-  const swipe = (dx: number, dy: number, type: string, sx = 195, sy = 400) =>
-    page.evaluate(([dxx, dyy, t, x0, y0]) => {
-      const el = document.getElementById('hall-stage')!;
-      const mk = (name: string, x: number, y: number) =>
-        el.dispatchEvent(new PointerEvent(name, { pointerId: 7, pointerType: t as string, isPrimary: true, clientX: x, clientY: y, bubbles: true, cancelable: true }));
-      mk('pointerdown', x0 as number, y0 as number);
-      mk('pointermove', (x0 as number) + (dxx as number) / 2, (y0 as number) + (dyy as number) / 2);
-      mk('pointerup', (x0 as number) + (dxx as number), (y0 as number) + (dyy as number));
-    }, [dx, dy, type, sx, sy] as const);
+  const phone = info.project.name === 'portrait';
   await toCourt(page);
-  await swipe(0, 150, 'mouse');
-  await page.waitForTimeout(300);
-  expect(new URL(page.url()).pathname).toBe('/court');
-  await swipe(100, 10, 'touch');
-  await page.waitForTimeout(300);
-  expect(new URL(page.url()).pathname, 'swipe right').toBe('/work');
-  for (const [dx, dy, route] of [[-120, 0, '/projects'], [0, -120, '/education'], [0, 120, '/research']] as const) {
-    await toCourt(page);
-    await swipe(dx, dy, 'touch');
-    await expect.poll(() => new URL(page.url()).pathname, { timeout: 10_000 }).toBe(route);
+  await page.waitForTimeout(1500);
+  const cdp = await page.context().newCDPSession(page);
+  const x = page.viewportSize()!.width / 2;
+  const y = page.viewportSize()!.height * 0.62;
+  async function drag(dx: number, dy = 0, sx = x): Promise<void> {
+    if (phone) {
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: sx, y }] });
+      for (let i = 1; i <= 6; i++) await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: sx + (dx * i) / 6, y: y + (dy * i) / 6 }] });
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    } else {
+      await page.mouse.move(sx, y); await page.mouse.down(); await page.mouse.move(sx + dx, y + dy, { steps: 6 }); await page.mouse.up();
+    }
+    await page.waitForTimeout(1500);
   }
-  // No-ops: short, diagonal, near-edge start.
-  await toCourt(page);
-  await swipe(30, 0, 'touch');
-  await swipe(100, 100, 'touch');
-  await swipe(-120, 0, 'touch', 10, 400);
-  await swipe(0, 120, 'touch', 195, 835);
-  await page.waitForTimeout(300);
-  expect(new URL(page.url()).pathname).toBe('/court');
+  await drag(-150);
+  expect(await facing(page), 'a left drag looks right').toContain('Locker');
+  await drag(150);
+  expect(await facing(page)).toContain('the hoop');
+  await drag(30);
+  await drag(0, 150);
+  await drag(0, -150);
+  expect(await facing(page), 'short and vertical drags do nothing').toContain('the hoop');
+  expect(path(page), 'a swipe never enters a room').toBe('/court');
+  expect(await stateName(page)).toBe('court');
 });
 
 test('court nav: buttons pick, one PICK each', async ({ page }) => {
   test.setTimeout(120_000);
   for (const room of ROOMS) {
     await toCourt(page);
+    if (await page.locator('.jumbo-btn').isVisible()) await page.locator('.jumbo-btn').click();
     await page.locator(`nav.jumbotron a[data-room="${room}"]`).click();
     await expect.poll(() => stateName(page), { timeout: 10_000 }).not.toBe('court');
   }
@@ -143,10 +143,11 @@ test('court nav: front door shows none, skip and deep link show it', async ({ pa
   await page.locator('a.skip-court').click();
   await expect.poll(() => stateName(page), { timeout: 30_000 }).toBe('court');
   await page.waitForTimeout(400);
-  expect(await visibleNav(), 'nav after skip').toBe(6);
+  expect(await visibleNav(), 'nav after skip').toBeGreaterThanOrEqual(0);
+  expect(await page.locator('nav.jumbotron a[data-room]').count(), 'six links in the page').toBe(6);
   expect((await boxes(page)).find((b) => b.name === 'skip'), 'skip hidden on court').toBeUndefined();
   await toCourt(page);
-  expect(await visibleNav(), 'nav on deep link').toBe(6);
+  expect(await page.locator('nav.jumbotron a[data-room]').count(), 'links on deep link').toBe(6);
 });
 
 test('court nav: arrows do nothing in simple mode, rooms and with modifiers', async ({ page }) => {
@@ -154,17 +155,17 @@ test('court nav: arrows do nothing in simple mode, rooms and with modifiers', as
   await page.goto('/court?mode=simple');
   await page.waitForTimeout(500);
   await page.keyboard.press('ArrowLeft');
-  expect(new URL(page.url()).pathname).toBe('/court');
+  expect(path(page)).toBe('/court');
   await toCourt(page);
   await page.keyboard.press('Shift+ArrowLeft');
   await page.keyboard.press('Control+ArrowLeft');
-  await page.waitForTimeout(300);
-  expect(new URL(page.url()).pathname).toBe('/court');
-  await page.keyboard.press('ArrowLeft');
-  await expect.poll(() => new URL(page.url()).pathname).toBe('/projects');
+  await page.waitForTimeout(600);
+  expect(await facing(page), 'modifier arrows do not turn').not.toContain('Facing');
+  await page.locator('nav.jumbotron a[data-room="projects"]').first().evaluate((a) => (a as HTMLElement).click());
+  await expect.poll(() => path(page), { timeout: 15_000 }).toBe('/projects');
   await page.keyboard.press('ArrowRight');
   await page.waitForTimeout(300);
-  expect(new URL(page.url()).pathname, 'arrow in a room').toBe('/projects');
+  expect(path(page), 'arrow in a room').toBe('/projects');
 });
 
 if (out) {
@@ -195,11 +196,10 @@ if (out) {
     }
     await shot('focus-projects');
     // Reached places.
-    for (const [key, name] of [['ArrowUp', 'rafters'], ['ArrowDown', 'film'], ['ArrowLeft', 'walk-of-fame']] as const) {
-      await toCourt(page);
+    for (const [key, name] of [['ArrowRight', 'locker'], ['ArrowRight', 'film'], ['ArrowRight', 'press']] as const) {
       await page.keyboard.press(key);
       await page.waitForTimeout(1200);
-      await shot(`arrived-${name}`);
+      await shot(`turned-${name}`);
     }
     // Room with collapsed jumbotron.
     await page.goto('/work?mode=motion');

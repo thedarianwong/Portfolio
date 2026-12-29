@@ -44,6 +44,7 @@ Adopt B: the hall starts alone in the dark, fills with light and a stylised crow
   - high: <=2,000 silhouettes and <=20k triangles for the crowd;
   - medium: <=1,000;
   - low: sparse phone-light points (<=300) or none.
+  - Round court (M5-C, 2026-12-27): silhouettes / phone lights at most 2,000 / 1,400 on high, 1,200 / 900 on medium, 800 / 600 on low, 8 triangles each.
   - It must hold 60 fps desktop / 30+ fps on a mid-range phone.
 - **Motion:** an optional gentle idle runs in the vertex shader from one time uniform, with no per-instance CPU work per frame. A level change updates uniforms only and never rebuilds a material.
 - **Sound:** crowd sound stays in M6, as already scoped.

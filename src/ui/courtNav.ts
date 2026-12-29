@@ -1,72 +1,60 @@
-// Court nav (M3-N): on the court in motion mode the jumbotron's own links are spread around the
-// screen where the destinations really are, and a swipe or arrow key goes the same way. Every path
-// ends in the link's own click, so the router turns it into PICK(room). No new event, no new route.
-import { createCourtSwipe, type CourtDirection } from '../input/courtSwipe';
-import type { HallState, Mode, RoomId } from '../types';
+// Court controls (M5-C): the round court is looked around, not travelled. Turning itself (swipe, drag, arrow keys,
+// look buttons) is src/ui/roomTurn.ts; this file is what the court adds around it. It marks the faced tunnel in the
+// jumbotron's own links (the desktop row, and the phone menu), turns to a tunnel when Tab lands on its button, says
+// "Facing Locker Room" once a turn settles, shows the one-time hint and drives the mini map. Every way into a room
+// is still the link's own click, which the router turns into PICK(room). No new event, no new route.
+import type { HallState, Mode, Palettes, RoomId, RoomTurnView, RoomViewDeps } from '../types';
+import { createCourtMap, type CourtMap } from './courtMap';
 
-/**
- * Direction to room. Source: src/scene/arena.ts TUNNELS and END_FRAMES.court (the camera stands at centre
- * court facing north) and docs/specs/m3-n-court-nav.md Decisions 1 and 2: up looks at the Rafters, left is the
- * west tunnel (Walk of Fame), right is the east tunnel (Locker room), down is the south tunnel behind you
- * (Film room). Press room (north tunnel) and Shoot-around (the ball) are buttons only.
- */
-export const COURT_DIRECTIONS: Readonly<Record<CourtDirection, RoomId>> = {
-  up: 'education',
-  left: 'projects',
-  right: 'work',
-  down: 'research',
-};
-
-export const COURT_KEYS: Readonly<Record<string, CourtDirection>> = {
-  ArrowUp: 'up',
-  ArrowLeft: 'left',
-  ArrowRight: 'right',
-  ArrowDown: 'down',
-};
-
-const ARROWS: Record<CourtDirection, string> = { up: '\u2191', left: '\u2039', right: '\u203A', down: '\u2193' };
-const KEY_OF: Record<CourtDirection, string> = { up: 'ArrowUp', left: 'ArrowLeft', right: 'ArrowRight', down: 'ArrowDown' };
-
-export interface CourtMark {
-  /** Decoration only; the jumbotron hides it from screen readers. */
-  arrow: string;
-  /** Goes in aria-keyshortcuts. Absent for the button-only rooms. */
-  key?: string;
-}
-
-export const COURT_MARKS: Readonly<Record<RoomId, CourtMark>> = (() => {
-  const marks: Record<string, CourtMark> = { press: { arrow: '\u25CF' }, personal: { arrow: '\u25CF' } };
-  for (const direction of Object.keys(COURT_DIRECTIONS) as CourtDirection[]) {
-    marks[COURT_DIRECTIONS[direction]] = { arrow: ARROWS[direction], key: KEY_OF[direction] };
-  }
-  return marks as Record<RoomId, CourtMark>;
-})();
-
-/** The hint is gone after this long, or after the first trip. */
+/** The hint is gone after this long, after the first turn, or after the first trip. */
 export const HINT_MS = 5000;
-export const HINT_TEXT = 'Swipe or use the arrow keys';
-const TEXT_FIELD = 'input, textarea, select, [contenteditable=""], [contenteditable="true"]';
+export const HINT_TOUCH = 'Swipe to look around';
+export const HINT_MOUSE = 'Drag or use the arrow keys to look around';
+export const FACING_MARK = 'Facing';
+
+const ROOMS: readonly RoomId[] = ['projects', 'work', 'research', 'education', 'personal', 'press'];
+const isRoom = (id: string | null | undefined): id is RoomId => id !== null && id !== undefined && (ROOMS as readonly string[]).includes(id);
 
 export interface CourtNavDeps {
-  /** #hall-stage: the swipe surface and the hint's parent. */
+  /** #hall-stage: the hint's, the status's and the map's parent. */
   stage: HTMLElement;
   /** The element that holds nav.jumbotron. */
   header: HTMLElement;
+  palettes: Palettes;
+  onTurn: RoomViewDeps['onTurn'];
   setCourt(on: boolean): void;
-  now?: () => number;
 }
 
 export interface CourtNav {
   sync(state: HallState, mode: Mode): void;
+  /** Applies the faced-tunnel mark to the nav that is in the DOM now. Safe to run again. */
+  refresh(): void;
+  /** The turning view main.ts sends; only read on the court. */
+  setView(view: RoomTurnView | null): void;
+  setHeading(degrees: number | null): void;
+  /** A panel is open: the map hides. */
+  setCovered(covered: boolean): void;
   destroy(): void;
 }
 
-export function createCourtNav({ stage, header, setCourt, now = () => performance.now() }: CourtNavDeps): CourtNav {
+export function createCourtNav({ stage, header, palettes, onTurn, setCourt }: CourtNavDeps): CourtNav {
+  const map: CourtMap = createCourtMap({ stage, palettes });
   let armed = false;
-  let armedAt = 0;
+  let covered = false;
+  let view: RoomTurnView | null = null;
   let hintShown = false;
   let hint: HTMLParagraphElement | null = null;
   let hintTimer: ReturnType<typeof setTimeout> | undefined;
+  let hintStart: number | null = null;
+  let announced: string | null | undefined;
+  let status: HTMLParagraphElement | null = null;
+  /** True only between a Tab key press and the next press of any kind: focus from that key is a request to look. */
+  let tabbing = false;
+
+  const nav = () => header.querySelector<HTMLElement>('nav.jumbotron');
+  const faced = (): string | null => (view === null ? null : (view.stops[view.current] ?? null));
+  const nameOf = (room: string): string =>
+    nav()?.querySelector(`:scope > a[data-room="${room}"] .sign`)?.textContent?.trim() || room;
 
   function hideHint(): void {
     clearTimeout(hintTimer);
@@ -79,54 +67,120 @@ export function createCourtNav({ stage, header, setCourt, now = () => performanc
     hintShown = true;
     hint = document.createElement('p');
     hint.className = 'court-hint';
-    hint.textContent = HINT_TEXT;
+    const touch = window.matchMedia?.('(pointer: coarse)').matches === true;
+    hint.textContent = touch ? HINT_TOUCH : HINT_MOUSE;
     stage.append(hint);
+    hintStart = null;
     hintTimer = setTimeout(hideHint, HINT_MS);
   }
 
-  /** The one way out of the court: the link's own click. */
-  function go(direction: CourtDirection): boolean {
-    if (!armed) return false;
-    const room = COURT_DIRECTIONS[direction];
-    const link = header.querySelector<HTMLAnchorElement>(`nav.jumbotron > a[data-room="${room}"]`);
-    if (link === null) return false;
-    hideHint();
-    link.click();
-    return true;
+  function mark(): void {
+    const el = nav();
+    if (el === null) return;
+    const room = armed ? faced() : null;
+    for (const link of el.querySelectorAll<HTMLAnchorElement>(':scope > a[data-room]')) {
+      const on = isRoom(room) && link.dataset['room'] === room;
+      link.querySelector('.court-facing')?.remove();
+      if (on) {
+        link.dataset['facing'] = 'true';
+        const tag = document.createElement('span');
+        tag.className = 'court-facing';
+        tag.setAttribute('aria-hidden', 'true');
+        tag.textContent = FACING_MARK;
+        link.append(tag);
+      } else {
+        delete link.dataset['facing'];
+      }
+    }
+    map.setFacing(isRoom(room) ? room : null);
   }
 
-  const swipe = createCourtSwipe({ surface: stage, onSwipe: go, now });
+  function announce(): void {
+    if (!armed || view === null || view.turning) return;
+    const stop = faced();
+    if (stop === announced) return;
+    const first = announced === undefined;
+    announced = stop;
+    // Arriving at the hoop (after the reveal, a skip or a link) is not news; arriving at a tunnel (Back to court) is.
+    if (first && stop === null) return;
+    if (status === null) {
+      status = document.createElement('p');
+      status.className = 'sr-only';
+      status.setAttribute('role', 'status');
+      stage.append(status);
+    }
+    status.textContent = stop === null ? 'Facing the hoop' : `Facing ${nameOf(stop)}`;
+  }
 
-  const onKey = (event: KeyboardEvent): void => {
-    if (!armed || event.defaultPrevented || event.repeat) return;
-    const direction = COURT_KEYS[event.key];
-    if (direction === undefined) return;
-    if (event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
-    // The press that skipped the reveal also reaches this listener; it must not travel.
-    if (event.timeStamp > 0 && event.timeStamp < armedAt) return;
-    if (event.target instanceof Element && event.target.closest(TEXT_FIELD) !== null) return;
-    if (go(direction)) event.preventDefault();
+  function update(): void {
+    mark();
+    announce();
+    if (hint !== null && view !== null) {
+      hintStart ??= view.current;
+      if (view.turning || view.current !== hintStart) hideHint();
+    }
+  }
+
+  const onKeyDown = (event: KeyboardEvent): void => {
+    tabbing = event.key === 'Tab';
   };
-  document.addEventListener('keydown', onKey);
+  const onPress = (): void => {
+    tabbing = false;
+  };
+  // Tab onto a tunnel's button in the desktop row turns to it; the two rooms with no tunnel face the hoop. Focus from a
+  // press, a script or a menu does not turn. In the phone menu the list is open (data-open), and Tab only moves.
+  const onFocus = (event: FocusEvent): void => {
+    if (!armed || !tabbing || view === null) return;
+    const el = nav();
+    if (el === null || el.hasAttribute('data-open') || !(event.target instanceof HTMLAnchorElement)) return;
+    const room = event.target.dataset['room'];
+    if (!isRoom(room) || event.target.parentElement !== el) return;
+    const stop = faced();
+    const target = view.stops.includes(room) ? room : null;
+    // A room with no stop of its own goes to the hoop, which has none either: say so by the room's id.
+    if (target !== null ? stop === target : stop === null) return;
+    onTurn({ id: room });
+  };
+  document.addEventListener('keydown', onKeyDown, true);
+  document.addEventListener('pointerdown', onPress, true);
+  document.addEventListener('focusin', onFocus);
 
   return {
     sync(state, mode) {
       const on = state.name === 'court' && mode === 'motion';
       if (on === armed) return;
       armed = on;
-      if (on) armedAt = now();
       setCourt(on);
-      swipe.setEnabled(on);
+      map.setVisible(on && !covered);
       if (on) {
+        announced = undefined;
         showHint();
       } else {
         hideHint();
+        status?.remove();
+        status = null;
       }
+      update();
+    },
+    refresh: mark,
+    setView(next) {
+      view = next;
+      update();
+    },
+    setHeading(degrees) {
+      map.setHeading(degrees);
+    },
+    setCovered(next) {
+      covered = next;
+      map.setVisible(armed && !covered);
     },
     destroy() {
-      document.removeEventListener('keydown', onKey);
-      swipe.dispose();
+      document.removeEventListener('keydown', onKeyDown, true);
+      document.removeEventListener('pointerdown', onPress, true);
+      document.removeEventListener('focusin', onFocus);
       hideHint();
+      status?.remove();
+      map.destroy();
       setCourt(false);
       armed = false;
     },

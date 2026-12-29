@@ -53,7 +53,8 @@ vi.stubGlobal(
   },
 );
 
-const { createHallScene } = await import('../../src/scene/hall');
+const { createHallScene, compileTuning } = await import('../../src/scene/hall');
+compileTuning.slice = Infinity; // one compile call per warm-up, so the tests can count them
 const make = () => createHallScene({ bus: { emit: () => {} }, exhibits: FIXTURE_EXHIBITS, palettes: PALETTES });
 const canvas = { clientWidth: 100, clientHeight: 100, style: {}, addEventListener() {}, removeEventListener() {} } as unknown as HTMLCanvasElement;
 
@@ -66,7 +67,7 @@ describe('warmUp', () => {
 
   it('compiles once for concurrent calls, never draws, and works while paused', async () => {
     const s = make();
-    await s.init(canvas, 'low');
+    await s.init(canvas, 'medium');
     s.setPaused(true);
     passCompile.mockClear();
     render.mockClear();
@@ -131,7 +132,7 @@ describe('warmUp', () => {
 
   it('setQuality to high after a warm-up compiles only: it never renders with parts hidden', async () => {
     const s = make();
-    await s.init(canvas, 'low');
+    await s.init(canvas, 'medium');
     await s.attachRoom('court');
     await s.warmUp();
     const parts: THREE.Object3D[] = [];
@@ -156,7 +157,7 @@ describe('warmUp', () => {
 
   it('setQuality after a warm-up warms the new pipeline again', async () => {
     const s = make();
-    await s.init(canvas, 'low');
+    await s.init(canvas, 'medium');
     await s.warmUp();
     passCompile.mockClear();
     s.setQuality('medium');
@@ -167,7 +168,7 @@ describe('warmUp', () => {
 
   it('is a no-op after dispose and swallows compile failures', async () => {
     const s = make();
-    await s.init(canvas, 'low');
+    await s.init(canvas, 'medium');
     passCompile.mockRejectedValueOnce(new Error('boom'));
     await expect(s.warmUp()).resolves.toBeUndefined();
     s.dispose();
@@ -208,6 +209,33 @@ describe('paused front door', () => {
   });
 });
 
+describe('touch screens', () => {
+  it('compile the post pass only after a frame has drawn (before it WebGPU reports the output texture used twice)', async () => {
+    vi.stubGlobal('matchMedia', (q: string) => ({ matches: q.includes('coarse'), addEventListener() {}, removeEventListener() {} }));
+    try {
+      for (const tier of ['medium', 'high'] as const) {
+        passCompile.mockClear();
+        compileAsync.mockClear();
+        const s = make();
+        s.setPaused(true);
+        await s.init(canvas, tier);
+        await tick();
+        expect(passCompile, `${tier} pass compile at init`).not.toHaveBeenCalled();
+        s.dispose();
+      }
+      // The low tier has no post pass: it may compile in slices straight away.
+      compileAsync.mockClear();
+      const low = make();
+      await low.init(canvas, 'low');
+      await tick();
+      expect(compileAsync).toHaveBeenCalled();
+      low.dispose();
+    } finally {
+      vi.stubGlobal('matchMedia', undefined);
+    }
+  });
+});
+
 describe('warmUp tier paths', () => {
   for (const tier of ['high', 'medium', 'low'] as const) {
     it(`${tier}: warms the scene pass its frames render through, not the direct path`, async () => {
@@ -216,8 +244,9 @@ describe('warmUp tier paths', () => {
       compileAsync.mockClear();
       passCompile.mockClear();
       await s.warmUp();
-      expect(passCompile).toHaveBeenCalledTimes(1);
-      expect(compileAsync).not.toHaveBeenCalled();
+      // The low tier has no post pass (no bloom, grain or vignette), so it compiles the scene directly.
+      expect(tier === 'low' ? compileAsync : passCompile).toHaveBeenCalledTimes(1);
+      expect(tier === 'low' ? passCompile : compileAsync).not.toHaveBeenCalled();
       s.dispose();
     });
   }
@@ -235,7 +264,7 @@ function deferred(): { promise: Promise<void>; resolve: () => void; reject: (e: 
 const tick = () => new Promise<void>((r) => setTimeout(r, 5));
 
 describe('nothing draws while shaders compile', () => {
-  for (const tier of ['high', 'medium', 'low'] as const) {
+  for (const tier of ['high', 'medium'] as const) {
     it(`${tier}: renderNow waits for the compile, then draws ${tier === 'high' ? 'after the sliced warm draw' : 'once'} and resolves`, async () => {
       const s = make();
       s.setPaused(true);

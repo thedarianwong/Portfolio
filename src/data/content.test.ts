@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { EXHIBITS } from './exhibits';
+import { HALL_OF, ROOM_NAMES } from './content';
 import { createContent } from './content';
 import { renderPage } from './pages';
 import { routes } from './routes';
@@ -21,6 +22,13 @@ describe('createContent', () => {
     const expected = renderPage('/research/factor-research', EXHIBITS, new Map([['factor-research', story!]]));
     const page = await content.page('/research/factor-research');
     expect(page).toEqual(expected);
+  });
+
+  it('re-exports HALL_OF and ROOM_NAMES for the entry', async () => {
+    expect(HALL_OF).toBe('Darian Wong');
+    expect(ROOM_NAMES.research).toBe('Film Study');
+    const front = await content.page('/');
+    expect(front?.body).toContain(`<h1>${HALL_OF}</h1>`);
   });
 
   it('returns a page for every route and null for an unknown one', async () => {

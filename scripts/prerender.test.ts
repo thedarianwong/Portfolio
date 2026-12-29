@@ -80,6 +80,16 @@ describe('renderSite', () => {
     }
   });
 
+  it('writes the name as the h1 on the front door and the court', async () => {
+    const outDir = join(tmp, 'dist');
+    await renderSite({ shell, exhibits: EXHIBITS, contentDir, outDir });
+    for (const file of [join(outDir, 'index.html'), join(outDir, 'court', 'index.html')]) {
+      const html = await readFile(file, 'utf8');
+      expect(html).toContain('<h1>Darian Wong</h1>');
+    }
+    expect(await readFile(join(outDir, 'index.html'), 'utf8')).toContain('<title>Hall of Fame</title>');
+  });
+
   it('shows only chips from the status list', async () => {
     const outDir = join(tmp, 'dist');
     const routes = await renderSite({ shell, exhibits: EXHIBITS, contentDir, outDir });
@@ -233,7 +243,7 @@ async function fixtureContent(ids: string[]): Promise<string> {
 describe('fillShell markup', () => {
   it('keeps attributes already on main (tabindex) and sets data-route and data-room', () => {
     const tabbed = shell.replace('<main id="simple">', '<main id="simple" tabindex="-1">');
-    const html = fillShell(tabbed, page({ route: '/work', room: 'work', title: 'Locker room | Hall of Fame', body: '<h1>Locker room</h1>' }));
+    const html = fillShell(tabbed, page({ route: '/work', room: 'work', title: 'Locker Room | Hall of Fame', body: '<h1>Locker Room</h1>' }));
     expect(html).toContain('<main id="simple" tabindex="-1" data-route="/work" data-room="work">');
     expect(html.match(/<main\b/g)?.length ?? 0).toBe(1);
   });

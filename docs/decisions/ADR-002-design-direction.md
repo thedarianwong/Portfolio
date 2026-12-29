@@ -138,7 +138,7 @@ No room uses hues from 70 to 190 degrees (green through teal).
 
 ### 3D art direction (scene-dev)
 - **Stylised, not realistic:** simple sculpted forms lit like a museum diorama. Flat or smooth
-  low-poly shapes, vertex colour, baked AO, at most one 1024px KTX2 atlas per room. Floor planks and
+  low-poly shapes, vertex colour, baked AO, at most one 1024px KTX2 atlas per room, plus one 1024px light map for the court (M5-C). Floor planks and
   the LED dot grid are procedural TSL, not textures.
 - **Darkness is the material:** fog is always `#000000`, with density set per room, so every room
   dissolves into the same black and reads as one building. One key spot, one room-colour rim and

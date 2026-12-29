@@ -1,15 +1,15 @@
 // The drop and the reveal never put the camera inside the hoops (poles, arms, boards, nets), the
-// tunnel portals or their corridors, the walls, the floor or the ball. Geometry from src/scene/arena.ts
-// (M3-L round 2); each solid is an axis-aligned box grown by CLEARANCE, so the 0.1 m near plane
-// never clips into it either.
+// tunnel portals or their corridors, the bowl, the floor or the ball (solids.ts). Each solid is grown by
+// CLEARANCE, so the 0.1 m near plane never clips into it either.
 import { describe, expect, it } from 'vitest';
 import { buildFrontdoor, FRONTDOOR_BEATS } from '../../src/paths/frontdoor';
+import { COURT_POSE } from '../../src/paths/poses';
 import { buildReveal, REVEAL_BEATS } from '../../src/paths/reveal';
+import { HOOP, JUMBO, RIM_HEIGHT } from '../../src/scene/courtLayout';
 import { poseOf } from '../../src/paths/track';
-import { RIM_HEIGHT } from '../../src/scene/arena';
 import { HALL_BANNER, HALL_COLUMN_X, HALL_COLUMN_Z, PLACE_ORIGIN } from '../../src/scene/layout';
 import type { CameraPose } from '../../src/types';
-import { box, hit, openTo, SOLIDS, type Box } from './solids';
+import { box, hit, inTunnel, openTo, SOLIDS, TUNNELS, type Box } from './solids';
 import { flush, rig } from './support';
 
 describe.each([false, true])('camera clearance (reducedMotion=%s)', (reducedMotion) => {
@@ -140,13 +140,22 @@ describe.each([false, true])('walk-in clearance (reducedMotion=%s)', (reducedMot
 });
 
 describe('solids', () => {
-  it('the clearance boxes are where the arena puts them (a camera inside one is caught)', () => {
-    expect(hit({ x: 12.42, y: RIM_HEIGHT - 0.2, z: 0 })).toBe('hoop 1'); // in the net
-    expect(hit({ x: -14.6, y: 1.6, z: 0 })).toBe('hoop -1'); // in the pole
-    expect(hit({ x: 0, y: 1.6, z: 9.6 })).toBe('research mouth and corridor');
-    expect(hit({ x: -17, y: 1.6, z: -6 })).toBe('projects mouth and corridor');
-    expect(hit({ x: 2.2, y: 1.6, z: 9.1 })).toMatch(/^research pillar/);
-    expect(hit({ x: -15, y: 1.6, z: 4 })).toBe('side stand -1');
-    expect(hit({ x: 0, y: 1.6, z: 8.8 })).toBeNull(); // the end pose, in the Film room portal's opening
+  it('the clearance solids are where the spec puts them (a camera inside one is caught)', () => {
+    expect(hit({ x: 0, y: RIM_HEIGHT - 0.2, z: -HOOP.rim })).toBe('hoop -1'); // in the net
+    expect(hit({ x: 0, y: 1.6, z: 14.6 })).toBe('hoop 1'); // in the pole
+    for (const room of TUNNELS) {
+      expect(hit(inTunnel(room, 0, 1.6, 0.5))).toBe(`${room} mouth and corridor`);
+      expect(hit(inTunnel(room, 2.2, 1.6, -0.4))).toBe(`${room} pillar R`);
+      expect(hit(inTunnel(room, -2.2, 1.6, -0.4))).toBe(`${room} pillar L`);
+      expect(hit(inTunnel(room, 0, 1.6, 4), openTo(room))).toBeNull();
+      expect(hit(inTunnel(room, 1.6, 1.6, 4), openTo(room))).toBe(`${room} corridor right side`);
+    }
+    // The oval: 17.5 m from the centre at the sides, 21 at the ends.
+    expect(hit({ x: -17.6, y: 0.5, z: 0 })).toBe('lower row 1');
+    expect(hit({ x: 0, y: 0.5, z: -21.1 })).toBe('lower row 1');
+    expect(hit({ x: 0, y: 0.5, z: -20 })).toBeNull();
+    expect(hit({ x: -25, y: 6, z: 0 })).toBe('upper row 1');
+    expect(hit({ x: 0, y: JUMBO.y, z: JUMBO.z })).toBe('jumbotron');
+    expect(hit(COURT_POSE.position)).toBeNull();
   });
 });

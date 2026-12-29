@@ -56,3 +56,48 @@ export function readSignals(): TierSignals {
     screenShortSide: Math.min(window.screen.width, window.screen.height),
   };
 }
+
+/** Pixel ratios a touch screen steps down through, sharpest first (M5-C round 2). The tier still decides shadows, bloom and crowd. */
+export const TOUCH_DPR: readonly number[] = [2.5, 2, 1.5];
+
+/** The cap for a tier on this screen at this step of the ladder: touch screens start at 2.5 whatever the tier. */
+export function dprCapFor(tier: QualityTier, coarse: boolean, step = 0): number {
+  return coarse ? (TOUCH_DPR[Math.min(step, TOUCH_DPR.length - 1)] as number) : TIER_SETTINGS[tier].dprCap;
+}
+
+export interface Governor {
+  /** One frame's time in ms; `calm` is false while the camera moves (a turn or a walk-in). Returns the new ladder step, or null. */
+  feed(ms: number, calm: boolean): number | null;
+  readonly step: number;
+}
+
+/**
+ * Steps the resolution down, never up: after `window` calm frames whose mean is over `slowMs` it moves one step down the
+ * ladder and starts again. Motion resets the window, so nothing changes during a turn or a walk-in; a frame over `skipMs`
+ * (a hidden tab, a compile) is not counted.
+ */
+export function createGovernor(steps = TOUCH_DPR.length, window = 90, slowMs = 24, skipMs = 200): Governor {
+  let step = 0;
+  let n = 0;
+  let sum = 0;
+  return {
+    get step() {
+      return step;
+    },
+    feed(ms, calm) {
+      if (!calm || ms > skipMs) {
+        n = 0;
+        sum = 0;
+        return null;
+      }
+      n++;
+      sum += ms;
+      if (n < window) return null;
+      const slow = sum / n > slowMs;
+      n = 0;
+      sum = 0;
+      if (!slow || step >= steps - 1) return null;
+      return ++step;
+    },
+  };
+}

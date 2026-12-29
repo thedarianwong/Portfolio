@@ -37,7 +37,7 @@ test('FR-8: back and forward never land on a walk-in', async ({ page }) => {
   await page.goto('/court?mode=simple');
   await page.getByRole('link', { name: /Walk of Fame/ }).first().click();
   await expect(page).toHaveURL(new RegExp('/projects(\\?.*)?$'));
-  await page.getByRole('link', { name: /Shoot-around/ }).first().click();
+  await page.getByRole('link', { name: /Shoot Around/ }).first().click();
   await expect(page).toHaveURL(new RegExp('/personal(\\?.*)?$'));
   for (const [dir, url] of [['back', '/projects'], ['back', '/court'], ['forward', '/projects'], ['forward', '/personal']] as const) {
     if (dir === 'back') await page.goBack(); else await page.goForward();
@@ -49,7 +49,9 @@ test('FR-8: back and forward never land on a walk-in', async ({ page }) => {
 
 test('FR-8: back and forward in motion mode never land on a walk-in', async ({ page }) => {
   await page.goto('/court?mode=motion');
-  // M3-N: the court nav is the way out at every size (Hall menu is hidden on the court).
+  // M3-N: the court nav (desktop row, phone menu) is the way out.
+  // On a phone the six rooms sit behind the Rooms button at the top.
+  if (await page.locator('.jumbo-btn').isVisible()) await page.locator('.jumbo-btn').click();
   await page.locator('nav.jumbotron a[data-room="work"]').first().click();
   await expect(page).toHaveURL(new RegExp('/work(\\?.*)?$'));
   await page.goBack();
@@ -75,6 +77,6 @@ test('FR-9: keyboard reaches back to court, jumbotron and toggle in every place'
     const joined = seen.join('\n');
     expect(joined, route).toMatch(/Skip to content/);
     expect(joined, route).toMatch(/Motion/);
-    expect(joined, route).toMatch(/Walk of Fame|Locker room/);
+    expect(joined, route).toMatch(/Walk of Fame|Locker Room/);
   }
 });

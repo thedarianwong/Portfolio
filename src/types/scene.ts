@@ -27,6 +27,10 @@ export interface SceneDeps {
   exhibits: readonly Exhibit[];
   /** Lights and fog per place. */
   palettes: Palettes;
+  /** Painted over the tunnels (M5-C): the page's own room names. */
+  roomNames?: Readonly<Record<RoomId, string>>;
+  /** In lights on the jumbotron (M5-C). */
+  hallOf?: string;
 }
 
 export type CreateScene = (deps: SceneDeps) => SceneApi;
@@ -52,7 +56,10 @@ export type WalkLight =
  */
 export type RoomMove = 'room:move:1' | 'room:move:2' | 'room:move:3';
 
-/** One direction the standing visitor can face (M5). `id` is the exhibit faced; null is the middle, the room's end frame. */
+/**
+ * One direction the standing visitor can face (M5). `id` is the exhibit faced, or on the court (M5-C) the room
+ * whose tunnel is faced; null is the middle, or on the court the hoop: the place's end frame.
+ */
 export interface RoomStop {
   id: string | null;
   pose: CameraPose;
@@ -92,9 +99,14 @@ export interface SceneApi extends SceneLighting {
   screenRect(target: PickTarget): ScreenRect | null;
   /**
    * Where the visitor can turn, left to right, for the current screen shape (M5). Empty when one view
-   * shows everything.
+   * shows everything. The court has the same five on every screen, and its last leads to its first (M5-C).
    */
   roomStops(room: PlaceId): readonly RoomStop[];
+  /**
+   * The court stop faced, or being turned to (M5-C): a room id, or null for the hoop. The jumbotron's ring
+   * screen names it. Optional only until the models are in.
+   */
+  setFaced?(id: string | null): void;
   /** Render one frame now; resolves after it is on screen (used by window.__hall.seek). */
   renderNow(): Promise<void>;
   /**

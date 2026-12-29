@@ -4,9 +4,10 @@ import { describe, expect, it } from 'vitest';
 import { PALETTES } from '../../src/data/palettes';
 import { COURT_POSE, DROP_LAND, DROP_TOP } from '../../src/paths/poses';
 import { buildArena } from '../../src/scene/arena';
-import { buildEffects } from '../../src/scene/lighting';
+import { buildEffects, holders } from '../../src/scene/lighting';
 import { clusterLayout, COURT_LOOK } from '../../src/scene/look';
 import { createRevealUniforms } from '../../src/scene/revealNodes';
+import { courtStops, LOWER, rowTread, UPPER } from '../../src/scene/courtLayout';
 import type { CameraPose, QualityTier } from '../../src/types';
 import { FIXTURE_EXHIBITS } from './fixtures';
 
@@ -27,37 +28,55 @@ const drawn = (root: THREE.Object3D): THREE.Mesh[] => {
 
 describe('effects caps per tier', () => {
   const cap = {
-    high: { effectTris: 6000, crowdTris: 20000 },
-    medium: { effectTris: 4000, crowdTris: 10000 },
-    low: { effectTris: 2000, crowdTris: 600 },
+    // Crowd: phone lights are 2-triangle quads on the painted people (no crowd geometry of its own).
+    high: { effectTris: 8000, crowdTris: 2800 },
+    medium: { effectTris: 6000, crowdTris: 1800 },
+    low: { effectTris: 3000, crowdTris: 1200 },
   } as const;
 
   for (const tier of TIERS) {
-    it(`${tier}: four effect draws, two crowd draws (one on low), triangles within the table`, () => {
+    it(`${tier}: four effect draws, one crowd draw, triangles within the table`, () => {
       const fx = buildEffects(createRevealUniforms());
       fx.setTier(tier);
       const meshes = drawn(fx.group);
-      const crowd = [fx.crowd.figures, fx.crowd.phones].filter((m) => meshes.includes(m));
+      const crowd = [fx.crowd.phones].filter((m) => meshes.includes(m));
       const effects = meshes.filter((m) => !crowd.includes(m as THREE.InstancedMesh));
       expect(effects).toHaveLength(4);
-      expect(crowd).toHaveLength(tier === 'low' ? 1 : 2);
+      expect(crowd).toHaveLength(1);
       expect(effects.reduce((n, m) => n + tris(m), 0)).toBeLessThanOrEqual(cap[tier].effectTris);
       expect(crowd.reduce((n, m) => n + tris(m), 0)).toBeLessThanOrEqual(cap[tier].crowdTris);
       const k = COURT_LOOK.tiers[tier];
       const beams = effects.find((m) => (m.geometry as THREE.ConeGeometry).type === 'ConeGeometry') as THREE.InstancedMesh;
       expect(beams.count).toBe(k.clusters);
-      const lamps = effects.find((m) => (m.geometry as THREE.BoxGeometry).type === 'BoxGeometry' && (m as THREE.InstancedMesh).isInstancedMesh) as THREE.InstancedMesh;
+      const lamps = effects.find((m) => (m.geometry as THREE.CylinderGeometry).type === 'CylinderGeometry' && (m as THREE.InstancedMesh).isInstancedMesh) as THREE.InstancedMesh;
       expect(lamps.count).toBe(k.clusters * k.lamps);
-      expect(fx.crowd.figures.count).toBeLessThanOrEqual(k.figures);
       expect(fx.crowd.phones.count).toBeLessThanOrEqual(k.phones);
     });
   }
 
-  it('low draws points (phone lights) only: no silhouette mesh', () => {
+  it('every tier draws phone lights at the spec counts (600, 900, 1,400)', () => {
     const fx = buildEffects(createRevealUniforms());
-    fx.setTier('low');
-    expect(fx.crowd.figures.visible).toBe(false);
-    expect(fx.crowd.phones.visible).toBe(true);
+    for (const [tier, phones] of [['low', 600], ['medium', 900], ['high', 1400]] as const) {
+      fx.setTier(tier);
+      expect(fx.crowd.phones.count, tier).toBe(phones);
+    }
+  });
+
+  it('no cut-out figures are built: the crowd is the painted one plus phone lights, each phone a 2-triangle quad', () => {
+    const fx = buildEffects(createRevealUniforms());
+    expect(Object.keys(fx.crowd).sort()).toEqual(['phones', 'setTier']);
+    expect((fx.crowd.phones.geometry.index?.count ?? 0) / 3).toBe(2);
+  });
+
+  it('phone holders are cells of the painted grid, on its risers, and there are enough for the high tier', () => {
+    const hs = holders();
+    expect(hs.length).toBeGreaterThanOrEqual(COURT_LOOK.tiers.high.phones);
+    for (const h of hs) {
+      expect(Number.isInteger(h.cell) && h.cell >= 0).toBe(true);
+      const p = h.upper ? UPPER : LOWER;
+      expect(h.pos.y).toBeGreaterThan(rowTread(p, h.row));
+      expect(h.pos.y).toBeLessThan(rowTread(p, p.rows - 1));
+    }
   });
 
   it('every beam starts at its cluster', () => {
@@ -158,6 +177,7 @@ const POSES: Array<[string, CameraPose]> = [
   ['drop land', DROP_LAND],
   ...[0.25, 0.5, 0.75].map((t) => [`reveal ${t}`, lerpPose(DROP_LAND, COURT_POSE, t)] as [string, CameraPose]),
   ['end', COURT_POSE],
+  ...courtStops().map((s) => [`stop ${s.id ?? 'hoop'}`, s.pose] as [string, CameraPose]),
 ];
 const ASPECTS: Array<[string, number]> = [['1280x800', 1280 / 800], ['390x844', 390 / 844]];
 
@@ -202,25 +222,32 @@ describe('court lights and contact shadows', () => {
     expect(lights.filter((l) => (l as THREE.AmbientLight).isAmbientLight)[0]!.intensity).toBeLessThanOrEqual(0.1);
   });
 
-  it('low draws blob shadows under the ball and hoop bases; the others do not', () => {
+  it('every tier grounds the ball, hoop bases, benches and tables with soft contact shadows; the chairs bring their own', () => {
     const set = buildArena(ctx);
-    const blobs = set.group.getObjectByName('contact-shadows')!;
-    expect(blobs.children).toHaveLength(3);
-    for (const [tier, shown] of [['high', false], ['medium', false], ['low', true]] as const) {
+    const round = set.group.getObjectByName('contact-shadows')! as THREE.Mesh;
+    const boxes = set.group.getObjectByName('contact-shadows-furniture')! as THREE.Mesh;
+    for (const tier of ['high', 'medium', 'low'] as const) {
       set.onTier!(tier);
-      expect(blobs.visible, tier).toBe(shown);
+      expect(round.visible && boxes.visible, tier).toBe(true);
     }
+    // The ball and the two hoop bases (3 quads); the chairs' blobs come with the chairs.
+    expect(round.geometry.getAttribute('position').count).toBe(12);
+    expect(boxes.geometry.getAttribute('position').count).toBe(16);
   });
 
-  it('every tunnel has a portal, a mouth, a floor spill and a trim, all on its sign level', () => {
+  it('every tunnel label is on its own sign level; corridor, spill, halo and trim are one mesh each, on the sign levels by vertex', () => {
     const set = buildArena(ctx);
     const out: string[] = [];
+    const own: THREE.Mesh[] = [];
     set.group.traverse((o) => {
-      const m = (o as THREE.Mesh).material as { userData?: { revealPart?: { kind: string; light?: string } } } | undefined;
-      const part = m?.userData?.revealPart;
+      const mesh = o as THREE.Mesh;
+      const part = (mesh.material as { userData?: { revealPart?: { kind: string; light?: string } } } | undefined)?.userData?.revealPart;
       if (part?.kind === 'light' && part.light?.startsWith('sign:')) out.push(part.light);
+      if (part?.kind === 'own' && mesh.geometry?.getAttribute?.('aRoom')) own.push(mesh);
     });
-    for (const room of ['projects', 'work', 'research', 'press']) expect(out.filter((l) => l === `sign:${room}`).length).toBeGreaterThanOrEqual(4);
+    for (const room of ['projects', 'work', 'research', 'press']) expect(out.filter((l) => l === `sign:${room}`)).toHaveLength(1);
+    expect(own).toHaveLength(4);
+    for (const m of own) expect(new Set(Array.from(m.geometry.getAttribute('aRoom').array))).toEqual(new Set([0, 1, 2, 3]));
   });
 
   it('low-tier court stays under ADR-002: 60 draw calls and 100k triangles', () => {

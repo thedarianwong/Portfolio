@@ -105,11 +105,13 @@ test('scene chunk delayed: skip in the hold, go to the locker room, then the cou
   await page.waitForTimeout(1500);
   await page.keyboard.press('x');
   await expect.poll(() => state(page), { timeout: 1000 }).toBe('court');
+  if (await page.locator('.jumbo-btn').isVisible()) await page.locator('.jumbo-btn').click(); // phone: Rooms menu
   await page.locator('nav.jumbotron a[data-room="work"]').first().click();
   await expect(page).toHaveURL(/\/work/);
   await expect(page.locator('#front-door')).toHaveCount(0, { timeout: 30_000 });
-  await page.waitForTimeout(3500);
-  expect(await state(page)).toBe('room');
+  // The Locker room is a real walk-in now (8.8 s), not a short pan: wait for it to land.
+  await expect.poll(() => state(page), { timeout: 30_000 }).toBe('room');
+  await page.waitForTimeout(1500);
   const slow = await page.screenshot();
   const ctx = await browser.newContext({ ...info.project.use, ignoreHTTPSErrors: true });
   const deep = await ctx.newPage();
@@ -131,15 +133,21 @@ test.describe('input over the court nav during the reveal', () => {
     // Where the buttons are at `end`: read on the /court deep link, same viewport.
     const ref = await page.context().newPage();
     await ref.goto('/court?mode=motion&quality=low');
-    await ref.locator('nav.jumbotron a[data-room]').first().waitFor();
+    await ref.locator('nav.jumbotron a[data-room]').first().waitFor({ state: 'attached' });
     await ref.waitForTimeout(1500);
     const spots: Array<[string, number, number]> = [];
-    for (const room of ROOMS) {
-      const box = await ref.locator(`nav.jumbotron a[data-room="${room}"]`).first().boundingBox();
-      if (box !== null && box.width > 0) spots.push([room, box.x + box.width / 2, box.y + box.height / 2]);
+    if (portrait) {
+      // Approved: on a phone the six rooms are behind one Rooms button at the top.
+      const box = await ref.locator('.jumbo-btn').boundingBox();
+      if (box !== null) spots.push(['rooms-menu', box.x + box.width / 2, box.y + box.height / 2]);
+    } else {
+      for (const room of ROOMS) {
+        const box = await ref.locator(`nav.jumbotron a[data-room="${room}"]`).first().boundingBox();
+        if (box !== null && box.width > 0) spots.push([room, box.x + box.width / 2, box.y + box.height / 2]);
+      }
     }
     await ref.close();
-    expect(spots.length, 'nav buttons found on the court').toBeGreaterThanOrEqual(4);
+    expect(spots.length, 'nav buttons found on the court').toBeGreaterThanOrEqual(portrait ? 1 : 4);
     const door = await browser.newContext({ ...info.project.use, ignoreHTTPSErrors: true });
     const d = await door.newPage();
     await d.goto(MOTION);
@@ -170,9 +178,10 @@ test.describe('the click swallowed after a skip is only the one', () => {
     const ctx = await browser.newContext({ ...info.project.use, ignoreHTTPSErrors: true });
     const ref = await ctx.newPage();
     await ref.goto('/court?mode=motion&quality=low');
-    await ref.locator('nav.jumbotron a[data-room="work"]').first().waitFor();
+    await ref.locator('nav.jumbotron a[data-room="work"]').first().waitFor({ state: 'attached' });
     await ref.waitForTimeout(1500);
-    const box = await ref.locator('nav.jumbotron a[data-room="work"]').first().boundingBox();
+    const phone = await ref.locator('.jumbo-btn').isVisible();
+    const box = await (phone ? ref.locator('.jumbo-btn') : ref.locator('nav.jumbotron a[data-room="work"]').first()).boundingBox();
     await ctx.close();
     return [box!.x + box!.width / 2, box!.y + box!.height / 2];
   }
@@ -198,6 +207,7 @@ test.describe('the click swallowed after a skip is only the one', () => {
     expect(await state(page)).toBe('court');
     expect(new URL(page.url()).pathname).toBe('/court');
     await tapAt(page, portrait, x, y); // a new gesture: must work
+    if (portrait) await page.locator('nav.jumbotron a[data-room="work"]').first().click(); // the tap opened the Rooms menu
     await expect.poll(() => new URL(page.url()).pathname, { timeout: 3000 }).toBe('/work');
     expect(['room', 'walkIn']).toContain(await state(page));
   });
@@ -211,6 +221,7 @@ test.describe('the click swallowed after a skip is only the one', () => {
     await expect.poll(() => state(page), { timeout: 1000 }).toBe('court');
     await page.waitForTimeout(400);
     await tapAt(page, portrait, x, y);
+    if (portrait) await page.locator('nav.jumbotron a[data-room="work"]').first().click(); // the tap opened the Rooms menu
     await expect.poll(() => new URL(page.url()).pathname, { timeout: 3000 }).toBe('/work');
   });
 });
