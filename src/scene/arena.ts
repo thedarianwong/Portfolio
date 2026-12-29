@@ -870,10 +870,10 @@ export function* buildArenaStaged({ exhibits, palette, palettes, roomNames, hall
       },
     },
   ];
-  // Whatever a model's apply hides (its coded shape) is retired: `visible` is pinned to false for good, so no warm-up, tier change or
+  // Whatever a model's apply hides (its coded shape) is pinned hidden: `visible` is pinned to false for good, so no warm-up, tier change or
   // place change that restores visibility on parts it collected earlier can bring a replaced coded shape back, whatever the timing.
-  // A retired shape can still be a pick target (picking does not read `visible`).
-  const retire = (o: THREE.Object3D): void => {
+  // A pinned shape can still be a pick target (picking does not read `visible`).
+  const pinHidden = (o: THREE.Object3D): void => {
     Object.defineProperty(o, 'visible', { get: () => false, set: () => {}, configurable: true });
   };
   const guarded: ModelSlot<THREE.Group>[] = models.map((slot) => ({
@@ -886,7 +886,7 @@ export function* buildArenaStaged({ exhibits, palette, palettes, roomNames, hall
       try {
         slot.apply(model);
       } finally {
-        for (const o of shown) if (!o.visible) retire(o);
+        for (const o of shown) if (!o.visible) pinHidden(o);
       }
     },
   }));
