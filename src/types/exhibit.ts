@@ -41,10 +41,14 @@ export interface Exhibit {
   captain?: boolean;
   /** Locker room only: file name in public/assets/work/, e.g. "bci.png". None: a blank spot. */
   logo?: string;
-  /** Locker room only: jersey and plate colour, "#RRGGBB". None: a neutral jersey and plate. */
+  /** Locker Room: jersey and plate colour. The Retirement: jersey colour. "#RRGGBB". None: a neutral jersey and plate. */
   jersey?: string;
-  /** Locker room only: second colour, for the jersey's trim and the plate's edge, "#RRGGBB". None: cream. */
+  /** Locker Room: second colour, for the jersey's trim and the plate's edge. The Retirement: trim, letters and number. "#RRGGBB". None: cream. */
   trim?: string;
+  /** The Retirement only: across the chest, e.g. "SFU". */
+  lettering?: string;
+  /** The Retirement only: the big number under it, e.g. "26". The highest hangs in the middle. */
+  number?: string;
   /** Year or range, e.g. "2024–25". */
   year: string;
   title: string;

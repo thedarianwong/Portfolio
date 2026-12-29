@@ -9,6 +9,7 @@ import { createDirector, createGsapClock, type Clock, type DirectedScene } from 
 import { buildFrontdoor, FRONTDOOR_BEATS, HOLD_SWAY } from './frontdoor';
 import { DROP_LAND, PLACE_POSES, TALL_POSES } from './poses';
 import { buildBack, isTall } from './_template';
+import { buildEducation, buildEducationBack, EDUCATION_LIT } from './education';
 import { buildProjects } from './projects';
 import { buildResearch } from './research';
 import { buildReveal } from './reveal';
@@ -31,7 +32,7 @@ interface Run {
 
 const isTimeline = (id: PathId): id is TimelineId => id === 'frontdoor' || id === 'reveal';
 /** The rooms that have a walk-in. */
-const WALK_INS = { projects: buildProjects, work: buildWork, research: buildResearch };
+const WALK_INS = { projects: buildProjects, work: buildWork, research: buildResearch, education: buildEducation };
 type WalkRoom = keyof typeof WALK_INS;
 const isWalk = (id: PathId): id is WalkRoom => id in WALK_INS;
 
@@ -239,6 +240,12 @@ export function createPathsWithClock(deps: PathDeps, clock: Clock, aspect: () =>
   /** `pose` is where the visitor stands; a turn still running knows better than the caller. `to` is where they land. */
   function back(from: RoomId, pose?: CameraPose, to: CameraPose = endPose('reveal')): Promise<void> {
     if (swap?.active() && goingBack) return swap.done;
+    if (from === 'education') {
+      // The rafters are part of the court: the move starts from the very frame on screen, wherever the moment was.
+      const now = swap?.active() ? { ...swap.state(), ...poseChannels(director.actual()) } : makeState(pose ?? endPose(from), EDUCATION_LIT);
+      finish(false);
+      return startSwap(buildEducationBack(deps.reducedMotion, now, copyPose(to)), null);
+    }
     if (isWalk(from)) {
       // Cut short before the swap, the visitor is still on the court: dim and rise from there.
       const now = swap?.active()
@@ -292,7 +299,8 @@ export function createPathsWithClock(deps: PathDeps, clock: Clock, aspect: () =>
         const side = at < walk.swapAt ? 'before' : 'after';
         director.setDesired(walk.sample(at, side));
         director.snapAndApply();
-        void show(side === 'before' ? walk.from : walk.to).catch(() => undefined);
+        if (walk.stays) returnToCourt();
+        else void show(side === 'before' ? walk.from : walk.to).catch(() => undefined);
         return;
       }
       if (isTimeline(id)) {

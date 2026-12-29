@@ -75,12 +75,16 @@ export function transition(state: HallState, event: HallEvent, ctx: TransitionCt
           // FR-12: in motion mode every pick plays the walk-in; simple mode has none.
           return ctx.mode === 'simple' ? { name: 'room', room: target.room } : { name: 'walkIn', room: target.room };
         }
-        if (target.kind === 'jersey') return exhibitState(target.id, ctx) ?? state;
+        // The Retirement: a tap on a jersey plays the moment (simple mode has none: the page opens at once).
+        if (target.kind === 'jersey') {
+          return ctx.mode === 'simple' ? (exhibitState(target.id, ctx) ?? state) : { name: 'walkIn', room: 'education' };
+        }
         if (target.kind === 'spot') return { name: 'room', room: 'personal' };
         return state;
       }
       if (state.name === 'room' || state.name === 'exhibit') {
-        if (target.kind === 'exhibit') return exhibitState(target.id, ctx) ?? state;
+        // In the room a jersey is a link: it opens that jersey's page.
+        if (target.kind === 'exhibit' || target.kind === 'jersey') return exhibitState(target.id, ctx) ?? state;
         if (target.kind === 'category' && state.name === 'room' && state.room === 'projects') {
           return { name: 'room', room: 'projects', category: target.category };
         }

@@ -133,6 +133,7 @@ describe('skip link during a walk-in', () => {
     expect(skip.el.getAttribute('href')).toBe('/projects');
     skip.sync({ name: 'walkIn', room: 'education' }, 'motion');
     expect(skip.el.textContent).toBe('Skip to The Retirement');
+    expect(skip.el.getAttribute('href')).toBe('/education');
     skip.sync({ name: 'reveal' }, 'motion');
     expect(skip.el.textContent).toBe('Skip to the court');
     skip.sync({ name: 'court' }, 'motion');

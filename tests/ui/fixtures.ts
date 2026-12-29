@@ -50,9 +50,10 @@ export const FIXTURE_EXHIBITS: readonly Exhibit[] = [
   ex('surge', 'work', 'Surge', { wall: 'captain', status: 'Past' }),
   // Longest real title: it must wrap inside the plaque and never clip the chip (phone, 390 px).
   ex('sfu-msc', 'work', 'SFU Malaysia-Singaporean Club', { wall: 'captain', captain: true, status: 'Past', role: 'President', org: 'SFU' }),
-  ex('university', 'education', 'University', { status: 'Graduated' }),
-  ex('college', 'education', 'College', { status: 'Transferred' }),
-  ex('rookie-jersey', 'education', 'Rookie jersey'),
+  // The Retirement: newest first, as the data lists them. The painted words are `lettering` and `number`.
+  ex('sfu', 'education', 'Simon Fraser University', { status: 'Graduated', year: '2026', org: 'Simon Fraser University', lettering: 'SFU', number: '26', jersey: '#A6192E', trim: '#FFFFFF' }),
+  ex('maktab-duli', 'education', 'Maktab Duli', { status: 'Graduated', year: '2018', org: 'Maktab Duli', lettering: 'MD', number: '18', jersey: '#17181C', trim: '#C3C7CC' }),
+  ex('chung-hwa-middle-school', 'education', 'Chung Hwa Middle School', { status: 'Graduated', year: '2016', org: 'Chung Hwa Middle School', lettering: 'CHMS', number: '16', jersey: '#F26A1B', trim: '#0B6B3A' }),
 ];
 
 const escape = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');

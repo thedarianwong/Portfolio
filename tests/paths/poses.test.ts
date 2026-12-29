@@ -7,7 +7,8 @@ import { distance, rig, viewAngleDeg } from './support';
 
 describe('poses', () => {
   // The Locker and Film rooms join this once scene-dev's half (rig.ts) is merged; until then the spec's table below is the check.
-  it.each(['court', 'projects', 'education', 'personal', 'press'] as const)('%s: the copy of the end frame matches src/scene/rig.ts exactly', (place) => {
+  // The rafters (M5-B1) check their own copy in education.test.ts.
+  it.each(['court', 'projects', 'personal', 'press'] as const)('%s: the copy of the end frame matches src/scene/rig.ts exactly', (place) => {
     expect(PLACE_POSES[place]).toEqual(END_FRAMES[place]);
   });
 
@@ -48,7 +49,7 @@ describe('poses', () => {
     expect(distance(p, END_FRAMES.court)).toBeLessThan(0.01);
     expect(viewAngleDeg(p, END_FRAMES.court)).toBeLessThan(0.5);
     expect(p.fov).toBe(END_FRAMES.court.fov);
-    for (const room of ['projects', 'education', 'personal', 'press'] as const) {
+    for (const room of ['projects', 'personal', 'press'] as const) {
       expect(paths.endPose(room)).toEqual(END_FRAMES[room]);
     }
     // endPose hands out copies.

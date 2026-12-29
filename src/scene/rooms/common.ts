@@ -1,6 +1,6 @@
 // Shared builders for primitive sets. All three.js code here is reachable only through src/scene/index.
 import * as THREE from 'three/webgpu';
-import type { Exhibit, Palettes, PickTarget, QualityTier, RoomMove, RoomPalette, WalkLight } from '../../types';
+import type { Exhibit, Palettes, PickTarget, QualityTier, RetireLevel, RoomMove, RoomPalette, WalkLight } from '../../types';
 import type { ModelSlot } from '../modelSwap';
 import type { RevealUniforms } from '../revealNodes';
 
@@ -25,6 +25,8 @@ export interface BuiltSet {
   setWalkLevel?: (light: WalkLight, level: number) => void;
   /** Walk-in prop level, 0 before .. 1 finished (M5). Called for every RoomMove on build and on each change. */
   setMoveLevel?: (move: RoomMove, level: number) => void;
+  /** The Retirement's levels (court only), at rest on build: the standing court. Called for each RetireLevel on build and on each change. */
+  setRetireLevel?: (level: RetireLevel, value: number) => void;
   /** Resolves when the set's late assets (a font) are in. showPlace waits for it only briefly. */
   ready?: Promise<void>;
   /** The pointer is over this pickable, or over none (null). Mouse and pen only. */

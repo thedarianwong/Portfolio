@@ -225,14 +225,12 @@ describe('court lights and contact shadows', () => {
   it('every tier grounds the ball, hoop bases, benches and tables with soft contact shadows; the chairs bring their own', () => {
     const set = buildArena(ctx);
     const round = set.group.getObjectByName('contact-shadows')! as THREE.Mesh;
-    const boxes = set.group.getObjectByName('contact-shadows-furniture')! as THREE.Mesh;
     for (const tier of ['high', 'medium', 'low'] as const) {
       set.onTier!(tier);
-      expect(round.visible && boxes.visible, tier).toBe(true);
+      expect(round.visible, tier).toBe(true);
     }
-    // The ball and the two hoop bases (3 quads); the chairs' blobs come with the chairs.
-    expect(round.geometry.getAttribute('position').count).toBe(12);
-    expect(boxes.geometry.getAttribute('position').count).toBe(16);
+    // The ball, the two hoop bases, the two benches and the two tables (7 quads); the chairs' blobs come with the chairs.
+    expect(round.geometry.getAttribute('position').count).toBe(28);
   });
 
   it('every tunnel label is on its own sign level; corridor, spill, halo and trim are one mesh each, on the sign levels by vertex', () => {

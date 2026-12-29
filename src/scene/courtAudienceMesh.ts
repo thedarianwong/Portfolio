@@ -9,7 +9,7 @@ import { swayPhase } from './courtBowl';
 import { tagReveal, type RevealUniforms } from './revealNodes';
 
 /** A model part with its node's transform baked in and float attributes (the glb's are quantised). */
-function bake(mesh: THREE.Mesh, root: THREE.Object3D): THREE.BufferGeometry {
+export function bake(mesh: THREE.Mesh, root: THREE.Object3D): THREE.BufferGeometry {
   root.updateMatrixWorld(true);
   const src = mesh.geometry;
   const g = new THREE.BufferGeometry();

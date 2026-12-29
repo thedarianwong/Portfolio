@@ -5,6 +5,7 @@ import { attribute, vec3, vec4 } from 'three/tsl';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { createAudience } from './courtAudienceMesh';
+import { createRetirement } from './retirement';
 
 /** How much brighter than its vertex colour a `glow` part shines. */
 export const GLOW_GAIN = 2;
@@ -66,5 +67,7 @@ export function dressCourtModel(scene: THREE.Group, name: string): THREE.Group {
   });
   // The audience's instancing code lives in this chunk too: its models carry the builder with them.
   if (name.startsWith('courtside_')) scene.userData.createAudience = createAudience;
+  // The Retirement's painting and spotlight ride with the jersey model, in this chunk.
+  if (name === 'jersey') scene.userData.createRetirement = createRetirement;
   return scene;
 }

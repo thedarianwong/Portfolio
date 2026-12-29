@@ -51,7 +51,7 @@ export function createAudio({ bus, mode = 'motion', createContext, reducedMotion
     stop: (): void => all().forEach((w) => w.stop()),
     beat: (room: string, c: AudioContext, out: AudioNode, name: string, skipped: boolean, play: boolean): void => {
       // A new walk-in starts clean: whatever another room's walk is still ringing out goes now.
-      if (name === 'turn') for (const [id, w] of Object.entries(walks)) if (id !== room) w?.stop();
+      if (name === 'turn' || name === 'dim') for (const [id, w] of Object.entries(walks)) if (id !== room) w?.stop();
       walks[room]?.beat(c, out, name, skipped, play);
     },
   };
@@ -77,6 +77,7 @@ export function createAudio({ bus, mode = 'motion', createContext, reducedMotion
           if (gone) return;
           walks['work'] = m.createLockerSounds({ compact });
           walks['research'] = m.createFilmSounds({ compact });
+          walks['education'] = m.createRetirementSounds({ compact });
           walks['work'].prepare(made);
         })
         .catch(() => {

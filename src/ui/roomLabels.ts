@@ -28,9 +28,14 @@ export const WALL_WORDS: Readonly<Record<string, string>> = { work: 'Work', capt
 
 export const SWIPE_HINT = 'Swipe to look around';
 
-/** Pure: the two lines of a link's words. The company (or the title when there is none) over the role. */
-export function labelText(e: Pick<Exhibit, 'title' | 'org' | 'role'>): { name: string; role: string } {
-  return { name: e.org ?? e.title, role: e.role ?? '' };
+/**
+ * Pure: the two lines of a link's words. The company (or the title when there is none) over the role. A jersey
+ * of The Retirement starts with the words painted on it: "SFU 26, Simon Fraser University".
+ */
+export function labelText(e: Pick<Exhibit, 'title' | 'org' | 'role' | 'lettering' | 'number'>): { name: string; role: string } {
+  const name = e.org ?? e.title;
+  const painted = [e.lettering, e.number].filter((w): w is string => w !== undefined && w !== '').join(' ');
+  return { name: painted === '' ? name : `${painted}, ${name}`, role: e.role ?? '' };
 }
 
 /** Pure: the group words, left then right, in the order the walls first appear among the exhibits. */
@@ -213,6 +218,8 @@ export function createRoomLabels({ stage, exhibits, onTurn, obstacles = pageObst
     const list = wrap.querySelector('ul') as HTMLUListElement;
     // A phone keeps every link; a wide view only those on screen.
     const shown = known.filter((k) => turn !== null || k.rect !== null);
+    // The jerseys of The Retirement are read left to right, whatever order the data lists them in.
+    if (turn === null && shown.length > 1 && shown.every((k) => k.e.lettering !== undefined)) shown.sort((a, b) => a.rect!.x - b.rect!.x);
     const have = new Map([...list.children].map((li) => [(li as HTMLElement).dataset['id'], li as HTMLLIElement]));
     const items = shown.map(({ e }) => have.get(e.id) ?? link(e));
     // Moving a node drops focus, so the list is only touched when its order or members changed.

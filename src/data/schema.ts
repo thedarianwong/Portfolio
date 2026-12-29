@@ -72,6 +72,9 @@ const KEBAB = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 /** A file name only (no folder): the file lives in public/assets/work/. */
 const LOGO_FILE = /^[A-Za-z0-9][A-Za-z0-9._-]*\.(png|webp|svg|jpe?g)$/;
 const HEX_COLOUR = /^#[0-9A-Fa-f]{6}$/;
+/** The Retirement: the short name across the chest (2 to 5 capitals), and the big number under it (1 or 2 digits). */
+const LETTERING = /^[A-Z]{2,5}$/;
+const NUMBER = /^[0-9]{1,2}$/;
 
 function isOneOf<T extends string>(list: readonly T[], value: unknown): value is T {
   return typeof value === 'string' && (list as readonly string[]).includes(value);
@@ -81,6 +84,7 @@ function isOneOf<T extends string>(list: readonly T[], value: unknown): value is
  * Checks a list of exhibits against the content rules. Returns one message per problem; [] means valid.
  * Rules: unique kebab-case ids; no id equal to a category slug; status only from the room's list;
  * category only on projects; wall and captain only on work; captain only when wall is captain;
+ * jersey and trim only on work and education; lettering and number only on education;
  * every seeAlso target exists and links back.
  */
 export function validateExhibits(list: readonly Exhibit[]): string[] {
@@ -140,17 +144,31 @@ export function validateExhibits(list: readonly Exhibit[]): string[] {
       }
     }
     if (e.jersey !== undefined) {
-      if (e.room !== 'work') {
-        errors.push(`${where}: jersey is only allowed on work`);
+      if (e.room !== 'work' && e.room !== 'education') {
+        errors.push(`${where}: jersey is only allowed on work and education`);
       } else if (!HEX_COLOUR.test(e.jersey)) {
         errors.push(`${where}: jersey must be #RRGGBB`);
       }
     }
     if (e.trim !== undefined) {
-      if (e.room !== 'work') {
-        errors.push(`${where}: trim is only allowed on work`);
+      if (e.room !== 'work' && e.room !== 'education') {
+        errors.push(`${where}: trim is only allowed on work and education`);
       } else if (!HEX_COLOUR.test(e.trim)) {
         errors.push(`${where}: trim must be #RRGGBB`);
+      }
+    }
+    if (e.lettering !== undefined) {
+      if (e.room !== 'education') {
+        errors.push(`${where}: lettering is only allowed on education`);
+      } else if (!LETTERING.test(e.lettering)) {
+        errors.push(`${where}: lettering must be 2 to 5 capitals, e.g. "SFU"`);
+      }
+    }
+    if (e.number !== undefined) {
+      if (e.room !== 'education') {
+        errors.push(`${where}: number is only allowed on education`);
+      } else if (!NUMBER.test(e.number)) {
+        errors.push(`${where}: number must be 1 or 2 digits, e.g. "26"`);
       }
     }
   }

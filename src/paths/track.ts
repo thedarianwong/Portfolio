@@ -2,7 +2,7 @@
 // tween is a fromTo whose start value is the channel's previous value, and tweens on one channel
 // never overlap. So the state is a pure function of the timeline's time, whatever was seeked before.
 import { gsap } from 'gsap';
-import type { CameraPose, PlaceId, RevealLight, RoomMove, WalkLight } from '../types';
+import type { CameraPose, PlaceId, RetireLevel, RevealLight, RoomMove, WalkLight } from '../types';
 
 export interface PathState {
   px: number;
@@ -41,6 +41,12 @@ export interface PathState {
   move1: number;
   move2: number;
   move3: number;
+  /** The rafters jerseys (M5-B1): at RETIRE_REST unless The Retirement or its way back is playing. Never part of the black. */
+  retireLeft: number;
+  retireRight: number;
+  retireMiddle: number;
+  retireSpot: number;
+  retireRise: number;
 }
 
 export type Channel = keyof PathState;
@@ -70,9 +76,18 @@ export const LIGHT_CHANNELS: Record<RevealLight | WalkLight, Channel> = {
 /** Not lights, so not in BLACK: the way back dims the room, and must not shut the door or restart the tape. */
 export const MOVE_CHANNELS: Record<RoomMove, Channel> = { 'room:move:1': 'move1', 'room:move:2': 'move2', 'room:move:3': 'move3' };
 
-/** Every level the paths drive: the reveal's lights, the walk-ins' and their moves. */
-export type Level = RevealLight | WalkLight | RoomMove;
-export const LEVEL_CHANNELS: Record<Level, Channel> = { ...LIGHT_CHANNELS, ...MOVE_CHANNELS };
+/** Neither lights of the black nor a room's: a tunnel walk-in would put the jerseys out while the court is still on screen. */
+export const RETIRE_CHANNELS: Record<RetireLevel, Channel> = {
+  'retire:left': 'retireLeft',
+  'retire:right': 'retireRight',
+  'retire:middle': 'retireMiddle',
+  'retire:spot': 'retireSpot',
+  'retire:rise': 'retireRise',
+};
+
+/** Every level the paths drive: the reveal's lights, the walk-ins', their moves and the jerseys. */
+export type Level = RevealLight | WalkLight | RoomMove | RetireLevel;
+export const LEVEL_CHANNELS: Record<Level, Channel> = { ...LIGHT_CHANNELS, ...MOVE_CHANNELS, ...RETIRE_CHANNELS };
 export const LEVELS = Object.keys(LEVEL_CHANNELS) as Level[];
 
 /** Dim work light in the dark: every house section at this level (tune in notes). */
@@ -109,6 +124,9 @@ export const WALK_LIT: Lights = {
   move3: 1,
 };
 
+/** The standing court's jerseys: all three lit and hung, no spotlight. */
+export const RETIRE_REST: Lights = { retireLeft: 1, retireRight: 1, retireMiddle: 1, retireSpot: 0, retireRise: 1 };
+
 /** Every light on: the reveal's end and the M2 default. */
 export const LIT: Lights = Object.fromEntries(Object.values(LIGHT_CHANNELS).map((k) => [k, 1]));
 
@@ -124,7 +142,7 @@ export function poseOf(s: PathState): CameraPose {
 }
 
 export function makeState(pose: CameraPose, rest: Lights): PathState {
-  return { ...(poseChannels(pose) as Pick<PathState, 'px'>), door: 1, doorOpacity: 0, ...DARK, ...WALK_LIT, ...rest } as PathState;
+  return { ...(poseChannels(pose) as Pick<PathState, 'px'>), door: 1, doorOpacity: 0, ...DARK, ...WALK_LIT, ...RETIRE_REST, ...rest } as PathState;
 }
 
 export interface Track<S extends object = PathState> {
@@ -147,6 +165,8 @@ export interface SwapTimeline {
   from: PlaceId;
   to: PlaceId;
   swapAt: number;
+  /** The place never changes, so nothing loads or swaps. With `swapAt` 0 there is no black either: all of it is `after`. */
+  stays?: boolean;
   /** Black until here, so the time a swap takes is taken off the rest of the black. */
   blackUntil: number;
   sample(time: number, side: 'before' | 'after'): PathState;

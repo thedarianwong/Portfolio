@@ -1,6 +1,7 @@
 // Plays a SwapTimeline: the playhead follows the frame clock to the black, waits there until the other
 // place is on, then plays on. A skip goes black, swaps and lands on `end`. The place never changes
-// before a black frame has been on screen (SceneApi.showPlace draws nothing until it resolves).
+// before a black frame has been on screen (SceneApi.showPlace draws nothing until it resolves). A timeline
+// that stays in one place loads nothing; with `swapAt` 0 it has no black, and a skip lands on `end` at once.
 import type { PlaceId } from '../types';
 import type { DirectedScene, Director } from './director';
 import { BLACK, labelsOf, type PathState, type SwapTimeline } from './track';
@@ -33,11 +34,11 @@ export interface SwapRun {
 }
 
 export function playSwap(timeline: SwapTimeline, { director, scene, onPlace, onBeat }: SwapRunDeps): SwapRun {
-  const { tl, swapAt, blackUntil, to } = timeline;
+  const { tl, swapAt, blackUntil, to, stays = false } = timeline;
   const end = tl.labels.end as number;
   const beats = labelsOf(tl).map((label) => ({ label, at: tl.labels[label] as number }));
   let now = 0;
-  let side: 'before' | 'after' = 'before';
+  let side: 'before' | 'after' = swapAt > 0 ? 'before' : 'after';
   /** `play` follows the clock, `black` waits for BLACK_FRAMES, `swap` waits for the scene. */
   let phase: 'play' | 'black' | 'swap' | 'over' = 'play';
   let skipping = false;
@@ -78,7 +79,7 @@ export function playSwap(timeline: SwapTimeline, { director, scene, onPlace, onB
   // Loading starts with the first frame, so the black is as short as it can be.
   const loaded = scene.then(async (s) => {
     live = s;
-    if (!over()) await once(() => s.prepareRoom(to));
+    if (!over() && !stays) await once(() => s.prepareRoom(to));
   });
   // Reported at the swap; until then it is not an unhandled rejection.
   loaded.catch(() => undefined);
@@ -108,10 +109,10 @@ export function playSwap(timeline: SwapTimeline, { director, scene, onPlace, onB
     // The camera is already in place for the first frame of the next place, every light still at 0.
     snapBlack(swapAt, 'after');
     try {
-      await loaded;
+      if (!stays) await loaded;
       if (over()) return;
       let first = true;
-      await once(async () => {
+      if (!stays) await once(async () => {
         // The retry loads the room again too.
         if (!first) await live?.prepareRoom(to);
         first = false;

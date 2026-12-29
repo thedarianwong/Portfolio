@@ -85,6 +85,8 @@ for (const route of [...PLACE_ROUTES, ...EXHIBIT_ROUTES]) {
     const want = [
       'p.year',
       'h1',
+      // The words painted on a rafters jersey, e.g. "SFU 26" (docs/specs/m5-b1-the-retirement.md, section 5).
+      ...(ex.lettering && ex.number ? ['p.painted'] : []),
       ...(ex.role ? ['p.role'] : []),
       ...(ex.org ? ['p.org'] : []),
       'p.one-line',
@@ -97,6 +99,5 @@ for (const route of [...PLACE_ROUTES, ...EXHIBIT_ROUTES]) {
     for (const href of await page.locator('ul.links a').evaluateAll((els) => els.map((e) => e.getAttribute('href')!))) {
       expect(href).toMatch(/^(https:\/\/|mailto:)/);
     }
-    if (ex.id === 'rookie-jersey') await expect(page.locator('.chip')).toHaveCount(0);
   });
 }

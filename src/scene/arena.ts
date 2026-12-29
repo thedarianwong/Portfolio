@@ -4,11 +4,11 @@
 import * as THREE from 'three/webgpu';
 import { abs, attribute, clamp, float, fract, length, max, min, normalWorld, output, positionLocal, positionWorld, smoothstep, step, texture as tslTexture, uniform, uv, vec2, vec3, vec4 } from 'three/tsl';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import type { QualityTier, RoomId, WalkLight } from '../types';
+import type { QualityTier, RetireLevel, RoomId, WalkLight } from '../types';
 import { TIER_SETTINGS } from './quality';
-import { jerseySlots } from './layout';
+import { JERSEY_SCALE, JERSEY_SIZE, liftPose, retireSlots, swayOf, type Hang, type RetireDress } from './retireLayout';
 import { signLight } from './reveal';
-import { buildEffects, floorMaterial } from './lighting';
+import { buildEffects, floorMaterial, retirePool } from './lighting';
 import { COURT_LOOK } from './look';
 import { createRevealUniforms, tagReveal } from './revealNodes';
 import { TUNNEL_FRONT, TUNNEL_STRIPS_FULL } from './walk';
@@ -194,25 +194,24 @@ const contactStrength = (tier: QualityTier): number => (TIER_SETTINGS[tier].shad
  * Soft dark blobs that sit things on the floor: under the ball and the hoop bases (round) and under the benches and tables (soft boxes).
  * Two draws (the audience's chairs bring their own); `strength` is the shared darkness.
  */
-function contactShadows(strength: ReturnType<typeof uniform>): { round: THREE.Mesh; boxes: THREE.Mesh } {
-  const make = (box: boolean): THREE.MeshBasicNodeMaterial => {
-    const mat = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false });
-    mat.colorNode = vec3(0, 0, 0) as never;
-    const c = uv().sub(0.5).abs().mul(2);
-    // A circle for the round ones, a rounded box (exponent 4) for the furniture.
-    const d = box ? c.x.pow(4).add(c.y.pow(4)).pow(0.25) : length(c);
-    mat.opacityNode = smoothstep(1, 0.15, d).mul(strength as never) as never;
-    return mat;
+function contactShadows(strength: ReturnType<typeof uniform>): { round: THREE.Mesh } {
+  const mat = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false });
+  mat.colorNode = vec3(0, 0, 0) as never;
+  // A circle (exponent 2) for the round ones, a rounded box (exponent 4) for the furniture: one attribute tells them apart.
+  const n = attribute('aShape', 'float') as unknown as N;
+  const c = uv().sub(0.5).abs().mul(2);
+  const d = c.x.pow(n).add(c.y.pow(n)).pow(float(1).div(n));
+  mat.opacityNode = smoothstep(1, 0.15, d).mul(strength as never) as never;
+  const quad = (x: number, z: number, w: number, dz: number, shape: number): THREE.BufferGeometry => {
+    const g = new THREE.PlaneGeometry(w, dz).rotateX(-Math.PI / 2).translate(x, 0.012, z);
+    g.setAttribute('aShape', new THREE.Float32BufferAttribute(new Array(4).fill(shape), 1));
+    return g;
   };
-  const quad = (x: number, z: number, w: number, d: number): THREE.BufferGeometry => new THREE.PlaneGeometry(w, d).rotateX(-Math.PI / 2).translate(x, 0.012, z);
-  const roundParts = [quad(0, BALL_AT.z, 1.4, 1.4), quad(0, HOOP.baseline, 2.2, 2.2), quad(0, -HOOP.baseline, 2.2, 2.2)];
-  const boxParts = [quad(9.0, 7.6, 2.4, 7.6), quad(9.0, -7.6, 2.4, 7.6), quad(9.4, 0, 2.4, 4.4), quad(-9.4, 0, 2.4, 4.4)];
-  const round = new THREE.Mesh(mergeGeometries(roundParts), make(false));
-  const boxes = new THREE.Mesh(mergeGeometries(boxParts), make(true));
-  for (const m of [round, boxes]) m.frustumCulled = false;
+  const parts = [quad(0, BALL_AT.z, 1.4, 1.4, 2), quad(0, HOOP.baseline, 2.2, 2.2, 2), quad(0, -HOOP.baseline, 2.2, 2.2, 2), quad(9.0, 7.6, 2.4, 7.6, 4), quad(9.0, -7.6, 2.4, 7.6, 4), quad(9.4, 0, 2.4, 4.4, 4), quad(-9.4, 0, 2.4, 4.4, 4)];
+  const round = new THREE.Mesh(mergeGeometries(parts), mat);
+  round.frustumCulled = false;
   round.name = 'contact-shadows';
-  boxes.name = 'contact-shadows-furniture';
-  return { round, boxes };
+  return { round };
 }
 
 /** A quad facing `normal`-ward with u running along `right`: the jumbotron's faces, with their atlas cell's uv. */
@@ -490,35 +489,74 @@ export function* buildArenaStaged({ exhibits, palette, palettes, roomNames, hall
   const beams = new THREE.Mesh(mergeGeometries(beamGeos), std(0x15181e, 0.85));
   beamGeos.forEach((g) => g.dispose());
   rafters.add(beams);
-  const jerseyGeo = (() => {
-    const body = jerseyGeometry();
-    const trim = jerseyGeometry().scale(1.09, 1.09, 1).translate(0, 0, -0.02);
-    const paint = (g: THREE.BufferGeometry, hex: string): THREE.BufferGeometry => {
-      const c = new THREE.Color(hex);
+  // The Retirement's three jerseys at 2.2 x 3.0 m, each in its own colours and on its own level, hung from its bar (the group's origin is the
+  // jersey's top edge, so a lift, a fold and a swing all work about the bar). The coded shape stays as the hit target and as the fallback.
+  const retire = { left: uniform(1), right: uniform(1), middle: uniform(1), spot: uniform(0) };
+  const hangs: Hang[] = [];
+  const jerseyGeo = (hex: string, trimHex: string): THREE.BufferGeometry => {
+    const paint = (g: THREE.BufferGeometry, c: THREE.Color): THREE.BufferGeometry => {
       const n = g.getAttribute('position').count;
       g.setAttribute('color', new THREE.Float32BufferAttribute(Array.from({ length: n }, () => [c.r, c.g, c.b]).flat(), 3));
-      return g;
-    };
-    const parts = [paint(trim, palettes.education.accent), paint(body, palettes.education.field)].map((g) => {
       g.deleteAttribute('uv');
       g.deleteAttribute('normal');
       return g;
-    });
-    return mergeGeometries(parts);
-  })();
-  // Jerseys are far from the key pool: they are self-lit so the rafters level lights them.
-  const jMat = new THREE.MeshBasicNodeMaterial({ side: THREE.DoubleSide, vertexColors: true });
-  jMat.colorNode = (attribute('color', 'vec3') as unknown as N).mul(0.55) as never;
+    };
+    const trim = jerseyGeometry().scale(1.09, 1.09, 1).translate(0, 0, -0.02);
+    return mergeGeometries([paint(trim, new THREE.Color(trimHex)), paint(jerseyGeometry(), new THREE.Color(hex))]);
+  };
   const codedJerseys: THREE.Mesh[] = [];
-  for (const s of jerseySlots(exhibits)) {
-    const m = new THREE.Mesh(jerseyGeo, jMat);
+  for (const slot of retireSlots(exhibits)) {
+    const hang = new THREE.Group();
+    hang.position.set(slot.x, slot.y + JERSEY_SIZE.h / 2, slot.z);
+    // Self-lit (the jerseys are far from the key pool): own level, the spotlight on the middle one, and the rafters level after (tagReveal).
+    const level = retire[slot.slot];
+    const boost = slot.slot === 'middle' ? retire.spot : undefined;
+    const mat = new THREE.MeshBasicNodeMaterial({ side: THREE.DoubleSide, vertexColors: true });
+    mat.colorNode = (attribute('color', 'vec3') as unknown as N).mul(0.55).mul(boost ? level.mul(float(1).add(boost.mul(0.45))) : level) as never;
+    const m = new THREE.Mesh(jerseyGeo(slot.jersey, slot.trim), mat);
+    m.scale.setScalar(JERSEY_SCALE);
+    m.position.y = -JERSEY_SIZE.h / 2;
     codedJerseys.push(m);
-    m.position.set(s.x, s.y, s.z);
-    m.rotation.y = s.rotY;
-    setPick(m, { kind: 'jersey', id: s.id });
+    setPick(m, { kind: 'jersey', id: slot.id });
     pickables.push(m);
-    rafters.add(m);
+    hang.add(m);
+    rafters.add(hang);
+    hangs.push({ slot, group: hang, coded: m, level, boost });
   }
+  type Dressed = { setPose(i: number, bar: number, swing: number): void; setRise(rise: number): void; setSpot(level: number): void };
+  let dressed: Dressed | null = null;
+  let lastRise = 1;
+  /** The other two's sway is off with reduced motion. */
+  const still = (): boolean => typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  const pose = (i: number, bar: number, swing: number): void => {
+    const h = hangs[i];
+    if (!h) return;
+    h.group.position.y = bar;
+    h.group.rotation.z = swing;
+    dressed?.setPose(i, bar, swing);
+  };
+  // A soft pool under SFU at the start, gone as it leaves the floor.
+  const poolFor = (): void => {
+    retirePool.value = Number(retire.spot.value) * (1 - Math.min(1, lastRise / 0.25));
+  };
+  const setRetireLevel = (l: RetireLevel, v: number): void => {
+    if (l === 'retire:rise') {
+      lastRise = v;
+      const p = liftPose(v);
+      pose(hangs.findIndex((x) => x.slot.slot === 'middle'), p.bar, p.swing);
+      dressed?.setRise(v);
+      poolFor();
+      return;
+    }
+    const side = l.slice(7) as 'left' | 'right' | 'middle' | 'spot';
+    retire[side].value = v;
+    if (l === 'retire:spot') {
+      dressed?.setSpot(v);
+      poolFor();
+    } else if (side !== 'middle') {
+      hangs.forEach((h, i) => h.slot.slot === side && pose(i, h.slot.y + JERSEY_SIZE.h / 2, still() ? 0 : swayOf(v)));
+    }
+  };
   tagReveal(rafters, { kind: 'light', light: 'rafters' }, reveal);
 
   // The ball, at the top of the key, with an invisible larger hit proxy so it is easy to tap.
@@ -582,7 +620,7 @@ export function* buildArenaStaged({ exhibits, palette, palettes, roomNames, hall
   const audienceOf = (model: THREE.Object3D): AudienceSet => (audience ??= (model.userData.createAudience as typeof createAudience)(currentTier, reveal, contact));
   const contact = uniform(contactStrength(tier ?? 'high'));
   const shadows = contactShadows(contact);
-  group.add(shadows.round, shadows.boxes);
+  group.add(shadows.round);
   // Everything not claimed above belongs to a house section by where it sits on the court.
   tagReveal(group, { kind: 'house' }, reveal);
   const onTier = (tier: QualityTier): void => {
@@ -687,23 +725,17 @@ export function* buildArenaStaged({ exhibits, palette, palettes, roomNames, hall
     {
       name: 'jersey',
       apply(model) {
-        const c = new THREE.Color(palettes.education.field);
-        const tint = vec3(c.r, c.g, c.b);
-        const mat = new THREE.MeshBasicNodeMaterial({ side: THREE.DoubleSide });
-        mat.colorNode = attribute('color', 'vec4').xyz.mul(tint).mul(0.7) as never;
-        model.traverse((o) => {
-          const m = o as THREE.Mesh;
-          if (m.isMesh && (m.material as THREE.Material).name === 'vc') m.material = mat;
-        });
-        for (const j of codedJerseys) {
-          const inst = model.clone();
-          inst.position.copy(j.position);
-          inst.rotation.set(0, j.rotation.y + Math.PI, 0);
-          rafters.add(inst);
-          // Hidden, but still the target a tap lands on (the model has no pick data of its own).
-          j.userData.pickProxy = true;
-          j.visible = false;
+        // The coded shapes stay as the hit targets (they follow the lift); the painted model replaces them to the eye.
+        const dress = model.userData.createRetirement as ((o: RetireDress) => Dressed) | undefined;
+        if (!dress) return;
+        dressed = dress({ model, hangs, spot: retire.spot, group, reveal, beams });
+        for (const h of hangs) {
+          h.coded.userData.pickProxy = true; // hidden, but still the target a tap lands on
+          h.coded.visible = false;
         }
+        dressed.setRise(lastRise);
+        dressed.setSpot(retire.spot.value);
+        hangs.forEach((h, i) => dressed?.setPose(i, h.group.position.y, h.group.rotation.z));
       },
     },
     {
@@ -891,5 +923,5 @@ export function* buildArenaStaged({ exhibits, palette, palettes, roomNames, hall
       }
     },
   }));
-  return { group, pickables, shadowLights: [key], reveal, onTier, setWalkLevel, models: guarded, setFaced };
+  return { group, pickables, shadowLights: [key], reveal, onTier, setWalkLevel, models: guarded, setFaced, setRetireLevel };
 }

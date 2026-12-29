@@ -183,7 +183,8 @@ describe.each(CASES)('the way to %s, %s', (room, _name, timing, hitAt) => {
   });
 
   it('is fully black from hold through the swap to the first light, with only its own portal lit before', () => {
-    const lights = (s: PathState): number[] => Object.entries(s).filter(([k]) => !/^(p|t)[xyz]$|^fov$|^door/.test(k)).map(([, v]) => v as number);
+    // The jerseys keep their own levels (M5-B1): they go dark with `rafters`, and a walk-in never touches them.
+    const lights = (s: PathState): number[] => Object.entries(s).filter(([k]) => !/^(p|t)[xyz]$|^fov$|^door|^retire/.test(k)).map(([, v]) => v as number);
     for (let t = walk.beats.hold as number; t <= w.swapAt; t += 0.01) expect(Math.max(...lights(w.sample(t, 'before')))).toBe(0);
     const room0 = w.sample(w.swapAt, 'after');
     expect([room0.roomKey, room0.roomFill, room0.roomRise, room0.roomDrape, room0.roomSpot1, room0.roomSpot2, room0.roomSpot3]).toEqual(Array(7).fill(0));

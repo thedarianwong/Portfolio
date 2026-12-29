@@ -42,6 +42,9 @@ export function inRoom(room: TunnelRoom, { position, target, lens }: { position:
   return { position: at(position), target: at(target), fov: lens };
 }
 
+/** A pose given in the court's coordinates, for a room that is part of the court. */
+const onCourt = ({ position, target, lens }: { position: Vec3; target: Vec3; lens: number }): CameraPose => ({ position: { ...position }, target: { ...target }, fov: lens });
+
 const copy = (p: CameraPose): CameraPose => ({ position: { ...p.position }, target: { ...p.target }, fov: p.fov });
 
 /**
@@ -53,7 +56,7 @@ export const PLACE_POSES: Record<PlaceId, CameraPose> = {
   projects: inRoom('projects', WALK_TUNING.projects.end),
   work: inRoom('work', WALK_TUNING.work.end),
   research: inRoom('research', WALK_TUNING.research.end),
-  education: pose([0, 0], [0, -2.8], { x: 0, y: 9, z: -12.8 }, 70),
+  education: onCourt(WALK_TUNING.education.end),
   personal: pose([0, 0], [-5, -1.3], { x: 0, y: 0.5, z: -6.8 }, 60),
   press: pose([0, -80], [0, 5], { x: 0, y: 1.6, z: -4.5 }, 52),
 };
@@ -62,6 +65,7 @@ export const PLACE_POSES: Record<PlaceId, CameraPose> = {
 export const TALL_POSES: Partial<Record<PlaceId, CameraPose>> = {
   work: inRoom('work', WALK_TUNING.work.endTall),
   research: inRoom('research', WALK_TUNING.research.endTall),
+  education: onCourt(WALK_TUNING.education.endTall),
 };
 
 /** Reveal end: the court's standing visitor pose (FR-26). */
