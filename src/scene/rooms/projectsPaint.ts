@@ -1,4 +1,4 @@
-// Canvas painting for the Walk of Fame: flags with the project titles, frame faces (icon and name), the
+// Canvas painting for the Hall of Fame: flags with the project titles, frame faces (icon and name), the
 // checker floor, carpet and stone. Every function returns null where there is no DOM (unit tests, workers)
 // and the room falls back to plain colours. Lettering exists on the flags (project titles) and on the frame
 // faces (the category name); the same words are HTML in the page.

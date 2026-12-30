@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 // The Locker room's and Film room's walk-in sound (M5): cue times from WALK_TUNING, each beat once, muted and
-// skipped as the Walk of Fame's is, and the projector hum gone within 4 s of `end`.
+// skipped as the Hall of Fame's is, and the projector hum gone within 4 s of `end`.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createAudio, type HallAudio } from '../../src/audio/audio';
 import { HUM_AFTER_END } from '../../src/audio/roomSounds';

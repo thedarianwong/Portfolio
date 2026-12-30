@@ -1,12 +1,12 @@
 import { test, expect } from '@playwright/test';
 import { ALL_ROUTES, mode, stateName, watchErrors } from './wire-helpers';
 
-test('route list has the 30 prerendered routes', () => {
-  expect(ALL_ROUTES).toHaveLength(30);
+test('route list has the 37 prerendered routes (26 exhibits, 11 place routes; 7 interests since M5-B2)', () => {
+  expect(ALL_ROUTES).toHaveLength(37);
 });
 
 for (const m of ['simple', 'motion'] as const) {
-  test(`FR-6/7: deep links to all 30 routes in ${m} mode skip the shot and walk-ins`, async ({ page }) => {
+  test(`FR-6/7: deep links to all 37 routes in ${m} mode skip the shot and walk-ins`, async ({ page }) => {
     test.setTimeout(180_000);
     const errors = watchErrors(page);
     const bad: string[] = [];
@@ -35,7 +35,7 @@ for (const m of ['simple', 'motion'] as const) {
 
 test('FR-8: back and forward never land on a walk-in', async ({ page }) => {
   await page.goto('/court?mode=simple');
-  await page.getByRole('link', { name: /Walk of Fame/ }).first().click();
+  await page.getByRole('link', { name: /Hall of Fame/ }).first().click();
   await expect(page).toHaveURL(new RegExp('/projects(\\?.*)?$'));
   await page.getByRole('link', { name: /Shoot Around/ }).first().click();
   await expect(page).toHaveURL(new RegExp('/personal(\\?.*)?$'));
@@ -77,6 +77,6 @@ test('FR-9: keyboard reaches back to court, jumbotron and toggle in every place'
     const joined = seen.join('\n');
     expect(joined, route).toMatch(/Skip to content/);
     expect(joined, route).toMatch(/Motion/);
-    expect(joined, route).toMatch(/Walk of Fame|Locker Room/);
+    expect(joined, route).toMatch(/Hall of Fame|Locker Room/);
   }
 });

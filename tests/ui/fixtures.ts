@@ -7,7 +7,7 @@ const ROOMS: readonly RoomId[] = ['projects', 'work', 'research', 'education', '
 const CATEGORY_LIST: readonly Category[] = ['real-consumers', 'data', 'software'];
 
 const NAMES: Record<RoomId, string> = {
-  projects: 'Walk of Fame',
+  projects: 'Hall of Fame',
   work: 'Locker Room',
   research: 'Film Study',
   education: 'The Retirement',
@@ -33,7 +33,14 @@ function ex(
 }
 
 export const FIXTURE_EXHIBITS: readonly Exhibit[] = [
-  ex('unified-quant-system', 'projects', 'Unified Quant System', { category: 'data', status: 'Live', seeAlso: ['factor-research'] }),
+  ex('unified-quant-system', 'projects', 'Unified Quant System', {
+    category: 'data',
+    status: 'Live',
+    seeAlso: ['factor-research'],
+    role: 'Designer and builder',
+    builtWith: 'Python, DuckDB and a long list of tools that wraps onto a second line on a phone',
+    result: 'Test result for the layout only',
+  }),
   ex('news-digest', 'projects', 'News Digest', { category: 'data', status: 'Scoped' }),
   ex('cafe-shift-scheduler', 'projects', 'Cafe Shift Scheduler', { category: 'software', status: 'Planning' }),
   ex('software-factory', 'projects', 'Software Factory', { category: 'software', status: 'Concept' }),
@@ -54,12 +61,33 @@ export const FIXTURE_EXHIBITS: readonly Exhibit[] = [
   ex('sfu', 'education', 'Simon Fraser University', { status: 'Graduated', year: '2026', org: 'Simon Fraser University', lettering: 'SFU', number: '26', jersey: '#A6192E', trim: '#FFFFFF' }),
   ex('maktab-duli', 'education', 'Maktab Duli', { status: 'Graduated', year: '2018', org: 'Maktab Duli', lettering: 'MD', number: '18', jersey: '#17181C', trim: '#C3C7CC' }),
   ex('chung-hwa-middle-school', 'education', 'Chung Hwa Middle School', { status: 'Graduated', year: '2016', org: 'Chung Hwa Middle School', lettering: 'CHMS', number: '16', jersey: '#F26A1B', trim: '#0B6B3A' }),
+  // Shoot Around: Darian's seven interests, in his order (the arc carries them from the visitor to the hoop).
+  ex('basketball', 'personal', 'Basketball'),
+  ex('badminton', 'personal', 'Badminton'),
+  ex('volleyball', 'personal', 'Volleyball'),
+  ex('photography-videography', 'personal', 'Photography & Videography'),
+  ex('building-projects', 'personal', 'Building Projects & Coding'),
+  ex('stock-market', 'personal', 'Stock Market'),
+  ex('shows-and-anime', 'personal', 'Shows & Anime'),
 ];
+
+/** The Press Conference's answers, as src/data/pages.ts renders them. These links are made up for the tests. */
+export const FIXTURE_ANSWERS = [
+  { label: 'Email me', href: 'mailto:test@example.com' },
+  { label: 'Connect on LinkedIn', href: 'https://example.com/in/test' },
+  { label: 'See my GitHub', href: 'https://example.com/test' },
+] as const;
+
+function pressQuestion(answers: ReadonlyArray<{ label: string; href: string }> = FIXTURE_ANSWERS): string {
+  const items = answers.map((a) => `<li><a href="${a.href}">${a.label}</a></li>`).join('');
+  const list = answers.length === 0 ? '<p class="empty">Contact links are coming.</p>' : `<ul class="answers">${items}</ul>`;
+  return `<section class="press-question"><h2>How can people reach you?</h2>${list}</section>`;
+}
 
 const escape = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
-// The front door and the court (M5-C): the name is the one h1, with Hall of Fame under it, as src/data/pages.ts.
-const HALL_HEADING = '<h1>Darian Wong</h1>\n<p class="hall-of">Hall of Fame</p>';
+// The front door and the court (M5-C): the name is the one h1, with MyCareer under it, as src/data/pages.ts.
+const HALL_HEADING = '<h1>Darian Wong</h1>\n<p class="hall-of">MyCareer</p>';
 
 function placeOf(route: string): PlaceId {
   const first = route.split('/')[1] ?? '';
@@ -93,6 +121,35 @@ function plaques(list: readonly Exhibit[]): string {
   return `<ul class="plaques">${items.join('')}</ul>`;
 }
 
+/** The labels the facts box uses, as the spec (section 4) lists them. */
+const FACT_LABELS: Record<string, string> = {
+  year: 'Year',
+  status: 'Status',
+  kind: 'Kind',
+  role: 'My role',
+  'built-with': 'Built with',
+  result: 'Result',
+};
+
+const KIND_NAMES: Record<Category, string> = { 'real-consumers': 'Real Consumers', data: 'Data', software: 'Software' };
+
+/** `<dl class="facts">` as content-dev renders it (spec M5-D section 4): a fact without a value is left out. */
+function facts(e: Exhibit): string {
+  const locker = e.room === 'work';
+  const rows: Array<[string, string, string | undefined]> = [
+    ['year', locker ? 'Dates' : FACT_LABELS['year']!, e.year === '' ? undefined : e.year],
+    ['status', FACT_LABELS['status']!, e.status === undefined ? undefined : chip(e.status)],
+    ['kind', FACT_LABELS['kind']!, e.category === undefined ? undefined : KIND_NAMES[e.category]],
+    ['role', locker ? 'Title' : FACT_LABELS['role']!, e.role === undefined ? undefined : escape(e.role)],
+    ['built-with', FACT_LABELS['built-with']!, e.builtWith === undefined ? undefined : escape(e.builtWith)],
+    ['result', FACT_LABELS['result']!, e.result === undefined ? undefined : escape(e.result)],
+  ];
+  const items = rows
+    .filter((r): r is [string, string, string] => r[2] !== undefined)
+    .map(([key, label, value]) => `<div data-fact="${key}"><dt>${label}</dt><dd>${value}</dd></div>`);
+  return items.length === 0 ? '' : `<dl class="facts">${items.join('')}</dl>`;
+}
+
 function exhibitBody(e: Exhibit): string {
   const links = Object.values(e.links).map((href) => `<li><a href="${href}">${href}</a></li>`);
   const also = e.seeAlso
@@ -101,15 +158,14 @@ function exhibitBody(e: Exhibit): string {
     .map((x) => `<li><a href="/${x.room}/${x.id}">${escape(x.title)}</a></li>`);
   return [
     '<article class="exhibit">',
-    `<p class="year">${e.year} ${chip(e.status)}</p>`,
     `<h1>${escape(e.title)}</h1>`,
-    e.role === undefined ? '' : `<p class="role">${escape(e.role)}</p>`,
-    e.org === undefined ? '' : `<p class="org">${escape(e.org)}</p>`,
     `<p class="one-line">${escape(e.oneLine)}</p>`,
-    `<ul class="links">${links.join('')}</ul>`,
+    facts(e),
+    links.length === 0 ? '' : `<ul class="links">${links.join('')}</ul>`,
     '<section class="story"><h2>Story</h2><p>The story goes here. Select this text to copy it.</p></section>',
-    `<section class="see-also"><h2>See also</h2><ul>${also.join('')}</ul></section>`,
-    `<p><a href="/${e.room}">Back to ${NAMES[e.room]}</a></p>`,
+    also.length === 0 ? '' : `<section class="see-also"><h2>See also</h2><ul>${also.join('')}</ul></section>`,
+    `<p class="back"><a href="/${e.room}">Back to ${NAMES[e.room]}</a></p>`,
+    '<p><a href="/court">Back to court</a></p>',
     '</article>',
   ].join('');
 }
@@ -128,26 +184,29 @@ function buildPage(route: string): PageHtml | null {
   if (!fixtureRoutes().includes(route)) return null;
   const room = placeOf(route);
   const parts = route.split('/').filter(Boolean);
-  let title = 'Hall of Fame';
+  let title = 'MyCareer';
   let body: string;
 
   const exhibit = FIXTURE_EXHIBITS.find((e) => parts.length === 2 && e.id === parts[1]);
   const category = parts[0] === 'projects' && parts.length === 2 && exhibit === undefined ? (parts[1] as Category) : null;
 
   if (exhibit !== undefined) {
-    title = `${exhibit.title} | Hall of Fame`;
+    title = `${exhibit.title} | MyCareer`;
     body = exhibitBody(exhibit);
   } else if (category !== null) {
-    title = `${category} | Hall of Fame`;
-    body = `<h1>${category}</h1>${plaques(FIXTURE_EXHIBITS.filter((e) => e.category === category))}<p><a href="/projects">Back to Walk of Fame</a></p>`;
+    title = `${category} | MyCareer`;
+    body = `<h1>${category}</h1>${plaques(FIXTURE_EXHIBITS.filter((e) => e.category === category))}<p><a href="/projects">Back to Hall of Fame</a></p>`;
   } else if (route === '/') {
     body = HALL_HEADING;
   } else if (route === '/court') {
-    title = 'Court | Hall of Fame';
+    title = 'Court | MyCareer';
     body = HALL_HEADING;
+  } else if (route === '/press') {
+    title = `${NAMES.press} | MyCareer`;
+    body = `<h1>${NAMES.press}</h1><p class="painted">Darian Wong, MyCareer</p>${pressQuestion()}<p><a href="/court">Back to court</a></p>`;
   } else {
     const r = room as RoomId;
-    title = `${NAMES[r]} | Hall of Fame`;
+    title = `${NAMES[r]} | MyCareer`;
     const list = FIXTURE_EXHIBITS.filter((e) => e.room === r);
     const frames =
       r === 'projects'

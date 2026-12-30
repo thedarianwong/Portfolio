@@ -130,6 +130,7 @@ const CASES: ReadonlyArray<readonly [Tunnel, string, ApproachTiming, number]> = 
   ['research', 'unhurried', timed(2.2, 1.3, 'sine.inOut'), 4.2],
   ['work', 'as played', WALK_TUNING.work, 3.5],
   ['research', 'as played', WALK_TUNING.research, 3.4],
+  ['press', 'as played', WALK_TUNING.press, 3.5],
   ['projects', 'fastest', timed(1.1, 1.7), 3.5],
   ['work', 'fastest', timed(1.1, 1.7), 3.5],
   ['press', 'fastest', timed(0.6, 1.8), 3.1],
@@ -183,8 +184,8 @@ describe.each(CASES)('the way to %s, %s', (room, _name, timing, hitAt) => {
   });
 
   it('is fully black from hold through the swap to the first light, with only its own portal lit before', () => {
-    // The jerseys keep their own levels (M5-B1): they go dark with `rafters`, and a walk-in never touches them.
-    const lights = (s: PathState): number[] => Object.entries(s).filter(([k]) => !/^(p|t)[xyz]$|^fov$|^door|^retire/.test(k)).map(([, v]) => v as number);
+    // The jerseys and the shot keep their own levels (M5-B): the jerseys go dark with `rafters`, and a walk-in never touches them.
+    const lights = (s: PathState): number[] => Object.entries(s).filter(([k]) => !/^(p|t)[xyz]$|^fov$|^door|^retire|^shoot/.test(k)).map(([, v]) => v as number);
     for (let t = walk.beats.hold as number; t <= w.swapAt; t += 0.01) expect(Math.max(...lights(w.sample(t, 'before')))).toBe(0);
     const room0 = w.sample(w.swapAt, 'after');
     expect([room0.roomKey, room0.roomFill, room0.roomRise, room0.roomDrape, room0.roomSpot1, room0.roomSpot2, room0.roomSpot3]).toEqual(Array(7).fill(0));
@@ -241,9 +242,7 @@ describe('from any facing', () => {
   });
 
   it.each(TUNNELS)('%s, already faced: the feet are moving within 0.3 s of the tap, and set off smoothly', (room) => {
-    // The press room has no walk-in yet: it borrows the Walk of Fame's timing.
-    const timing = room === 'press' ? P : WALK_TUNING[room];
-    const w = bare(room, timing).build(false, false, { pose: facing(room) });
+    const w = bare(room, WALK_TUNING[room]).build(false, false, { pose: facing(room) });
     // The frames as played: the timeline through the camera's smoothing.
     const fps = 120;
     const clock = fakeClock();
@@ -292,7 +291,7 @@ describe('a walk-in picked during a turn', () => {
   const FPS = 120;
   const at = (k: number): CameraPose => (COURT_STOPS[((k % 5) + 5) % 5] as RoomStop).pose;
   /** Turns `way` by `presses` stops from stop `a`, then walks in after `ms`. Frames from two before the hand-over. */
-  async function handOver(a: number, way: 1 | -1, presses: number, ms: number, room: 'projects' | 'work' | 'research'): Promise<{ r: Rig; poses: CameraPose[]; settled: boolean }> {
+  async function handOver(a: number, way: 1 | -1, presses: number, ms: number, room: Tunnel): Promise<{ r: Rig; poses: CameraPose[]; settled: boolean }> {
     const r = await rig();
     let settled = false;
     for (let p = 1; p <= presses; p++) {
@@ -321,7 +320,7 @@ describe('a walk-in picked during a turn', () => {
   });
 
   // One case per room: 100 walk-ins each, too many for a single test on a busy machine.
-  for (const room of ['projects', 'work', 'research'] as const) {
+  for (const room of TUNNELS) {
     it(`${room}, from anywhere in any turn: under 150 deg/s and 15 m/s, clear of everything`, async () => {
       const solids = openTo(room);
       for (const a of [0, 1, 2, 3, 4]) for (const way of [1, -1] as const) for (const presses of [1, 3]) for (const ms of [60, 240, 420, 700, 1280]) {
@@ -333,7 +332,7 @@ describe('a walk-in picked during a turn', () => {
         }
         r.paths.seek('reveal', 'end');
       }
-    });
+    }, 20_000);
   }
 
   it('reduced motion holds the view the visitor had', async () => {
@@ -359,7 +358,7 @@ describe('back lands on the stop facing the tunnel', () => {
     expect(poseOf(w.sample(0.9, 'after'))).toEqual(to);
   });
 
-  it.each([false, true])('played, also from a walk-in cut short, and from a room without a walk-in (reducedMotion=%s)', async (reducedMotion) => {
+  it.each([false, true])('played, from a walk-in cut short and from a room (reducedMotion=%s)', async (reducedMotion) => {
     const r = await rig({ reducedMotion });
     void r.paths.play('work', facing('work'));
     await flush();
@@ -371,8 +370,11 @@ describe('back lands on the stop facing the tunnel', () => {
     r.clock.run(0.6, 60);
     await back;
     expect(r.scene.last()).toEqual(facing('work'));
-    await r.paths.play('press');
-    await r.paths.back('press', undefined, facing('press'));
+    void r.paths.back('press', undefined, facing('press'));
+    await flush();
+    r.clock.run(0.5, 60);
+    await flush();
+    r.clock.run(0.6, 60);
     expect(r.scene.last()).toEqual(facing('press'));
     expect(r.clock.listeners()).toBe(0);
   });
@@ -411,13 +413,5 @@ describe('the pattern', () => {
         reduced: { beats: { end: 1 }, swapAt: 0.5, out: { duration: 0.4, ease: 'sine.inOut' }, cues: [], still: [] },
       }).build(false),
     ).toThrow(/no beat "glide"/);
-  });
-
-  it('three rooms have a walk-in; the press room not yet', async () => {
-    const { paths } = await rig();
-    expect(paths.labels('projects')).toHaveLength(8);
-    expect(paths.labels('work')).toHaveLength(8);
-    expect(paths.labels('research')).toHaveLength(10);
-    expect(paths.labels('press')).toEqual(['end']);
   });
 });

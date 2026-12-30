@@ -100,13 +100,11 @@ describe('the intro played through', () => {
     expect(r.scene.poses).toHaveLength(0);
   });
 
-  it('play(frontdoor) alone ends on the drop pose; a room plays straight to its end frame', async () => {
+  it('play(frontdoor) alone ends on the drop pose', async () => {
     const r = await rig();
     const p = r.paths.play('frontdoor');
     r.clock.run(2);
     await p;
     expect(r.scene.last()).toEqual(r.paths.endPose('frontdoor'));
-    await r.paths.play('press');
-    expect(r.scene.last()).toEqual(r.paths.endPose('press'));
   });
 });

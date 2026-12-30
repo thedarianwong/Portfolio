@@ -1,4 +1,4 @@
-// Walk of Fame, dressed (M4-2): a Royal hall with fluted red columns on gold bases, gold arches under a
+// Hall of Fame, dressed (M4-2): a Royal hall with fluted red columns on gold bases, gold arches under a
 // barrel vault, a polished checker floor, a red carpet, six flags that carry the project titles, and three
 // gold frames that pick their category. Textures are painted at run time (0 asset bytes except the font).
 //

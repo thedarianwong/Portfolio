@@ -68,8 +68,9 @@ export function createPicker({ canvas, camera, pickables, bus }: PickerOptions):
     const rect = canvas.getBoundingClientRect();
     if (rect.width === 0 || rect.height === 0) return null;
     ndc.set(((clientX - rect.left) / rect.width) * 2 - 1, -(((clientY - rect.top) / rect.height) * 2 - 1));
-    raycaster.setFromCamera(ndc, camera);
+    // The list first: asking for it brings the layout and the camera's matrices up to date (hall.ts), and the ray is cast from those.
     const list = pickables().filter((o) => isShown(o));
+    raycaster.setFromCamera(ndc, camera);
     for (const hit of raycaster.intersectObjects(list, false)) {
       const target = pickTargetOf(hit.object.userData);
       if (target) return target;

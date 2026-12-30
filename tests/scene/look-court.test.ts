@@ -229,8 +229,10 @@ describe('court lights and contact shadows', () => {
       set.onTier!(tier);
       expect(round.visible, tier).toBe(true);
     }
-    // The ball, the two hoop bases, the two benches and the two tables (7 quads); the chairs' blobs come with the chairs.
-    expect(round.geometry.getAttribute('position').count).toBe(28);
+    // The two hoop bases, the two benches and the two tables (6 quads); the ball's blob is a mesh of its own (it goes with the ball);
+    // the chairs' blobs come with the chairs.
+    expect(round.geometry.getAttribute('position').count).toBe(24);
+    expect((set.group.getObjectByName('contact-shadow-ball') as THREE.Mesh).geometry.getAttribute('position').count).toBe(4);
   });
 
   it('every tunnel label is on its own sign level; corridor, spill, halo and trim are one mesh each, on the sign levels by vertex', () => {

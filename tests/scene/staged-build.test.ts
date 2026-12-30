@@ -1,4 +1,4 @@
-// The Walk of Fame is built in stages: a yield between steps, the set in the scene only when whole, textures
+// The Hall of Fame is built in stages: a yield between steps, the set in the scene only when whole, textures
 // painted once for the right tier, and the hall's request, dispose and setQuality rules holding meanwhile.
 import type * as THREE from 'three/webgpu';
 import { beforeEach, describe, expect, it, vi } from 'vitest';

@@ -25,3 +25,13 @@ export const FIXTURE_EXHIBITS: Exhibit[] = [
   ex('e-2', 'education'),
   ex('e-3', 'education'),
 ];
+
+/** The room names as the approved spec spells them (M5-D). The site's own name is MyCareer; "Hall of Fame" now names the projects room. */
+export const ROOM_NAMES_FIXTURE: Record<RoomId, string> = {
+  projects: 'Hall of Fame',
+  work: 'Locker Room',
+  research: 'Film Study',
+  education: 'The Retirement',
+  personal: 'Shoot Around',
+  press: 'Press Conference',
+};

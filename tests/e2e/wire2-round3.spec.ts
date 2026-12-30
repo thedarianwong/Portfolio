@@ -73,9 +73,10 @@ test('a wheel skip followed by a tap on a nav button: the tap works', async ({ p
   const ctx = await browser.newContext({ ...info.project.use, ignoreHTTPSErrors: true });
   const ref = await ctx.newPage();
   await ref.goto('/court?mode=motion&quality=low');
-  await ref.locator('nav.jumbotron a[data-room="work"]').first().waitFor();
+  await ref.locator('nav.jumbotron a[data-room="work"]').first().waitFor({ state: 'attached' });
   await ref.waitForTimeout(1500);
-  const box = (await ref.locator('nav.jumbotron a[data-room="work"]').first().boundingBox())!;
+  // On a phone the six rooms are behind the Rooms button: that button is the spot to tap, then the link.
+  const box = (await (portrait ? ref.locator('.jumbo-btn') : ref.locator('nav.jumbotron a[data-room="work"]').first()).boundingBox())!;
   await ctx.close();
   await midReveal(page);
   await page.mouse.wheel(0, 60);
@@ -85,6 +86,7 @@ test('a wheel skip followed by a tap on a nav button: the tap works', async ({ p
   const y = box.y + box.height / 2;
   if (portrait) await page.touchscreen.tap(x, y);
   else await page.mouse.click(x, y);
+  if (portrait) await page.locator('nav.jumbotron a[data-room="work"]').first().click(); // the tap opened the Rooms menu
   await expect.poll(() => new URL(page.url()).pathname, { timeout: 3000 }).toBe('/work');
 });
 

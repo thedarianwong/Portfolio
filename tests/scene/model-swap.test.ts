@@ -131,7 +131,7 @@ describe('the arena slots', () => {
 
   it('the ball model replaces the coded ball but the coded ball stays the pick target', () => {
     const set = make();
-    const ball = set.pickables.find((m) => !m.userData.pickProxy && m.userData.pick?.room === 'personal')!;
+    const ball = set.pickables.find((m) => !m.userData.pickProxy && m.userData.pick?.id === 'ball')!;
     set.models!.find((m) => m.name === 'ball')!.apply(fake());
     expect(ball.visible).toBe(false);
     expect(set.pickables).toContain(ball);

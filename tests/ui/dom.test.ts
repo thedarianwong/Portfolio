@@ -92,7 +92,7 @@ describe('simple mode (no canvas, same content)', () => {
     await flush();
     expect(window.location.pathname).toBe('/work');
     expect(rig.machine.state()).toEqual({ name: 'room', room: 'work' });
-    expect(document.title).toBe('Locker Room | Hall of Fame');
+    expect(document.title).toBe('Locker Room | MyCareer');
     expect(main().dataset['route']).toBe('/work');
     expect(document.activeElement?.tagName).toBe('H1');
     expect(document.body.dataset['room']).toBe('work');
@@ -156,8 +156,13 @@ describe('panel (FR-13, FR-14)', () => {
     await flush();
     expect(rig.machine.state()).toEqual({ name: 'exhibit', room: 'work', id: 'bci' });
     const page = await content.page('/work/bci');
-    // Chips gain data-group and the h1 gains tabindex; the content itself is unchanged.
-    expect(main().innerHTML.replace(/ data-group="\w+"| tabindex="-1"/g, '')).toBe(page?.body);
+    // Chips gain data-group, the h1 gains tabindex and each fact gains its icon (hidden from screen readers); the content
+    // itself is unchanged.
+    expect(
+      main()
+        .innerHTML.replace(/ data-group="\w+"| tabindex="-1"/g, '')
+        .replace(/<svg [^>]*aria-hidden="true"[^>]*>.*?<\/svg>/g, ''),
+    ).toBe(page?.body);
     expect(main().hidden).toBe(false);
     expect(main().dataset['panel']).toBe('open');
     expect(document.activeElement?.tagName).toBe('H1');
@@ -201,16 +206,23 @@ describe('panel (FR-13, FR-14)', () => {
     rig.stop();
   });
 
-  it('press and category states open the panel; the close button sends CLOSE', async () => {
+  it('category states open the panel; the close button sends CLOSE', async () => {
     const rig = await setup('/projects/data', 'motion');
     expect(main().dataset['panel']).toBe('open');
     click(document.querySelector('.panel-close') as HTMLElement);
     await flush();
     expect(rig.machine.state()).toEqual({ name: 'room', room: 'projects' });
     rig.stop();
+  });
+
+  it('press and personal show their place first: no panel, no list button gap', async () => {
     const press$ = await setup('/press', 'motion');
-    expect(main().dataset['panel']).toBe('open');
+    expect(main().dataset['panel']).toBe('dock');
     press$.stop();
+    const personal = await setup('/personal', 'motion');
+    expect(main().hidden).toBe(true);
+    expect((document.querySelector('.room-list-btn') as HTMLElement).hidden).toBe(false);
+    personal.stop();
   });
 });
 

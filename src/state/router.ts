@@ -107,7 +107,13 @@ export function startRouter({ machine, content }: RouterDeps): () => void {
   const unsubscribe = machine.subscribe((next) => {
     const path = pathFor(next);
     // On popstate the address bar is already right; never write to it.
-    if (!popping && currentPath() !== path) window.history.pushState({}, '', path);
+    if (!popping && currentPath() !== path) {
+      // "In this room" pushed an entry of its own (so Back can close it). Leaving it for a page replaces that entry, so
+      // the history holds the room once, not twice.
+      const fromList = (window.history.state as { hallPop?: string } | null)?.hallPop === 'list';
+      if (fromList) window.history.replaceState({}, '', path);
+      else window.history.pushState({}, '', path);
+    }
     void content.page(path).then((page) => {
       if (page !== null && pathFor(machine.state()) === path) document.title = page.title;
     });

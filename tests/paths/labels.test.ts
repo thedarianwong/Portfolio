@@ -29,15 +29,14 @@ describe.each([false, true])('labels (reducedMotion=%s)', (reducedMotion) => {
     expect(fd + rv).toBeCloseTo(4.58, 2);
   });
 
-  it('four rooms have their walk-in; the others stand on their end frame', async () => {
+  it('all six rooms have their walk-in', async () => {
     const { paths } = await rig({ reducedMotion });
     expect(paths.labels('projects')).toEqual(['turn', 'pull', 'tunnel', 'hold', 'hit', 'glide', 'crown', 'end']);
     expect(paths.labels('work')).toEqual(['turn', 'pull', 'tunnel', 'hold', 'buzz', 'door', 'locker', 'end']);
     expect(paths.labels('research')).toEqual(['turn', 'pull', 'tunnel', 'hold', 'drive', 'layup', 'score', 'freeze', 'reveal', 'end']);
     expect(paths.labels('education')).toEqual(['dim', 'sixteen', 'eighteen', 'rise', 'retired', 'end']);
-    for (const room of ['personal', 'press'] as const) {
-      expect(paths.labels(room)).toEqual(['end']);
-    }
+    expect(paths.labels('press')).toEqual(['turn', 'pull', 'tunnel', 'hold', 'stairs', 'flash', 'sit', 'question', 'end']);
+    expect(paths.labels('personal')).toEqual(['alone', 'dribble', 'stepback', 'release', 'flight', 'swish', 'end']);
   });
 
   it('seek is deterministic: the same label twice gives identical poses and lights, in any order', async () => {

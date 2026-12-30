@@ -1,9 +1,9 @@
-/* Walk of Fame, Royal (ADR-004, M4-3). Everything here is scoped to body[data-room='projects'], so no other
+/* Hall of Fame (the projects room), Royal (ADR-004, M4-3). Everything here is scoped to body[data-room='projects'], so no other
    room changes. It works in motion mode (panel over the canvas) and simple mode (a page). Colours come
    from the table in docs/specs/m4-walk-of-fame.md; the two palette colours still arrive as --room-field
    and --room-accent. Status chips are not restyled: they stay as ADR-002 made them. */
 
-/* Texturina, self-hosted, Latin only. It downloads only when an element on a Walk of Fame page uses it.
+/* Texturina, self-hosted, Latin only. It downloads only when an element on a Hall of Fame page uses it.
    The fallback faces borrow a system serif, scaled to Texturina's widths and line metrics (measured),
    so the swap does not move anything. */
 @font-face {
@@ -301,56 +301,9 @@ html:not([data-mode='motion']) body[data-room='projects'] .jumbotron > a {
   background: var(--royal-ox);
 }
 
-/* ---------- Motion mode: the panel is a scooped, gilt plate over the room ---------- */
-html[data-mode='motion'] body[data-room='projects'] main#simple {
-  --r: 24px;
-  border: 3px solid transparent;
-  border-radius: 0;
-  /* The four rings trace the scooped corners, so the gilt rim runs round them as in mockup A. */
-  background:
-    radial-gradient(circle at 0 0, #0000 var(--r), #e2b04a var(--r), #f3d27a calc(var(--r) + 3px), #0000 calc(var(--r) + 3.5px)) 0 0 / calc(var(--r) + 4px) calc(var(--r) + 4px) no-repeat border-box border-box,
-    radial-gradient(circle at 100% 0, #0000 var(--r), #e2b04a var(--r), #f3d27a calc(var(--r) + 3px), #0000 calc(var(--r) + 3.5px)) 100% 0 / calc(var(--r) + 4px) calc(var(--r) + 4px) no-repeat border-box border-box,
-    radial-gradient(circle at 0 100%, #0000 var(--r), #e2b04a var(--r), #f3d27a calc(var(--r) + 3px), #0000 calc(var(--r) + 3.5px)) 0 100% / calc(var(--r) + 4px) calc(var(--r) + 4px) no-repeat border-box border-box,
-    radial-gradient(circle at 100% 100%, #0000 var(--r), #e2b04a var(--r), #f3d27a calc(var(--r) + 3px), #0000 calc(var(--r) + 3.5px)) 100% 100% / calc(var(--r) + 4px) calc(var(--r) + 4px) no-repeat border-box border-box,
-    radial-gradient(100% 60% at 50% 0, #5e0b16, #2d0509 60%, var(--royal-night)) padding-box,
-    var(--royal-gild) border-box;
-  outline: 1px solid rgb(226 176 74 / 0.5);
-  outline-offset: -11px;
-  -webkit-mask: var(--scoop);
-  mask: var(--scoop);
-  scrollbar-color: var(--royal-gold) transparent;
-}
-html[data-mode='motion'] body[data-room='projects'] main#simple:focus {
-  outline: 1px solid rgb(226 176 74 / 0.5);
-  outline-offset: -11px;
-}
-html[data-mode='motion'] body[data-room='projects'] main#simple::before {
-  display: none;
-}
-html[data-mode='motion'] body[data-room='projects'] .panel-close {
-  right: calc(var(--s-4) + var(--s-5));
-  top: calc(var(--bar-h) + var(--s-3) + var(--s-5));
-}
-@media (min-width: 761px) and (orientation: landscape) {
-  html[data-mode='motion'] body[data-room='projects'] main#simple {
-    top: calc(var(--bar-h) + var(--s-3));
-    right: var(--s-4);
-    bottom: var(--s-4);
-    width: min(540px, 44vw);
-    padding: var(--s-8) var(--s-6) var(--s-6);
-  }
-}
+/* ---------- Motion mode ---------- */
+/* The pop-up over the room (frame, plate, colours, title) is popup.css; its Hall of Fame colours are the first set there. */
 @media (max-width: 760px), (orientation: portrait) {
-  html[data-mode='motion'] body[data-room='projects'] main#simple {
-    --r: 20px;
-    border-bottom: 0;
-    padding: var(--s-7) var(--s-4) var(--s-6);
-  }
-  html[data-mode='motion'] body[data-room='projects'] .panel-close {
-    right: var(--s-4);
-    top: auto;
-    bottom: calc(80vh - 60px);
-  }
   body[data-room='projects'] .plaque a {
     font-size: 23px;
   }
@@ -361,17 +314,4 @@ html[data-mode='motion'] body[data-room='projects'] .panel-close {
   body[data-room='projects'] main#simple .see-also a {
     min-height: 52px;
   }
-}
-
-/* ---------- On the room: the heading and the three frame labels (M4-3) ---------- */
-body[data-room='projects'] .frame-heading {
-  color: var(--royal-title);
-  background: linear-gradient(#2d0509, var(--royal-night)) padding-box, var(--royal-gild) border-box;
-  border: 2px solid transparent;
-  -webkit-mask: var(--scoop);
-  mask: var(--scoop);
-  --r: 12px;
-  padding: var(--s-1) var(--s-5);
-  font: 700 clamp(22px, 2.6vw, 32px) / 1.05 var(--font-royal);
-  text-shadow: 0 2px 0 #1c0204;
 }

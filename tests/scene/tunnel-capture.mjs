@@ -46,7 +46,7 @@ for (const [size, viewport] of [['desk', { width: 1280, height: 800 }], ['phone'
   }
   // The real walk-in to each front tunnel, played at speed: a frame every ~150 ms until the room stands.
   if (process.env.PLAY !== '0') {
-    for (const [room, name] of [['projects', 'Walk of Fame'], ['work', 'Locker Room']]) {
+    for (const [room, name] of [['projects', 'Hall of Fame'], ['work', 'Locker Room']]) {
       await p.goto(`${base}/court${q}`);
       await p.waitForTimeout(6000);
       await p.evaluate((n) => { const b = [...document.querySelectorAll('a, button')].find((x) => x.textContent.trim().startsWith(n)); b?.click(); }, phone ? name : name);

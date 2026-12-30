@@ -12,8 +12,8 @@ const PLACE_ROUTES = [
 ];
 const EXHIBIT_ROUTES = EXHIBITS.map((e) => `/${e.room}/${e.id}`);
 
-test('route count is 30', () => {
-  expect(PLACE_ROUTES.length + EXHIBIT_ROUTES.length).toBe(30);
+test('route count is 37 (26 exhibits since M5-B2)', () => {
+  expect(PLACE_ROUTES.length + EXHIBIT_ROUTES.length).toBe(37);
 });
 
 for (const route of [...PLACE_ROUTES, ...EXHIBIT_ROUTES]) {
@@ -82,14 +82,14 @@ for (const route of [...PLACE_ROUTES, ...EXHIBIT_ROUTES]) {
       [...a.children].map((c) => c.tagName.toLowerCase() + (c.className ? '.' + c.className : '')),
     );
     // ul.links and section.see-also are emitted only when non-empty (pages.ts); order is still fixed.
+    // M5-D section 4: the facts list replaces p.year, p.role and p.org; every exhibit has a year and a status.
     const want = [
-      'p.year',
       'h1',
       // The words painted on a rafters jersey, e.g. "SFU 26" (docs/specs/m5-b1-the-retirement.md, section 5).
       ...(ex.lettering && ex.number ? ['p.painted'] : []),
-      ...(ex.role ? ['p.role'] : []),
-      ...(ex.org ? ['p.org'] : []),
       'p.one-line',
+      // A fact with no value is left out, and with no facts the list is left out (placeholder interests have none).
+      ...(ex.year || ex.status || ex.role || ex.category ? ['dl.facts'] : []),
       ...(Object.values(ex.links).some((v) => v !== undefined) ? ['ul.links'] : []),
       'section.story',
       ...(ex.seeAlso.length > 0 ? ['section.see-also'] : []),

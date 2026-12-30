@@ -1,4 +1,4 @@
-// The Walk of Fame's look (M4-2): every tunable value in one place, so a note changes one number.
+// The Hall of Fame's look (M4-2): every tunable value in one place, so a note changes one number.
 // Pure data, no three import.
 type V3 = readonly [number, number, number];
 

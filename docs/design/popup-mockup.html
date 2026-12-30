@@ -1,0 +1,53 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex"><title>Pop-up mockup</title>
+<style>
+@font-face{font-family:Texturina;src:url(texturina-latin.woff2) format('woff2');font-weight:400 800}
+*{box-sizing:border-box}html,body{margin:0;height:100%}
+body{--sys:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;background:#000;color:var(--text);font-family:var(--font);overflow:hidden}
+/* one set of tokens per room: only these change from room to room */
+body[data-room=projects]{--font:Texturina,Georgia,serif;--line:#e2b04a;--hot:#ffdd8e;--glow:226 160 50;--deep:46 5 11;--deeper:20 2 5;--text:#ffe9b0;--soft:#e9cb8c;--btn:#5e0b16}
+body[data-room=work]{--font:var(--sys);--line:#a78bfa;--hot:#e0d5ff;--glow:139 104 255;--deep:32 20 14;--deeper:13 8 14;--text:#f7ead6;--soft:#dcc6a4;--btn:#3b2468}
+body[data-room=research]{--font:var(--sys);--line:#f07db6;--hot:#ffd3e7;--glow:224 86 155;--deep:13 24 48;--deeper:5 9 20;--text:#eaf1ff;--soft:#b4c3dd;--btn:#5c2145}
+.room{position:fixed;inset:0;background:center/cover no-repeat var(--d);transition:filter .3s,transform .3s}
+@media(max-width:700px){.room{background-image:var(--p)}}
+.open .room{filter:blur(3px) brightness(.68) saturate(1.05);transform:scale(1.015)}
+button,a.link{font:600 16px/1.1 var(--font);color:var(--text);background:rgb(var(--deeper)/.92);border:1.5px solid var(--line);min-height:44px;padding:0 16px;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;gap:8px}
+button:hover,a.link:hover{background:var(--btn)}:focus-visible{outline:3px solid #f06a1c;outline-offset:3px}
+.bar{position:fixed;inset:10px 12px auto;display:grid;grid-template-columns:1fr auto 1fr;z-index:1;transition:opacity .2s}
+.bar .menu{grid-column:2}.bar button{white-space:nowrap}.open .bar{opacity:0;visibility:hidden}
+.again{position:fixed;left:50%;bottom:92px;translate:-50% 0;z-index:1}.open .again{display:none}
+.pop{position:fixed;z-index:2;left:50%;top:50%;translate:-50% -50%;width:min(760px,calc(100vw - 72px));display:none}
+.open .pop{display:block}
+/* the frame: broken bars that sit outside the panel, thick on two corners */
+.frame{position:absolute;inset:-16px;pointer-events:none;filter:drop-shadow(0 0 7px rgb(var(--glow)/.85)) drop-shadow(0 0 20px rgb(var(--glow)/.45));
+--g:linear-gradient(var(--line),var(--line));background:
+var(--g) 0 0/46% 5px,var(--g) 49% 0/26px 5px,var(--g) 53.5% 0/12px 5px,var(--g) 100% 0/20% 3px,
+var(--g) 0 0/5px 44%,var(--g) 0 52%/5px 20px,var(--g) 100% 0/3px 22%,
+var(--g) 100% 100%/46% 5px,var(--g) 51% 100%/26px 5px,var(--g) 46.5% 100%/12px 5px,var(--g) 0 100%/20% 3px,
+var(--g) 100% 100%/5px 44%,var(--g) 100% 48%/5px 20px,var(--g) 0 100%/3px 22%;background-repeat:no-repeat}
+.body{position:relative;border:1.5px solid rgb(var(--glow)/.75);background:radial-gradient(120% 70% at 50% 0,rgb(var(--deep)/.86),rgb(var(--deeper)/.9));box-shadow:inset 0 0 50px rgb(var(--glow)/.16);max-height:min(640px,calc(100dvh - 120px));overflow:auto;padding:0 40px 32px;scrollbar-color:var(--line) transparent}
+.head{position:sticky;top:0;z-index:1;margin:0 -40px;padding:26px 74px 16px;text-align:center;background:linear-gradient(rgb(var(--deep)/.97) 60%,transparent)}
+h1{display:inline-block;margin:0;padding:10px 30px 12px;border:1.5px solid var(--line);font-size:clamp(26px,4.4vw,40px);line-height:1.08;font-weight:700;color:var(--hot);text-shadow:0 0 18px rgb(var(--glow)/.8);text-wrap:balance}
+.x{position:absolute;z-index:3;right:10px;top:10px;width:44px;padding:0;justify-content:center;font:400 26px/1 var(--sys);background:none;border-color:transparent}
+.one{margin:4px auto 22px;max-width:56ch;text-align:center;font-size:19px;line-height:1.45;color:var(--text)}
+dl{margin:0 0 26px;border:1.5px solid rgb(var(--glow)/.55);display:grid;grid-template-columns:1fr 1fr;padding:8px 22px;column-gap:36px}
+dl div{display:grid;grid-template-columns:28px auto 1fr;gap:12px;align-items:center;min-height:48px}
+dl svg{width:26px;height:26px;fill:none;stroke:var(--hot);stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;filter:drop-shadow(0 0 5px rgb(var(--glow)/.9))}
+dt{color:var(--soft);font-size:16px}dd{margin:0;text-align:right;font-weight:700;font-size:17px}dd.tba{font-weight:400;font-style:italic;color:var(--soft)}
+h2{margin:0 0 8px;font-size:22px;color:var(--hot)}.story{font-size:18px;line-height:1.6;max-width:66ch;margin:0 0 14px}
+.links{display:flex;flex-wrap:wrap;gap:12px;margin-top:22px}
+@media(max-width:700px){.pop{width:calc(100vw - 36px)}.frame{inset:-9px}.body{padding:0 18px 22px;max-height:calc(100dvh - 84px)}.head{margin:0 -18px;padding:54px 18px 14px}dl{grid-template-columns:1fr;padding:4px 14px}dl div{min-height:44px}.one{font-size:18px;margin-bottom:18px}.story{font-size:17px}.links>*{flex:1 1 100%;justify-content:center}}
+@media(prefers-reduced-motion:no-preference){.open .body{animation:unfold .32s cubic-bezier(.16,1,.3,1) both}.open .frame{animation:lit .42s .08s both}@keyframes unfold{from{clip-path:inset(48% 0 48% 0);opacity:.3}to{clip-path:inset(0);opacity:1}}@keyframes lit{from{opacity:0;scale:1.04}40%{opacity:1}55%{opacity:.45}to{opacity:1;scale:1}}}
+</style></head><body>
+<div class="room"></div><nav class="bar"><button style="justify-self:start">Back to court</button><button class="menu"></button></nav><button class="again">Open the pop-up</button>
+<section class="pop" role="dialog" aria-modal="true" aria-labelledby="t"><div class="frame"></div><div class="body"><div class="head"><h1 id="t"></h1></div><p class="one"></p><dl></dl><h2>Story</h2><div class="s"></div><div class="links"></div></div><button class="x" aria-label="Close">&times;</button></section>
+<script>
+const I={year:'<rect x="4" y="6" width="18" height="16" rx="1"/><path d="M4 11h18M9 3v5M17 3v5"/>',status:'<circle cx="13" cy="13" r="9"/><path d="m9 13 3 3 5-6"/>',kind:'<path d="M5 21V13M11 21V8M17 21v-6M22 21V4M3 21h21"/>',role:'<circle cx="13" cy="8" r="4.5"/><path d="M4 22c1-6 5-8 9-8s8 2 9 8"/>',tools:'<path d="m9 8-6 5 6 5M17 8l6 5-6 5M15 5l-4 16"/>',result:'<path d="M8 4h10v6a5 5 0 0 1-10 0zM8 6H4c0 4 2 5 4 5M18 6h4c0 4-2 5-4 5M13 15v4M8 22h10"/>'};
+const T='To be added',S=['Sample text, so you can judge the size and the length. Your own story goes here, in two or three short paragraphs: what it is, why you made it and what you did.','Sample text again. When a story is longer than the pop-up, this part scrolls and the title stays at the top.'];
+const R={projects:{menu:'Hall of Fame',t:'Unified Quant System',f:[['year','Year','2026'],['status','Status','Live'],['kind','Kind','Data'],['role','My role',T],['tools','Built with',T],['result','Result',T]],l:['Factor Research']},
+work:{menu:'Locker Room',t:'BCI',f:[['role','Title','Data and Analytics Engineer'],['year','Dates','Sep 2026 - Present'],['status','Status','Current'],['tools','Worked with',T]],l:[]},
+research:{menu:'Film Study',t:'Factor Research',f:[['year','Year','2026'],['status','Status','Live'],['tools','Method',T],['result','Finding',T]],l:['Unified Quant System']}};
+const k=new URLSearchParams(location.search).get('room'),id=R[k]?k:'projects',r=R[id],$=s=>document.querySelector(s);
+document.body.dataset.room=id;$('.room').style.cssText=`--d:url(${id}-desk.jpg);--p:url(${id}-phone.jpg)`;$('.menu').textContent=r.menu+' \u2304';$('h1').textContent=r.t;$('.one').textContent='One line on what this is goes here.';
+$('dl').innerHTML=r.f.map(([i,a,b])=>`<div><svg viewBox="0 0 26 26" aria-hidden="true">${I[i]}</svg><dt>${a}</dt><dd${b===T?' class="tba"':''}>${b}</dd></div>`).join('');$('.s').innerHTML=S.map(x=>`<p class="story">${x}</p>`).join('');$('.links').innerHTML=r.l.map(x=>`<a class="link" href="#">See also: ${x}</a>`).join('');
+const set=o=>{document.body.classList.toggle('open',o);(o?$('.x'):$('.again')).focus({preventScroll:true})};$('.x').onclick=()=>set(false);$('.again').onclick=()=>set(true);addEventListener('keydown',e=>{if(e.key==='Escape')set(false)});$('.room').onclick=()=>set(false);document.body.classList.add('open');
+</script></body></html>

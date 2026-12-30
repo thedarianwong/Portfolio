@@ -27,13 +27,40 @@ test('FR-16: toggle off from the front door leaves it', async ({ page }) => {
   expect(await stateName(page)).toBe('court');
 });
 
-test('FR-16: toggle present in room and exhibit states', async ({ page }) => {
-  for (const r of ['/projects', '/projects/unified-quant-system', '/education']) {
+test('FR-16: toggle present in room and in simple mode; while a pop-up is open the bar is hidden and out of the tab order, and back after closing', async ({ page }) => {
+  // Rooms (no pop-up): the Motion toggle is there in motion mode and in simple mode.
+  for (const r of ['/projects', '/education']) {
     await page.goto(`${r}?mode=motion`);
     await expect(page.getByRole('button', { name: /Motion/ })).toBeVisible();
+  }
+  // Simple mode shows the toggle on every page, exhibits included (no dialog there).
+  for (const r of ['/projects', '/projects/unified-quant-system', '/education']) {
     await page.goto(`${r}?mode=simple`);
     await expect(page.getByRole('button', { name: /Motion/ })).toBeVisible();
   }
+  // Approved (M5-D mockup): over an exhibit the bar hides while the pop-up is open.
+  await page.goto('/projects/unified-quant-system?mode=motion');
+  const dialog = page.getByRole('dialog');
+  await expect(dialog).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByRole('button', { name: /Motion/ })).toBeHidden();
+  await expect(page.getByRole('button', { name: /Sound/ })).toBeHidden();
+  // Not focusable: tabbing around the open pop-up never lands on the bar.
+  for (let i = 0; i < 25; i++) {
+    await page.keyboard.press('Tab');
+    const onBar = await page.evaluate(() => !!document.activeElement?.closest('header, .hall-controls, #hall-bar, nav.jumbotron'));
+    expect(onBar, `Tab ${i + 1} left the pop-up for the bar`).toBe(false);
+  }
+  // Closing brings the bar back, and the toggle works.
+  // Escape steps out one level: the exhibit's pop-up gives way to its category's pop-up, then to the room.
+  for (let i = 0; i < 3 && (await dialog.count()) > 0; i++) {
+    await page.keyboard.press('Escape');
+    await page.waitForTimeout(700);
+  }
+  await expect(dialog).toBeHidden();
+  const motion = page.getByRole('button', { name: /Motion/ });
+  await expect(motion).toBeVisible();
+  await motion.click();
+  await expect.poll(() => mode(page)).toBe('simple');
 });
 
 test.describe('reduced motion', () => {

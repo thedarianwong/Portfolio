@@ -3,6 +3,7 @@
 import './tokens.css';
 import './hall.css';
 import './rooms/projects.css';
+import './popup.css';
 import { initialMode, readStoredMode, storeMode } from '../state/mode';
 import { normalizePath, pathFor, stateFor } from '../state/router';
 import type {
@@ -49,8 +50,8 @@ export interface Ui extends RoomViewUi, CourtViewUi {
   destroy(): void;
   mode(): Mode;
   /**
-   * M4-3: the visible "Walk of Fame" heading and, over each frame, an invisible link named for it (the icon and name are
-   * painted in the 3D frame). Pass the frames' screen rects in the order Real Consumers, Data, Software
+   * M4-3: over each frame, an invisible link named for it (the icon and name are painted in the 3D frame; no heading
+   * is drawn over the room, M5-D). Pass the frames' screen rects in the order Real Consumers, Data, Software
    * (SceneApi.screenRect), or null to remove them.
    */
   placeFrameLabels(rects: readonly ScreenRect[] | null): void;
@@ -58,7 +59,7 @@ export interface Ui extends RoomViewUi, CourtViewUi {
   fallbackToSimple(note: string): void;
 }
 
-/** The Walk of Fame's own "Frames" list: names and links, in the page's order. */
+/** The Hall of Fame's own "Frames" list: names and links, in the page's order. */
 async function loadFrames(content: HallContent): Promise<FrameLink[]> {
   const page = await content.page('/projects');
   if (page === null) return [];
@@ -70,13 +71,14 @@ async function loadFrames(content: HallContent): Promise<FrameLink[]> {
   }));
 }
 
-/** Used when main.ts passes no `walkRooms`: only the Walk of Fame has a real walk-in (M4). */
+/** Used when main.ts passes no `walkRooms`: only the Hall of Fame has a real walk-in (M4). */
 const DEFAULT_WALK_ROOMS: readonly RoomId[] = ['projects'];
 
 /** A room's own stylesheet loads the first time the visitor is in that room (ADR-004); the rest never download it. */
 const THEMES: Partial<Record<string, () => Promise<unknown>>> = {
   work: () => import('./rooms/work.css'),
   research: () => import('./rooms/research.css'),
+  press: () => import('./rooms/press.css'),
 };
 function loadTheme(place: string): void {
   void THEMES[place]?.().catch(() => undefined);
@@ -125,6 +127,10 @@ export function mountUi({ bus, machine, content, mode: forced, audio, walkRooms 
   header.after(note);
 
   const life = new AbortController();
+  // The pop-up blurs the room only where that is cheap: the low tier dims it and nothing more (popup.css reads this).
+  const offTier = bus.on('quality:changed', ({ tier }) => {
+    root.dataset['tier'] = tier;
+  });
   const jumbotron = createJumbotron(header, content.palettes, mode, life.signal);
   const toggle = createToggle((next) => setMode(next, true), mode);
   const panel = createPanel(main, machine, life.signal, (open) => {
@@ -145,7 +151,7 @@ export function mountUi({ bus, machine, content, mode: forced, audio, walkRooms 
     onTurn: turnTo,
     setCourt: (on) => jumbotron.setCourt(on),
   });
-  // The labels are for the Walk of Fame only, so their code loads on first use (a failure leaves them out).
+  // The labels are for the Hall of Fame only, so their code loads on first use (a failure leaves them out).
   let frameLabels: FrameLabels | null = null;
   let frameLabelsLoading: Promise<void> | null = null;
   let wantedRects: readonly ScreenRect[] | null = null;
@@ -257,7 +263,7 @@ export function mountUi({ bus, machine, content, mode: forced, audio, walkRooms 
     skip.sync(state, mode);
     shotControls.sync(state, mode);
     courtNav.sync(state, mode);
-    // A walk-in shows only Skip, Motion and Sound; focus starts on Skip. Only the Walk of Fame has a real
+    // A walk-in shows only Skip, Motion and Sound; focus starts on Skip. Only the Hall of Fame has a real
     // walk-in so far: the other rooms end at once, so they keep the Hall menu button as before.
     const walking = state.name === 'walkIn' && mode === 'motion';
     const realWalk = walking && walkRooms.includes(state.room);
@@ -342,6 +348,7 @@ export function mountUi({ bus, machine, content, mode: forced, audio, walkRooms 
     shotControls,
     destroy() {
       life.abort();
+      offTier();
       unsubscribe();
       panel.destroy();
       skip.destroy();

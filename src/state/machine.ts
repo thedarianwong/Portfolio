@@ -12,6 +12,9 @@ export interface TransitionCtx {
 
 const COURT: HallState = { name: 'court' };
 
+/** The `spot` pick id of the ball on the standing court (Shoot Around). Every other spot is a sign: an interest's id. */
+export const BALL_SPOT = 'ball';
+
 /** What SET_MODE('simple') and a finished or skipped timeline turn the intro states into. */
 function leaveIntro(state: HallState): HallState {
   switch (state.name) {
@@ -79,12 +82,18 @@ export function transition(state: HallState, event: HallEvent, ctx: TransitionCt
         if (target.kind === 'jersey') {
           return ctx.mode === 'simple' ? (exhibitState(target.id, ctx) ?? state) : { name: 'walkIn', room: 'education' };
         }
-        if (target.kind === 'spot') return { name: 'room', room: 'personal' };
+        if (target.kind === 'spot') {
+          // Shoot Around (M5-B2): the ball on the court plays the moment; a sign opens its interest's page.
+          if (target.id === BALL_SPOT) {
+            return ctx.mode === 'simple' ? { name: 'room', room: 'personal' } : { name: 'walkIn', room: 'personal' };
+          }
+          return exhibitState(target.id, ctx) ?? state;
+        }
         return state;
       }
       if (state.name === 'room' || state.name === 'exhibit') {
         // In the room a jersey is a link: it opens that jersey's page.
-        if (target.kind === 'exhibit' || target.kind === 'jersey') return exhibitState(target.id, ctx) ?? state;
+        if (target.kind === 'exhibit' || target.kind === 'jersey' || target.kind === 'spot') return exhibitState(target.id, ctx) ?? state;
         if (target.kind === 'category' && state.name === 'room' && state.room === 'projects') {
           return { name: 'room', room: 'projects', category: target.category };
         }

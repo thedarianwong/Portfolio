@@ -66,7 +66,7 @@ for (const route of ['/court', '/education']) for (const mode of ['motion', 'sim
 {
   const p = await court();
   const h = { hoop: await heading(p) }; say('MAP hoop', JSON.stringify(h.hoop));
-  const stops = [['work', 'right', 1, 'Locker'], ['research', 'right', 2, 'Film'], ['projects', 'left', 1, 'Walk of Fame']];
+  const stops = [['work', 'right', 1, 'Locker'], ['research', 'right', 2, 'Film'], ['projects', 'left', 1, 'Hall of Fame']];
   for (const [room, dir, n, name] of stops) {
     const q2 = await court();
     for (let i = 0; i < n; i++) { await look(q2, dir); await q2.waitForTimeout(1700); }

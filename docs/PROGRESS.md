@@ -6,6 +6,24 @@ Keep it short: current state, not history. Finished milestones collapse to one l
 ## Now
 - M5-A (Locker room, Film room, filled Walk of Fame frames) is merged (#25, 2026-12-27). Now: **M5-C, the round court**, then batch B (rafters, shoot-around, press room), then M6.
 
+## State (2026-12-28, night)
+- PRs 26 (round court) and 27 (The Retirement) are merged by Darian.
+- `feature/m5-d-popup` holds Press Conference, Shoot Around, the centre pop-up, the new names and the jersey fix. Final recheck and
+  review round 2 are running. It goes up as two clean branches on top of feat/portfolio: rooms (tree of 4b70e27 plus the later room
+  fixes, or one combined PR if they cannot be split cleanly), then pop-up. Its own history holds fe78831: never push it as it is.
+- Darian has a content template to fill in on their Mac; the stories are written in one pass when it is back.
+- Next: Hall of Fame room (brighter, glass cases as decoration only, not clickable, empty places for later certifications),
+  picture first for approval; then the other rooms one by one; then Cloudflare.
+- Run browser checks under `caffeinate -i`: the Mac sleeps when idle and freezes them.
+
+### Small items from review round 2 (both parts passed; for the polish pass)
+- hall.ts setLightLevel order: on a skip the reveal lights reach 0 before shoot:key reaches 1, so a swap can start in that call.
+- hall.ts prepareRoom('personal'): wait for quiet() again between the chunk download and its compile.
+- router.ts and panel.ts: list, Back, Forward, list, link still leaves one dead Back press.
+- hall-swap-table.test.ts: add "skip during the dip" and "turn during the dip" rows.
+- press.ts: reporters built after dispose are never freed.
+- Budgets: the scene chunk is 268.3 KB of 269 and Shoot Around 4.99 KB of 5. Split the scene chunk before adding to the court.
+
 ## Direction from Darian (2026-12-28, evening)
 Proposed as a numbered plan; Darian's go-ahead on the whole plan is still awaited. Nothing below is built yet.
 - **Names:** the site becomes "MyCareer" (was Hall of Fame); the projects room becomes "Hall of Fame" (was Walk of Fame). Change both together.

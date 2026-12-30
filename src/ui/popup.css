@@ -1,0 +1,723 @@
+/* The pop-up (M5-D, docs/specs/m5-d-popup-and-names.md, look from docs/design/popup-mockup.html).
+   In motion mode main#simple is one centred dialog over the room: broken glowing bars outside the panel, a boxed title that
+   stays while the text scrolls, a one-line text, a facts box with icons, the story and the links. One layout for every page
+   that opens over a room (a project, a job, a school, an interest, a category list, "In this room"); only the colours and
+   the lettering change from room to room, through the small token set below. The Press Conference's question docks along
+   the bottom in the same frame (the dock's own contents are in rooms/press.css).
+   Simple mode is not touched here: the two wrapper divs are display:contents and nothing below applies.
+   Contrast (text on the panel over the brightest room, a white canvas under the 86 % panel) is measured in
+   tests/ui/popupContrast.test.ts from the numbers in this file. Status chips keep their ADR-002 colours. */
+
+/* ---------- Tokens: one set per room ---------- */
+:root,
+body[data-room='court'],
+body[data-room='personal'] {
+  /* Personal: court blue. Also what the court shows until a room is known. */
+  --pop-font: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --pop-line: #5b93e6;
+  --pop-hot: #cfe2ff;
+  --pop-glow: 30 99 199;
+  --pop-deep: 8 22 48;
+  --pop-deeper: 3 8 20;
+  --pop-text: #eef4ff;
+  --pop-soft: #aebfdc;
+  --pop-btn: #123a73;
+}
+body[data-room='projects'] {
+  --pop-font: 'Texturina', 'Texturina Fallback', Georgia, 'Times New Roman', serif;
+  --pop-line: #e2b04a;
+  --pop-hot: #ffdd8e;
+  --pop-glow: 226 160 50;
+  --pop-deep: 46 5 11;
+  --pop-deeper: 20 2 5;
+  --pop-text: #ffe9b0;
+  --pop-soft: #e9cb8c;
+  --pop-btn: #5e0b16;
+}
+body[data-room='work'] {
+  --pop-font: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --pop-line: #a78bfa;
+  --pop-hot: #e0d5ff;
+  --pop-glow: 139 104 255;
+  --pop-deep: 32 20 14;
+  --pop-deeper: 13 8 14;
+  --pop-text: #f7ead6;
+  --pop-soft: #dcc6a4;
+  --pop-btn: #3b2468;
+}
+body[data-room='research'] {
+  --pop-font: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --pop-line: #f07db6;
+  --pop-hot: #ffd3e7;
+  --pop-glow: 224 86 155;
+  --pop-deep: 13 24 48;
+  --pop-deeper: 5 9 20;
+  --pop-text: #eaf1ff;
+  --pop-soft: #b4c3dd;
+  --pop-btn: #5c2145;
+}
+body[data-room='education'] {
+  /* Gold and cream. */
+  --pop-font: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --pop-line: #e0b95a;
+  --pop-hot: #fff1c9;
+  --pop-glow: 224 178 80;
+  --pop-deep: 30 21 8;
+  --pop-deeper: 12 8 3;
+  --pop-text: #fff6e0;
+  --pop-soft: #e6d3a8;
+  --pop-btn: #4a3512;
+}
+body[data-room='press'] {
+  /* Silver. */
+  --pop-font: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --pop-line: #c8d0dc;
+  --pop-hot: #f4f7fb;
+  --pop-glow: 190 204 224;
+  --pop-deep: 18 22 30;
+  --pop-deeper: 6 8 12;
+  --pop-text: #f2f4f8;
+  --pop-soft: #b7c1d1;
+  --pop-btn: #2a3342;
+}
+
+/* ---------- Facts: the same list in both modes ---------- */
+.facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
+  gap: var(--s-2) var(--s-5);
+  margin: var(--s-4) 0;
+  padding: 0;
+}
+.facts > div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 var(--s-3);
+}
+.facts dt {
+  color: var(--text-2);
+}
+.facts dd {
+  margin: 0;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+/* A link on a line of its own ("Back to ...") is a 44 px target on every page, in both modes. */
+main#simple > p > a,
+main#simple .exhibit > p > a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+/* A list with nothing in it is not drawn (a page never shows an empty box). */
+.facts:not(:has(> div)) {
+  display: none !important;
+}
+/* Icons are for the pop-up. A simple page stays plain. */
+html:not([data-mode='motion']) .facts svg {
+  display: none;
+}
+
+/* ---------- The two wrappers: nothing in simple mode, or while the pop-up is shut ---------- */
+.hall-pop,
+.pop-box {
+  display: contents;
+}
+.pop-scrim,
+.pop-frame {
+  display: none;
+}
+
+/* The top bar hides while a pop-up is open (it stays in the page, out of sight and out of reach). */
+html[data-mode='motion'][data-pop='open'] #hall-bar {
+  visibility: hidden;
+  opacity: 0;
+}
+
+/* ---------- Open: one centred box ---------- */
+html[data-mode='motion'] .hall-pop[data-pop='open'] {
+  position: fixed;
+  inset: 0;
+  z-index: 35;
+  display: grid;
+  place-items: center;
+  padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px)
+    env(safe-area-inset-left, 0px);
+}
+html[data-mode='motion'] .hall-pop[data-pop='open'] .pop-box {
+  position: relative;
+  display: block;
+  width: min(760px, calc(100% - 72px));
+  min-width: 0;
+}
+/* The room behind: dimmed, and softly blurred where a blur is cheap (a fine pointer, and not the low tier). */
+html[data-mode='motion'] .hall-pop[data-pop='open'] .pop-scrim {
+  position: absolute;
+  inset: 0;
+  display: block;
+  background: rgb(0 0 0 / 0.36);
+  cursor: default;
+  -webkit-tap-highlight-color: transparent;
+}
+@media (hover: hover) and (pointer: fine) {
+  html[data-mode='motion']:not([data-tier='low']) .hall-pop[data-pop='open'] .pop-scrim {
+    background: rgb(0 0 0 / 0.04);
+    -webkit-backdrop-filter: blur(3px) brightness(0.68) saturate(1.05);
+    backdrop-filter: blur(3px) brightness(0.68) saturate(1.05);
+  }
+}
+
+/* ---------- Docked (the Press Conference): along the bottom, the room above stays alive ---------- */
+html[data-mode='motion'] .hall-pop[data-pop='dock'] {
+  position: fixed;
+  inset: auto 0 0 0;
+  z-index: 35;
+  display: grid;
+  justify-items: center;
+  padding: 0 env(safe-area-inset-right, 0px) calc(var(--s-4) + env(safe-area-inset-bottom, 0px))
+    env(safe-area-inset-left, 0px);
+  pointer-events: none;
+}
+html[data-mode='motion'] .hall-pop[data-pop='dock'] .pop-box {
+  position: relative;
+  display: block;
+  width: min(880px, calc(100% - 48px));
+  min-width: 0;
+  pointer-events: auto;
+}
+
+/* ---------- The frame: broken bars outside the panel, thick on two corners ---------- */
+html[data-mode='motion'] .hall-pop:is([data-pop='open'], [data-pop='dock']) .pop-frame {
+  position: absolute;
+  inset: -16px;
+  display: block;
+  pointer-events: none;
+  filter: drop-shadow(0 0 7px rgb(var(--pop-glow) / 0.85)) drop-shadow(0 0 20px rgb(var(--pop-glow) / 0.45));
+  --g: linear-gradient(var(--pop-line), var(--pop-line));
+  background:
+    var(--g) 0 0 / 46% 5px,
+    var(--g) 49% 0 / 26px 5px,
+    var(--g) 53.5% 0 / 12px 5px,
+    var(--g) 100% 0 / 20% 3px,
+    var(--g) 0 0 / 5px 44%,
+    var(--g) 0 52% / 5px 20px,
+    var(--g) 100% 0 / 3px 22%,
+    var(--g) 100% 100% / 46% 5px,
+    var(--g) 51% 100% / 26px 5px,
+    var(--g) 46.5% 100% / 12px 5px,
+    var(--g) 0 100% / 20% 3px,
+    var(--g) 100% 100% / 5px 44%,
+    var(--g) 100% 48% / 5px 20px,
+    var(--g) 0 100% / 3px 22%;
+  background-repeat: no-repeat;
+}
+html[data-mode='motion'] .hall-pop[data-pop='dock'] .pop-frame {
+  inset: -10px;
+}
+
+/* ---------- The panel: main#simple, the scroller ---------- */
+html[data-mode='motion'] .pop-box > main#simple {
+  --head: 26px;
+  --pad: 40px;
+  position: relative;
+  box-sizing: border-box;
+  max-width: none;
+  margin: 0;
+  /* No padding on top: a sticky title measures from inside the scroller's padding, so its own margin makes the gap. */
+  padding: 0 var(--pad) 32px;
+  border: 1.5px solid rgb(var(--pop-glow) / 0.75);
+  border-radius: 0;
+  background: radial-gradient(120% 70% at 50% 0, rgb(var(--pop-deep) / 0.86), rgb(var(--pop-deeper) / 0.9));
+  box-shadow: inset 0 0 50px rgb(var(--pop-glow) / 0.16);
+  color: var(--pop-text);
+  font: 400 18px/1.6 var(--pop-font);
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  /* So the title strip can be exactly as wide as the panel (cqw), and never make the panel scroll sideways. */
+  container-type: inline-size;
+  scrollbar-color: var(--pop-line) transparent;
+}
+html[data-mode='motion'] .pop-box > main#simple[data-panel='open'] {
+  max-height: min(640px, calc(100dvh - 120px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)));
+}
+html[data-mode='motion'] .pop-box > main#simple[data-panel='dock'] {
+  --head: 14px;
+  max-height: min(45vh, 420px);
+  max-height: min(45dvh, 420px);
+  padding: var(--head) 28px 18px;
+}
+
+/* The title: boxed, centred, wraps, and stays at the top while the rest scrolls. The strip behind it is the fade. */
+html[data-mode='motion'] .pop-box > main#simple[data-panel='open'] h1 {
+  position: sticky;
+  top: var(--head);
+  z-index: 2;
+  width: fit-content;
+  max-width: calc(100% - 68px);
+  margin: var(--head) auto 16px;
+  padding: 10px 30px 12px;
+  border: 0;
+  outline: 1.5px solid var(--pop-line);
+  outline-offset: -1.5px;
+  color: var(--pop-hot);
+  font: 700 clamp(26px, 4.4vw, 40px) / 1.08 var(--pop-font);
+  letter-spacing: 0;
+  text-align: center;
+  text-shadow: 0 0 18px rgb(var(--pop-glow) / 0.8);
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+  -webkit-text-stroke: 0;
+  paint-order: normal;
+}
+html[data-mode='motion'] .pop-box > main#simple[data-panel='open'] h1::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  left: 50%;
+  width: calc(100cqw + 2 * var(--pad));
+  translate: -50% 0;
+  top: calc(-1 * var(--head));
+  bottom: -16px;
+  /* Solid behind the title, then a short fade, so what scrolls under it never shows through the lettering. */
+  background: linear-gradient(rgb(var(--pop-deep) / 0.97) calc(100% - 16px), transparent);
+  pointer-events: none;
+}
+
+/* The X: 44 px, outside the scroller, over the title strip. */
+html[data-mode='motion'] .pop-box > .panel-close {
+  position: absolute;
+  z-index: 3;
+  top: 10px;
+  right: 10px;
+  width: 44px;
+  min-width: 44px;
+  height: 44px;
+  min-height: 44px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: none;
+  border: 1.5px solid transparent;
+  border-radius: 0;
+  color: var(--pop-text);
+  font: 600 16px/1 var(--pop-font);
+  -webkit-mask: none;
+  mask: none;
+  cursor: pointer;
+}
+html[data-mode='motion'] .pop-box > .panel-close svg {
+  width: 18px;
+  height: 18px;
+}
+html[data-mode='motion'] .pop-box > .panel-close:hover {
+  background: var(--pop-btn);
+  border-color: var(--pop-line);
+  text-decoration: none;
+}
+html[data-mode='motion'] .pop-box > .panel-close:focus-visible {
+  outline: 3px solid var(--orange);
+  outline-offset: 2px;
+}
+
+/* ---------- Contents ---------- */
+html[data-mode='motion'] .pop-box > main#simple .exhibit {
+  display: block;
+}
+html[data-mode='motion'] .pop-box > main#simple .one-line {
+  max-width: 56ch;
+  margin: 4px auto 22px;
+  color: var(--pop-text);
+  font-size: 19px;
+  line-height: 1.45;
+  text-align: center;
+}
+html[data-mode='motion'] .pop-box > main#simple .painted {
+  max-width: none;
+  margin: -6px 0 12px;
+  color: var(--pop-soft);
+  font-size: 16px;
+  text-align: center;
+}
+html[data-mode='motion'] .pop-box > main#simple .facts {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0 36px;
+  margin: 0 0 26px;
+  padding: 8px 22px;
+  border: 1.5px solid rgb(var(--pop-glow) / 0.55);
+}
+html[data-mode='motion'] .pop-box > main#simple .facts > div {
+  display: grid;
+  grid-template-columns: 28px auto minmax(0, 1fr);
+  gap: 12px;
+  align-items: center;
+  min-height: 48px;
+}
+html[data-mode='motion'] .pop-box > main#simple .facts > div:not(:has(> svg)) {
+  grid-template-columns: auto minmax(0, 1fr);
+}
+html[data-mode='motion'] .pop-box > main#simple .facts svg {
+  width: 26px;
+  height: 26px;
+  fill: none;
+  stroke: var(--pop-hot);
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  filter: drop-shadow(0 0 5px rgb(var(--pop-glow) / 0.9));
+}
+html[data-mode='motion'] .pop-box > main#simple .facts dt {
+  color: var(--pop-soft);
+  font-size: 16px;
+}
+html[data-mode='motion'] .pop-box > main#simple .facts dd {
+  color: var(--pop-text);
+  font-size: 17px;
+  text-align: right;
+}
+html[data-mode='motion'] .pop-box > main#simple h2 {
+  margin: 26px 0 8px;
+  color: var(--pop-hot);
+  font: 700 22px / 1.2 var(--pop-font);
+  letter-spacing: 0;
+}
+html[data-mode='motion'] .pop-box > main#simple .story h2,
+html[data-mode='motion'] .pop-box > main#simple h1 + h2 {
+  margin-top: 0;
+}
+html[data-mode='motion'] .pop-box > main#simple .story {
+  max-width: 66ch;
+}
+html[data-mode='motion'] .pop-box > main#simple .story p,
+html[data-mode='motion'] .pop-box > main#simple .story li {
+  max-width: 66ch;
+  margin: 0 0 14px;
+  color: var(--pop-text);
+  font: 400 18px / 1.6 var(--pop-font);
+}
+html[data-mode='motion'] .pop-box > main#simple .story a {
+  color: var(--pop-hot);
+}
+html[data-mode='motion'] .pop-box > main#simple .see-also {
+  margin-top: 22px;
+}
+
+/* Every link that is a button: the links, See also, Back, and the category links. */
+html[data-mode='motion'] .pop-box > main#simple :is(.links a, .see-also a, p > a, .back a, nav[aria-label='Frames'] a) {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  box-sizing: border-box;
+  max-width: 100%;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 16px;
+  border: 1.5px solid var(--pop-line);
+  border-radius: 0;
+  background: rgb(var(--pop-deeper) / 0.92);
+  box-shadow: none;
+  -webkit-mask: none;
+  mask: none;
+  color: var(--pop-text);
+  font: 600 16px / 1.15 var(--pop-font);
+  text-decoration: none;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+html[data-mode='motion'] .pop-box > main#simple :is(.links a, .see-also a, p > a, .back a, nav[aria-label='Frames'] a):hover {
+  background: var(--pop-btn);
+  text-decoration: none;
+}
+html[data-mode='motion'] .pop-box > main#simple a:focus-visible {
+  outline: 3px solid var(--orange);
+  outline-offset: 3px;
+}
+html[data-mode='motion'] .pop-box > main#simple :is(.links, .see-also ul) {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin: 22px 0 0;
+  padding: 0;
+  list-style: none;
+}
+html[data-mode='motion'] .pop-box > main#simple .see-also ul {
+  margin-top: 0;
+}
+html[data-mode='motion'] .pop-box > main#simple :is(.links, .see-also ul) li {
+  min-width: 0;
+  max-width: 100%;
+}
+/* The lines of links at the end of a page ("Back to ...", "Back to court"). */
+html[data-mode='motion'] .pop-box > main#simple > p,
+html[data-mode='motion'] .pop-box > main#simple .exhibit > p:not(.one-line, .painted, .year, .role, .org) {
+  max-width: none;
+  margin: 12px 0 0;
+}
+
+/* The category links ("In this room" for the Hall of Fame): three wide buttons. */
+html[data-mode='motion'] .pop-box > main#simple nav[aria-label='Frames'] ul {
+  display: grid;
+  gap: 12px;
+  margin: 0 0 22px;
+  padding: 0;
+  list-style: none;
+}
+html[data-mode='motion'] .pop-box > main#simple nav[aria-label='Frames'] a {
+  display: flex;
+  justify-content: center;
+  width: 100%;
+  min-height: 56px;
+  font-size: 22px;
+  font-weight: 700;
+  text-align: center;
+}
+
+/* A list of exhibits (a category, or a room's own list): bordered rows, the whole row is the link. */
+html[data-mode='motion'] .pop-box > main#simple .plaques {
+  display: grid;
+  gap: 12px;
+  margin: 0 0 22px;
+  padding: 0;
+  list-style: none;
+}
+html[data-mode='motion'] .pop-box > main#simple .plaque {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: 10px;
+  row-gap: 2px;
+  box-sizing: border-box;
+  padding: 10px 48px 12px 16px;
+  border: 1.5px solid rgb(var(--pop-glow) / 0.55);
+  border-radius: 0;
+  background: rgb(var(--pop-deeper) / 0.55);
+  -webkit-mask: none;
+  mask: none;
+  color: var(--pop-text);
+}
+html[data-mode='motion'] .pop-box > main#simple .plaque:is(:hover, :has(a:focus-visible)) {
+  background: var(--pop-btn);
+  border-color: var(--pop-line);
+}
+html[data-mode='motion'] .pop-box > main#simple .plaque::after {
+  content: '\203A' / '';
+  position: absolute;
+  right: 16px;
+  top: 50%;
+  transform: translateY(-54%);
+  color: var(--pop-hot);
+  font: 700 34px / 1 var(--pop-font);
+}
+html[data-mode='motion'] .pop-box > main#simple .plaque a {
+  display: inline-flex;
+  align-items: center;
+  flex: 0 1 auto;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  -webkit-mask: none;
+  mask: none;
+  color: var(--pop-hot);
+  font: 700 21px / 1.15 var(--pop-font);
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+/* The row is the target: one tap anywhere on it opens the page, and the ring goes round the row. */
+html[data-mode='motion'] .pop-box > main#simple .plaque a::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+html[data-mode='motion'] .pop-box > main#simple .plaque a:focus-visible {
+  outline: none;
+}
+html[data-mode='motion'] .pop-box > main#simple .plaque:has(a:focus-visible) {
+  outline: 3px solid var(--orange);
+  outline-offset: 3px;
+}
+html[data-mode='motion'] .pop-box > main#simple .plaque .year {
+  color: var(--pop-soft);
+  font-size: 16px;
+  font-weight: 400;
+}
+html[data-mode='motion'] .pop-box > main#simple .plaque .one-line {
+  flex-basis: 100%;
+  max-width: none;
+  margin: 2px 0 0;
+  color: var(--pop-soft);
+  font-size: 16px;
+  line-height: 1.45;
+  text-align: left;
+}
+html[data-mode='motion'] .pop-box > main#simple .empty {
+  max-width: none;
+  margin: 0 0 22px;
+  padding: 16px;
+  border: 1.5px dashed rgb(var(--pop-glow) / 0.55);
+  color: var(--pop-soft);
+  text-align: center;
+}
+
+/* ---------- Phone: nearly the whole screen, 18 px at the sides ---------- */
+@media (max-width: 700px) {
+  html[data-mode='motion'] .hall-pop[data-pop='open'] .pop-box {
+    width: calc(100% - 36px);
+  }
+  html[data-mode='motion'] .hall-pop[data-pop='dock'] .pop-box {
+    width: calc(100% - 28px);
+  }
+  html[data-mode='motion'] .hall-pop[data-pop='dock'] {
+    padding-bottom: calc(var(--s-3) + env(safe-area-inset-bottom, 0px));
+  }
+  html[data-mode='motion'] .hall-pop:is([data-pop='open'], [data-pop='dock']) .pop-frame {
+    inset: -9px;
+  }
+  html[data-mode='motion'] .pop-box > main#simple[data-panel='open'] {
+    --head: 54px;
+    --pad: 18px;
+    max-height: calc(100dvh - 84px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
+    padding: 0 var(--pad) 22px;
+  }
+  html[data-mode='motion'] .pop-box > main#simple[data-panel='open'] h1 {
+    max-width: 100%;
+    padding: 8px 18px 10px;
+  }
+  html[data-mode='motion'] .pop-box > main#simple .one-line {
+    margin-bottom: 18px;
+    font-size: 18px;
+  }
+  html[data-mode='motion'] .pop-box > main#simple .facts {
+    grid-template-columns: 1fr;
+    padding: 4px 14px;
+  }
+  html[data-mode='motion'] .pop-box > main#simple .facts > div {
+    min-height: 44px;
+  }
+  html[data-mode='motion'] .pop-box > main#simple .story p,
+  html[data-mode='motion'] .pop-box > main#simple .story li {
+    font-size: 17px;
+  }
+  html[data-mode='motion'] .pop-box > main#simple :is(.links, .see-also ul) {
+    gap: 10px;
+  }
+  html[data-mode='motion'] .pop-box > main#simple :is(.links, .see-also ul) li {
+    flex: 1 1 100%;
+  }
+  html[data-mode='motion'] .pop-box > main#simple :is(.links a, .see-also a, p > a, .back a) {
+    width: 100%;
+    justify-content: center;
+  }
+  html[data-mode='motion'] .pop-box > main#simple nav[aria-label='Frames'] a {
+    font-size: 20px;
+  }
+}
+
+/* ---------- Short screens (a phone on its side): the title and the facts take less room ---------- */
+@media (max-height: 520px) {
+  html[data-mode='motion'] .hall-pop[data-pop='open'] .pop-box {
+    width: min(760px, calc(100% - 72px));
+  }
+  html[data-mode='motion'] .pop-box > main#simple[data-panel='open'] {
+    --head: 12px;
+    --pad: 24px;
+    max-height: calc(100dvh - 36px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
+    padding: 0 var(--pad) 18px;
+  }
+  html[data-mode='motion'] .pop-box > main#simple[data-panel='open'] h1 {
+    max-width: calc(100% - 60px);
+    margin-bottom: 10px;
+    padding: 6px 20px 8px;
+    font-size: 22px;
+  }
+  html[data-mode='motion'] .pop-box > main#simple .one-line {
+    margin-bottom: 12px;
+    font-size: 16px;
+  }
+  html[data-mode='motion'] .pop-box > main#simple .facts {
+    grid-template-columns: 1fr 1fr;
+    gap: 0 20px;
+    padding: 2px 14px;
+    margin-bottom: 16px;
+  }
+  html[data-mode='motion'] .pop-box > main#simple .facts > div {
+    min-height: 40px;
+  }
+  html[data-mode='motion'] .pop-box > .panel-close {
+    top: 4px;
+    right: 4px;
+  }
+  html[data-mode='motion'] .hall-pop:is([data-pop='open'], [data-pop='dock']) .pop-frame {
+    inset: -8px;
+  }
+}
+@media (max-height: 520px) and (max-width: 700px) {
+  html[data-mode='motion'] .hall-pop[data-pop='open'] .pop-box {
+    width: calc(100% - 36px);
+  }
+}
+
+/* ---------- Opening: a short unfold and a flicker of the lights. None under reduced motion. ---------- */
+@media (prefers-reduced-motion: no-preference) {
+  html[data-mode='motion'] .hall-pop[data-pop='open'] .pop-box > main#simple {
+    animation: pop-unfold 320ms var(--ease-settle) both;
+  }
+  html[data-mode='motion'] .hall-pop[data-pop='open'] .pop-frame {
+    animation: pop-lit 420ms 80ms both;
+  }
+  html[data-mode='motion'] .hall-pop[data-pop='open'] .pop-scrim {
+    animation: pop-dim 300ms ease-out both;
+  }
+  html[data-mode='motion'] .hall-pop[data-pop='dock'] .pop-box {
+    animation: pop-dock-in 280ms var(--ease-settle) both;
+  }
+}
+@keyframes pop-unfold {
+  from {
+    clip-path: inset(48% 0 48% 0);
+    opacity: 0.3;
+  }
+  to {
+    clip-path: inset(0);
+    opacity: 1;
+  }
+}
+@keyframes pop-lit {
+  from {
+    opacity: 0;
+    scale: 1.04;
+  }
+  40% {
+    opacity: 1;
+  }
+  55% {
+    opacity: 0.45;
+  }
+  to {
+    opacity: 1;
+    scale: 1;
+  }
+}
+@keyframes pop-dim {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes pop-dock-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}

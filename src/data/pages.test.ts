@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import type { Exhibit } from '../types';
 import { EXHIBITS } from './exhibits';
-import { pageTitle, renderPage, renderStory, escapeHtml } from './pages';
+import { factLabels, pageTitle, renderPage, renderStory, escapeHtml } from './pages';
 import { routes } from './routes';
-import { HALL_OF, ROOM_IDS, ROOM_NAMES, STATUSES } from './schema';
+import { HALL_OF, ROOM_IDS, ROOM_NAMES, SITE_NAME, STATUSES } from './schema';
 
 const stories = new Map<string, string>(EXHIBITS.map((e) => [e.id, `# ${e.title}\n\nA story for ${e.id}.\n`]));
 
@@ -11,6 +11,10 @@ function render(route: string, list: readonly Exhibit[] = EXHIBITS, map = storie
   const page = renderPage(route, list, map);
   if (!page) throw new Error(`no page for ${route}`);
   return page;
+}
+
+function exhibitRoute(e: Exhibit): string {
+  return `/${e.room}/${e.id}`;
 }
 
 function exhibit(over: Partial<Exhibit> = {}): Exhibit {
@@ -29,10 +33,10 @@ function exhibit(over: Partial<Exhibit> = {}): Exhibit {
 }
 
 describe('routes', () => {
-  it('lists 30 routes for the real content, with no duplicates', () => {
+  it('lists 37 routes for the real content, with no duplicates', () => {
     const list = routes(EXHIBITS);
-    expect(list).toHaveLength(30);
-    expect(new Set(list).size).toBe(30);
+    expect(list).toHaveLength(37);
+    expect(new Set(list).size).toBe(37);
     expect(list).toContain('/projects/real-consumers');
   });
 });
@@ -93,23 +97,90 @@ describe('renderPage', () => {
 
   it('renders the exhibit fields in ADR-002 order', () => {
     const body = render('/research/factor-research').body;
-    const markers = ['class="year"', '<h1>', 'class="one-line"', 'class="links"', 'class="story"', 'class="see-also"'];
+    const markers = ['<h1>', 'class="one-line"', '<dl class="facts"', 'class="links"', 'class="story"', 'class="see-also"'];
     const found = markers.map((s) => body.indexOf(s)).filter((i) => i >= 0);
     expect(found.length).toBeGreaterThanOrEqual(4);
     for (let i = 1; i < found.length; i++) expect(found[i], String(i)).toBeGreaterThan(found[i - 1] ?? -1);
     expect(body).toContain('<span class="chip" data-status="Live">Live</span>');
   });
 
-  it('omits role and org when absent and shows them when present', () => {
+  it('shows the painted words and the status chip inside the status fact', () => {
     const plain = render('/education/maktab-duli').body;
-    expect(plain).not.toContain('class="role"');
-    expect(plain).toContain('class="org"');
-    expect(plain).toContain('<span class="chip" data-status="Graduated">Graduated</span>');
+    expect(plain).not.toContain('data-fact="role"');
     expect(plain).toContain('<p class="painted">MD 18</p>');
-    const list = [exhibit({ role: 'Lead', org: 'Team <A>' })];
-    const withRoleOrg = render('/research/fixture-study', list, new Map([['fixture-study', '# X\n\nStory.\n']])).body;
-    expect(withRoleOrg).toContain('<p class="role">Lead</p>');
-    expect(withRoleOrg).toContain('<p class="org">Team &lt;A&gt;</p>');
+    expect(plain).toContain(
+      '<div data-fact="status"><dt>Status</dt><dd><span class="chip" data-status="Graduated">Graduated</span></dd></div>',
+    );
+  });
+
+  it('labels the role Title in work, Studied in education and My role elsewhere', () => {
+    expect(factLabels('work').role).toBe('Title');
+    expect(factLabels('education').role).toBe('Studied');
+    for (const room of ['projects', 'research', 'personal', 'press'] as const) {
+      expect(factLabels(room).role, room).toBe('My role');
+    }
+    const siu = render('/education/simon-fraser-university').body;
+    expect(siu).toContain('<div data-fact="role"><dt>Studied</dt><dd>BSc Math and Computing Science</dd></div>');
+    expect(siu).not.toContain('<dt>My role</dt>');
+  });
+
+  it('shows the role as My role, with escaping, when present', () => {
+    const list = [exhibit({ role: 'Lead <A>' })];
+    const withRole = render('/research/fixture-study', list, new Map([['fixture-study', '# X\n\nStory.\n']])).body;
+    expect(withRole).toContain('<div data-fact="role"><dt>My role</dt><dd>Lead &lt;A&gt;</dd></div>');
+    expect(withRole).not.toContain('class="role"');
+    expect(withRole).not.toContain('class="org"');
+  });
+
+  it('uses the facts list on every exhibit page and drops the old year, role and org paragraphs', () => {
+    for (const e of EXHIBITS) {
+      const body = render(exhibitRoute(e)).body;
+      expect(body, e.id).not.toMatch(/class="(year|role|org)"/);
+    }
+  });
+
+  it('labels the locker room facts Dates and Title, and fills Kind from the frame name', () => {
+    const bci = render('/work/bci').body;
+    expect(bci).toContain('<div data-fact="year"><dt>Dates</dt><dd>Sep 2026 - Present</dd></div>');
+    expect(bci).toContain('<div data-fact="role"><dt>Title</dt><dd>Data and Analytics Engineer</dd></div>');
+    const uqs = render('/projects/unified-quant-system').body;
+    expect(uqs).toContain('<div data-fact="kind"><dt>Kind</dt><dd>Data</dd></div>');
+    expect(uqs).toContain('<div data-fact="year"><dt>Year</dt><dd>2026</dd></div>');
+  });
+
+  it('leaves out every fact that has no value, and never prints a placeholder fact', () => {
+    const basketball = render('/personal/basketball').body;
+    expect(basketball).not.toContain('<dl class="facts"');
+    expect(basketball).not.toContain('data-fact=');
+    const maktab = render('/education/maktab-duli').body;
+    expect(maktab).not.toContain('data-fact="built-with"');
+    expect(maktab).not.toContain('data-fact="result"');
+    for (const route of routes(EXHIBITS)) {
+      const body = render(route).body;
+      expect(body, route).not.toMatch(/<dd>\[PLACEHOLDER\]/);
+      expect(body, route).not.toMatch(/To be added/i);
+    }
+  });
+
+  it('shows Built with and Result when the exhibit has them, escaped, and never empty ones', () => {
+    const list = [exhibit({ builtWith: 'React & <Vite>', result: 'Shipped to 3 users' })];
+    const body = render('/research/fixture-study', list, new Map([['fixture-study', '# X\n\nStory.\n']])).body;
+    expect(body).toContain('<div data-fact="built-with"><dt>Built with</dt><dd>React &amp; &lt;Vite&gt;</dd></div>');
+    expect(body).toContain('<div data-fact="result"><dt>Result</dt><dd>Shipped to 3 users</dd></div>');
+    const blank = render(
+      '/research/fixture-study',
+      [exhibit({ builtWith: '   ', result: '' })],
+      new Map([['fixture-study', '# X\n\nStory.\n']]),
+    ).body;
+    expect(blank).not.toContain('data-fact="built-with"');
+    expect(blank).not.toContain('data-fact="result"');
+  });
+
+  it('never shows the old site or room name "Walk of Fame" in any built page', () => {
+    for (const route of routes(EXHIBITS)) {
+      const page = render(route);
+      expect(`${page.title} ${page.bar} ${page.body}`, route).not.toMatch(/Walk of Fame/i);
+    }
   });
 
   it('allows only https and mailto links', () => {
@@ -141,15 +212,23 @@ describe('renderPage', () => {
     expect(page.body).not.toContain('<b>study</b>');
   });
 
+  it('writes the press wall words as HTML before the question, and keeps the question block as it was', () => {
+    const body = render('/press').body;
+    expect(body).toContain('<p class="painted">Darian Wong, MyCareer</p>');
+    expect(body.indexOf('class="painted"')).toBeLessThan(body.indexOf('<section class="press-question">'));
+    expect(body.match(/class="painted"/g)?.length ?? 0).toBe(1);
+    expect(body.match(/<h1[\s>]/g)?.length ?? 0).toBe(1);
+  });
+
   it('shows the placeholder on empty rooms and categories', () => {
     expect(render('/projects/real-consumers').body).toContain('<p class="empty">[PLACEHOLDER]');
-    expect(render('/press').body).toContain('<p class="empty">[PLACEHOLDER]');
+    expect(render('/press').body).toContain('<a href="mailto:thedarianwong@gmail.com">Email me</a>');
   });
 
   it('uses the full title text, with the front door exact', () => {
-    expect(render('/').title).toBe('Hall of Fame');
-    expect(render('/research').title).toBe('Film Study | Hall of Fame');
-    expect(pageTitle('/court', 'Court')).toBe('Court | Hall of Fame');
+    expect(render('/').title).toBe('MyCareer');
+    expect(render('/research').title).toBe('Film Study | MyCareer');
+    expect(pageTitle('/court', 'Court')).toBe('Court | MyCareer');
   });
 
   it('a fixture exhibit with a story gets a page and appears in routes()', () => {
@@ -170,21 +249,22 @@ describe('renderPage', () => {
 describe('the name on the front door and the court', () => {
   it('HALL_OF is the name and ROOM_NAMES keeps the room names', () => {
     expect(HALL_OF).toBe('Darian Wong');
-    expect(ROOM_NAMES.projects).toBe('Walk of Fame');
+    expect(ROOM_NAMES.projects).toBe('Hall of Fame');
+    expect(SITE_NAME).toBe('MyCareer');
   });
 
-  it('shows the name as the only h1 with Hall of Fame under it, on / and /court', () => {
+  it('shows the name as the only h1 with MyCareer under it, on / and /court', () => {
     for (const route of ['/', '/court']) {
       const body = render(route).body;
       expect(body, route).toContain(`<h1>${HALL_OF}</h1>`);
-      expect(body, route).toContain('<p class="hall-of">Hall of Fame</p>');
+      expect(body, route).toContain('<p class="hall-of">MyCareer</p>');
       expect(body.match(/<h1[\s>]/g)?.length ?? 0, route).toBe(1);
     }
   });
 
-  it('keeps the page titles: front door exactly Hall of Fame, court suffixed', () => {
-    expect(render('/').title).toBe('Hall of Fame');
-    expect(render('/court').title).toBe('Court | Hall of Fame');
+  it('keeps the page titles: front door exactly MyCareer, court suffixed', () => {
+    expect(render('/').title).toBe('MyCareer');
+    expect(render('/court').title).toBe('Court | MyCareer');
   });
 });
 

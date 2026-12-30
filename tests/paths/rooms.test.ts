@@ -1,8 +1,9 @@
-// The Locker room and Film room walk-ins (docs/specs/m5-a-locker-film.md): beats, one hidden swap, moves
+// The Locker room, Film room and Press Conference walk-ins (docs/specs/m5-a-locker-film.md, m5-b2): beats, one hidden swap, moves
 // that stay finished, the camera's turning and framing at both sizes, skip, back and reduced motion.
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { buildWalkIn, type CameraKey } from '../../src/paths/_template';
 import { COURT_POSE } from '../../src/paths/poses';
+import { buildPress, PRESS_BEATS } from '../../src/paths/press';
 import { buildResearch, RESEARCH_BEATS } from '../../src/paths/research';
 import { poseOf, type PathState, type SwapTimeline } from '../../src/paths/track';
 import { WALK_TUNING } from '../../src/paths/tuning';
@@ -19,8 +20,9 @@ const MOVES: RoomMove[] = ['room:move:1', 'room:move:2', 'room:move:3'];
 const ROOMS = {
   work: { build: buildWork, beats: WORK_BEATS as Record<string, number>, times: { turn: 0, pull: 1.1, tunnel: 2.8, hold: 3.2, buzz: 3.5, door: 5.3, locker: 6.8, end: 8.7 }, swap: 3.27 },
   research: { build: buildResearch, beats: RESEARCH_BEATS as Record<string, number>, times: { turn: 0, pull: 1.8, tunnel: 2.7, hold: 3.1, drive: 3.4, layup: 5.0, score: 5.8, freeze: 6.6, reveal: 7.0, end: 8.7 }, swap: 3.17 },
+  press: { build: buildPress, beats: PRESS_BEATS as Record<string, number>, times: { turn: 0, pull: 1.8, tunnel: 2.8, hold: 3.2, stairs: 3.5, flash: 5.0, sit: 6.6, question: 7.8, end: 8.6 }, swap: 3.27 },
 } as const;
-const EACH = [['work'], ['research']] as const;
+const EACH = [['work'], ['research'], ['press']] as const;
 
 let unhandled: unknown[] = [];
 const onUnhandled = (e: unknown): void => void unhandled.push(e);
@@ -81,7 +83,7 @@ describe.each(EACH)('%s', (room) => {
       const on = Object.entries(s).filter(([k]) => /^room|^tunnel$/.test(k) && !(t >= w.swapAt && k === 'tunnel'));
       for (const [k, v] of on) expect(v, `${k} at ${t.toFixed(2)} s`).toBe(0);
     }
-    const light = (t: number): number => Math.max(w.sample(t, 'after').roomSpot1, w.sample(t, 'after').roomKey);
+    const light = (t: number): number => Math.max(w.sample(t, 'after').roomSpot1, w.sample(t, 'after').roomKey, w.sample(t, 'after').roomRise);
     let lightAt = first;
     while (light(lightAt) < 0.05) lightAt += 0.005;
     expect(lightAt - ((beats.tunnel as number) + 0.3)).toBeLessThanOrEqual(0.5);

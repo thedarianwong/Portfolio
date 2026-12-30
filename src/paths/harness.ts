@@ -126,7 +126,7 @@ export function mountPathsHarness({ scene, frontDoor, tier }: { scene: HarnessSc
       (error: unknown) => (note(`failed ${name}`), report(`${name} failed: ${String(error)}`)),
     );
   };
-  const rooms = ['projects', 'work', 'research', 'education'] as const;
+  const rooms = ['projects', 'work', 'research', 'education', 'press', 'personal'] as const;
   /** Where the last turn in the Locker room went; null at the end pose. The scene's real stops come from roomStops(). */
   let standing: CameraPose | null = null;
   /** The court stop faced, or being turned to. */
@@ -148,7 +148,7 @@ export function mountPathsHarness({ scene, frontDoor, tier }: { scene: HarnessSc
       const from = room === 'work' && standing !== null ? standing : undefined;
       standing = null;
       // A room without a tunnel is left facing the hoop.
-      faced = COURT_STOPS.findIndex((stop) => stop.id === (room === 'education' ? null : room));
+      faced = COURT_STOPS.findIndex((stop) => stop.id === (room === 'education' || room === 'personal' ? null : room));
       run(`back ${room}`, () => paths.back(room, from, facing()));
     });
   }

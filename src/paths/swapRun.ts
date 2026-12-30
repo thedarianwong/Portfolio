@@ -4,12 +4,14 @@
 // that stays in one place loads nothing; with `swapAt` 0 it has no black, and a skip lands on `end` at once.
 import type { PlaceId } from '../types';
 import type { DirectedScene, Director } from './director';
-import { BLACK, labelsOf, type PathState, type SwapTimeline } from './track';
+import { BLACK, labelsOf, SPOTS_OUT, type PathState, type SwapTimeline } from './track';
 
 /** Frames that must be black before a swap: the first may reach the scene after it drew that frame. */
 const BLACK_FRAMES = 2;
 
-const isBlack = (state: PathState): boolean => (Object.keys(BLACK) as Array<keyof PathState>).every((k) => state[k] === 0);
+/** Every light a frame can have. */
+const OUT = { ...BLACK, ...SPOTS_OUT };
+const isBlack = (state: PathState): boolean => (Object.keys(OUT) as Array<keyof PathState>).every((k) => state[k] === 0);
 
 export interface SwapRunDeps {
   director: Director;
@@ -98,7 +100,7 @@ export function playSwap(timeline: SwapTimeline, { director, scene, onPlace, onB
   }
 
   function snapBlack(at: number, on: 'before' | 'after'): void {
-    shown = { ...timeline.sample(at, on), ...BLACK };
+    shown = { ...timeline.sample(at, on), ...OUT };
     director.setDesired(shown);
     director.snapAndApply();
   }

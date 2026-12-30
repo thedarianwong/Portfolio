@@ -10,7 +10,7 @@ describe('END_FRAMES', () => {
     expect(p.position).not.toEqual(p.target);
     expect(p.fov).toBeGreaterThanOrEqual(30);
     expect(p.fov).toBeLessThanOrEqual(75);
-    expect(p.position.y).toBe(EYE_HEIGHT);
+    expect(p.position.y).toBe(place === 'press' ? 1.8 : EYE_HEIGHT); // the press chair's eyes are 1.8 (PRESS_SET.seat)
   });
   it('covers exactly the seven places', () => expect(Object.keys(END_FRAMES).sort()).toEqual([...PLACES].sort()));
   it('education looks up at the rafters', () => expect(END_FRAMES.education.target.y).toBeGreaterThan(6));

@@ -183,13 +183,13 @@ describe('walk-in sound, check 14', () => {
     }
   });
 
-  it('a room with no walk-in sound plays nothing, and never the Walk of Fame beats', async () => {
+  it('a room with no walk-in sound plays nothing, and never the Hall of Fame beats', async () => {
     const { bus } = setup();
     audio?.setMuted(false);
     await vi.dynamicImportSettled();
     const before = sources().length;
     bus.emit('walkin:beat', { room: 'education', beat: 'hit', skipped: false });
-    // The Locker room has its own beats: the Walk of Fame's `hit` and `crown` are not among them.
+    // The Locker room has its own beats: the Hall of Fame's `hit` and `crown` are not among them.
     for (const b of ['hit', 'glide', 'crown']) bus.emit('walkin:beat', { room: 'work', beat: b, skipped: false });
     for (const b of ['hit', 'glide', 'crown']) bus.emit('walkin:beat', { room: 'research', beat: b, skipped: false });
     expect(sources().length).toBe(before);

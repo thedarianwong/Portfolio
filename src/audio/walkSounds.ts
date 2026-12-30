@@ -1,4 +1,4 @@
-// The Walk of Fame walk-in, "The Induction", as sound (M4-5). Made in code with Web Audio: no files, no
+// The Hall of Fame walk-in, "The Induction", as sound (M4-5). Made in code with Web Audio: no files, no
 // libraries, $0. It is driven by the 'walkin:beat' event, one call per beat start (src/audio/audio.ts wires it).
 //
 // What you hear, beat by beat (docs/walkins/walk-of-fame/treatment.md):
@@ -158,7 +158,7 @@ export class WalkVoice {
       case 'hold':
         this.hold(at);
         break;
-      // The Walk of Fame's own booms: a room with beats of its own never plays them.
+      // The Hall of Fame's own booms: a room with beats of its own never plays them.
       case 'hit':
         if (this.hasBooms) this.hit(at);
         break;
@@ -174,10 +174,10 @@ export class WalkVoice {
     }
   }
 
-  /** True for the Walk of Fame only: its hit, glide and crown booms. */
+  /** True for the Hall of Fame only: its hit, glide and crown booms. */
   protected readonly hasBooms: boolean = true;
 
-  /** A room's own beats. The Walk of Fame has none beyond the ones above. */
+  /** A room's own beats. The Hall of Fame has none beyond the ones above. */
   protected room(name: string, at: number): void {
     void name;
     void at;
@@ -531,8 +531,8 @@ export function createWalkSounds(opts: WalkOptions = {}, make: VoiceFactory = (c
         return;
       }
       // A second 'turn' straight after the first is the same event; a later one is a new walk-in.
-      // The Retirement has no turn: its first beat, `dim`, starts the walk.
-      const first = name === 'turn' || name === 'dim';
+      // The Retirement has no turn: its first beat, `dim`, starts the walk; the Shoot Around's is `alone`.
+      const first = name === 'turn' || name === 'dim' || name === 'alone';
       if (first && voice !== null) {
         if (ctx.currentTime - voice.createdAt < 0.5) return;
         end(true);

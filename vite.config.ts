@@ -47,5 +47,7 @@ export default defineConfig({
   test: {
     include: ['src/**/*.test.ts', 'scripts/**/*.test.ts', 'tests/{scene,paths,ui}/**/*.test.ts'],
     passWithNoTests: true,
+    // The long camera and sight-line sweeps take about 1 s alone and passed 5 s on a busy machine. Time only: no check changes.
+    testTimeout: 20_000,
   },
 });

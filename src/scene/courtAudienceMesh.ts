@@ -13,7 +13,7 @@ export function bake(mesh: THREE.Mesh, root: THREE.Object3D): THREE.BufferGeomet
   root.updateMatrixWorld(true);
   const src = mesh.geometry;
   const g = new THREE.BufferGeometry();
-  for (const name of ['position', 'normal', 'color'] as const) {
+  for (const name of ['position', 'normal', 'color', 'uv'] as const) {
     const a = src.getAttribute(name);
     if (!a) continue;
     const out = new Float32Array(a.count * a.itemSize);

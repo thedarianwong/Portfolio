@@ -46,7 +46,7 @@ describe('frameBoxes', () => {
 describe('createFrameLabels', () => {
   let stage: HTMLElement;
   beforeEach(() => {
-    document.body.innerHTML = '<nav class="jumbotron"><a data-room="projects"><span class="sign">Walk of Fame</span></a></nav><div id="hall-stage"></div>';
+    document.body.innerHTML = '<nav class="jumbotron"><a data-room="projects"><span class="sign">Hall of Fame</span></a></nav><div id="hall-stage"></div>';
     stage = document.querySelector('#hall-stage') as HTMLElement;
     Object.defineProperty(document.documentElement, 'clientWidth', { value: 1280, configurable: true });
     Object.defineProperty(document.documentElement, 'clientHeight', { value: 800, configurable: true });
@@ -55,7 +55,7 @@ describe('createFrameLabels', () => {
     document.body.innerHTML = '';
   });
 
-  it('shows a heading and three links named from the page list, left to right', async () => {
+  it('shows three links named from the page list, left to right, and no visible title over the room', async () => {
     const labels = createFrameLabels({ stage, loadFrames: async () => FRAMES });
     labels.place(DESKTOP, true);
     await flush();
@@ -66,7 +66,9 @@ describe('createFrameLabels', () => {
       '/projects/real-consumers',
       '/projects/software',
     ]);
-    expect(stage.querySelector('.frame-heading')?.textContent).toBe('Walk of Fame');
+    // M5-D: the room menu names the room; nothing is drawn over the scene (the page's h1 stays for screen readers).
+    expect(stage.querySelector('.frame-heading')).toBeNull();
+    expect(stage.querySelector('p, h1, h2')).toBeNull();
     expect(document.activeElement).toBe(links[0]);
   });
   it('does not take focus from a control the visitor already chose', async () => {
@@ -123,13 +125,13 @@ describe('createFrameLabels', () => {
 
 describe('skip link during a walk-in', () => {
   it('names the room as the page spells it, and returns to the court wording afterwards', () => {
-    document.body.innerHTML = '<nav class="jumbotron"><a data-room="projects"><span class="sign">Walk of Fame</span></a><a data-room="education"><span class="sign">The Retirement</span></a></nav>';
+    document.body.innerHTML = '<nav class="jumbotron"><a data-room="projects"><span class="sign">Hall of Fame</span></a><a data-room="education"><span class="sign">The Retirement</span></a></nav>';
     const content = createFixtureContent();
     const machine = createMachine({ content, mode: 'motion', path: '/court', bus: createBus() });
     const skip = createSkip(machine);
     skip.sync({ name: 'walkIn', room: 'projects' }, 'motion');
     expect(skip.el.hidden).toBe(false);
-    expect(skip.el.textContent).toBe('Skip to Walk of Fame');
+    expect(skip.el.textContent).toBe('Skip to Hall of Fame');
     expect(skip.el.getAttribute('href')).toBe('/projects');
     skip.sync({ name: 'walkIn', room: 'education' }, 'motion');
     expect(skip.el.textContent).toBe('Skip to The Retirement');

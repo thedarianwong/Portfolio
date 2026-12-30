@@ -20,7 +20,7 @@ const flush = async () => {
   for (let i = 0; i < 8; i++) await new Promise((r) => setTimeout(r, 0));
 };
 
-/** Ring order, left to right: Press, Walk of Fame, the hoop, Locker Room, Film Study. */
+/** Ring order, left to right: Press, Hall of Fame, the hoop, Locker Room, Film Study. */
 const STOPS: Array<string | null> = ['press', 'projects', null, 'work', 'research'];
 const view = (current: number, turning = false): RoomTurnView => ({ stops: STOPS, current, turning, wraps: true });
 

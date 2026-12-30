@@ -6,11 +6,14 @@ import { abs, attribute, clamp, float, fract, length, max, min, normalWorld, out
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { QualityTier, RetireLevel, RoomId, WalkLight } from '../types';
 import { TIER_SETTINGS } from './quality';
+import { bodyShape, jerseyShape } from './jerseyShape';
+import { createShootLink } from './shootLink';
 import { JERSEY_SCALE, JERSEY_SIZE, liftPose, retireSlots, swayOf, type Hang, type RetireDress } from './retireLayout';
 import { signLight } from './reveal';
 import { buildEffects, floorMaterial, retirePool } from './lighting';
 import { COURT_LOOK } from './look';
-import { createRevealUniforms, tagReveal } from './revealNodes';
+import { SITE_NAME } from './names';
+import { createRevealUniforms, shootKeyOf, tagReveal } from './revealNodes';
 import { TUNNEL_FRONT, TUNNEL_STRIPS_FULL } from './walk';
 import { alongAtWall, bowlGeometry, bowlMaterial, crowdPaint } from './courtBowl';
 import {
@@ -145,22 +148,6 @@ function hoop(side: 1 | -1): THREE.Group {
   return g;
 }
 
-/** Jersey silhouette: tank top with armholes and a scooped neck, centred, about 1.1 x 1.5 m. */
-function jerseyGeometry(): THREE.ShapeGeometry {
-  const s = new THREE.Shape();
-  s.moveTo(-0.5, -0.75);
-  s.lineTo(0.5, -0.75);
-  s.lineTo(0.5, 0.05);
-  s.quadraticCurveTo(0.34, 0.2, 0.4, 0.75);
-  s.lineTo(0.22, 0.75);
-  s.quadraticCurveTo(0.15, 0.3, 0, 0.3);
-  s.quadraticCurveTo(-0.15, 0.3, -0.22, 0.75);
-  s.lineTo(-0.4, 0.75);
-  s.quadraticCurveTo(-0.34, 0.2, -0.5, 0.05);
-  s.closePath();
-  return new THREE.ShapeGeometry(s, 8);
-}
-
 /** Scale that brings a colour's brightness down to that of the red room's (a bright colour is dimmed, a dark one left alone). */
 export function washScale(c: THREE.Color): number {
   const luma = 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b;
@@ -194,7 +181,7 @@ const contactStrength = (tier: QualityTier): number => (TIER_SETTINGS[tier].shad
  * Soft dark blobs that sit things on the floor: under the ball and the hoop bases (round) and under the benches and tables (soft boxes).
  * Two draws (the audience's chairs bring their own); `strength` is the shared darkness.
  */
-function contactShadows(strength: ReturnType<typeof uniform>): { round: THREE.Mesh } {
+function contactShadows(strength: ReturnType<typeof uniform>): { round: THREE.Mesh; ball: THREE.Mesh } {
   const mat = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false });
   mat.colorNode = vec3(0, 0, 0) as never;
   // A circle (exponent 2) for the round ones, a rounded box (exponent 4) for the furniture: one attribute tells them apart.
@@ -207,11 +194,15 @@ function contactShadows(strength: ReturnType<typeof uniform>): { round: THREE.Me
     g.setAttribute('aShape', new THREE.Float32BufferAttribute(new Array(4).fill(shape), 1));
     return g;
   };
-  const parts = [quad(0, BALL_AT.z, 1.4, 1.4, 2), quad(0, HOOP.baseline, 2.2, 2.2, 2), quad(0, -HOOP.baseline, 2.2, 2.2, 2), quad(9.0, 7.6, 2.4, 7.6, 4), quad(9.0, -7.6, 2.4, 7.6, 4), quad(9.4, 0, 2.4, 4.4, 4), quad(-9.4, 0, 2.4, 4.4, 4)];
+  const parts = [quad(0, HOOP.baseline, 2.2, 2.2, 2), quad(0, -HOOP.baseline, 2.2, 2.2, 2), quad(9.0, 7.6, 2.4, 7.6, 4), quad(9.0, -7.6, 2.4, 7.6, 4), quad(9.4, 0, 2.4, 4.4, 4), quad(-9.4, 0, 2.4, 4.4, 4)];
   const round = new THREE.Mesh(mergeGeometries(parts), mat);
   round.frustumCulled = false;
   round.name = 'contact-shadows';
-  return { round };
+  // The ball's own blob is a mesh of its own: it goes with the ball while Shoot Around plays one.
+  const ball = new THREE.Mesh(quad(0, BALL_AT.z, 1.4, 1.4, 2), mat);
+  ball.frustumCulled = false;
+  ball.name = 'contact-shadow-ball';
+  return { round, ball };
 }
 
 /** A quad facing `normal`-ward with u running along `right`: the jumbotron's faces, with their atlas cell's uv. */
@@ -501,8 +492,10 @@ export function* buildArenaStaged({ exhibits, palette, palettes, roomNames, hall
       g.deleteAttribute('normal');
       return g;
     };
-    const trim = jerseyGeometry().scale(1.09, 1.09, 1).translate(0, 0, -0.02);
-    return mergeGeometries([paint(trim, new THREE.Color(trimHex)), paint(jerseyGeometry(), new THREE.Color(hex))]);
+    // The same silhouette as the model, the trim colour all over it, and the body inside the one even band (jerseyShape.ts) on top.
+    const outline = new THREE.ShapeGeometry(jerseyShape(), 12).translate(0, 0, -0.01);
+    const body = new THREE.ShapeGeometry(bodyShape(), 12);
+    return mergeGeometries([paint(outline, new THREE.Color(trimHex)), paint(body, new THREE.Color(hex))]);
   };
   const codedJerseys: THREE.Mesh[] = [];
   for (const slot of retireSlots(exhibits)) {
@@ -567,9 +560,38 @@ export function* buildArenaStaged({ exhibits, palette, palettes, roomNames, hall
   proxy.visible = false;
   proxy.userData.pickProxy = true;
   proxy.position.set(BALL_AT.x, 0.3, BALL_AT.z);
-  for (const m of [ball, proxy]) setPick(m, { kind: 'room', room: 'personal' });
+  for (const m of [ball, proxy]) setPick(m, { kind: 'spot', id: 'ball' }); // BALL_SPOT in src/state/machine.ts
   group.add(ball, proxy);
   pickables.push(ball, proxy);
+
+  // Shoot Around: the one ball moves (the model once it is in), and the room's code comes in when it is first asked for.
+  let ballModel: THREE.Object3D | null = null;
+  let courtBallAway = false;
+  const shootKey = shootKeyOf(reveal);
+  let shootGroup: THREE.Object3D | null = null;
+  const shootLink = createShootLink({
+    exhibits,
+    tier: tier ?? 'medium',
+    moveBall(at) {
+      // Shoot Around draws its own ball while it plays; the court's is put away then, so there is never a second one.
+      courtBallAway = !!at;
+      // Put away by scale, not `visible`: the hall's warm-up sets every part visible again when it finishes.
+      const rest = at ? 0 : 1;
+      (ballModel ?? ball).scale.setScalar(rest);
+      shadows.ball.scale.setScalar(rest);
+      const to = at ?? BALL_AT;
+      proxy.position.set(to.x, at ? to.y + 0.18 : 0.3, to.z);
+    },
+    attach(room) {
+      shootGroup = room.group;
+      group.add(room.group);
+      room.onLive = (m, on) => {
+        const at = pickables.indexOf(m);
+        if (on && at < 0) pickables.push(m);
+        else if (!on && at >= 0) pickables.splice(at, 1);
+      };
+    },
+  });
 
   // Jumbotron: a solid body hung over the front hoop, with DARIAN WONG in lit letters on all four faces and a dark underside.
   yield;
@@ -620,7 +642,7 @@ export function* buildArenaStaged({ exhibits, palette, palettes, roomNames, hall
   const audienceOf = (model: THREE.Object3D): AudienceSet => (audience ??= (model.userData.createAudience as typeof createAudience)(currentTier, reveal, contact));
   const contact = uniform(contactStrength(tier ?? 'high'));
   const shadows = contactShadows(contact);
-  group.add(shadows.round);
+  group.add(shadows.round, shadows.ball);
   // Everything not claimed above belongs to a house section by where it sits on the court.
   tagReveal(group, { kind: 'house' }, reveal);
   const onTier = (tier: QualityTier): void => {
@@ -635,10 +657,10 @@ export function* buildArenaStaged({ exhibits, palette, palettes, roomNames, hall
   // Models that replace coded shapes while the court is covered. Picking, the contact blobs and the reveal stay as they are:
   // the model joins the house levels, and the coded ball stays (hidden) as the pick target.
   // The jumbotron's ring screen names the court stop faced: the room's name, or the hall's for the hoop.
-  let ringWords = 'Hall of Fame';
+  let ringWords: string = SITE_NAME;
   let screens: ReturnType<typeof paintScreens> = null;
   const setFaced = (id: string | null): void => {
-    ringWords = id === null ? 'Hall of Fame' : (roomNames?.[id as RoomId] ?? 'Hall of Fame');
+    ringWords = id === null ? SITE_NAME : (roomNames?.[id as RoomId] ?? SITE_NAME);
     screens?.setRing(ringWords);
   };
   /** The tables' lit panels glow a dim cool white, not a lamp: they sit in a dark arena. The scorer's front is an LED board with the name. */
@@ -743,7 +765,7 @@ export function* buildArenaStaged({ exhibits, palette, palettes, roomNames, hall
       apply(model) {
         model.position.set(SIDE.x, 0, 0);
         model.rotation.y = Math.PI / 2;
-        dimGlow(model, 0.3, hallOf ? [hallOf, 'Hall of Fame'] : null);
+        dimGlow(model, 0.3, hallOf ? [hallOf, SITE_NAME] : null);
         lit(model, 0.5);
         group.add(model);
       },
@@ -753,7 +775,7 @@ export function* buildArenaStaged({ exhibits, palette, palettes, roomNames, hall
       apply(model) {
         model.position.set(-SIDE.x, 0, 0);
         model.rotation.y = -Math.PI / 2;
-        dimGlow(model, 0.3, ['Hall of Fame']);
+        dimGlow(model, 0.3, [SITE_NAME]);
         lit(model, 0.5);
         group.add(model);
       },
@@ -899,6 +921,9 @@ export function* buildArenaStaged({ exhibits, palette, palettes, roomNames, hall
         tagReveal(model, { kind: 'house' }, reveal);
         group.add(model);
         ball.visible = false;
+        ball.scale.setScalar(0);
+        model.scale.setScalar(courtBallAway ? 0 : 1);
+        ballModel = model;
       },
     },
   ];
@@ -923,5 +948,11 @@ export function* buildArenaStaged({ exhibits, palette, palettes, roomNames, hall
       }
     },
   }));
-  return { group, pickables, shadowLights: [key], reveal, onTier, setWalkLevel, models: guarded, setFaced, setRetireLevel };
+  return { group, pickables, shadowLights: [key], reveal, onTier, setWalkLevel, models: guarded, setFaced, setRetireLevel, setShootLevel: (l, v) => {
+      if (l === 'shoot:key') shootKey.value = v;
+      shootLink.setLevel(l, v);
+    }, loadShoot: shootLink.load, update: (_t, camera) => shootLink.update(camera), fit: (camera) => {
+      shootLink.update(camera);
+      shootGroup?.updateWorldMatrix(true, true); // a tap meets the signs where this layout put them, not where the last drawn frame did
+    }, dispose: shootLink.dispose };
 }

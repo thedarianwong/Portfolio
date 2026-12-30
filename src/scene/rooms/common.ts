@@ -1,6 +1,6 @@
 // Shared builders for primitive sets. All three.js code here is reachable only through src/scene/index.
 import * as THREE from 'three/webgpu';
-import type { Exhibit, Palettes, PickTarget, QualityTier, RetireLevel, RoomMove, RoomPalette, WalkLight } from '../../types';
+import type { Exhibit, Palettes, PickTarget, QualityTier, RetireLevel, RoomMove, RoomPalette, ShootLevel, WalkLight } from '../../types';
 import type { ModelSlot } from '../modelSwap';
 import type { RevealUniforms } from '../revealNodes';
 
@@ -27,12 +27,18 @@ export interface BuiltSet {
   setMoveLevel?: (move: RoomMove, level: number) => void;
   /** The Retirement's levels (court only), at rest on build: the standing court. Called for each RetireLevel on build and on each change. */
   setRetireLevel?: (level: RetireLevel, value: number) => void;
+  /** Shoot Around's levels (court only), 0 at rest. Called for each ShootLevel on build and on each change. */
+  setShootLevel?: (level: ShootLevel, value: number) => void;
+  /** Brings in Shoot Around's code (court only). Resolves true when it came in just now, so the hall can compile it. */
+  loadShoot?: () => Promise<boolean>;
   /** Resolves when the set's late assets (a font) are in. showPlace waits for it only briefly. */
   ready?: Promise<void>;
   /** The pointer is over this pickable, or over none (null). Mouse and pen only. */
   setHover?: (target: PickTarget | null) => void;
   /** Called every drawn frame (and by renderNow) with the time in ms and the real camera, for eased effects and props that follow the eyes. */
   update?: (nowMs: number, camera: THREE.Camera) => void;
+  /** Brings the layout of what can be picked up to date for the camera's present shape (its aspect), without moving any clock. Called before a measure or a pick, so no drawn frame is needed first. */
+  fit?: (camera: THREE.Camera) => void;
   /** Blender models that replace coded shapes while the court is covered (the court only; see modelSwap.ts). Each applies a loaded model. */
   models?: ModelSlot<THREE.Group>[];
   /** The court stop faced or being turned to: a room id, or null for the hoop (the jumbotron's ring screen names it). */

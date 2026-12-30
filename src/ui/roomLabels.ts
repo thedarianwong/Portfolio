@@ -48,6 +48,11 @@ export function groupWords(exhibits: ReadonlyArray<Pick<Exhibit, 'wall'>>): stri
   return words.slice(0, 2);
 }
 
+/** Pure: the ids of the Shoot Around's interests in the order the arc carries them, from the visitor to the hoop. */
+export function arcOrder(exhibits: ReadonlyArray<Pick<Exhibit, 'id' | 'room'>>): string[] {
+  return exhibits.filter((e) => e.room === 'personal').map((e) => e.id);
+}
+
 export function overlaps(a: Box, b: Box, pad = 0): boolean {
   return a.left < b.left + b.width + pad && b.left < a.left + a.width + pad && a.top < b.top + b.height + pad && b.top < a.top + a.height + pad;
 }
@@ -220,6 +225,12 @@ export function createRoomLabels({ stage, exhibits, onTurn, obstacles = pageObst
     const shown = known.filter((k) => turn !== null || k.rect !== null);
     // The jerseys of The Retirement are read left to right, whatever order the data lists them in.
     if (turn === null && shown.length > 1 && shown.every((k) => k.e.lettering !== undefined)) shown.sort((a, b) => a.rect!.x - b.rect!.x);
+    // The Shoot Around's signs alternate left and right along the arc, so the links follow the arc instead: from the
+    // visitor to the hoop, which is the order of the data (arcOrder).
+    if (turn === null && shown.length > 1 && shown.every((k) => k.e.room === 'personal')) {
+      const order = arcOrder(exhibits);
+      shown.sort((a, b) => order.indexOf(a.e.id) - order.indexOf(b.e.id));
+    }
     const have = new Map([...list.children].map((li) => [(li as HTMLElement).dataset['id'], li as HTMLLIElement]));
     const items = shown.map(({ e }) => have.get(e.id) ?? link(e));
     // Moving a node drops focus, so the list is only touched when its order or members changed.

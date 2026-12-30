@@ -5,8 +5,8 @@ import { createFixtureContent, fixtureRoutes } from './fixtures';
 const content = createFixtureContent();
 
 describe('pathFor and stateFor (FR-6, FR-7)', () => {
-  it('has 29 fixture routes', () => {
-    expect(fixtureRoutes()).toHaveLength(29);
+  it('has 36 fixture routes: the court, six rooms, three frames, 25 exhibits', () => {
+    expect(fixtureRoutes()).toHaveLength(36);
   });
 
   it('round-trips every route in motion mode', () => {
@@ -42,6 +42,17 @@ describe('pathFor and stateFor (FR-6, FR-7)', () => {
     for (const route of fixtureRoutes().filter((r) => r !== '/')) {
       expect(['walkIn', 'reveal', 'frontDoor']).not.toContain(stateFor(route, 'motion', content)?.name);
     }
+  });
+
+  it('lands each of the seven interests in the Shoot Around and nowhere else', () => {
+    const ids = ['basketball', 'badminton', 'volleyball', 'photography-videography', 'building-projects', 'stock-market', 'shows-and-anime'];
+    for (const id of ids) {
+      expect(stateFor(`/personal/${id}`, 'motion', content), id).toEqual({ name: 'exhibit', room: 'personal', id });
+      expect(pathFor({ name: 'exhibit', room: 'personal', id })).toBe(`/personal/${id}`);
+      expect(stateFor(`/press/${id}`, 'motion', content), id).toBeNull();
+    }
+    expect(stateFor('/personal', 'motion', content)).toEqual({ name: 'room', room: 'personal' });
+    expect(stateFor('/press', 'motion', content)).toEqual({ name: 'room', room: 'press' });
   });
 
   it('maps the transient states to the URL they are heading for', () => {

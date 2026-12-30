@@ -18,14 +18,6 @@ export function mmFromFov(fov: number): number {
   return 12 / Math.tan((fov * Math.PI) / 360);
 }
 
-function pose(origin: [number, number], pos: [number, number], target: Vec3, fov: number): CameraPose {
-  return {
-    position: { x: origin[0] + pos[0], y: EYE_HEIGHT, z: origin[1] + pos[1] },
-    target: { x: origin[0] + target.x, y: target.y, z: origin[1] + target.z },
-    fov,
-  };
-}
-
 /** The rooms with a tunnel, and where they stand in the scene (src/scene/layout.ts PLACE_ORIGIN). */
 export type TunnelRoom = 'projects' | 'work' | 'research' | 'press';
 const ROOM_ORIGIN: Record<TunnelRoom, Vec3> = {
@@ -49,7 +41,7 @@ const copy = (p: CameraPose): CameraPose => ({ position: { ...p.position }, targ
 
 /**
  * Standing poses (copy of src/scene/rig.ts END_FRAMES, origins from src/scene/layout.ts). The court
- * is REVEAL_TUNING.end, a room with a walk-in is its WALK_TUNING.<room>.end; the others are the M2 frames.
+ * is REVEAL_TUNING.end, a room is its WALK_TUNING.<room>.end.
  */
 export const PLACE_POSES: Record<PlaceId, CameraPose> = {
   court: copy(REVEAL_TUNING.end),
@@ -57,8 +49,8 @@ export const PLACE_POSES: Record<PlaceId, CameraPose> = {
   work: inRoom('work', WALK_TUNING.work.end),
   research: inRoom('research', WALK_TUNING.research.end),
   education: onCourt(WALK_TUNING.education.end),
-  personal: pose([0, 0], [-5, -1.3], { x: 0, y: 0.5, z: -6.8 }, 60),
-  press: pose([0, -80], [0, 5], { x: 0, y: 1.6, z: -4.5 }, 52),
+  personal: onCourt(WALK_TUNING.personal.end),
+  press: inRoom('press', WALK_TUNING.press.end),
 };
 
 /** A phone held upright stands somewhere else in these rooms (M5). The others keep their one pose. */
@@ -66,6 +58,8 @@ export const TALL_POSES: Partial<Record<PlaceId, CameraPose>> = {
   work: inRoom('work', WALK_TUNING.work.endTall),
   research: inRoom('research', WALK_TUNING.research.endTall),
   education: onCourt(WALK_TUNING.education.endTall),
+  personal: onCourt(WALK_TUNING.personal.endTall),
+  press: inRoom('press', WALK_TUNING.press.endTall),
 };
 
 /** Reveal end: the court's standing visitor pose (FR-26). */

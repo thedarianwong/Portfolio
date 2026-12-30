@@ -1,5 +1,6 @@
-// The Walk of Fame's titles over the 3D room (M4-3, M5): a visible heading and, for each frame, one invisible link
-// exactly over the frame, named by the frame's own name. The icon and the name are painted inside the 3D frame, so
+// The Hall of Fame's frame links over the 3D room (M4-3, M5): for each frame, one invisible link
+// exactly over the frame, named by the frame's own name. No title is drawn over the room (M5-D): the room menu names
+// it, and the page's h1 stays for screen readers. The icon and the name are painted inside the 3D frame, so
 // nothing else is drawn here. The link is the frame's tap target and one Tab stop, with a visible focus ring. The
 // lead passes where the three frames are on screen (SceneApi.screenRect, border included) on entry to the room and
 // on resize. Text is HTML in the page (here, for screen readers), never drawn in the canvas.
@@ -40,10 +41,9 @@ export interface FrameLabelsDeps {
   stage: HTMLElement;
   /** The page's own "Frames" list, in order. Cached after the first answer. */
   loadFrames: () => Promise<FrameLink[]>;
-  heading?: string;
 }
 
-export function createFrameLabels({ stage, loadFrames, heading }: FrameLabelsDeps): FrameLabels {
+export function createFrameLabels({ stage, loadFrames }: FrameLabelsDeps): FrameLabels {
   let root: HTMLElement | null = null;
   let items: HTMLElement[] = [];
   let frames: FrameLink[] | null = null;
@@ -57,18 +57,12 @@ export function createFrameLabels({ stage, loadFrames, heading }: FrameLabelsDep
     if (root !== null) return root;
     root = document.createElement('div');
     root.className = 'frame-labels';
-    const title = document.createElement('p');
-    title.className = 'frame-heading';
-    // The page already has its h1 (a clipped copy while the panel is shut); this one is the visible face.
-    title.setAttribute('aria-hidden', 'true');
-    title.textContent =
-      heading ?? document.querySelector('nav.jumbotron > a[data-room="projects"] .sign')?.textContent?.trim() ?? '';
     const nav = document.createElement('nav');
     nav.setAttribute('aria-label', 'Frames');
     const list = document.createElement('ul');
     list.style.cssText = 'margin:0;padding:0;list-style:none';
     nav.append(list);
-    root.append(title, nav);
+    root.append(nav);
     stage.append(root);
     return root;
   }

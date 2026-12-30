@@ -1,4 +1,4 @@
-// The dressed Walk of Fame: real sizes, three category frames, six flags with the project titles, and every
+// The dressed Hall of Fame: real sizes, three category frames, six flags with the project titles, and every
 // walk light doing something with the room fully black when they are all 0. Builds without a renderer or a
 // DOM (textures fall back to plain colours).
 import * as THREE from 'three/webgpu';
@@ -45,7 +45,7 @@ const widthOf = (m: THREE.Mesh) => {
   return m.geometry.boundingBox!.max.x - m.geometry.boundingBox!.min.x;
 };
 
-describe('Walk of Fame dressing', () => {
+describe('Hall of Fame dressing', () => {
   it('fills the hall: 14 wide, 36 long, vault peaking at 12 m', () => {
     const set = build();
     set.group.updateWorldMatrix(true, true);
