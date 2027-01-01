@@ -20,6 +20,7 @@ import {
 } from '../paths/roomSets';
 import { BALL_AT } from './courtLayout';
 import { colourOf, iconMove } from './shootIcons';
+import { restLight } from './shootLevels';
 import type { createNameAtlas } from './shootNames';
 import { setPick } from './rooms/common';
 import { markReadable } from './readable';
@@ -75,6 +76,7 @@ export function createShootAround(o: ShootAroundOptions): ShootAround {
 
   // --- The ball: drawn here while Shoot Around plays (the court's own is put away then, so there is only ever one), with a soft shadow. ---
   const BALL_R = 0.12;
+  const restLit = uniform(1);
   const ballGeo = own(new THREE.SphereGeometry(BALL_R, 32, 20));
   const ballMat = own(new THREE.MeshBasicNodeMaterial({ fog: false }));
   {
@@ -84,7 +86,7 @@ export function createShootAround(o: ShootAroundOptions): ShootAround {
     const seam = float(1).sub(smoothstep(0.012, 0.032, gap));
     const base = vec3(0.85, 0.215, 0.035); // the court ball's 0xd9631c, in linear light
     const lambert = max(dot(normalWorld, vec3(0.35, 0.75, 0.55).normalize()), 0);
-    ballMat.colorNode = mix(base, vec3(0.07, 0.03, 0.01), seam).mul(lambert.mul(0.8).add(0.3)) as never;
+    ballMat.colorNode = mix(base, vec3(0.07, 0.03, 0.01), seam).mul(lambert.mul(0.8).add(0.3)).mul(restLit) as never;
   }
   const ballMesh = new THREE.Mesh(ballGeo, ballMat);
   ballMesh.frustumCulled = false;
@@ -115,7 +117,7 @@ export function createShootAround(o: ShootAroundOptions): ShootAround {
   const along = uv().x;
   const comet = along.div(head.max(0.02)).pow(2).mul(0.85).add(0.15);
   arcMat.colorNode = vec3(1.0, 0.95, 0.85).mul(0.9) as never;
-  arcMat.opacityNode = mix(comet, float(0.8), done).mul(step(along, head)).mul(gate) as never;
+  arcMat.opacityNode = mix(comet, float(0.8), done).mul(step(along, head)).mul(gate).mul(restLit) as never;
   const arc = new THREE.Mesh(tube, arcMat);
   arc.frustumCulled = false;
   arc.renderOrder = 3;
@@ -282,6 +284,7 @@ export function createShootAround(o: ShootAroundOptions): ShootAround {
     head.value = gone ? -1 : Math.min(1, flight / RIM_LEVEL) + 0.01;
     done.value = smooth((flight - RIM_LEVEL) / (1 - RIM_LEVEL));
     gate.value = gone ? 0 : 1;
+    restLit.value = restLight(flight, key);
     // The ball.
     const at = play <= 0 && flight <= 0 ? null : play >= 1 || flight > 0 ? ballInFlight(flight) : ballInPlay(play, eyes, { ...BALL_AT });
     o.moveBall(at);

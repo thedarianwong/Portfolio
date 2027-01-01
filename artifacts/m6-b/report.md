@@ -3,6 +3,15 @@
 Summary: FAIL (1 repeatable regression, 3 findings for the fixes). Everything else passed or is marked not checked.
 Builds: debug `dist-vibes-test2` (deb23d1), normal `dist-vibes-normal2`; base db0e996 in `dist-base-debug`. Headless Chromium (channel chromium, --enable-unsafe-webgpu), WebGPU and forceWebGL=1.
 
+## After this report (lead, final head)
+- Finding 1 was the test's own pointer: after the swipe it rests on the Hall of Fame door, whose hover colour is now a solid fill. The court is the same
+  (the difference picture shows that door and the moving crowd only). The spec now moves the pointer away before its picture: 0.80% and 0.73%, all 26
+  tests of wire2-round2 pass. The 1% limit is unchanged.
+- Finding 2: Shoot Around's arc and resting ball now go out with the room's light, so the black is black. The page's own navy comes before the 3D by design,
+  and the doors stay usable while it loads.
+- Review round 2 passed; its four small points are fixed. Unit tests 2,012, types and lint pass. Scene 268.17 kB, Shoot Around 3.68 + 1.92 kB.
+- Not run again on the final head: the full e2e suite and axe (the changes since are the arc's light, the focus rule for titles and retry paths).
+
 ## Failures and findings first
 1. **FAIL, product (repeatable): `wire2-round2.spec.ts:241` "skip mid-reveal matches the /court deep link", desktop.** Diff 1.952%, 1.955%, 1.952% in three runs (limit 1%). Same test on db0e996 passes: 0.714%. Portrait passes (0.79%). The picture after a mid-reveal skip differs from the deep link on desktop by about twice the allowed amount. Not flaky; not loosened.
 2. **Finding, direct links are not "truly black" before the court (desktop and phone, WebGPU and WebGL, empty cache).** Frames every 17 to 50 ms (sheets `sheet-cold-*.jpg`): first 250 to 480 ms shows the page's dark navy (mean rgb about 0.07, 0.13, 0.19) with the bar, then pure black, then the scene at about 0.75 s.

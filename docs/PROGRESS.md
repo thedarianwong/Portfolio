@@ -5,8 +5,8 @@ Keep it short: current state, not history. Finished milestones collapse to one l
 
 ## Now (2027-01-01)
 - PRs 26 to 29 are merged into feat/portfolio. Darian approved the golden-hour look (draft 7) and asked for it end to end.
-- **M6-B, `feature/portfolio-vibes`** (spec m6-b-vibes.md, ADR-005): built and joined, one commit per lane. Final browser checks and review
-  are running; then one PR to feat/portfolio, which Darian merges.
+- **M6-B, `feature/portfolio-vibes`** (spec m6-b-vibes.md, ADR-005): built, checked (artifacts/m6-b/report.md) and reviewed twice. Its PR to feat/portfolio waits for
+  Darian's merge. Open: Darian's yes to 6 KB instead of 5 for Shoot Around (it is 5.6).
 - Lettering is made clear with paint (deeper cloth, plates a step away from their ink), never with a contrast boost over words: that showed as halos.
 - The scene chunk is at its limit (269.0 of 269 kB gzip): split before adding anything to the court.
 - Repeat visits keep the full walk-ins. The resume comes later. Nothing is deleted while developing; one clean-up at the end with Darian.

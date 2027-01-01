@@ -7,7 +7,7 @@ import { fitName } from '../../src/scene/shootNames';
 import { isShown, projectMesh } from '../../src/scene/readable';
 import { hasIcon } from '../../src/scene/shootDraw';
 import { iconMove } from '../../src/scene/shootIcons';
-import { isShootLevel, SHOOT_LEVELS } from '../../src/scene/shootLevels';
+import { isShootLevel, restLight, SHOOT_LEVELS } from '../../src/scene/shootLevels';
 
 const ex = (id: string, room = 'personal'): { id: string; title: string; room: string } => ({ id, title: id, room });
 
@@ -47,6 +47,11 @@ describe('names', () => {
 });
 
 describe('levels', () => {
+  it('the finished arc and ball go out with the key light, a shot in the air never does', () => {
+    expect(restLight(1, 0)).toBe(0);
+    expect(restLight(1, 1)).toBe(1);
+    expect(restLight(0.5, 0)).toBe(1);
+  });
   it('are the three of the contract', () => {
     expect([...SHOOT_LEVELS]).toEqual(['shoot:key', 'shoot:play', 'shoot:flight']);
     expect(isShootLevel('shoot:key')).toBe(true);
