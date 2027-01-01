@@ -376,6 +376,16 @@ export function createHallScene(deps: SceneDeps): HallScene {
     built.forEach(applyLevels);
     built.forEach(applyShoot);
   };
+  /** Ends the dark of a hold, dip or rise at once and marks the room as shown, so no hold starts after it. */
+  const liftDress = (): void => {
+    const was = dress.phase !== 'idle';
+    dress = { phase: 'idle', at: performance.now(), started: true };
+    if (!was && shade === 1) return;
+    dipPlan.abort();
+    setShade(1);
+    swapper?.check();
+    if (renderer && !warming && !initWarm && !disposed) frame();
+  };
   const dressTick = (now: number): void => {
     const set = built.get('court');
     if (!swapper || !set?.models || !framed || groupOf(active) !== 'court' || warming) return;
@@ -919,6 +929,7 @@ export function createHallScene(deps: SceneDeps): HallScene {
     async renderNow() {
       if (!renderer) return;
       framed = true;
+      if (paused) liftDress();
       if (paused || reduceMotion) film.blend.settle(); // a held frame shows the grade at rest, so captures repeat
       while (warming || initWarm) await (warming ?? initWarm);
       if (disposed || !renderer) return;
@@ -1027,6 +1038,8 @@ export function createHallScene(deps: SceneDeps): HallScene {
 
     setPaused(next) {
       paused = next;
+      // A pop-up (or a held frame) is a picture someone looks at: the dress-up's dark lifts now, and is never started after the room was shown.
+      if (next && framed) liftDress();
       if (renderer) startLoop();
     },
 

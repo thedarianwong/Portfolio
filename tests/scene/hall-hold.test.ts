@@ -90,4 +90,38 @@ describe('the dress-up hold paints nothing', () => {
       s.dispose();
     });
   }
+
+  it('pausing during the hold (a pop-up opens) lifts it at once, and closing the pop-up never starts it again', async () => {
+    vi.spyOn(performance, 'now').mockImplementation(() => clock);
+    seen.cover = [];
+    const s = createHallScene({ bus: { emit: () => {} }, exhibits: FIXTURE_EXHIBITS, palettes: PALETTES });
+    await s.init(canvas, 'low');
+    await s.attachRoom('court');
+    ticks(3);
+    ticks(10);
+    expect(seen.cover.at(-1)).toBe(0); // in the hold
+    s.setPaused(true);
+    expect(seen.cover.at(-1)).toBe(1); // the held frame is lit
+    s.setPaused(false);
+    seen.cover = [];
+    ticks(40);
+    expect(Math.min(...seen.cover)).toBe(1); // no second hold
+    s.dispose();
+  });
+
+  it('a room held from the start (an exhibit link) is shown by renderNow and never held afterwards', async () => {
+    vi.spyOn(performance, 'now').mockImplementation(() => clock);
+    seen.cover = [];
+    const s = createHallScene({ bus: { emit: () => {} }, exhibits: FIXTURE_EXHIBITS, palettes: PALETTES });
+    s.setPaused(true);
+    await s.init(canvas, 'low');
+    await s.attachRoom('court');
+    await s.renderNow();
+    expect(seen.cover.at(-1)).toBe(1);
+    s.setPaused(false);
+    seen.cover = [];
+    ticks(40);
+    expect(Math.min(...seen.cover)).toBe(1);
+    s.dispose();
+  });
 });
