@@ -826,10 +826,11 @@ export function createHallScene(deps: SceneDeps): HallScene {
       lastMoveAt = -1e9; // the first pose is not a turn
       // On a touch screen (a slow CPU) the first compile runs here, in slices, before the first frame; elsewhere the first
       // frame compiles as before, which is fast enough there.
-      // Not with a post pass: compiling its scene pass before any frame has drawn makes WebGPU report the pass's output texture as
-      // used twice (validation errors on tablets at medium and high), so those tiers compile on the first frame as before.
-      // Phones (low) render through the film pass too, so on WebGL 2, which has no such check, they still compile here in slices, through the pass.
-      if (coarse && (!pipeline || (tier === 'low' && backend === 'WebGL2'))) {
+      // Not on the medium and high tiers: compiling their scene pass (with bloom) before any frame has drawn makes WebGPU report the
+      // pass's output texture as used twice (validation errors on tablets), so those compile on the first frame as before.
+      // Phones (low) render through the film pass with no bloom, on either backend, and compile here in slices through that pass
+      // (warmOnce uses the pass's own compile, so nothing is built twice), as they did before the film pass.
+      if (coarse && (!pipeline || tier === 'low')) {
         const first = warmOnce(made.renderer)
           .catch(() => undefined)
           .then(() => {
