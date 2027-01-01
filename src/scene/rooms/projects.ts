@@ -23,6 +23,7 @@ import { setPick, type BuildContext, type BuiltSet, type StagedBuild } from './c
 import { buildCases, type Trophies } from './projectsCases';
 import { loadTrophies } from './projectsTrophies';
 import { dropFlagBase, FLAG_FONT, paintCarpet, paintFace, paintFlag, paintFlagBase, paintFloor, paintStone } from './projectsPaint';
+import { markReadable } from '../readable';
 
 type Level = ReturnType<typeof uniform<'float'>>;
 
@@ -347,7 +348,7 @@ export function* buildProjectsStaged({ exhibits, tier = 'medium', trophies: give
     const sway = sin(p.x.mul(5).add(time.mul(1.1)).add(i)).mul(L.flag.sway).mul(y.div(-FLAG_H));
     mat.positionNode = vec3(p.x, y, p.z.add(sway)) as never;
     flagMats.push(mat);
-    const flag = new THREE.Mesh(flagGeo, mat);
+    const flag = markReadable(new THREE.Mesh(flagGeo, mat));
     flag.position.set(slot.x, HALL_BANNER.top, slot.z);
     flag.frustumCulled = false;
     group.add(flag);
@@ -432,7 +433,7 @@ export function* buildProjectsStaged({ exhibits, tier = 'medium', trophies: give
     faceNodes[i] = fn;
     faceMat.colorNode = (fn ? fn.rgb : rgb(0xe4ded0)).mul(min(spot.add(edge.mul(L.frame.face)), 1).mul(gain).add(hv.mul(L.frame.hoverLift))) as never;
     faceMat.userData.level = spot;
-    const face = new THREE.Mesh(own(new THREE.PlaneGeometry(slot.width - t * 2, slot.height - t * 2)), faceMat);
+    const face = markReadable(new THREE.Mesh(own(new THREE.PlaneGeometry(slot.width - t * 2, slot.height - t * 2)), faceMat));
     face.position.set(slot.x, slot.y, slot.z + 0.04);
     for (const m of [frame, face]) {
       setPick(m, target);

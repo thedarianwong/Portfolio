@@ -3,6 +3,7 @@
 // green, and never any text in the canvas (exhibit and hint copy is HTML).
 import { DOOR, type Vec3 } from './arc';
 import type { FeelSample } from './feel';
+import { createRoomCache } from './doorRoom';
 import { project, projectSegment, type DoorCamera, type Projected } from './view';
 
 export interface DoorTokens {
@@ -316,55 +317,12 @@ export function ballInsideHoop(pos: Vec3): boolean {
   return pos.z > DOOR.rim.z - DOOR.rimRadius - DOOR.ballRadius && pos.y < DOOR.rim.y + DOOR.ballRadius * 2;
 }
 
+const paintedRoom = createRoomCache();
+
 export function drawDoor(ctx: Ctx, f: DoorFrame, surf: Surface, t: DoorTokens): void {
   ctx.setTransform(surf.dpr, 0, 0, surf.dpr, 0, 0);
   ctx.globalAlpha = 1;
-  const W = surf.width, H = surf.height, hz = H * 0.79;
-  const wall = ctx.createLinearGradient(0, 0, 0, hz);
-  for (const [k, c] of [[0, '#27456c'], [0.5, '#4f6c94'], [0.8, '#a07f8c'], [1, '#d8966c']] as const) wall.addColorStop(k, c);
-  ctx.fillStyle = wall;
-  ctx.fillRect(0, 0, W, hz);
-  ctx.fillStyle = 'rgba(36, 26, 70, 0.22)';
-  for (let x = 0; x < W; x += Math.max(70, W / 12)) ctx.fillRect(x, 0, 2, hz);
-  ctx.fillStyle = '#b07e50';
-  ctx.fillRect(0, hz - H * 0.085, W, H * 0.085);
-  ctx.fillStyle = 'rgba(60, 34, 20, 0.35)';
-  ctx.fillRect(0, hz - H * 0.085, W, 2);
-  for (let x = 0; x < W; x += Math.max(70, W / 12)) ctx.fillRect(x, hz - H * 0.085, 2, H * 0.085);
-  const fl = ctx.createLinearGradient(0, hz, 0, H);
-  fl.addColorStop(0, '#d9a468');
-  fl.addColorStop(1, '#80502f');
-  ctx.fillStyle = fl;
-  ctx.fillRect(0, hz, W, H - hz);
-  ctx.strokeStyle = 'rgba(70, 38, 20, 0.3)';
-  ctx.lineWidth = 1;
-  for (let i = -24; i <= 24; i++) { ctx.beginPath(); ctx.moveTo(W / 2 + (i * W) / 26, hz); ctx.lineTo(W / 2 + (i * W) / 7, H); ctx.stroke(); }
-  ctx.globalCompositeOperation = 'lighter';
-  ctx.filter = 'blur(7px)';
-  for (let i = 0; i < 4; i++) {
-    const x0 = W - H * 0.1 + i * H * 0.13, w = H * 0.075;
-    const sg = ctx.createLinearGradient(x0, 0, x0 - H * 0.7, H);
-    sg.addColorStop(0, 'rgba(255, 176, 78, 0.62)');
-    sg.addColorStop(1, 'rgba(255, 160, 70, 0.1)');
-    ctx.fillStyle = sg;
-    ctx.beginPath();
-    ctx.moveTo(x0, 0); ctx.lineTo(x0 + w, 0); ctx.lineTo(x0 + w * 1.5 - H * 0.75, H); ctx.lineTo(x0 - w * 0.5 - H * 0.75, H);
-    ctx.fill();
-  }
-  const lk = ctx.createRadialGradient(W, 0, 0, W, 0, H * 0.75);
-  lk.addColorStop(0, 'rgba(255, 150, 60, 0.6)');
-  lk.addColorStop(1, 'rgba(255, 150, 60, 0)');
-  ctx.fillStyle = lk;
-  ctx.fillRect(0, 0, W, H);
-  ctx.filter = 'none';
-  for (let i = 0; i < 46; i++) {
-    const a = Math.abs(Math.sin(i * 12.9898) * 43758.5453) % 1, b = Math.abs(Math.sin(i * 78.233) * 43758.5453) % 1;
-    ctx.fillStyle = `rgba(255, 232, 190, ${0.15 + a * 0.4})`;
-    ctx.beginPath();
-    ctx.arc(W * (0.15 + b * 0.8), hz * a, 1 + b * 2.4, 0, Math.PI * 2);
-    ctx.fill();
-  }
-  ctx.globalCompositeOperation = 'source-over';
+  paintedRoom(ctx, surf);
   ctx.setTransform(surf.dpr, 0, 0, surf.dpr, f.feel.shakeX * surf.dpr, f.feel.shakeY * surf.dpr);
 
   backdrop(ctx, f, surf, t);

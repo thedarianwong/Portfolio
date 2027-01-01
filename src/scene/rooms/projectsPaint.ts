@@ -100,6 +100,10 @@ function goldGradient(x: CanvasRenderingContext2D, y0: number, y1: number): Canv
 
 export const FLAG_FONT = 'Texturina';
 
+/** The cloth's stops, left to right, and the title's letters (contrast against the lightest stop tested in legibility.test.ts). */
+export const FLAG_CLOTH = [[0, '#173f62'], [0.22, '#28608e'], [0.5, '#1d4d76'], [0.78, '#2d6898'], [1, '#153956']] as const;
+export const FLAG_LETTER = '#fff6dc';
+
 export interface FlagPaint {
   /** Texture width in px; the height follows the flag's 1.8 : 3.5 shape. */
   width: number;
@@ -128,7 +132,7 @@ export function* paintFlagBase(width: number): Generator<void, HTMLCanvasElement
   const W = 512;
   const H = h / k;
   const g = x.createLinearGradient(0, 0, W, 0);
-  for (const [t, col] of [[0, '#173f62'], [0.22, '#28608e'], [0.5, '#1d4d76'], [0.78, '#2d6898'], [1, '#153956']] as const) g.addColorStop(t, col);
+  for (const [t, col] of FLAG_CLOTH) g.addColorStop(t, col);
   x.fillStyle = g;
   x.fillRect(0, 0, W, H);
   yield* noiseSteps(x, W, H, 0.07, 40000, 1000);
@@ -160,6 +164,9 @@ export function* paintFlagBase(width: number): Generator<void, HTMLCanvasElement
   return c;
 }
 
+/** The widest a title line may be: the flag is 512 wide and its inner border sits at 44, so this leaves 42 clear of it on each side (was 436: a long word ran 6 over the border). */
+export const FLAG_TEXT_W = 340;
+
 /** A flag: deep red cloth, gold border, basketball crest, the title in gold, a swallow-tail cut at the foot. */
 export function paintFlag(title: string, o: FlagPaint): HTMLCanvasElement | null {
   let base = flagBase?.width === o.width ? flagBase.c : null;
@@ -184,7 +191,7 @@ export function paintFlag(title: string, o: FlagPaint): HTMLCanvasElement | null
   x.textAlign = 'center';
   x.textBaseline = 'middle';
   const font = (size: number): string => `700 ${size}px ${o.family}`;
-  const fit = fitTitle((size, text) => ((x.font = font(size)), x.measureText(text).width), title, 436, H * 0.36, 118, 40);
+  const fit = fitTitle((size, text) => ((x.font = font(size)), x.measureText(text).width), title, FLAG_TEXT_W, H * 0.36, 118, 40);
   const lineH = fit.size * 1.08;
   const top = H * 0.56 - (fit.lines.length * lineH) / 2 + lineH / 2;
   x.font = font(fit.size);
@@ -194,7 +201,7 @@ export function paintFlag(title: string, o: FlagPaint): HTMLCanvasElement | null
     x.lineJoin = 'round';
     x.lineWidth = fit.size * 0.16;
     x.strokeText(line, W / 2, y);
-    x.fillStyle = '#fff6dc';
+    x.fillStyle = FLAG_LETTER;
     x.fillText(line, W / 2, y);
   });
   // Swallow-tail cut, for the alpha test.

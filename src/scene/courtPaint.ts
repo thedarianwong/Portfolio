@@ -53,6 +53,9 @@ export function edgeColour(field: string): string {
 /** Dark rows between stacked label cells, and the inset of each cell's UVs: bilinear and mip sampling at a cell's edge must never reach its neighbour's rim. */
 export const LABEL_GUTTER = 32;
 export const LABEL_INSET = 2;
+/** The tunnel names' plate and letters (contrast tested in legibility.test.ts). */
+export const LABEL_PLATE = '#12395c';
+export const LABEL_LETTER = '#f4f6fa';
 export const LABEL_CELL = { w: 1024, h: Math.round(1024 * (SIGN.h / SIGN.w)) } as const;
 
 /**
@@ -65,11 +68,11 @@ export function paintLabels(names: ReadonlyArray<{ key: string; text: string; fi
   if (!made) return null;
   const { c, g } = made;
   const rects: Atlas['rects'] = {};
-  g.fillStyle = '#12395c';
+  g.fillStyle = LABEL_PLATE;
   g.fillRect(0, 0, c.width, c.height); // the gutters are the plate's own dark
   names.forEach((n, i) => {
     const y = i * (h + LABEL_GUTTER);
-    g.fillStyle = '#12395c';
+    g.fillStyle = LABEL_PLATE;
     g.fillRect(0, y, w, h);
     g.strokeStyle = edgeColour(n.field);
     g.lineWidth = 20;
@@ -78,16 +81,33 @@ export function paintLabels(names: ReadonlyArray<{ key: string; text: string; fi
     g.font = `800 ${px}px ${FONT}`;
     g.textAlign = 'center';
     g.textBaseline = 'middle';
-    g.fillStyle = '#f4f6fa';
+    g.fillStyle = LABEL_LETTER;
     g.fillText(n.text, w / 2, y + h / 2 + px * 0.04);
     rects[n.key] = rect(LABEL_INSET, y + LABEL_INSET, w - 2 * LABEL_INSET, h - 2 * LABEL_INSET, c.width, c.height);
   });
   return { texture: texture(c), rects };
 }
 
+/** The board's letters and the plate they sit on (contrast 11.5 : 1, tested in legibility.test.ts). */
+export const LETTER = '#fffaf0';
+export const PLATE = '#0e3a60';
+/** A thin dark edge round each letter: it keeps the letters' outline hard against bright light, where a glow would soften it. */
+const PLATE_EDGE = '#0a2a48';
+
+/** One line of lit letters with a hard edge: a narrow outline under the fill, and no blur of any kind. */
+function crisp(g: CanvasRenderingContext2D, text: string, x: number, y: number, px: number, fill: string, edge: string): void {
+  g.shadowBlur = 0;
+  g.lineJoin = 'round';
+  g.lineWidth = Math.max(2, px * 0.05);
+  g.strokeStyle = edge;
+  g.strokeText(text, x, y);
+  g.fillStyle = fill;
+  g.fillText(text, x, y);
+}
+
 /** A lit board: dark blue with a thin rim and the lines in lit letters, as large as fit. */
 function drawBoard(g: CanvasRenderingContext2D, cx: { x: number; y: number; w: number; h: number }, lines: readonly string[]): void {
-  g.fillStyle = '#11456f';
+  g.fillStyle = PLATE;
   g.fillRect(cx.x, cx.y, cx.w, cx.h);
   g.strokeStyle = '#8ccbea';
   g.lineWidth = 8;
@@ -96,11 +116,7 @@ function drawBoard(g: CanvasRenderingContext2D, cx: { x: number; y: number; w: n
   g.font = `800 ${px}px ${FONT}`;
   g.textAlign = 'center';
   g.textBaseline = 'middle';
-  g.shadowColor = '#6fc0e8';
-  g.shadowBlur = px * 0.18;
-  g.fillStyle = '#fffaf0';
-  lines.forEach((l, i) => g.fillText(l, cx.x + cx.w / 2, cx.y + cx.h / 2 + (i - (lines.length - 1) / 2) * px * 1.05));
-  g.shadowBlur = 0;
+  lines.forEach((l, i) => crisp(g, l, cx.x + cx.w / 2, cx.y + cx.h / 2 + (i - (lines.length - 1) / 2) * px * 1.05, px, LETTER, PLATE_EDGE));
 }
 
 export const JUMBO_CELLS = { wide: { x: 0, y: 0, w: 1024, h: 480 }, tall: { x: 0, y: 512, w: 384, h: 480 } } as const;
@@ -156,10 +172,7 @@ export function paintLedBoard(lines: readonly string[], aspect: number): THREE.C
   lines.slice(0, 2).forEach((t, i) => {
     const px = fit(g, [t.toUpperCase()], w * 0.86, h * (sizes[i] as number));
     g.font = `800 ${px}px ${FONT}`;
-    g.shadowColor = '#f2b65a';
-    g.shadowBlur = px * 0.35;
-    g.fillStyle = i === 0 ? '#fff0d0' : '#f8d28c';
-    g.fillText(t.toUpperCase(), w / 2, h * (lines.length > 1 ? (i === 0 ? 0.36 : 0.76) : 0.5));
+    crisp(g, t.toUpperCase(), w / 2, h * (lines.length > 1 ? (i === 0 ? 0.36 : 0.76) : 0.5), px, i === 0 ? '#fff0d0' : '#f8d28c', '#0d2c48');
   });
   const t = texture(b.c);
   return t;
@@ -179,7 +192,7 @@ export function paintScreens(name: string, ringText: string): Screens | null {
   drawBoard(end.g, { x: 0, y: 0, w: 512, h: 553 }, words.length > 1 ? words : [text]);
   const setRing = (words2: string): void => {
     const { g } = ring;
-    g.fillStyle = '#11456f';
+    g.fillStyle = PLATE;
     g.fillRect(0, 0, 4096, 128);
     g.fillStyle = '#8ccbea';
     g.fillRect(0, 6, 4096, 6);
@@ -195,11 +208,7 @@ export function paintScreens(name: string, ringText: string): Screens | null {
     w.font = `800 ${px}px ${FONT}`;
     w.textAlign = 'center';
     w.textBaseline = 'middle';
-    w.shadowColor = '#6fc0e8';
-    w.shadowBlur = px * 0.2;
-    w.fillStyle = '#fffaf0';
-    w.fillText(t, WORLD.w / 2, WORLD.h / 2);
-    w.shadowBlur = 0;
+    crisp(w, t, WORLD.w / 2, WORLD.h / 2, px, LETTER, PLATE_EDGE);
     // Each long side is one trapezoid of two triangles, so the texture lands on it with a different slant in each half. Undo that
     // pixel by pixel: for every texel find the metre of the flat frame it ends up on (the model's own numbers) and take the colour there.
     const src = w.getImageData(0, 0, WORLD.w, WORLD.h).data;

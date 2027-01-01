@@ -21,6 +21,22 @@ import {
 import { BALL_AT } from './courtLayout';
 import { colourOf, drawIcon, iconMove } from './shootIcons';
 import { setPick } from './rooms/common';
+import { markReadable } from './readable';
+
+let nameFace: Promise<boolean> | null = null;
+/** Texturina for the sign names: the same file the flags use. Resolves true when it had to be fetched (the names then need repainting). */
+function nameFont(): Promise<boolean> {
+  if (typeof document === 'undefined' || typeof FontFace === 'undefined' || !document.fonts) return Promise.resolve(false);
+  if (document.fonts.check("700 20px 'Texturina'") && [...document.fonts].some((f) => f.family.replace(/"/g, '') === 'Texturina' && f.status === 'loaded')) return Promise.resolve(false);
+  nameFace ??= new FontFace('Texturina', `url(${import.meta.env.BASE_URL ?? '/'}fonts/texturina-latin.woff2)`, { weight: '400 800' })
+    .load()
+    .then((f) => {
+      document.fonts.add(f);
+      return true;
+    })
+    .catch(() => false);
+  return nameFace;
+}
 
 export interface ShootAround {
   group: THREE.Group;
@@ -185,7 +201,9 @@ export function createShootAround(o: ShootAroundOptions): ShootAround {
     canvas.width = cellPx * CELL_COLUMNS;
     canvas.height = Math.round(cellPx * 1.2) * rows;
     const c = canvas.getContext('2d');
-    if (c) {
+    const paint = (): void => {
+      if (!c) return;
+      c.clearRect(0, 0, canvas.width, canvas.height);
       interests.forEach((e, i) => {
         const [col, row] = [i % CELL_COLUMNS, Math.floor(i / CELL_COLUMNS)];
         c.save();
@@ -212,11 +230,20 @@ export function createShootAround(o: ShootAroundOptions): ShootAround {
         fit.lines.forEach((t, k) => c.fillText(t, cellPx / 2, lowTop + lowH * 0.36 + (k - (fit.lines.length - 1) / 2) * fit.px * 1.12));
         c.restore();
       });
-    }
+    };
+    paint();
     atlas = own(new THREE.CanvasTexture(canvas));
     atlas.colorSpace = THREE.SRGBColorSpace;
     atlas.generateMipmaps = false;
     atlas.minFilter = THREE.LinearFilter;
+    // The names are painted in Texturina: wait for it (the page may not have used it yet) and repaint when it comes, so no sign keeps
+    // the fallback face, whose widths also made the long names shrink.
+    const tex = atlas;
+    void nameFont().then((came) => {
+      if (!came) return;
+      paint();
+      tex.needsUpdate = true;
+    });
   }
   // Per sign: A = alpha, boost, rot, dy; B = stretch, blink, mask, name; C = the cell's corner in the atlas.
   const A = new Float32Array(Math.max(n, 1) * 4);
@@ -255,7 +282,7 @@ export function createShootAround(o: ShootAroundOptions): ShootAround {
   const nameRgb = vec3(nm.x, nm.y, nm.z);
   signMat.colorNode = inverseAgxNode(mix(nameRgb, iconRgb.min(1), isIcon) as never, 0.85, 8, 0.68) as never;
   signMat.opacityNode = mix(nm.w.mul(b.w).mul(a.x), ic.w.mul(inside).mul(drawn).mul(a.x), isIcon) as never;
-  const signs = new THREE.InstancedMesh(signGeo, signMat, Math.max(n, 1));
+  const signs = markReadable(new THREE.InstancedMesh(signGeo, signMat, Math.max(n, 1)));
   signs.count = n;
   signs.frustumCulled = false;
   signs.renderOrder = 4;

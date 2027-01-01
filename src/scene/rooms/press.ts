@@ -12,6 +12,8 @@ import { flashAt, PRESS_FLASH_TIMES } from './pressFlash';
 import { paintPlate, paintWall } from './pressPaint';
 import { buildPressRoom } from './pressRoom';
 import { buildPressPeople, reporterSeats, type PressPeople } from './pressPeople';
+import { markReadable } from '../readable';
+import { paintCarpet, paintPlaster, paintWood, tileTexture, TILE_METRES, worldTile } from './pressSurface';
 
 const S = PRESS_SET;
 const WALL_W = 9;
@@ -26,13 +28,25 @@ export function buildPress({ palette, tier }: BuildContext): BuiltSet {
   const rise = uniform(0);
   const keyU = uniform(0);
 
+  // Painted surfaces (pressSurface.ts): each is one tile laid by world position; without a DOM the plain colours stay.
+  const surface = (paint: HTMLCanvasElement | null, metres: number, vertical = false): unknown => {
+    if (!paint) return undefined;
+    return worldTile(keep(tileTexture(paint)), metres, vertical);
+  };
+
   // The room: 14 wide, 16 deep, 4.6 high, from the wall behind the stage (z = 4.2) towards the reporters.
-  const room = shell({ width: S.room.width, depth: S.room.depth, height: S.room.height, floor: 0x3a5f80, wall: 0x557da0 });
+  const room = shell({ width: S.room.width, depth: S.room.depth, height: S.room.height, floor: 0x3a5f80,
+    wall: 0x557da0,
+    floorNode: surface(paintCarpet(tier ?? 'medium', 0x3a5f80), TILE_METRES.carpet),
+    wallNode: surface(paintPlaster(tier ?? 'medium', 0x557da0), TILE_METRES.plaster),
+  });
   room.position.z = S.stage.back - S.room.depth / 2;
   group.add(room);
 
   // The stage, its lit front edge, and three steps up its left side.
   const stageMat = std(0xa87850, 0.7);
+  const stageWood = surface(paintWood(tier ?? 'medium', 0xa87850, 5, 31), TILE_METRES.wood);
+  if (stageWood) stageMat.colorNode = stageWood as never;
   const top = S.stage.height;
   box(stageMat, S.stage.width, top, S.stage.back - S.stage.front, 0, top / 2, (S.stage.front + S.stage.back) / 2, group);
   const edge = new THREE.MeshStandardNodeMaterial({ color: 0x10131a, emissive: new THREE.Color(0xffe0a0), emissiveIntensity: 0, roughness: 0.4 });
@@ -74,14 +88,17 @@ export function buildPress({ palette, tier }: BuildContext): BuiltSet {
   side.rotation.y = -Math.PI / 2;
   keep(side.geometry);
   group.add(side);
-  const dressing = buildPressRoom();
+  const dressing = buildPressRoom(tier ?? 'medium');
   group.add(dressing.group);
 
   // The table: a black cloth to the floor, a top slab, one mic, a glass of water and the name plate facing the room.
   const T = S.table;
   const cloth = std(0x1c4462, 0.95);
   box(cloth, T.width - 0.04, T.top - 0.04, T.depth - 0.04, T.x, top + (T.top - 0.04) / 2, T.z, group);
-  box(std(0xb98250, 0.35, 0.2), T.width, 0.04, T.depth + 0.1, T.x, top + T.top - 0.02, T.z, group);
+  const topMat = std(0xb98250, 0.35, 0.2);
+  const topWood = surface(paintWood(tier ?? 'medium', 0xb98250, 3, 41), TILE_METRES.wood);
+  if (topWood) topMat.colorNode = topWood as never;
+  box(keep(topMat), T.width, 0.04, T.depth + 0.1, T.x, top + T.top - 0.02, T.z, group);
   const deck = top + T.top;
   const micMat = std(0x0d0e11, 0.35, 0.7);
   const stand = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.055, 0.02, 14), micMat);
@@ -89,8 +106,11 @@ export function buildPress({ palette, tier }: BuildContext): BuiltSet {
   const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.2, 8), micMat);
   neck.position.set(0.35, deck + 0.12, T.z - 0.05);
   const head = new THREE.Mesh(new THREE.CapsuleGeometry(0.02, 0.07, 4, 10), micMat);
-  head.position.set(0.35, deck + 0.24, T.z - 0.09);
-  head.rotation.x = Math.PI / 2.6;
+  // The head's back end sits on the neck's top (a gooseneck bend): the capsule is 0.11 long, tilted towards -z and slightly up.
+  head.rotation.x = -Math.PI / 2.6;
+  head.position.set(0.35, deck + 0.22 + Math.cos(Math.PI / 2.6) * 0.055, T.z - 0.05 - Math.sin(Math.PI / 2.6) * 0.055);
+  const joint = new THREE.Mesh(new THREE.SphereGeometry(0.013, 8, 6), micMat);
+  joint.position.set(0.35, deck + 0.22, T.z - 0.05);
   const glass = new THREE.Mesh(
     new THREE.CylinderGeometry(0.036, 0.03, 0.1, 14),
     new THREE.MeshStandardNodeMaterial({ color: 0x9fc4d6, roughness: 0.1, transparent: true, opacity: 0.55 }),
@@ -103,13 +123,13 @@ export function buildPress({ palette, tier }: BuildContext): BuiltSet {
     plateMat.colorNode = texture(plateTex) as never;
   }
   // Half the old size, on a small foot so it stands up off the cloth: high enough to be seen above the question panel.
-  const plate = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.085, 0.01), plateMat);
+  const plate = markReadable(new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.085, 0.01), plateMat));
   plate.position.set(0.02, deck + 0.125, T.z - T.depth / 2 + 0.05);
   plate.rotation.x = -0.2;
   const foot = std(0x15171c, 0.6);
   keep(foot);
   const toe = box(foot, 0.1, 0.08, 0.025, 0.02, deck + 0.04, T.z - T.depth / 2 + 0.05);
-  group.add(stand, neck, head, glass, plate, toe);
+  group.add(stand, neck, joint, head, glass, plate, toe);
   [micMat, plateMat].forEach(keep);
 
   // The chair behind the table: the visitor sits in it.

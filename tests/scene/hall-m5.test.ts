@@ -76,7 +76,7 @@ describe('standing poses and stops', () => {
     expect(wide.endFrame('work').fov).toBe(52);
     expect(tall.endFrame('work').fov).toBe(56);
     expect(wide.endFrame('research').fov).toBe(50);
-    expect(tall.endFrame('research').fov).toBe(62);
+    expect(tall.endFrame('research').fov).toBe(67) // M6-B: the lead's lens for Film Study on a phone;
     expect(tall.endFrame('projects')).toEqual(wide.endFrame('projects'));
     wide.dispose();
     tall.dispose();

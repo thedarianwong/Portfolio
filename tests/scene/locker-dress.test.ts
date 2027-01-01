@@ -77,11 +77,6 @@ describe('plate lettering', () => {
       const top = Math.min(...box.map((x) => x.t));
       const bottom = H - Math.max(...box.map((x) => x.b));
       for (const [side, clear, total] of [['left', left, W], ['right', right, W], ['top', top, H], ['bottom', bottom, H]] as const) expect(clear / total, `${company} ${side}`).toBeGreaterThanOrEqual(0.08);
-      expect(Math.abs(top - bottom), company).toBeLessThan(1); // centred as a block
-      // Even spacing: the gap between the blocks is the same wherever a new block starts.
-      const gaps: number[] = [];
-      for (let i = 1; i < rows.length; i++) if (rows[i]!.kind !== rows[i - 1]!.kind) gaps.push(box[i]!.t - box[i - 1]!.b);
-      for (const g of gaps) expect(g, company).toBeCloseTo(gaps[0]!, 4);
     }
   });
   it('shows the company, title and dates whole and in that order, with sizes falling: the company is largest, then the title, then the dates', () => {
@@ -97,6 +92,26 @@ describe('plate lettering', () => {
       expect(size('title')).toBeGreaterThan(size('dates'));
       for (let i = 1; i < rows.length; i++) expect(rows[i]!.y).toBeGreaterThan(rows[i - 1]!.y);
     }
+  });
+  it('keeps the company, the rule and the dates at the same height and size on every plate, whether the role has one line or two', () => {
+    const fits = CASES.filter(([c]) => !c.includes('Malaysia')); // a company too wide for one line wraps, and moves the grid
+    const all = fits.map(([c, t, d]) => layoutPlateText(measure, c, t, d, W, H));
+    const twoLine = layoutPlateText(measure, 'BCI', 'Data and People Analytics and Some Extra Words', 'Sep 2026 - Present', W, H);
+    expect(twoLine.filter((r) => r.kind === 'title').length).toBe(2);
+    for (const rows of [...all, twoLine]) {
+      const ref = all[0]!;
+      for (const kind of ['company', 'dates'] as const) {
+        const [a, b] = [rows.find((r) => r.kind === kind)!, ref.find((r) => r.kind === kind)!];
+        expect(a.y, kind).toBeCloseTo(b.y, 6);
+        expect(a.size, kind).toBeCloseTo(b.size, 6);
+      }
+    }
+  });
+  it('centres a one-line role in the room reserved for two', () => {
+    const one = layoutPlateText(measure, 'BCI', 'Analyst', 'Sep 2026 - Present', W, H);
+    const two = layoutPlateText(measure, 'BCI', 'Data and People Analytics and Some Extra Words', 'Sep 2026 - Present', W, H);
+    const mid = (r: typeof one) => { const t = r.filter((x) => x.kind === 'title'); return (t[0]!.y + t[t.length - 1]!.y) / 2; };
+    expect(mid(one)).toBeCloseTo(mid(two), 6);
   });
   it('a short name is large, and the title and dates stay readable: at least 6% and 4% of the plate height', () => {
     const rows = layoutPlateText(measure, 'BCI', 'Data and Analytics Engineer', 'Sep 2026 - Present', W, H);

@@ -429,6 +429,7 @@ describe('painted words', () => {
           fillRect() {}, strokeRect() {},
           measureText(t: string) { return { width: t.length * parseFloat(/(\d+)px/.exec(ctx.font)![1]!) * 0.62 }; },
           fillText(t: string, x: number) { texts.push({ text: t, px: parseFloat(/(\d+)px/.exec(ctx.font)![1]!), x }); },
+          strokeText() {}, // the letters get a hard edge under the fill (M6-B): the test only counts the filled text
         };
         return { width: 0, height: 0, getContext: () => ctx };
       },

@@ -24,6 +24,7 @@ import { paintJumbotron, paintLabels, paintLedBoard, paintScreens, type Atlas } 
 import type { ModelSlot } from './modelSwap';
 import type { AudienceSet, createAudience } from './courtAudienceMesh';
 import { box, glow, placeLights, setPick, std, type BuildContext, type BuiltSet, type StagedBuild } from './rooms/common';
+import { markReadable } from './readable';
 
 /** What the court needs beyond a room: the words painted over the tunnels and on the jumbotron (both optional: plain boards without). */
 export interface ArenaContext extends BuildContext {
@@ -443,7 +444,7 @@ export function* buildArenaStaged({ exhibits, palette, palettes, roomNames, hall
       mat.map = (atlas as Atlas).texture;
       mat.color.setScalar(1.35);
     } else mat.color.copy(fieldOf(t)).multiplyScalar(1.4);
-    const label = new THREE.Mesh(g, mat);
+    const label = markReadable(new THREE.Mesh(g, mat));
     const rot = tunnelRotY(t);
     const at = new THREE.Vector3(0, SIGN.y, -CUT.face + SIGN.proud - 0.01).applyAxisAngle(new THREE.Vector3(0, 1, 0), rot);
     label.position.set(t.x + at.x, at.y, t.z + at.z);
@@ -690,6 +691,7 @@ export function* buildArenaStaged({ exhibits, palette, palettes, roomNames, hall
           const puv = vec2(float(1).sub(at.x.sub(bb.min.x).div(size.x)), at.y.sub(bb.min.y).div(size.y));
           led.colorNode = tslTexture(tex, puv).rgb.mul(1.5) as never;
           m.material = led;
+          markReadable(m);
           return;
         }
       }
@@ -888,6 +890,7 @@ export function* buildArenaStaged({ exhibits, palette, palettes, roomNames, hall
             mat.map = map;
             mat.color.setScalar(1.5);
             m.material = mat;
+            markReadable(m);
           }
           if (m.name.startsWith('screen_') || m.name === 'light_bar') lit.push(m);
         });

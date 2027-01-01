@@ -2,6 +2,7 @@
 // Models are vertex-coloured with baked occlusion and no textures; their materials are `vc`, `glow` and `glass`.
 import * as THREE from 'three/webgpu';
 import { attribute, dot, max, vec3, vec4 } from 'three/tsl';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { createAudience } from './courtAudienceMesh';
@@ -47,6 +48,47 @@ export async function loadCourtModel(name: string): Promise<THREE.Group> {
   return dressCourtModel(gltf.scene, name);
 }
 
+const BOARD_CREAM = 0xe9dccb;
+const BOARD_ORANGE = 0xe06a30;
+
+/**
+ * The painted border and the shooter's square on the backboard's glass: eight bars, built as one mesh with vertex colours
+ * (one draw call, not eight). `size` and `mid` are the glass's own box; the bars sit on its plane.
+ */
+function hoopFrame(size: THREE.Vector3, mid: THREE.Vector3): THREE.Mesh {
+  const flatX = size.x < size.z;
+  const w = Math.max(size.x, size.z);
+  const h = size.y;
+  const k = h / 1.07;
+  const parts: THREE.BufferGeometry[] = [];
+  // `a` is the offset along the glass's width, `y` the offset up; bw by bh is the bar in that plane, 0.07 k deep.
+  const bar = (bw: number, bh: number, a: number, y: number, hex: number): void => {
+    const box = new THREE.BoxGeometry(flatX ? 0.07 * k : bw, bh, flatX ? bw : 0.07 * k);
+    box.translate(mid.x + (flatX ? 0 : a), mid.y + y, mid.z + (flatX ? a : 0));
+    const c = new THREE.Color(hex);
+    const n = box.getAttribute('position').count;
+    const rgb = new Float32Array(n * 3);
+    for (let i = 0; i < n; i++) rgb.set([c.r, c.g, c.b], i * 3);
+    box.setAttribute('color', new THREE.BufferAttribute(rgb, 3));
+    parts.push(box);
+  };
+  const t = 0.055 * k;
+  const W2 = 0.62 * k;
+  const H2 = 0.47 * k;
+  const low = -h / 2 + 0.17 * k;
+  for (const s of [-1, 1]) {
+    bar(t, h, s * (w / 2 - t / 2), 0, BOARD_CREAM);
+    bar(w, t, 0, s * (h / 2 - t / 2), BOARD_CREAM);
+    bar(t, H2, (s * W2) / 2, low + H2 / 2, BOARD_ORANGE);
+  }
+  bar(W2 + t, t, 0, low, BOARD_ORANGE);
+  bar(W2 + t, t, 0, low + H2, BOARD_ORANGE);
+  const geometry = mergeGeometries(parts, false);
+  parts.forEach((p) => p.dispose());
+  // The bars were placed in the glass's own space (the mid is the glass's centre), so the mesh sits at the origin of its parent.
+  return new THREE.Mesh(geometry, new THREE.MeshBasicNodeMaterial({ vertexColors: true, fog: false }));
+}
+
 /** A parsed model's meshes take the court's node materials; the audience's models carry their instancing builder with them. */
 export function dressCourtModel(scene: THREE.Group, name: string): THREE.Group {
   const made = new Map<string, THREE.Material>();
@@ -71,11 +113,7 @@ export function dressCourtModel(scene: THREE.Group, name: string): THREE.Group {
     for (const g of glass) {
       g.geometry.computeBoundingBox();
       const b = g.geometry.boundingBox!, size = b.getSize(new THREE.Vector3()), mid = b.getCenter(new THREE.Vector3());
-      const flatX = size.x < size.z, w = Math.max(size.x, size.z), h = size.y, k = h / 1.07;
-      const bar = (bw: number, bh: number, a: number, y: number, hex: number): void => { const c = new THREE.Color(hex); const m = new THREE.Mesh(new THREE.BoxGeometry(flatX ? 0.07 * k : bw, bh, flatX ? bw : 0.07 * k), new THREE.MeshBasicNodeMaterial({ color: c, fog: false })); m.position.set(mid.x + (flatX ? 0 : a), mid.y + y, mid.z + (flatX ? a : 0)); g.add(m); };
-      const t = 0.055 * k, W2 = 0.62 * k, H2 = 0.47 * k, low = -h / 2 + 0.17 * k;
-      for (const s of [-1, 1]) { bar(t, h, s * (w / 2 - t / 2), 0, 0xe9dccb); bar(w, t, 0, s * (h / 2 - t / 2), 0xe9dccb); bar(t, H2, s * W2 / 2, low + H2 / 2, 0xe06a30); }
-      bar(W2 + t, t, 0, low, 0xe06a30); bar(W2 + t, t, 0, low + H2, 0xe06a30);
+      g.add(hoopFrame(size, mid));
     }
   }
   // The audience's instancing code lives in this chunk too: its models carry the builder with them.

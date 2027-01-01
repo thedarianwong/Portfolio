@@ -3,11 +3,13 @@
 import * as THREE from 'three/webgpu';
 import { uniform, vec3 } from 'three/tsl';
 import { PRESS_SET } from '../../paths/roomSets';
+import type { QualityTier } from '../../types';
 import { box, std } from './common';
+import { paintWood, tileTexture, TILE_METRES, worldTile } from './pressSurface';
 
 const R = PRESS_SET.room;
 /** The back wall (towards the reporters) and the left wall, where the room is not the step-and-repeat. */
-export function buildPressRoom(): { group: THREE.Group; setFill(level: number): void; dispose(): void } {
+export function buildPressRoom(tier: QualityTier = 'medium'): { group: THREE.Group; setFill(level: number): void; dispose(): void } {
   const group = new THREE.Group();
   const fill = uniform(0);
   const mats: THREE.Material[] = [];
@@ -15,16 +17,28 @@ export function buildPressRoom(): { group: THREE.Group; setFill(level: number): 
   const backZ = PRESS_SET.stage.back - R.depth + 0.04;
   const leftX = -R.width / 2 + 0.04;
   // Out of the lights' reach, so each piece carries a little of its own colour, rising with the room's fill.
-  const lit = (hex: number, rough: number, share: number): THREE.MeshStandardNodeMaterial => {
+  const textures: THREE.Texture[] = [];
+  // Wood grain and seams on the panels and doors (pressSurface.ts); without a DOM they keep their plain colours.
+  const woodOf = (hex: number, planks: number, seed: number, vertical: boolean): unknown => {
+    const paint = paintWood(tier, hex, planks, seed);
+    if (!paint) return null;
+    const t = tileTexture(paint);
+    textures.push(t);
+    return worldTile(t, TILE_METRES.wood, vertical);
+  };
+  const lit = (hex: number, rough: number, share: number, painted: unknown = null): THREE.MeshStandardNodeMaterial => {
     const m = keep(std(hex, rough));
     const c = new THREE.Color(hex);
-    m.emissiveNode = vec3(c.r, c.g, c.b).mul(fill).mul(share) as never;
+    if (painted) {
+      m.colorNode = painted as never;
+      m.emissiveNode = (painted as { mul(n: unknown): { mul(n: unknown): never } }).mul(fill).mul(share) as never;
+    } else m.emissiveNode = vec3(c.r, c.g, c.b).mul(fill).mul(share) as never;
     return m;
   };
-  const panel = lit(0xc89468, 0.9, 0.38);
-  const panel2 = lit(0xb07a50, 0.9, 0.32);
-  const door = lit(0x3d3f86, 0.7, 0.75);
-  const frame = lit(0x2a2454, 0.8, 0.6);
+  const panel = lit(0xc89468, 0.9, 0.38, woodOf(0xc89468, 4, 21, true));
+  const panel2 = lit(0xb07a50, 0.9, 0.32, woodOf(0xb07a50, 4, 22, true));
+  const door = lit(0x3d3f86, 0.7, 0.75, woodOf(0x3d3f86, 6, 23, true)); // blue-purple wood, painted: the grain shows through
+  const frame = lit(0x2a2454, 0.8, 0.6, woodOf(0x2a2454, 5, 24, false));
   const glass = lit(0xffd79a, 0.5, 1.1);
   const trim = lit(0xd8ecf4, 0.5, 0.6);
   const lamp = keep(new THREE.MeshBasicNodeMaterial({ fog: false }));
@@ -60,6 +74,7 @@ export function buildPressRoom(): { group: THREE.Group; setFill(level: number): 
     },
     dispose() {
       mats.forEach((m) => m.dispose());
+      textures.forEach((t) => t.dispose());
       group.traverse((o) => (o as THREE.Mesh).geometry?.dispose());
     },
   };

@@ -219,7 +219,7 @@ describe('court lights and contact shadows', () => {
     expect(lights.filter((l) => (l as THREE.SpotLight).isSpotLight)).toHaveLength(1);
     expect(set.shadowLights).toHaveLength(1);
     expect(lights.filter((l) => !(l as THREE.SpotLight).isSpotLight).map((l) => l.type).sort()).toEqual(['AmbientLight', 'PointLight']);
-    expect(lights.filter((l) => (l as THREE.AmbientLight).isAmbientLight)[0]!.intensity).toBeLessThanOrEqual(0.1);
+    expect(lights.filter((l) => (l as THREE.AmbientLight).isAmbientLight)[0]!.intensity).toBeLessThanOrEqual(0.12); // M6-B golden hour: the shade is lifted from 0.04 to 0.12, still the faintest light
   });
 
   it('every tier grounds the ball, hoop bases, benches and tables with soft contact shadows; the chairs bring their own', () => {

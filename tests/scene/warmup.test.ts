@@ -223,12 +223,12 @@ describe('touch screens', () => {
         expect(passCompile, `${tier} pass compile at init`).not.toHaveBeenCalled();
         s.dispose();
       }
-      // The low tier has no post pass: it may compile in slices straight away.
-      compileAsync.mockClear();
+      // Phones (low) are the exception on WebGL 2 (this mock's backend): it has no such check, so they compile in slices at init, through the pass.
+      passCompile.mockClear();
       const low = make();
       await low.init(canvas, 'low');
       await tick();
-      expect(compileAsync).toHaveBeenCalled();
+      expect(passCompile).toHaveBeenCalled();
       low.dispose();
     } finally {
       vi.stubGlobal('matchMedia', undefined);
@@ -244,9 +244,9 @@ describe('warmUp tier paths', () => {
       compileAsync.mockClear();
       passCompile.mockClear();
       await s.warmUp();
-      // The low tier has no post pass (no bloom, grain or vignette), so it compiles the scene directly.
-      expect(tier === 'low' ? compileAsync : passCompile).toHaveBeenCalledTimes(1);
-      expect(tier === 'low' ? passCompile : compileAsync).not.toHaveBeenCalled();
+      // Every tier renders through the film pass (phones get its lighter version), so the pass is what is warmed.
+      expect(passCompile).toHaveBeenCalledTimes(1);
+      expect(compileAsync).not.toHaveBeenCalled();
       s.dispose();
     });
   }

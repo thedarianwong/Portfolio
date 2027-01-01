@@ -22,9 +22,9 @@ describe('end poses (spec numbers)', () => {
   it('phone, middle: (0, 1.6, 0) to (0, 1.25, -4.6), lens 56', () => {
     expect(END_FRAMES_TALL.work).toEqual({ position: { x: 80, y: 1.6, z: 0 }, target: { x: 80, y: 1.25, z: -4.6 }, fov: 56 });
   });
-  it('film: desktop (0, 1.6, 0) to (0, 2.1, -6) lens 50; phone (0, 1.6, 1.7) to (0, 2, -6) lens 62', () => {
+  it('film: desktop (0, 1.6, 0) to (0, 2.1, -6) lens 50; phone (0, 1.6, 1.7) to (0, 2, -6) lens 67 (M6-B: the wider lens keeps the whole border of the screen in view)', () => {
     expect(END_FRAMES.research).toEqual({ position: { x: 0, y: 1.6, z: 80 }, target: { x: 0, y: 2.1, z: 74 }, fov: 50 });
-    expect(END_FRAMES_TALL.research).toEqual({ position: { x: 0, y: 1.6, z: 81.7 }, target: { x: 0, y: 2, z: 74 }, fov: 62 });
+    expect(END_FRAMES_TALL.research).toEqual({ position: { x: 0, y: 1.6, z: 81.7 }, target: { x: 0, y: 2, z: 74 }, fov: 67 });
   });
   it('endFrame picks the tall pose when width over height is below 1, and only for these two rooms', () => {
     expect(endFrame('work', PHONE)).toEqual(END_FRAMES_TALL.work);

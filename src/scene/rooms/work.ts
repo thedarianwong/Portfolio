@@ -21,6 +21,7 @@ import { paintPhoneFace, paintPlateText } from './workPaint';
 import { inverseAgxNode } from './workTone';
 import { jerseyOutline, offsetPolygon, parseHex, plateBox, plateInk, type Pt } from './workShapes';
 import { LOCKER_LOOK as L } from './workLook';
+import { markReadable } from '../readable';
 
 /** Where the visitor can turn in this room: loaded with the room, used by SceneApi.roomStops. */
 export { lockerStops as workStops } from '../lockerView';
@@ -563,7 +564,8 @@ export function buildWork({ exhibits, tier = 'medium' }: BuildContext): BuiltSet
 
     const body = plateBase(e);
     const trim = trimColour(e);
-    const company = (e.org ?? e.title).trim().replace('Malaysia-Singaporean Club', 'MSSC');
+    // The plate's name is the data's short name when it has one (the lead's data: 'SFU MSSC'), never a replace on the text here.
+    const company = (e.shortName ?? e.org ?? e.title).trim();
     const title = (e.role ?? '').trim();
     const canvas = paintPlateText(company, title, (e.year ?? '').trim(), plateInk(body, trim), textW, Math.round(textW * (P.height / P.width)));
     const lettering = canvas ? tex(new THREE.CanvasTexture(canvas)) : blank;
@@ -571,7 +573,7 @@ export function buildWork({ exhibits, tier = 'medium' }: BuildContext): BuiltSet
       lettering.colorSpace = THREE.SRGBColorSpace;
       lettering.anisotropy = 8;
     }
-    const plate = mesh(plateGeo, plateMaterial(body, trim, lettering, b.plate ? lampPlate : lampOther), locker);
+    const plate = markReadable(mesh(plateGeo, plateMaterial(body, trim, lettering, b.plate ? lampPlate : lampOther), locker));
     plate.position.y = P.bottomAt;
     if (b.plate) slidingPlate = plate;
 

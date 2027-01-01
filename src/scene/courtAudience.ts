@@ -15,9 +15,10 @@ export interface Seat {
 /** Skin tones, hair and clothes: everyday colours, a few brighter; no team colours. */
 export const SKIN_TONES: readonly number[] = [0xf1c9a5, 0xe0ac84, 0xc68863, 0xa86b45, 0x8a5233, 0x5e3a24];
 export const HAIR_TONES: readonly number[] = [0x14100d, 0x2a1d14, 0x4a3020, 0x7a5a36, 0xb08a52, 0x6b6b6b, 0xc9c2b4];
+/** No shirt is near a skin tone (tests/scene/audience.test.ts holds the distance). */
 export const CLOTH_TONES: readonly number[] = [
-  0x4a7aa0, 0x8fa9c0, 0xd9b48a, 0x6fa6a8, 0x6a86a8, 0x2c4a6c, 0xeee6d6, 0x5fa3c8, 0xd09a72, 0x6478a0, // muted
-  0xe08e52, 0x58b0c0, 0xf0cf82, 0xc86a66, 0x3f92cc, // a few brighter
+  0x4a7aa0, 0x8fa9c0, 0x7b4f74, 0x6fa6a8, 0x6a86a8, 0x2c4a6c, 0xeee6d6, 0x5fa3c8, 0xd6a31f, 0x6478a0, // muted: blues, plum, cream, mustard
+  0xa04a5e, 0x58b0c0, 0xf0cf82, 0xc86a66, 0x3f92cc, // a few brighter
 ];
 
 /** Chairs allowed per tier (the people are about 92% of them). */

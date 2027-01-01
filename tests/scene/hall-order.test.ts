@@ -9,17 +9,20 @@ import { FIXTURE_EXHIBITS } from './fixtures';
 
 const gate: { mode: 'hold' | 'free'; release: (() => void) | null; fail: (() => void) | null } = { mode: 'hold', release: null, fail: null };
 let loop: (() => void) | null = null;
+// Every tier renders through the film pass, so the compile the test holds is the pass's own.
+function holdCompile(): Promise<void> {
+  return gate.mode === 'hold'
+    ? new Promise<void>((res, rej) => {
+        gate.release = res;
+        gate.fail = () => rej(new Error('compile failed'));
+      })
+    : Promise.resolve();
+}
 vi.mock('../../src/scene/renderer', () => ({
   createRenderer: async () => ({
     backend: 'WebGL2',
     renderer: {
-      compileAsync: () =>
-        gate.mode === 'hold'
-          ? new Promise<void>((res, rej) => {
-              gate.release = res;
-              gate.fail = () => rej(new Error('compile failed'));
-            })
-          : Promise.resolve(),
+      compileAsync: holdCompile,
       getRenderTarget: () => null,
       getMRT: () => null,
       contextNode: null,
@@ -38,7 +41,7 @@ vi.mock('../../src/scene/renderer', () => ({
       getDrawingBufferSize: (v: THREE.Vector2) => v.set(100, 100),
     },
   }),
-  createBloomPipeline: () => ({ key: 'x', pipeline: { render: () => {} }, scenePass: { compileAsync: () => Promise.resolve(), renderTarget: null }, dispose: () => {} }),
+  createBloomPipeline: () => ({ key: 'x', pipeline: { render: () => {} }, scenePass: { compileAsync: holdCompile, renderTarget: null }, dispose: () => {} }),
 }));
 vi.mock('../../src/scene/courtModels', () => ({
   loadCourtModel: async () => {

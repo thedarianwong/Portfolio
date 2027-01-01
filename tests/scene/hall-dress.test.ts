@@ -10,11 +10,15 @@ import { FIXTURE_EXHIBITS } from './fixtures';
 
 let release: (() => void) | null = null;
 const gate = { hold: true };
+// Every tier renders through the film pass, so the compile the test holds is the pass's own.
+function holdCompile(): Promise<void> {
+  return gate.hold ? new Promise<void>((r) => { release = r; }) : Promise.resolve();
+}
 vi.mock('../../src/scene/renderer', () => ({
   createRenderer: async () => ({
     backend: 'WebGL2',
     renderer: {
-      compileAsync: () => (gate.hold ? new Promise<void>((r) => { release = r; }) : Promise.resolve()),
+      compileAsync: holdCompile,
       getRenderTarget: () => null,
       getMRT: () => null,
       contextNode: null,
@@ -32,7 +36,7 @@ vi.mock('../../src/scene/renderer', () => ({
     },
   }),
   createBloomPipeline: () => {
-    return { key: 'x', pipeline: { render: () => {} }, scenePass: { compileAsync: () => Promise.resolve(), renderTarget: null }, dispose: () => {} };
+    return { key: 'x', pipeline: { render: () => {} }, scenePass: { compileAsync: holdCompile, renderTarget: null }, dispose: () => {} };
   },
 }));
 vi.mock('../../src/scene/courtModels', () => ({ loadCourtModel: async () => { const g = new THREE.Group(); g.add(new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1))); g.children[0]!.name = 'MODEL'; return g; } }));

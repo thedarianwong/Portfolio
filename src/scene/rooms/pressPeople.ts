@@ -39,12 +39,15 @@ export function reporterSeats(): Reporter[] {
     for (let c = 0; c < R.perRow; c++) {
       // The asker is second row, column 4, on PRESS_SET.asker; the other rows are shifted a little against it.
       const x = PRESS_SET.asker.x + (c - 4) * 1.6 + (ROW_SHIFT[r] ?? 0);
+      // The front row is the camera's nearest: its outer four seats stay empty, so no big figure is cut by the frame's edge or seen at a bent angle.
+      if (r === 0 && Math.abs(c - 3.5) > 2) continue;
       const asker = r === 1 && c === 4;
       const n = next();
       out.push({
         x,
         z,
-        variant: n < 0.5 ? 0 : n < 0.8 ? 1 : 3,
+        // The asker is always the calm seated figure (variant 0: both hands down), so it has exactly the arm we raise and one at rest.
+        variant: asker || n < 0.5 ? 0 : n < 0.8 ? 1 : 3,
         skin: pick(SKIN_TONES),
         hair: pick(HAIR_TONES),
         // Dark: a quarter of the court's brightness range is kept.
@@ -233,12 +236,15 @@ export function buildPressPeople(peopleModel: THREE.Object3D, chairModel: THREE.
     const bare = new THREE.MeshStandardNodeMaterial({ color: skin.clone().multiplyScalar(DARK * 0.95), roughness: 0.7 });
     disposables.push(sleeve, bare);
     const [UPPER, FORE] = [0.3, 0.27];
-    shoulder.add(new THREE.Mesh(new THREE.SphereGeometry(0.07, 14, 10), sleeve));
-    shoulder.add(new THREE.Mesh(new THREE.CylinderGeometry(0.056, 0.05, UPPER, 12).translate(0, -UPPER / 2, 0), sleeve));
+    // Faceted like the court's own figures (six sides, flat shading), the parts overlapping so no joint shows a gap: the sleeve
+    // reaches over the elbow, the forearm is slightly longer than the elbow to the wrist, and the hand is a flat block-like mitt.
+    for (const m of [sleeve, bare]) m.flatShading = true;
+    shoulder.add(new THREE.Mesh(new THREE.IcosahedronGeometry(0.068, 0), sleeve));
+    shoulder.add(new THREE.Mesh(new THREE.CylinderGeometry(0.056, 0.05, UPPER + 0.02, 6).translate(0, -UPPER / 2, 0), sleeve));
     elbow.position.y = -UPPER;
-    elbow.add(new THREE.Mesh(new THREE.SphereGeometry(0.05, 12, 8), sleeve));
-    elbow.add(new THREE.Mesh(new THREE.CylinderGeometry(0.047, 0.036, FORE, 12).translate(0, -FORE / 2, 0), bare));
-    const hand = new THREE.Mesh(new THREE.SphereGeometry(0.05, 12, 8).scale(1, 1.2, 0.45).translate(0, -FORE - 0.05, 0), bare);
+    elbow.add(new THREE.Mesh(new THREE.IcosahedronGeometry(0.052, 0), sleeve));
+    elbow.add(new THREE.Mesh(new THREE.CylinderGeometry(0.047, 0.036, FORE + 0.02, 6).translate(0, -FORE / 2 + 0.01, 0), bare));
+    const hand = new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.1, 0.035).translate(0, -FORE - 0.04, 0), bare);
     elbow.add(hand);
     shoulder.add(elbow);
     shoulder.position.set(0.25, 0.99, -0.02); // person space: x is their right, the figure faces -z
