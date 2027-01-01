@@ -2,9 +2,11 @@
 import * as THREE from 'three/webgpu';
 import { describe, expect, it } from 'vitest';
 import { SIGNS } from '../../src/paths/roomSets';
-import { createShootAround, fitName, interestsOf } from '../../src/scene/shootAround';
+import { createShootAround, interestsOf } from '../../src/scene/shootAround';
+import { fitName } from '../../src/scene/shootNames';
 import { isShown, projectMesh } from '../../src/scene/readable';
-import { hasIcon, iconMove } from '../../src/scene/shootIcons';
+import { hasIcon } from '../../src/scene/shootDraw';
+import { iconMove } from '../../src/scene/shootIcons';
 import { isShootLevel, SHOOT_LEVELS } from '../../src/scene/shootLevels';
 
 const ex = (id: string, room = 'personal'): { id: string; title: string; room: string } => ({ id, title: id, room });

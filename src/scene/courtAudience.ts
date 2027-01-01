@@ -1,6 +1,7 @@
 // The courtside audience: where the chairs stand and who sits in them. Pure data: the arena instances the models over it.
 import type { QualityTier } from '../types';
-import { CUT, FLOOR, HEAD_ABOVE, HOOP, HOOP_SIGHT, LOWER, OVAL_LONGER, STAND, TUNNELS, courtSolids, inGap, ovalAt, ovalValue, partlyCovered, sightBlocker } from './courtLayout';
+import { CUT, FLOOR, HOOP, HOOP_SIGHT, LOWER, OVAL_LONGER, STAND, TUNNELS, inGap, ovalAt, ovalValue } from './courtLayout';
+import { HEAD_ABOVE, courtSolids, partlyCovered, sightBlocker } from './courtSight';
 
 export interface Seat {
   x: number;

@@ -2,8 +2,9 @@
 import { describe, expect, it } from 'vitest';
 import { CLOTH_TONES, HAIR_TONES, SEATS_PER_TIER, SKIN_TONES, WALK_CLEAR, audienceSeats, walkDistance } from '../../src/scene/courtAudience';
 import {
-  aboveSign, CUT, FLOOR, HEAD_ABOVE, HOOP, HOOP_SIGHT, LOWER, TUNNELS, courtSolids, inCut, inCutAisle, inGap, ovalAt, partlyCovered, rowCutLimit, rowR, rowTread, sightBlocker,
+  aboveSign, CUT, FLOOR, HOOP, HOOP_SIGHT, LOWER, TUNNELS, inCut, inCutAisle, inGap, ovalAt, rowCutLimit, rowR, rowTread,
 } from '../../src/scene/courtLayout';
+import { HEAD_ABOVE, courtSolids, partlyCovered, sightBlocker } from '../../src/scene/courtSight';
 
 const TIERS = ['low', 'medium', 'high'] as const;
 

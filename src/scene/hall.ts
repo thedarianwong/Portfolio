@@ -4,7 +4,7 @@ import type { CameraPose, Exhibit, PickTarget, PlaceId, QualityTier, RetireLevel
 import { buildArenaStaged, type ArenaContext } from './arena';
 import { courtStops } from './courtLayout';
 import { groupOf, PLACE_ORIGIN, type GroupId } from './layout';
-import { createPicker, type Picker } from './picking';
+import type { Picker } from './picking';
 import { setLookTime } from './lighting';
 import { postFor } from './look';
 import { createDipPlan, createSwapper, type Swapper } from './modelSwap';
@@ -802,15 +802,20 @@ export function createHallScene(deps: SceneDeps): HallScene {
       }
       activate(active); // a showPlace that ran before init keeps its place
       applyTier();
-      picker = createPicker({
-        canvas,
-        camera,
-        bus: deps.bus,
-        pickables: () => {
-          camera.updateMatrixWorld();
-          built.get(groupOf(active))?.fit?.(camera); // a tap before the first drawn frame meets the layout for this camera
-          return [...built.values()].flatMap((s) => s.pickables);
-        },
+      // The picker is a few hundred bytes of code nobody needs before the first tap: it comes in its own small chunk right after
+      // init (long before anyone can tap a frame), so the court's first frame does not carry it.
+      void import('./picking').then((m) => {
+        if (disposed) return;
+        picker = m.createPicker({
+          canvas,
+          camera,
+          bus: deps.bus,
+          pickables: () => {
+            camera.updateMatrixWorld();
+            built.get(groupOf(active))?.fit?.(camera); // a tap before the first drawn frame meets the layout for this camera
+            return [...built.values()].flatMap((s) => s.pickables);
+          },
+        });
       });
       // Hover (mouse and pen only): the shown place may light a pickable under the pointer.
       onMove = (e: PointerEvent): void => {
