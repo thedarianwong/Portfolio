@@ -1,84 +1,27 @@
-/* The pop-up (M5-D, docs/specs/m5-d-popup-and-names.md, look from docs/design/popup-mockup.html).
-   In motion mode main#simple is one centred dialog over the room: broken glowing bars outside the panel, a boxed title that
-   stays while the text scrolls, a one-line text, a facts box with icons, the story and the links. One layout for every page
-   that opens over a room (a project, a job, a school, an interest, a category list, "In this room"); only the colours and
-   the lettering change from room to room, through the small token set below. The Press Conference's question docks along
-   the bottom in the same frame (the dock's own contents are in rooms/press.css).
+/* The pop-up (M5-D, restyled in M6-B / ADR-005). In motion mode main#simple is one centred dialog over the room: a plain dark
+   panel, rounded like the buttons, with a thin line in the room's accent; a boxed title that stays while the text scrolls, a
+   one-line text, a facts box with icons, the story and the links. One layout for every page that opens over a room (a project,
+   a job, a school, an interest, a category list, "In this room"). The Press Conference's question docks along the bottom in
+   the same panel (the dock's own contents are in rooms/press.css). Buttons inside are the shared ones (buttons.css).
    Simple mode is not touched here: the two wrapper divs are display:contents and nothing below applies.
-   Contrast (text on the panel over the brightest room, a white canvas under the 86 % panel) is measured in
+   Contrast (text on the panel over the brightest room, a white canvas under the panel) is measured in
    tests/ui/popupContrast.test.ts from the numbers in this file. Status chips keep their ADR-002 colours. */
 
-/* ---------- Tokens: one set per room ---------- */
-:root,
-body[data-room='court'],
-body[data-room='personal'] {
-  /* Personal: court blue. Also what the court shows until a room is known. */
+/* ---------- Tokens: one set for every room, and the room's accent for the line ---------- */
+:root {
   --pop-font: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
-  --pop-line: #8ccbea;
   --pop-hot: #fff0d0;
-  --pop-glow: 95 170 216;
-  --pop-deep: 20 70 104;
-  --pop-deeper: 9 36 58;
+  --pop-deep: 13 40 66;
+  --pop-deeper: 7 24 42;
   --pop-text: #fbfaf5;
   --pop-soft: #c4dce8;
-  --pop-btn: #1f6694;
+  --pop-line: var(--room-accent);
+  --pop-edge: color-mix(in srgb, var(--room-accent) 55%, transparent);
 }
-body[data-room='projects'] {
-  --pop-font: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
-  --pop-line: #8ccbea;
-  --pop-hot: #fff0d0;
-  --pop-glow: 95 170 216;
-  --pop-deep: 20 70 104;
-  --pop-deeper: 9 36 58;
-  --pop-text: #fbfaf5;
-  --pop-soft: #c4dce8;
-  --pop-btn: #1f6694;
-}
-body[data-room='work'] {
-  --pop-font: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
-  --pop-line: #8ccbea;
-  --pop-hot: #fff0d0;
-  --pop-glow: 95 170 216;
-  --pop-deep: 20 70 104;
-  --pop-deeper: 9 36 58;
-  --pop-text: #fbfaf5;
-  --pop-soft: #c4dce8;
-  --pop-btn: #1f6694;
-}
-body[data-room='research'] {
-  --pop-font: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
-  --pop-line: #8ccbea;
-  --pop-hot: #fff0d0;
-  --pop-glow: 95 170 216;
-  --pop-deep: 20 70 104;
-  --pop-deeper: 9 36 58;
-  --pop-text: #fbfaf5;
-  --pop-soft: #c4dce8;
-  --pop-btn: #1f6694;
-}
-body[data-room='education'] {
-  /* Gold and cream. */
-  --pop-font: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
-  --pop-line: #8ccbea;
-  --pop-hot: #fff0d0;
-  --pop-glow: 95 170 216;
-  --pop-deep: 20 70 104;
-  --pop-deeper: 9 36 58;
-  --pop-text: #fbfaf5;
-  --pop-soft: #c4dce8;
-  --pop-btn: #1f6694;
-}
-body[data-room='press'] {
-  /* Silver. */
-  --pop-font: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
-  --pop-line: #8ccbea;
-  --pop-hot: #fff0d0;
-  --pop-glow: 95 170 216;
-  --pop-deep: 20 70 104;
-  --pop-deeper: 9 36 58;
-  --pop-text: #fbfaf5;
-  --pop-soft: #c4dce8;
-  --pop-btn: #1f6694;
+body[data-room] {
+  /* The thin line, and the softer line of the boxes inside, are the room's accent. */
+  --pop-line: var(--room-accent);
+  --pop-edge: color-mix(in srgb, var(--room-accent) 55%, transparent);
 }
 
 /* ---------- Facts: the same list in both modes ---------- */
@@ -124,8 +67,7 @@ html:not([data-mode='motion']) .facts svg {
 .pop-box {
   display: contents;
 }
-.pop-scrim,
-.pop-frame {
+.pop-scrim {
   display: none;
 }
 
@@ -187,35 +129,6 @@ html[data-mode='motion'] .hall-pop[data-pop='dock'] .pop-box {
   pointer-events: auto;
 }
 
-/* ---------- The frame: broken bars outside the panel, thick on two corners ---------- */
-html[data-mode='motion'] .hall-pop:is([data-pop='open'], [data-pop='dock']) .pop-frame {
-  position: absolute;
-  inset: -16px;
-  display: block;
-  pointer-events: none;
-  filter: drop-shadow(0 0 7px rgb(var(--pop-glow) / 0.85)) drop-shadow(0 0 20px rgb(var(--pop-glow) / 0.45));
-  --g: linear-gradient(var(--pop-line), var(--pop-line));
-  background:
-    var(--g) 0 0 / 46% 5px,
-    var(--g) 49% 0 / 26px 5px,
-    var(--g) 53.5% 0 / 12px 5px,
-    var(--g) 100% 0 / 20% 3px,
-    var(--g) 0 0 / 5px 44%,
-    var(--g) 0 52% / 5px 20px,
-    var(--g) 100% 0 / 3px 22%,
-    var(--g) 100% 100% / 46% 5px,
-    var(--g) 51% 100% / 26px 5px,
-    var(--g) 46.5% 100% / 12px 5px,
-    var(--g) 0 100% / 20% 3px,
-    var(--g) 100% 100% / 5px 44%,
-    var(--g) 100% 48% / 5px 20px,
-    var(--g) 0 100% / 3px 22%;
-  background-repeat: no-repeat;
-}
-html[data-mode='motion'] .hall-pop[data-pop='dock'] .pop-frame {
-  inset: -10px;
-}
-
 /* ---------- The panel: main#simple, the scroller ---------- */
 html[data-mode='motion'] .pop-box > main#simple {
   --head: 26px;
@@ -226,10 +139,10 @@ html[data-mode='motion'] .pop-box > main#simple {
   margin: 0;
   /* No padding on top: a sticky title measures from inside the scroller's padding, so its own margin makes the gap. */
   padding: 0 var(--pad) 32px;
-  border: 1.5px solid rgb(var(--pop-glow) / 0.75);
-  border-radius: 0;
-  background: radial-gradient(120% 70% at 50% 0, rgb(var(--pop-deep) / 0.86), rgb(var(--pop-deeper) / 0.9));
-  box-shadow: inset 0 0 50px rgb(var(--pop-glow) / 0.16);
+  border: 1.5px solid var(--pop-line);
+  border-radius: 12px;
+  background: linear-gradient(rgb(var(--pop-deep) / 0.94), rgb(var(--pop-deeper) / 0.96));
+  box-shadow: 0 12px 40px rgb(0 0 0 / 0.45);
   color: var(--pop-text);
   font: 400 18px/1.6 var(--pop-font);
   overflow-x: hidden;
@@ -261,11 +174,11 @@ html[data-mode='motion'] .pop-box > main#simple[data-panel='open'] h1 {
   border: 0;
   outline: 1.5px solid var(--pop-line);
   outline-offset: -1.5px;
+  border-radius: var(--btn-r);
   color: var(--pop-hot);
   font: 700 clamp(26px, 4.4vw, 40px) / 1.08 var(--pop-font);
   letter-spacing: 0;
   text-align: center;
-  text-shadow: 0 0 18px rgb(var(--pop-glow) / 0.8);
   text-wrap: balance;
   overflow-wrap: anywhere;
   -webkit-text-stroke: 0;
@@ -301,7 +214,7 @@ html[data-mode='motion'] .pop-box > .panel-close {
   justify-content: center;
   background: none;
   border: 1.5px solid transparent;
-  border-radius: 0;
+  border-radius: var(--btn-r);
   color: var(--pop-text);
   font: 600 16px/1 var(--pop-font);
   -webkit-mask: none;
@@ -313,7 +226,7 @@ html[data-mode='motion'] .pop-box > .panel-close svg {
   height: 18px;
 }
 html[data-mode='motion'] .pop-box > .panel-close:hover {
-  background: var(--pop-btn);
+  background: color-mix(in srgb, var(--btn) 78%, #000);
   border-color: var(--pop-line);
   text-decoration: none;
 }
@@ -347,7 +260,8 @@ html[data-mode='motion'] .pop-box > main#simple .facts {
   gap: 0 36px;
   margin: 0 0 26px;
   padding: 8px 22px;
-  border: 1.5px solid rgb(var(--pop-glow) / 0.55);
+  border: 1.5px solid var(--pop-edge);
+  border-radius: var(--btn-r);
 }
 html[data-mode='motion'] .pop-box > main#simple .facts > div {
   display: grid;
@@ -367,7 +281,6 @@ html[data-mode='motion'] .pop-box > main#simple .facts svg {
   stroke-width: 1.8;
   stroke-linecap: round;
   stroke-linejoin: round;
-  filter: drop-shadow(0 0 5px rgb(var(--pop-glow) / 0.9));
 }
 html[data-mode='motion'] .pop-box > main#simple .facts dt {
   color: var(--pop-soft);
@@ -405,7 +318,7 @@ html[data-mode='motion'] .pop-box > main#simple .see-also {
   margin-top: 22px;
 }
 
-/* Every link that is a button: the links, See also, Back, and the category links. */
+/* Every link that is a button: the links, See also, Back, and the category links. Their colours are buttons.css; this is the shape. */
 html[data-mode='motion'] .pop-box > main#simple :is(.links a, .see-also a, p > a, .back a, nav[aria-label='Frames'] a) {
   display: inline-flex;
   align-items: center;
@@ -415,21 +328,8 @@ html[data-mode='motion'] .pop-box > main#simple :is(.links a, .see-also a, p > a
   min-width: 44px;
   min-height: 44px;
   padding: 0 16px;
-  border: 1.5px solid var(--pop-line);
-  border-radius: 0;
-  background: rgb(var(--pop-deeper) / 0.92);
-  box-shadow: none;
-  -webkit-mask: none;
-  mask: none;
-  color: var(--pop-text);
-  font: 600 16px / 1.15 var(--pop-font);
-  text-decoration: none;
+  font: 700 16px / 1.15 var(--pop-font);
   overflow-wrap: anywhere;
-  cursor: pointer;
-}
-html[data-mode='motion'] .pop-box > main#simple :is(.links a, .see-also a, p > a, .back a, nav[aria-label='Frames'] a):hover {
-  background: var(--pop-btn);
-  text-decoration: none;
 }
 html[data-mode='motion'] .pop-box > main#simple a:focus-visible {
   outline: 3px solid var(--orange);
@@ -492,15 +392,15 @@ html[data-mode='motion'] .pop-box > main#simple .plaque {
   row-gap: 2px;
   box-sizing: border-box;
   padding: 10px 48px 12px 16px;
-  border: 1.5px solid rgb(var(--pop-glow) / 0.55);
-  border-radius: 0;
+  border: 1.5px solid var(--pop-edge);
+  border-radius: var(--btn-r);
   background: rgb(var(--pop-deeper) / 0.55);
   -webkit-mask: none;
   mask: none;
   color: var(--pop-text);
 }
 html[data-mode='motion'] .pop-box > main#simple .plaque:is(:hover, :has(a:focus-visible)) {
-  background: var(--pop-btn);
+  background: color-mix(in srgb, var(--btn) 78%, #000);
   border-color: var(--pop-line);
 }
 html[data-mode='motion'] .pop-box > main#simple .plaque::after {
@@ -559,7 +459,7 @@ html[data-mode='motion'] .pop-box > main#simple .empty {
   max-width: none;
   margin: 0 0 22px;
   padding: 16px;
-  border: 1.5px dashed rgb(var(--pop-glow) / 0.55);
+  border: 1.5px dashed var(--pop-edge);
   color: var(--pop-soft);
   text-align: center;
 }
@@ -574,9 +474,6 @@ html[data-mode='motion'] .pop-box > main#simple .empty {
   }
   html[data-mode='motion'] .hall-pop[data-pop='dock'] {
     padding-bottom: calc(var(--s-3) + env(safe-area-inset-bottom, 0px));
-  }
-  html[data-mode='motion'] .hall-pop:is([data-pop='open'], [data-pop='dock']) .pop-frame {
-    inset: -9px;
   }
   html[data-mode='motion'] .pop-box > main#simple[data-panel='open'] {
     --head: 54px;
@@ -652,9 +549,6 @@ html[data-mode='motion'] .pop-box > main#simple .empty {
     top: 4px;
     right: 4px;
   }
-  html[data-mode='motion'] .hall-pop:is([data-pop='open'], [data-pop='dock']) .pop-frame {
-    inset: -8px;
-  }
 }
 @media (max-height: 520px) and (max-width: 700px) {
   html[data-mode='motion'] .hall-pop[data-pop='open'] .pop-box {
@@ -666,9 +560,6 @@ html[data-mode='motion'] .pop-box > main#simple .empty {
 @media (prefers-reduced-motion: no-preference) {
   html[data-mode='motion'] .hall-pop[data-pop='open'] .pop-box > main#simple {
     animation: pop-unfold 320ms var(--ease-settle) both;
-  }
-  html[data-mode='motion'] .hall-pop[data-pop='open'] .pop-frame {
-    animation: pop-lit 420ms 80ms both;
   }
   html[data-mode='motion'] .hall-pop[data-pop='open'] .pop-scrim {
     animation: pop-dim 300ms ease-out both;
@@ -685,22 +576,6 @@ html[data-mode='motion'] .pop-box > main#simple .empty {
   to {
     clip-path: inset(0);
     opacity: 1;
-  }
-}
-@keyframes pop-lit {
-  from {
-    opacity: 0;
-    scale: 1.04;
-  }
-  40% {
-    opacity: 1;
-  }
-  55% {
-    opacity: 0.45;
-  }
-  to {
-    opacity: 1;
-    scale: 1;
   }
 }
 @keyframes pop-dim {

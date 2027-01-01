@@ -3,14 +3,13 @@
 // the "In this room" button every other room gets (the Shoot Around too: its places are links over the signs). The
 // Press Conference shows its page's question block as a dock along the bottom (pressQuestion.ts) in the same frame.
 //
-// main#simple is the scroller, so the glowing bars and the dimmed room sit in elements round it:
+// main#simple is the scroller, so the dimmed room sits in an element round it:
 //   div.hall-pop            fixed over the screen; centres the box (or docks it); holds the scrim
 //     div.pop-scrim         the room, dimmed (and blurred where that is cheap); a tap on it closes
 //     div.pop-box           the pop-up's own box: role=dialog, aria-modal, named by the page's h1
-//       div.pop-frame       the glowing bars, outside the panel
 //       button.panel-close  X, 44 px, before the text in Tab order
 //       main#simple         the scroller; the box carries role=dialog, aria-modal, named by the h1
-// In simple mode both divs are display:contents, so the page is the page it was: no dialog, no frame, no blur.
+// In simple mode both divs are display:contents, so the page is the page it was: no dialog, no blur.
 // While the dialog is open everything else on the page is inert and Tab wraps inside it; focus returns on close.
 import type { HallMachine, HallState, Mode } from '../types';
 import { createPressQuestion } from './pressQuestion';
@@ -82,11 +81,8 @@ export function createPanel(
   scrim.setAttribute('aria-hidden', 'true');
   const box = document.createElement('div');
   box.className = 'pop-box';
-  const frame = document.createElement('div');
-  frame.className = 'pop-frame';
-  frame.setAttribute('aria-hidden', 'true');
   main.before(wrap);
-  box.append(frame, closeBtn, main);
+  box.append(closeBtn, main);
   wrap.append(scrim, box);
   wrap.after(listBtn);
   const root = document.documentElement;

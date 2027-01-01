@@ -129,13 +129,12 @@ describe('the pop-up is a true dialog', () => {
     expect(main().dataset['panel']).toBe('open');
     expect(wrap().dataset['pop']).toBe('open');
     expect(document.documentElement.dataset['pop']).toBe('open');
-    // main#simple is the scroller; the bars and the dimmed room are siblings round it, not parts of it.
+    // main#simple is the scroller; the dimmed room is a sibling round it, not part of it (M6-B: no glowing frame any more).
     expect(main().parentElement).toBe(box());
     expect(box().className).toBe('pop-box');
-    expect(box().querySelector('.pop-frame')?.getAttribute('aria-hidden')).toBe('true');
+    expect(box().querySelector('.pop-frame')).toBeNull();
     expect(wrap().querySelector('.pop-scrim')?.getAttribute('aria-hidden')).toBe('true');
-    expect(box().firstElementChild?.className).toBe('pop-frame');
-    expect(main().contains(box().querySelector('.pop-frame'))).toBe(false);
+    expect(box().firstElementChild?.className).toBe('panel-close');
   });
 
   it('a category list and "In this room" are dialogs too, with their own title', async () => {
@@ -381,7 +380,7 @@ describe('simple mode is a plain page', () => {
     };
     const loose = selectors.flatMap(split).filter((p) => !p.startsWith("html[data-mode='motion']"));
     for (const sel of loose) {
-      expect(sel, sel).toMatch(/^(:root|body\[data-room=|\.hall-pop$|\.pop-box$|\.pop-scrim$|\.pop-frame$|\.facts|main#simple( \.exhibit)? > p > a$|html:not\(\[data-mode='motion'\]\) \.facts)/);
+      expect(sel, sel).toMatch(/^(:root|body\[data-room[=\]]|\.hall-pop$|\.pop-box$|\.pop-scrim$|\.facts|main#simple( \.exhibit)? > p > a$|html:not\(\[data-mode='motion'\]\) \.facts)/);
     }
   });
 });
@@ -413,11 +412,11 @@ describe('motion, reduced motion, and the room behind', () => {
     expect(popupCss).toMatch(/text-wrap: balance/);
   });
 
-  it('it is the same layout in all six rooms: one token set each, six in all', () => {
-    for (const room of ['projects', 'work', 'research', 'education', 'personal', 'press']) {
-      expect(popupCss, room).toMatch(new RegExp(`body\\[data-room='${room}'\\]`));
-    }
-    expect(popupCss.match(/--pop-deeper:/g)).toHaveLength(6);
+  it('it is the same panel in all six rooms: one token set, and only the thin line takes the room accent (M6-B)', () => {
+    expect(popupCss.match(/--pop-deeper:/g)).toHaveLength(1);
+    expect(popupCss).toMatch(/--pop-line:\s*var\(--room-accent\)/);
+    expect(popupCss).not.toMatch(/body\[data-room='(projects|work|research|education|personal|press)'\]/);
+    expect(popupCss).not.toMatch(/pop-frame|pop-glow|drop-shadow/);
   });
 });
 
