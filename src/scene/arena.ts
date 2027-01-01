@@ -743,8 +743,8 @@ export function* buildArenaStaged({ exhibits, palette, palettes, roomNames, hall
         group.add(model, left);
         const boards = (model.userData.createBoards as typeof createBoards | undefined)?.(hallOf ?? SITE_NAME, SITE_NAME);
         if (boards) {
-          // Almost dark in Shoot Around: a lit board stood right behind the signs' names on phones.
-          tagReveal(boards, { kind: 'house' }, reveal, float(1).sub(shootKey.mul(0.8).clamp(0, 0.8)) as never);
+          // Dark in Shoot Around: a lit board stood right behind the signs' names.
+          tagReveal(boards, { kind: 'house' }, reveal, float(1).sub(shootKey.clamp(0, 1)) as never);
           group.add(boards);
         }
         // Gone, not hidden: a warm-up draw in flight cannot bring it back.

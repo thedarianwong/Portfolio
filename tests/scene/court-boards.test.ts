@@ -1,8 +1,8 @@
 // The lit boards along the stands' front wall: clear of every tunnel, whole words only, readable, our own names only; and the look of the back hoop.
 import * as THREE from 'three/webgpu';
 import { describe, expect, it } from 'vitest';
-import { BOARD_LETTER, BOARDS, boardGeometry, boardPanels, boardRuns, createBoards } from '../../src/scene/courtBoards';
-import { CUT, inTunnel, LOWER, TUNNELS } from '../../src/scene/courtLayout';
+import { BOARD_LETTER, BOARDS, boardGeometry, boardPanels, boardRuns, createBoards, STRIP, stripGeometry } from '../../src/scene/courtBoards';
+import { CUT, inTunnel, LOWER, RIBBON, TUNNELS, UPPER } from '../../src/scene/courtLayout';
 import { courtMaterial } from '../../src/scene/courtModels';
 
 const lum = (hex: string): number => {
@@ -46,6 +46,14 @@ describe('the boards round the court', () => {
     const panels = boardPanels('Darian Wong', 'MyCareer');
     expect(new Set(panels.map((p) => p.text))).toEqual(new Set(['Darian Wong', 'MyCareer']));
     for (const p of panels) expect((lum(BOARD_LETTER) + 0.05) / (lum(p.fill) + 0.05)).toBeGreaterThanOrEqual(7);
+  });
+  it('on the strip: between the two light lines, behind them, in front of the upper bowl, and whole where the ring closes', () => {
+    expect([STRIP.bottom, STRIP.top]).toEqual([...RIBBON.y]);
+    expect(STRIP.r).toBeGreaterThan(RIBBON.r);
+    expect(STRIP.r).toBeLessThan(UPPER.r0 - 0.2);
+    const u = stripGeometry(4).getAttribute('uv');
+    const rounds = u.getX(u.count - 1) - u.getX(0);
+    expect(rounds).toBeCloseTo(Math.round(rounds), 4);
   });
   it('are one mesh', () => {
     expect(createBoards('a', 'b').children).toHaveLength(0);

@@ -1,13 +1,15 @@
 // The model loader: its own lazy chunk (GLTFLoader and the meshopt decoder), fetched only when the court starts swapping.
 // Models are vertex-coloured with baked occlusion and no textures; their materials are `vc`, `glow` and `glass`.
 import * as THREE from 'three/webgpu';
-import { attribute, dot, max, positionWorld, step, vec3, vec4 } from 'three/tsl';
+import { attribute, dot, max, positionLocal, positionWorld, smoothstep, step, vec3, vec4 } from 'three/tsl';
 import { markReadable } from './readable';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { createAudience } from './courtAudienceMesh';
 import { createBoards } from './courtBoards';
+import { HOOP, RIM_HEIGHT } from './courtLayout';
+import { markNet, netUniforms } from './netSwish';
 import { createRetirement } from './retirement';
 
 /**
@@ -99,6 +101,17 @@ function hoopFrame(size: THREE.Vector3, mid: THREE.Vector3): THREE.Mesh {
   return new THREE.Mesh(geometry, new THREE.MeshBasicNodeMaterial({ vertexColors: true, fog: false }));
 }
 
+/** The net's points follow netSwish.ts: pushed out round the ball, and the lower the point the more it rises and opens. */
+function swish(mat: THREE.MeshStandardNodeMaterial, metres: number): void {
+  const net = attribute('net', 'vec3');
+  const u = netUniforms;
+  const on = step(0.001, net.z);
+  const near = smoothstep(0.55, 0, net.z.sub(u.ball).abs());
+  const out = near.mul(u.bulge).mul(smoothstep(0, 0.25, net.z)).add(net.z.pow(1.5).mul(u.flare));
+  mat.positionNode = positionLocal.add(vec3(net.x.mul(out), net.z.pow(1.4).mul(u.lift), net.y.mul(out)).mul(on).div(metres)) as never;
+  mat.emissiveNode = (mat.emissiveNode as unknown as ReturnType<typeof vec3>).add(vec3(0.5, 0.62, 0.75).mul(on).mul(u.shine)) as never;
+}
+
 /** A parsed model's meshes take the court's node materials; the audience's models carry their instancing builder with them. */
 export function dressCourtModel(scene: THREE.Group, name: string): THREE.Group {
   const made = new Map<string, THREE.Material>();
@@ -122,6 +135,12 @@ export function dressCourtModel(scene: THREE.Group, name: string): THREE.Group {
   if (name === 'hoop') {
     const glass: THREE.Mesh[] = [];
     scene.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh && (m.material as THREE.Material).name === 'glass') glass.push(m); });
+    scene.traverse((o) => {
+      const m = o as THREE.Mesh;
+      if (!m.isMesh || (m.material as THREE.Material).name === 'glass' || (m.material as THREE.Material).name === 'glow') return;
+      const metres = markNet(m, scene, { y: RIM_HEIGHT, z: HOOP.rim - HOOP.baseline }, THREE.BufferAttribute, new THREE.Vector3());
+      swish(m.material as THREE.MeshStandardNodeMaterial, metres);
+    });
     for (const g of glass) {
       g.geometry.computeBoundingBox();
       const b = g.geometry.boundingBox!, size = b.getSize(new THREE.Vector3()), mid = b.getCenter(new THREE.Vector3());

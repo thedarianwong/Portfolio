@@ -1,12 +1,17 @@
-// The lit boards along the stands' low front wall, all the way round the floor except at the tunnels (Darian 2027-01-01: the
-// wall beside the courtside seats looked empty). One mesh, one small texture: the site's name and Darian's, never a sponsor.
+// The lit boards round the arena (Darian 2027-01-01: the court looked empty): on the strip between the two bowls, or along the
+// stands' low front wall except at the tunnels. One mesh, one small texture: the site's name and Darian's, never a sponsor.
 // Part of the models' own chunk: it comes in with the stands.
 import * as THREE from 'three/webgpu';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { texture as tslTexture, uv } from 'three/tsl';
-import { inCut, LOWER, ovalAt } from './courtLayout';
+import { inCut, LOWER, ovalAt, RIBBON } from './courtLayout';
 
-/** The board's face: a little in front of the wall, off the floor and under the first row. */
+/** On the floor, the board's face: a little in front of the wall, off the floor and under the first row. */
 export const BOARDS = { r: LOWER.r0 - 0.14, bottom: 0.14, top: 0.9, panel: 3.1, margin: 0.1 } as const;
+/** Between the lower and the upper bowl, from one light line to the other. */
+export const STRIP = { r: RIBBON.r + 0.04, bottom: RIBBON.y[0] as number, top: RIBBON.y[1] as number, panel: 4.9 } as const;
+/** Where the boards are: the strip (the courtside people hide most of the floor ones), the floor, or both; one mesh whichever it is. */
+export const BOARDS_AT: 'strip' | 'floor' | 'both' = 'strip' as 'strip' | 'floor' | 'both';
 
 /** The panels in order round the floor; deep colours of the rooms, letters at 7 : 1 or better (tested). */
 export const BOARD_LETTER = '#fff0d8';
@@ -78,6 +83,21 @@ export function boardGeometry(cells: number): THREE.BufferGeometry {
   return g;
 }
 
+/** The whole ring between the bowls, a whole number of rounds of the panels, so no word is cut where it closes. */
+export function stripGeometry(cells: number): THREE.BufferGeometry {
+  const n = 480;
+  const pts = Array.from({ length: n + 1 }, (_, i) => ovalAt(STRIP.r, (i * 360) / n));
+  let s = 0;
+  const at = pts.map((p, i) => (i ? (s += Math.hypot(p.x - pts[i - 1]!.x, p.z - pts[i - 1]!.z)) : 0));
+  const panels = Math.round(s / STRIP.panel / cells) * cells;
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pts.flatMap((p) => [p.x, STRIP.bottom, p.z, p.x, STRIP.top, p.z]), 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(at.flatMap((d) => [((d / s) * panels) / cells, 0, ((d / s) * panels) / cells, 1]), 2));
+  g.setIndex(Array.from({ length: n }, (_, i) => [i * 2, i * 2 + 2, i * 2 + 1, i * 2 + 1, i * 2 + 2, i * 2 + 3]).flat());
+  g.computeVertexNormals();
+  return g;
+}
+
 /** The painted panels side by side; null without a 2D canvas (tests). */
 function paintBoards(panels: ReturnType<typeof boardPanels>): THREE.CanvasTexture | null {
   if (typeof document === 'undefined') return null;
@@ -110,10 +130,11 @@ function paintBoards(panels: ReturnType<typeof boardPanels>): THREE.CanvasTextur
 export function createBoards(name: string, site: string): THREE.Mesh {
   const panels = boardPanels(name, site);
   const map = paintBoards(panels);
+  const geos = [BOARDS_AT !== 'strip' ? boardGeometry(panels.length) : null, BOARDS_AT !== 'floor' ? stripGeometry(panels.length) : null].filter((g) => g !== null);
   const m = new THREE.MeshBasicNodeMaterial({ name: 'boards', fog: false, side: THREE.DoubleSide });
   if (map) m.colorNode = tslTexture(map, uv()).rgb.mul(0.8) as never;
   else m.color.set(panels[0]!.fill);
-  const mesh = new THREE.Mesh(boardGeometry(panels.length), m);
+  const mesh = new THREE.Mesh(mergeGeometries(geos), m);
   mesh.name = 'boards';
   return mesh;
 }

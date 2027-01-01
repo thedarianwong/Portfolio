@@ -10,6 +10,7 @@ import {
   ballInFlight,
   ballInPlay,
   RIM_LEVEL,
+  DROP_SECONDS,
   SHOOT_STAND,
   SHOT,
   SIGNS,
@@ -19,6 +20,7 @@ import {
   type SignSpot,
 } from '../paths/roomSets';
 import { BALL_AT } from './courtLayout';
+import { setNet } from './netSwish';
 import { colourOf, iconMove } from './shootIcons';
 import { restLight } from './shootLevels';
 import type { createNameAtlas } from './shootNames';
@@ -295,6 +297,8 @@ export function createShootAround(o: ShootAroundOptions): ShootAround {
       blob.position.set(at.x, 0.045, at.z);
       blobFade.value = Math.max(0, 1 - Math.max(0, at.y - BALL_R) / 1.4);
     }
+    // The net swishes as the ball drops through it.
+    setNet(((flight - RIM_LEVEL) / (1 - RIM_LEVEL)) * DROP_SECONDS);
     // The signs.
     spots.forEach((s, i) => {
       const f = signFlash(i, n, flight);
@@ -338,6 +342,7 @@ export function createShootAround(o: ShootAroundOptions): ShootAround {
       if (values['shoot:play'] > 0 && values['shoot:play'] < 1 && values['shoot:flight'] <= 0) apply();
     },
     dispose() {
+      setNet(0);
       disposables.forEach((d) => d.dispose());
       signs.dispose();
     },

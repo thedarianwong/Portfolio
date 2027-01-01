@@ -1,4 +1,4 @@
-// The Press Conference's room around the stage: doors and acoustic panels on the back and left walls, ceiling lamps, an exit light.
+// The Press Conference's room around the stage: doors, a rail and a deeper blue below it on the back and left walls, ceiling lamps, an exit light.
 // The step-and-repeat walls are in press.ts. Lit by the room's fill (hemisphere) and, for the lamps, by `fill` itself.
 import * as THREE from 'three/webgpu';
 import { uniform, vec3 } from 'three/tsl';
@@ -18,7 +18,7 @@ export function buildPressRoom(tier: QualityTier = 'medium'): { group: THREE.Gro
   const leftX = -R.width / 2 + 0.04;
   // Out of the lights' reach, so each piece carries a little of its own colour, rising with the room's fill.
   const textures: THREE.Texture[] = [];
-  // Wood grain and seams on the panels and doors (pressSurface.ts); without a DOM they keep their plain colours.
+  // Wood grain and seams on the doors (pressSurface.ts); without a DOM they keep their plain colours.
   const woodOf = (hex: number, planks: number, seed: number, vertical: boolean): unknown => {
     const paint = paintWood(tier, hex, planks, seed);
     if (!paint) return null;
@@ -35,8 +35,9 @@ export function buildPressRoom(tier: QualityTier = 'medium'): { group: THREE.Gro
     } else m.emissiveNode = vec3(c.r, c.g, c.b).mul(fill).mul(share) as never;
     return m;
   };
-  const panel = lit(0xc89468, 0.9, 0.38, woodOf(0xc89468, 4, 21, true));
-  const panel2 = lit(0xb07a50, 0.9, 0.32, woodOf(0xb07a50, 4, 22, true));
+  // Blue like the room's other walls (Darian 2027-01-01: the wooden walls looked out of place); the wood is on the floor now.
+  const upper = lit(0x8595a2, 0.95, 0.2); // the far wall gets less of the room's light than the side walls: this brings it to their blue
+  const lower = lit(0x2f5278, 0.9, 0.34);
   const door = lit(0x3d3f86, 0.7, 0.75, woodOf(0x3d3f86, 6, 23, true)); // blue-purple wood, painted: the grain shows through
   const frame = lit(0x2a2454, 0.8, 0.6, woodOf(0x2a2454, 5, 24, false));
   const glass = lit(0xffd79a, 0.5, 1.1);
@@ -46,7 +47,7 @@ export function buildPressRoom(tier: QualityTier = 'medium'): { group: THREE.Gro
   const exit = keep(new THREE.MeshBasicNodeMaterial({ fog: false }));
   exit.colorNode = vec3(0.2, 1.0, 0.45).mul(fill).mul(0.9) as never;
 
-  // Back wall: two doors with an exit light over each, and acoustic panels between them.
+  // Back wall: two doors with an exit light over each, on the same blue wall as the rest of the room.
   for (const x of [-4.6, 4.6]) {
     box(frame, 2.0, 2.5, 0.16, x, 1.25, backZ + 0.05, group);
     for (const s of [-1, 1]) {
@@ -57,13 +58,11 @@ export function buildPressRoom(tier: QualityTier = 'medium'): { group: THREE.Gro
     }
     box(exit, 0.44, 0.16, 0.05, x, 2.72, backZ + 0.06, group);
   }
-  for (let i = 0; i < 7; i++) box(i % 2 ? panel2 : panel, 2.0, 4.6, 0.07, -7 + i * 2.0 + 1.0, 2.3, backZ - 0.01, group);
+  box(upper, R.width, R.height, 0.07, 0, R.height / 2, backZ - 0.01, group);
+  box(lower, R.width, 1.16, 0.08, 0, 0.58, backZ, group);
   box(trim, R.width - 0.4, 0.05, 0.09, 0, 1.18, backZ + 0.05, group); // a rail along the wall
-  // Left wall: panels the length of the room.
-  for (let i = 0; i < 6; i++) {
-    const m = box(panel, 0.07, 1.9, 1.9, leftX, 2.2, PRESS_SET.stage.back - 1.4 - i * 2.2, group);
-    m.castShadow = false;
-  }
+  // Left wall: the same deeper blue under the rail, the length of the room.
+  box(lower, 0.07, 1.16, R.depth - 0.1, leftX, 0.58, PRESS_SET.stage.back - R.depth / 2, group).castShadow = false;
   box(trim, 0.09, 0.05, R.depth - 1, leftX, 1.18, PRESS_SET.stage.back - R.depth / 2, group);
   // Ceiling lamps: three bars over the reporters and two over the stage.
   for (const z of [3.2, 0.4, -3.2, -6.4, -9.6]) box(lamp, 5.2, 0.05, 0.22, 0, R.height - 0.04, z, group);

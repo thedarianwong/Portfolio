@@ -23,7 +23,7 @@ export const CLOTH_TONES: readonly number[] = [
 ];
 
 /** Chairs allowed per tier (the people are about 92% of them). */
-export const SEATS_PER_TIER: Record<QualityTier, number> = { low: 60, medium: 60, high: 100 };
+export const SEATS_PER_TIER: Record<QualityTier, number> = { low: 84, medium: 150, high: 220 };
 
 /** Spacing of chairs along a row, metres. */
 export const CHAIR_PITCH = 0.64;
@@ -178,7 +178,10 @@ export function audienceSeats(tier: QualityTier): Seat[] {
     order.push(l.list[l.taken] as Spot);
     l.taken++;
   }
-  const spots = order.slice(0, SEATS_PER_TIER[tier]);
+  // Rows of two zones meet at the ends: the later chair of a pair that would touch is left out.
+  const apart: Spot[] = [];
+  for (const s of order) if (!apart.some((b) => Math.hypot(b.x - s.x, b.z - s.z) < 0.58)) apart.push(s);
+  const spots = apart.slice(0, SEATS_PER_TIER[tier]);
   const pick = <T,>(a: readonly T[]): T => a[Math.floor(rand() * a.length) % a.length]!;
   const near = (a: Spot, dx: number, dz: number): boolean => spots.some((b) => b !== a && Math.hypot(b.x - dx, b.z - dz) < 0.2);
   return spots.map((s, i) => {
