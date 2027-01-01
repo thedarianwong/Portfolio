@@ -428,6 +428,7 @@ html[data-mode='motion'] .pop-box > main#simple .plaque a::after {
 }
 html[data-mode='motion'] .pop-box > main#simple .plaque a:focus-visible {
   outline: none;
+  box-shadow: none;
 }
 html[data-mode='motion'] .pop-box > main#simple .plaque:has(a:focus-visible) {
   outline: 3px solid var(--ring);

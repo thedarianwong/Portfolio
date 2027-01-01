@@ -148,6 +148,7 @@ main#simple {
 }
 main#simple:focus {
   outline: none;
+  box-shadow: none;
 }
 
 h1,
@@ -171,6 +172,7 @@ h1 {
 }
 h1:focus {
   outline: none;
+  box-shadow: none;
 }
 /* Work pages: the outline round the title is the room's accent colour, so it reads on the panel (M4-3). */
 body[data-room='work'] h1 {
@@ -848,9 +850,10 @@ html[data-walk] .jumbotron {
   display: none;
 }
 /* A focus move the page makes for you shows no ring if you got here with a mouse or a finger. */
-html[data-input='pointer'] .skip-court:focus,
+html[data-input='pointer'] .skip-court.skip-court:focus,
 html[data-input='pointer'] .frame-label a:focus {
   outline: none;
+  box-shadow: none;
 }
 
 /* The three frame links over the room (src/ui/frameLabels.ts). Positions are inline,

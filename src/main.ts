@@ -650,8 +650,10 @@ async function loadWalks(active: SceneApi): Promise<Walks> {
             if (!owns()) return Promise.resolve();
             courtOnCanvas = false;
             // Resolves in the black, once the place has swapped: the court's doors and title come in with its lights.
+            // A run that was stopped meanwhile says nothing: the showPlace that replaced it does.
+            const seq = walkSeq;
             made.placing = active.showPlace(place).then(() => {
-              if (scene === active) roomOnCanvas(place !== 'court');
+              if (scene === active && seq === walkSeq) roomOnCanvas(place !== 'court');
             });
             return made.placing;
           },

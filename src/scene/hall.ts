@@ -391,7 +391,9 @@ export function createHallScene(deps: SceneDeps): HallScene {
     dipPlan.abort();
     setShade(1);
     swapper?.check();
-    if (renderer && !warming && !initWarm && !disposed) frame();
+    if (!renderer || disposed) return;
+    if (warming || initWarm) redrawAfterWarm = true;
+    else frame();
   };
   const dressTick = (now: number): void => {
     const set = built.get('court');
@@ -804,7 +806,8 @@ export function createHallScene(deps: SceneDeps): HallScene {
       applyTier();
       // The picker is a few hundred bytes of code nobody needs before the first tap: it comes in its own small chunk right after
       // init (long before anyone can tap a frame), so the court's first frame does not carry it.
-      void import('./picking').then((m) => {
+      const loadPicker = (): Promise<typeof import('./picking')> => import('./picking');
+      void loadPicker().catch(() => new Promise((r) => setTimeout(r, 2000)).then(loadPicker)).then((m) => {
         if (disposed) return;
         picker = m.createPicker({
           canvas,
@@ -816,7 +819,7 @@ export function createHallScene(deps: SceneDeps): HallScene {
             return [...built.values()].flatMap((s) => s.pickables);
           },
         });
-      });
+      }).catch((e: unknown) => console.warn('3D picking is off for this visit; the links on the page still work', e));
       // Hover (mouse and pen only): the shown place may light a pickable under the pointer.
       onMove = (e: PointerEvent): void => {
         if (e.pointerType === 'touch') return;
@@ -841,6 +844,8 @@ export function createHallScene(deps: SceneDeps): HallScene {
           .catch(() => undefined)
           .then(() => {
             if (initWarm === first) initWarm = null;
+            if (redrawAfterWarm && paused && framed && !disposed) frame();
+            redrawAfterWarm = false;
             swapper?.check();
           });
         initWarm = first;
