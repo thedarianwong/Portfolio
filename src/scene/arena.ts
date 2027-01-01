@@ -3,7 +3,7 @@
 // are in courtLayout.ts. Coded shapes stand in first; the Blender models (public/assets/court/) replace them while the court is covered.
 import * as THREE from 'three/webgpu';
 import { abs, attribute, clamp, float, fract, length, max, min, normalWorld, output, positionLocal, positionWorld, smoothstep, step, texture as tslTexture, uniform, uv, vec2, vec3, vec4 } from 'three/tsl';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { mergeGeometries } from './merge';
 import type { QualityTier, RetireLevel, RoomId, WalkLight } from '../types';
 import { TIER_SETTINGS } from './quality';
 import { bodyShape, jerseyShape } from './jerseyShape';

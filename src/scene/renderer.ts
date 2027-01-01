@@ -1,10 +1,13 @@
 // Renderer setup ported from M1-4 spike lane A (ADR-001): WebGPURenderer with automatic WebGL 2 fallback.
 import * as THREE from 'three/webgpu';
 import { float, length, pass, screenUV, smoothstep } from 'three/tsl';
-import { bloom } from 'three/addons/tsl/display/BloomNode.js';
 import type { Film, FilmDetail } from './film';
 import { COURT_LOOK } from './look';
 import { browserEnv, probeSupport } from './support';
+
+/** The bloom node comes in its own small chunk while the renderer starts, so the first court frame's code does not carry it. */
+type BloomFn = typeof import('three/addons/tsl/display/BloomNode.js').bloom;
+let bloom: BloomFn | null = null;
 
 export class HallUnsupportedError extends Error {
   override name = 'HallUnsupportedError';
@@ -19,6 +22,7 @@ export interface HallRenderer {
 
 /** Rejects with HallUnsupportedError when neither WebGPU nor WebGL 2 starts (FR-19). */
 export async function createRenderer(canvas: HTMLCanvasElement, search: string): Promise<HallRenderer> {
+  const bloomChunk = import('three/addons/tsl/display/BloomNode.js').catch(() => null); // starts now, in parallel with the renderer's own start
   const forceWebGL = new URLSearchParams(search).get('forceWebGL') === '1';
   if (!(await probeSupport(browserEnv(), forceWebGL))) {
     throw new HallUnsupportedError('Neither WebGPU nor WebGL 2 is available.');
@@ -33,6 +37,8 @@ export async function createRenderer(canvas: HTMLCanvasElement, search: string):
     renderer?.dispose();
     throw new HallUnsupportedError('Neither WebGPU nor WebGL 2 is available.', { cause });
   }
+  // Fetched with the renderer's start (in parallel with it): a tier that uses bloom finds it here when its pipeline is built.
+  bloom ??= (await bloomChunk)?.bloom ?? null; // a chunk that fails to load only costs the bloom
   renderer.toneMapping = THREE.AgXToneMapping;
   renderer.toneMappingExposure = 1;
   renderer.shadowMap.type = THREE.PCFShadowMap;
@@ -75,7 +81,7 @@ export function createBloomPipeline(
   const pipeline = new THREE.RenderPipeline(renderer);
   const scenePass = pass(scene, camera);
   const color = scenePass.getTextureNode('output');
-  const bloomNode = o.bloom ? bloom(color, BLOOM.strength, BLOOM.radius, BLOOM.threshold) : null;
+  const bloomNode = o.bloom && bloom ? bloom(color, BLOOM.strength, BLOOM.radius, BLOOM.threshold) : null;
   let out = bloomNode ? color.add(bloomNode.mul(o.film.film.bloomGain)) : color;
   if (o.vignette > 0) {
     const [r0, r1] = COURT_LOOK.post.vignetteRadius;

@@ -5,7 +5,7 @@ import {
   abs, cameraPosition, clamp, dot, exp, float, floor, fract, instancedBufferAttribute, instanceIndex, max, min,
   normalize, normalView, output, positionLocal, positionWorld, sin, smoothstep, step, uniform, vec2, vec3, vec4,
 } from 'three/tsl';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { mergeGeometries } from './merge';
 import type { QualityTier } from '../types';
 import {
   grainFrame,
