@@ -402,7 +402,7 @@ export const WALK_TUNING = {
 
     /** Standing visitor view; scene-dev copies both to rig.ts. 50 deg = 26 mm, 62 deg = 20 mm. */
     end: { position: { x: 0, y: 1.6, z: 0 }, target: { x: 0, y: 2.1, z: -6 }, lens: 50 },
-    endTall: { position: { x: 0, y: 1.6, z: 1.7 }, target: { x: 0, y: 2.0, z: -6 }, lens: 62 },
+    endTall: { position: { x: 0, y: 1.6, z: 1.7 }, target: { x: 0, y: 2.0, z: -6 }, lens: 67 },
 
     reduced: {
       beats: { turn: 0, pull: 0.35, tunnel: 0.6, hold: 0.8, drive: 1.0, layup: 1.2, score: 1.4, freeze: 1.6, reveal: 1.8, end: 2.4 },
@@ -663,7 +663,7 @@ export const WALK_TUNING = {
     ball: { ease: CLOCK },
 
     /** The light at the end, and on a deep link: everything else is off. scene-dev copies it to STANDING_LIGHT.personal (rig.ts). */
-    light: { reveal: 0, tunnel: 0, key: 1, play: 1, flight: 1 },
+    light: { reveal: 0.16, tunnel: 0.16, key: 1, play: 1, flight: 1 },
 
     /** Standing visitor view; scene-dev copies both to rig.ts. 54 deg = 24 mm, 74 deg = 16 mm. */
     end: { position: SHOOT_STAND.end, target: SHOOT_LOOK, lens: 54 },

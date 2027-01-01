@@ -1,18 +1,18 @@
 /* ADR-002 "Lights on for one": the base tokens shared by every room. Room colour is not here:
    it arrives as --room-field and --room-accent on <body>, set from content.palettes. */
 :root {
-  --black: #000000;
-  --ink-1: #0b1220;
-  --ink-2: #142033;
-  --line: #2a3a55;
-  --text-1: #f2f4f8;
-  --text-2: #a9b4c6;
-  --text-3: #7d8aa0;
-  --blue: #1e63c7;
-  --blue-bright: #5b93e6;
-  --gold: #c9a14a;
-  --gold-light: #e3c06a;
-  --orange: #f06a1c;
+  --black: #071c2e;
+  --ink-1: #0d2c48;
+  --ink-2: #14405f;
+  --line: #4f8fb4;
+  --text-1: #fbfaf5;
+  --text-2: #c4dce8;
+  --text-3: #94b8cc;
+  --blue: #2a7cb0;
+  --blue-bright: #8ccbea;
+  --gold: #eebf6a;
+  --gold-light: #f5cf85;
+  --orange: #ee8440;
 
   /* Until the room is known the hall reads as the court. */
   --room-field: var(--blue);

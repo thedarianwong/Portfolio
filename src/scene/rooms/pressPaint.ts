@@ -33,8 +33,8 @@ export function paintWall(tier: QualityTier, wall: { width: number; height: numb
   if (!made) return null;
   const { canvas, c } = made;
   const g = c.createLinearGradient(0, 0, 0, h);
-  g.addColorStop(0, '#1b46b4');
-  g.addColorStop(1, '#122f7e');
+  g.addColorStop(0, '#2f86be');
+  g.addColorStop(1, '#1a5a88');
   c.fillStyle = g;
   c.fillRect(0, 0, w, h);
   const rowH = h / 6;
@@ -47,10 +47,10 @@ export function paintWall(tier: QualityTier, wall: { width: number; height: numb
       const y = (row + 0.5) * rowH;
       const name = (row + col) % 2 === 0;
       c.font = `800 ${rowH * 0.2}px ${FONT}`;
-      c.fillStyle = name ? '#e6ecf5' : '#aebfdc';
+      c.fillStyle = name ? '#fffaf0' : '#bfe3f2';
       c.fillText(name ? 'DARIAN WONG' : SITE_NAME.toUpperCase(), x, y - rowH * 0.1);
       // A small ball between the lines.
-      c.strokeStyle = name ? '#e6ecf5' : '#aebfdc';
+      c.strokeStyle = name ? '#fffaf0' : '#bfe3f2';
       c.lineWidth = rowH * 0.012;
       const r = rowH * 0.07;
       c.beginPath();

@@ -125,7 +125,7 @@ function openShell(): THREE.BufferGeometry {
 function closedLocker(m: THREE.Matrix4, tone: number): THREE.BufferGeometry[] {
   const D = R.depth;
   const wood = shade(L.colours.wood, tone);
-  const dark = 0x15110e;
+  const dark = 0x12324c;
   return [
     cbox(W - 0.03, HL, D, 0, HL / 2, -D / 2, wood, m),
     cbox(W - 0.2, 1.7, 0.012, 0, 0.98, 0.006, shade(L.colours.wood, tone * 0.82), m),
@@ -152,14 +152,14 @@ function middleBay(m: THREE.Matrix4): THREE.BufferGeometry[] {
     const t = plain(g);
     t.translate(0, y, -0.17);
     t.applyMatrix4(m);
-    return paint(t, 0x2a2623);
+    return paint(t, 0x28506c);
   };
   return [
     cbox(side, HL, D, -(half + side / 2), HL / 2, -D / 2, dark, m),
     cbox(side, HL, D, half + side / 2, HL / 2, -D / 2, dark, m),
     cbox(W - 0.03, HL - top, D, 0, (HL + top) / 2, -D / 2, dark, m),
     cbox(W - 0.03, N.bottom, D, 0, N.bottom / 2, -D / 2, dark, m),
-    cbox(N.width, N.height, 0.02, 0, N.bottom + N.height / 2, -D + 0.01, 0x140d26, m),
+    cbox(N.width, N.height, 0.02, 0, N.bottom + N.height / 2, -D + 0.01, 0x123c5c, m),
     cbox(N.width, 0.04, D - 0.04, 0, N.bottom + 0.02, -D / 2, L.colours.bench, m),
     // the neon: round the opening and a strip in the niche's ceiling
     cbox(0.03, N.height + 0.06, 0.02, -(half + 0.015), N.bottom + N.height / 2, 0.012, L.colours.accent, m, 1),
@@ -431,7 +431,7 @@ export function buildWork({ exhibits, tier = 'medium' }: BuildContext): BuiltSet
     ball.rotation.set(0.35, 0.6, 0.15);
     const haloMat = mat(new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
     const hr = length(uv().sub(0.5)).mul(2);
-    haloMat.colorNode = rgb([0.45, 0.28, 0.95]).mul(ringLevel.mul(1.1)) as never;
+    haloMat.colorNode = rgb([0.95, 0.72, 0.36]).mul(ringLevel.mul(1.1)) as never;
     haloMat.opacityNode = float(1).sub(hr).max(0).pow(1.6) as never;
     const halo = mesh(new THREE.PlaneGeometry(0.95, 1.2), haloMat, nicheGroup);
     halo.position.set(0, N.bottom + N.height / 2, -0.37);
@@ -563,7 +563,7 @@ export function buildWork({ exhibits, tier = 'medium' }: BuildContext): BuiltSet
 
     const body = plateBase(e);
     const trim = trimColour(e);
-    const company = (e.org ?? e.title).trim();
+    const company = (e.org ?? e.title).trim().replace('Malaysia-Singaporean Club', 'MSSC');
     const title = (e.role ?? '').trim();
     const canvas = paintPlateText(company, title, (e.year ?? '').trim(), plateInk(body, trim), textW, Math.round(textW * (P.height / P.width)));
     const lettering = canvas ? tex(new THREE.CanvasTexture(canvas)) : blank;

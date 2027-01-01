@@ -14,71 +14,71 @@ body[data-room='court'],
 body[data-room='personal'] {
   /* Personal: court blue. Also what the court shows until a room is known. */
   --pop-font: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
-  --pop-line: #5b93e6;
-  --pop-hot: #cfe2ff;
-  --pop-glow: 30 99 199;
-  --pop-deep: 8 22 48;
-  --pop-deeper: 3 8 20;
-  --pop-text: #eef4ff;
-  --pop-soft: #aebfdc;
-  --pop-btn: #123a73;
+  --pop-line: #8ccbea;
+  --pop-hot: #fff0d0;
+  --pop-glow: 95 170 216;
+  --pop-deep: 20 70 104;
+  --pop-deeper: 9 36 58;
+  --pop-text: #fbfaf5;
+  --pop-soft: #c4dce8;
+  --pop-btn: #1f6694;
 }
 body[data-room='projects'] {
-  --pop-font: 'Texturina', 'Texturina Fallback', Georgia, 'Times New Roman', serif;
-  --pop-line: #e2b04a;
-  --pop-hot: #ffdd8e;
-  --pop-glow: 226 160 50;
-  --pop-deep: 46 5 11;
-  --pop-deeper: 20 2 5;
-  --pop-text: #ffe9b0;
-  --pop-soft: #e9cb8c;
-  --pop-btn: #5e0b16;
+  --pop-font: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --pop-line: #8ccbea;
+  --pop-hot: #fff0d0;
+  --pop-glow: 95 170 216;
+  --pop-deep: 20 70 104;
+  --pop-deeper: 9 36 58;
+  --pop-text: #fbfaf5;
+  --pop-soft: #c4dce8;
+  --pop-btn: #1f6694;
 }
 body[data-room='work'] {
   --pop-font: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
-  --pop-line: #a78bfa;
-  --pop-hot: #e0d5ff;
-  --pop-glow: 139 104 255;
-  --pop-deep: 32 20 14;
-  --pop-deeper: 13 8 14;
-  --pop-text: #f7ead6;
-  --pop-soft: #dcc6a4;
-  --pop-btn: #3b2468;
+  --pop-line: #8ccbea;
+  --pop-hot: #fff0d0;
+  --pop-glow: 95 170 216;
+  --pop-deep: 20 70 104;
+  --pop-deeper: 9 36 58;
+  --pop-text: #fbfaf5;
+  --pop-soft: #c4dce8;
+  --pop-btn: #1f6694;
 }
 body[data-room='research'] {
   --pop-font: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
-  --pop-line: #f07db6;
-  --pop-hot: #ffd3e7;
-  --pop-glow: 224 86 155;
-  --pop-deep: 13 24 48;
-  --pop-deeper: 5 9 20;
-  --pop-text: #eaf1ff;
-  --pop-soft: #b4c3dd;
-  --pop-btn: #5c2145;
+  --pop-line: #8ccbea;
+  --pop-hot: #fff0d0;
+  --pop-glow: 95 170 216;
+  --pop-deep: 20 70 104;
+  --pop-deeper: 9 36 58;
+  --pop-text: #fbfaf5;
+  --pop-soft: #c4dce8;
+  --pop-btn: #1f6694;
 }
 body[data-room='education'] {
   /* Gold and cream. */
   --pop-font: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
-  --pop-line: #e0b95a;
-  --pop-hot: #fff1c9;
-  --pop-glow: 224 178 80;
-  --pop-deep: 30 21 8;
-  --pop-deeper: 12 8 3;
-  --pop-text: #fff6e0;
-  --pop-soft: #e6d3a8;
-  --pop-btn: #4a3512;
+  --pop-line: #8ccbea;
+  --pop-hot: #fff0d0;
+  --pop-glow: 95 170 216;
+  --pop-deep: 20 70 104;
+  --pop-deeper: 9 36 58;
+  --pop-text: #fbfaf5;
+  --pop-soft: #c4dce8;
+  --pop-btn: #1f6694;
 }
 body[data-room='press'] {
   /* Silver. */
   --pop-font: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
-  --pop-line: #c8d0dc;
-  --pop-hot: #f4f7fb;
-  --pop-glow: 190 204 224;
-  --pop-deep: 18 22 30;
-  --pop-deeper: 6 8 12;
-  --pop-text: #f2f4f8;
-  --pop-soft: #b7c1d1;
-  --pop-btn: #2a3342;
+  --pop-line: #8ccbea;
+  --pop-hot: #fff0d0;
+  --pop-glow: 95 170 216;
+  --pop-deep: 20 70 104;
+  --pop-deeper: 9 36 58;
+  --pop-text: #fbfaf5;
+  --pop-soft: #c4dce8;
+  --pop-btn: #1f6694;
 }
 
 /* ---------- Facts: the same list in both modes ---------- */

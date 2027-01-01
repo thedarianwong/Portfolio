@@ -55,7 +55,7 @@ export function jerseySlots(exhibits: readonly Exhibit[]): Slot[] {
 }
 
 /** Tapes on the shelf at z = -4.8: two rows (centres y 0.63 and 1.28), a column per two tapes, spines 1.4 x 0.6 (tall enough for a title a phone can read). */
-export const TAPE_SHELF = { z: -4.8, rowY: [0.63, 1.28] as readonly number[], spine: { width: 1.4, height: 0.6 }, gap: 0.1 } as const;
+export const TAPE_SHELF = { z: -4.8, rowY: [0.5, 1.03] as readonly number[], spine: { width: 1.4, height: 0.49 }, gap: 0.1 } as const;
 
 export function tapeSlots(exhibits: readonly Exhibit[]): Slot[] {
   const list = exhibits.filter((e) => e.room === 'research');

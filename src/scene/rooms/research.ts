@@ -6,6 +6,7 @@
 //   spot2 = the tapes light up
 //   move1 = the court slides and the ball is dribbled  move2 = the layup  move3 = the tape flattens onto the screen
 // With every walk light at 0 the room renders fully black (the tape is unlit, scaled by key).
+import { inverseAgxNode } from './workTone';
 import * as THREE from 'three/webgpu';
 import { smoothstep, texture, uniform, uv, vec3 } from 'three/tsl';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -117,17 +118,17 @@ export function buildResearch({ exhibits }: BuildContext): BuiltSet {
   const columns = new Set(slots.map((s) => s.x)).size;
   const shelfW = Math.max(1, columns) * (sp.width + TAPE_SHELF.gap) + 0.3;
   const zs = TAPE_SHELF.z;
-  const boards = [0.31, 0.955, 1.6];
+  const boards = [0.235, 0.765, 1.3];
   add(
     merge([
-      cbox(shelfW, 1.62, 0.04, 0, 0.81, zs - D / 2 - 0.1, 0x20222b),
-      ...boards.map((y) => cbox(shelfW, 0.04, D + 0.2, 0, y, zs - 0.0, 0x2c2f3a)),
-      cbox(0.05, 1.62, D + 0.2, -shelfW / 2, 0.81, zs, 0x2c2f3a),
-      cbox(0.05, 1.62, D + 0.2, shelfW / 2, 0.81, zs, 0x2c2f3a),
+      cbox(shelfW, 1.32, 0.04, 0, 0.66, zs - D / 2 - 0.1, 0x6a4a34),
+      ...boards.map((y) => cbox(shelfW, 0.04, D + 0.2, 0, y, zs - 0.0, 0xb07e50)),
+      cbox(0.05, 1.32, D + 0.2, -shelfW / 2, 0.66, zs, 0xb07e50),
+      cbox(0.05, 1.32, D + 0.2, shelfW / 2, 0.66, zs, 0xb07e50),
     ]),
     vcolStd(0.7),
   );
-  const bodyGeo = own(merge([cbox(sp.width, sp.height, D, 0, 0, 0, 0x24262e), cbox(sp.width - 0.1, 0.05, 0.02, 0, sp.height / 2 - 0.1, D / 2 + 0.002, 0x14151a)]));
+  const bodyGeo = own(merge([cbox(sp.width, sp.height, D, 0, 0, 0, 0x2a5f84)]));
   const bodyMat = vcolStd(0.55);
   const labels: { x: number; y: number; z: number; title: string }[] = [];
   for (const s of slots) {
@@ -144,8 +145,8 @@ export function buildResearch({ exhibits }: BuildContext): BuiltSet {
   }
   if (labels.length) {
     // The title of every study, painted on its spine (one atlas, one draw call).
-    const lw = sp.width - 0.16;
-    const lh = sp.height - 0.1;
+    const lw = sp.width - 0.02;
+    const lh = sp.height - 0.02;
     const atlas = paintSpines(labels.map((l) => l.title), lw / lh);
     const quads = labels.map((l, i) => {
       const g = plain(new THREE.PlaneGeometry(lw, lh)).translate(l.x, l.y, l.z + D / 2 + 0.004);
@@ -173,26 +174,70 @@ export function buildResearch({ exhibits }: BuildContext): BuiltSet {
     add(labelGeo, labelMat);
   }
 
-  // ---- Whiteboard with X's and O's, left of the screen ---------------------------------------------------------------------------
-  const wb = L.whiteboard;
-  const wz = R.front + 0.03;
-  add(merge([cbox(wb.width + 0.1, wb.height + 0.1, 0.03, wb.x, wb.y, wz - 0.01, 0x4a4d57), cbox(wb.width, wb.height, 0.02, wb.x, wb.y, wz + 0.005, 0xdfe3ea)]), vcolStd(0.4));
-  const marks: THREE.BufferGeometry[] = [];
-  const ink = 0x1a1d29;
-  const o = (x: number, y: number): void => {
-    marks.push(tint(plain(new THREE.RingGeometry(0.075, 0.1, 20).translate(wb.x + x, wb.y + y, wz + 0.021)), ink));
-  };
-  const x = (px: number, py: number): void => {
-    for (const a of [Math.PI / 4, -Math.PI / 4]) marks.push(tint(plain(new THREE.PlaneGeometry(0.22, 0.03).rotateZ(a).translate(wb.x + px, wb.y + py, wz + 0.021)), ink));
-  };
-  o(-0.6, 0.3); o(-0.2, 0.15); o(0.35, 0.4); o(0.1, -0.3); o(0.6, -0.15);
-  x(-0.35, -0.2); x(0.0, 0.35); x(0.55, 0.12); x(-0.65, -0.35); x(0.25, -0.05);
-  add(merge(marks), mat(new THREE.MeshStandardNodeMaterial({ vertexColors: true, roughness: 0.6 })));
+  // ---- The screening room: the play on the board, wood slats, two wall lamps ----
+  {
+    const z0 = R.front, parts: THREE.BufferGeometry[] = [];
+    const bx = (w: number, h: number, d: number, x0: number, y0: number, z1: number, col: number): void => { parts.push(cbox(w, h, d, x0, y0, z1, col)); };
+    for (let k = 0; k < 20; k++) bx(0.485, 0.008, 9.9, -4.75 + k * 0.5, 0.004, -1, k % 3 ? 0x8a5a3e : 0x7e5038);
+    for (let k = 0; k < 20; k++) bx(0.48, 1.05, 0.03, -4.75 + k * 0.5, 0.525, z0 + 0.015, k % 2 ? 0x94603f : 0x9c6744);
+    bx(10, 0.07, 0.06, 0, 1.08, z0 + 0.03, 0x6a4030);
+    for (let k = 0; k < 13; k++) bx(0.09, 3.2, 0.07, 2.72 + k * 0.175, 2.72, z0 + 0.04, 0xa06a46);
+    const wb = { x: -3.48, y: 2.5, w: 1.98, h: 1.75 };
+    bx(wb.w + 0.12, wb.h + 0.12, 0.04, wb.x, wb.y, z0 + 0.03, 0xb9784a); bx(wb.w * 0.9, 0.04, 0.1, wb.x, wb.y - wb.h / 2 - 0.05, z0 + 0.08, 0xb9784a);
+    for (const lx of [3.77]) { bx(0.16, 0.34, 0.14, lx, 2.9, z0 + 0.14, 0xe9c070); }
+    add(merge(parts), vcolStd(0.8)).receiveShadow = true;
+    const glowM = mat(new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); glowM.fog = false;
+    glowM.colorNode = vec3(1, 0.46, 0.15).mul(0.42) as never;
+    glowM.opacityNode = smoothstep(0.5, 0, uv().sub(0.5).length()).pow(1.7) as never;
+    add(new THREE.PlaneGeometry(2.6, 3.2).translate(3.77, 2.9, z0 + 0.22), glowM);
+    if (typeof document !== 'undefined') {
+      const cv = document.createElement('canvas'); cv.width = 1188; cv.height = 1050; const k = cv.getContext('2d')!;
+      k.fillStyle = '#2c5c52'; k.fillRect(0, 0, 1188, 1050);
+      const g = k.createRadialGradient(560, 420, 80, 594, 525, 820); g.addColorStop(0, 'rgba(255,255,255,0.10)'); g.addColorStop(1, 'rgba(0,20,30,0.25)'); k.fillStyle = g; k.fillRect(0, 0, 1188, 1050);
+      k.lineCap = 'round'; k.lineJoin = 'round';
+      // half court: 50 ft wide, baseline at the top; 20 px a foot, hoop 5.25 ft in
+      const F = 20, cx = 594, by = 120; const X = (ft: number): number => cx + ft * F; const Y = (ft: number): number => by + ft * F;
+      k.strokeStyle = 'rgba(253,243,220,0.62)'; k.lineWidth = 5;
+      k.strokeRect(X(-25), Y(0), 1000, 42 * F);
+      k.strokeRect(X(-8), Y(0), 16 * F, 19 * F);
+      k.beginPath(); k.arc(X(0), Y(19), 6 * F, 0, Math.PI); k.stroke();
+      k.beginPath(); k.moveTo(X(-3), Y(4)); k.lineTo(X(3), Y(4)); k.stroke();
+      k.beginPath(); k.arc(X(0), Y(5.25), 0.9 * F, 0, 7); k.stroke();
+      const th = Math.asin(8.95 / 23.75);
+      k.beginPath(); k.moveTo(X(-22), Y(0)); k.lineTo(X(-22), Y(14.2)); k.arc(X(0), Y(5.25), 23.75 * F, Math.PI - th, th, true); k.lineTo(X(22), Y(0)); k.stroke();
+      const arrow = (pts: [number, number][], col: string, kind: 'cut' | 'pass' | 'dribble' | 'screen'): void => {
+        k.strokeStyle = col; k.lineWidth = 8; k.setLineDash(kind === 'pass' ? [20, 18] : []); k.beginPath();
+        const P = pts.map(([a, b]) => [X(a), Y(b)] as const); let last = P[0]!, prev = P[0]!;
+        const at = (t: number): [number, number] => { const [a, b, d] = [P[0]!, P[1]!, P[2] ?? P[1]!]; return P.length === 2 ? [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t] : [(1 - t) ** 2 * a[0] + 2 * t * (1 - t) * b[0] + t * t * d[0], (1 - t) ** 2 * a[1] + 2 * t * (1 - t) * b[1] + t * t * d[1]]; };
+        k.moveTo(...at(0));
+        for (let q = 1; q <= 60; q++) { const u = at(q / 60), w = at((q - 1) / 60); const l = Math.hypot(u[0] - w[0], u[1] - w[1]) || 1; const wob = kind === 'dribble' && q < 54 ? Math.sin(q * 0.95) * 11 : 0; prev = last; last = u; k.lineTo(u[0] - ((u[1] - w[1]) / l) * wob, u[1] + ((u[0] - w[0]) / l) * wob); }
+        k.stroke(); k.setLineDash([]);
+        const e1 = at(1), e0 = at(0.94), an = Math.atan2(e1[1] - e0[1], e1[0] - e0[0]); void prev;
+        k.beginPath();
+        if (kind === 'screen') { k.moveTo(e1[0] - Math.sin(an) * 26, e1[1] + Math.cos(an) * 26); k.lineTo(e1[0] + Math.sin(an) * 26, e1[1] - Math.cos(an) * 26); }
+        else { k.moveTo(e1[0] - Math.cos(an - 0.5) * 28, e1[1] - Math.sin(an - 0.5) * 28); k.lineTo(...e1); k.lineTo(e1[0] - Math.cos(an + 0.5) * 28, e1[1] - Math.sin(an + 0.5) * 28); }
+        k.stroke();
+      };
+      const cream = '#fff4dc', gold = '#ffc46a', coral = '#ff9478';
+      // high pick and roll: 5 screens for 1, 1 drives off it, 5 rolls to the rim, kick-out to 3 in the corner
+      arrow([[1.5, 30.5], [9, 27], [8.5, 14.5]], gold, 'dribble');
+      arrow([[4.2, 24.2], [0.5, 18], [1, 8.4]], cream, 'cut');
+      arrow([[9.6, 12.6], [18.6, 5.8]], gold, 'pass');
+      const man = (ft: number, d: number, n: string): void => { k.strokeStyle = cream; k.lineWidth = 7; k.beginPath(); k.arc(X(ft), Y(d), 31, 0, 7); k.stroke(); k.fillStyle = cream; k.font = "700 40px 'Chalkboard SE', 'Comic Sans MS', sans-serif"; k.textAlign = 'center'; k.textBaseline = 'middle'; k.fillText(n, X(ft), Y(d) + 2); };
+      const def = (ft: number, d: number): void => { k.strokeStyle = coral; k.lineWidth = 9; k.beginPath(); k.moveTo(X(ft) - 20, Y(d) - 20); k.lineTo(X(ft) + 20, Y(d) + 20); k.moveTo(X(ft) + 20, Y(d) - 20); k.lineTo(X(ft) - 20, Y(d) + 20); k.stroke(); };
+      man(0, 32, '1'); man(5, 26, '5'); man(-18.5, 20, '2'); man(21, 4, '3'); man(-20.5, 4, '4');
+      def(-0.6, 27.6); def(6.4, 21.4); def(-13.5, 17); def(16, 7.6); def(-14, 5.5);
+      k.fillStyle = cream; k.font = "700 52px 'Chalkboard SE', 'Comic Sans MS', sans-serif"; k.fillText('High pick and roll', cx, 64);
+      const tx = new THREE.CanvasTexture(cv); tx.colorSpace = THREE.SRGBColorSpace; tx.anisotropy = 8; textures.push(tx);
+      const bm = mat(new THREE.MeshBasicNodeMaterial()); bm.fog = false; bm.colorNode = inverseAgxNode(texture(tx, uv()).rgb as never, 0.85, 8, 0.62) as never;
+      add(new THREE.PlaneGeometry(wb.w, wb.h).translate(wb.x, wb.y, z0 + 0.056), bm);
+    }
+  }
 
   // ---- Projector and its beam ------------------------------------------------------------------------------------------------------
   const P = new THREE.Vector3(...L.projector.at);
   const T = new THREE.Vector3(...L.projector.target);
-  add(merge([cbox(0.5, 0.2, 0.4, P.x, P.y + 0.15, P.z, 0x15161c), cbox(0.14, 0.14, 0.14, P.x, P.y + 0.02, P.z - 0.24, 0x0a0a0d)]), vcolStd(0.5));
+  add(merge([cbox(0.5, 0.2, 0.4, P.x, P.y + 0.15, P.z, 0x2a5674), cbox(0.14, 0.14, 0.14, P.x, P.y + 0.02, P.z - 0.24, 0x123048)]), vcolStd(0.5));
   const dir = T.clone().sub(P);
   const len = dir.length();
   const beamGeo = new THREE.CylinderGeometry(0.06, sw * 0.62, len, 28, 1, true);

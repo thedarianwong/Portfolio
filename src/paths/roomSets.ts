@@ -123,7 +123,7 @@ export const SIGNS = {
   most: 7,
   /** `aside`: from the middle of the view to a column; `left`, `right`: how high its middle is; `pitch`: from sign to sign; `top`: the one over the arc. */
   wide: { width: 0.15, height: 0.18, aside: 0.455, left: 0.01, right: -0.09, pitch: 0.215, top: 0.305 },
-  tall: { width: 0.194, height: 0.2328, aside: 0.217, left: -0.12, right: -0.12, pitch: 0.27, top: 0.415 },
+  tall: { width: 0.194, height: 0.2328, aside: 0.232, left: -0.1, right: -0.08, pitch: 0.27, top: 0.415 },
   /** As the ball passes, the icon flashes up at `scale` times its size for `seconds`, one at a time. There is room for it. */
   flash: { scale: 1.25, seconds: 0.35 },
   /** SignSpot.tilt of the wide view. */

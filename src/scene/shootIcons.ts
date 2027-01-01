@@ -21,13 +21,13 @@ const REST: IconMove = { rot: 0, dy: 0, sx: 1, blink: 1, mask: 1 };
 
 /** The accent of each icon, one each. */
 export const ICON_COLOURS: Record<string, string> = {
-  basketball: '#ff8a2a',
-  badminton: '#b8f04a',
-  volleyball: '#ffd23c',
-  'photography-videography': '#4fd8ff',
-  'building-projects': '#a98bff',
-  'stock-market': '#3ee08a',
-  'shows-and-anime': '#ff6fb5',
+  basketball: '#e5793a',
+  badminton: '#3fa08c',
+  volleyball: '#e0a02c',
+  'photography-videography': '#3a8fc4',
+  'building-projects': '#5a74bc',
+  'stock-market': '#3c9a68',
+  'shows-and-anime': '#d8607a',
 };
 export const FALLBACK_COLOUR = '#ffb870';
 export const colourOf = (id: string): string => ICON_COLOURS[id] ?? FALLBACK_COLOUR;
@@ -158,11 +158,13 @@ export function drawIcon(c: Ctx, id: string, size: number, colour = colourOf(id)
   c.save();
   c.lineJoin = 'round';
   c.lineCap = 'round';
-  c.strokeStyle = colour;
-  c.shadowColor = colour;
-  c.shadowBlur = size * 0.06;
-  c.lineWidth = size * 0.045;
-  (DRAW[id] ?? OUTLINE)(c, size);
+  const mid = size / 2, my = size * 0.5, r = size * 0.4;
+  c.fillStyle = colour; c.beginPath(); c.arc(mid, my, r, 0, Math.PI * 2); c.fill();
+  c.save(); c.beginPath(); c.arc(mid, my, r, 0, Math.PI * 2); c.clip();
+  c.fillStyle = 'rgba(40, 20, 50, 0.16)'; c.beginPath(); c.rect(0, 0, size, size); c.arc(mid - r * 0.2, my - r * 0.25, r, 0, Math.PI * 2, true); c.fill(); c.restore();
+  c.strokeStyle = '#f6ead0'; c.lineWidth = size * 0.03; c.beginPath(); c.arc(mid, my, r, 0, Math.PI * 2); c.stroke();
+  c.translate(mid - size * 0.28, my - size * 0.28);
+  c.strokeStyle = '#fff8e8'; c.lineWidth = size * 0.56 * 0.06; (DRAW[id] ?? OUTLINE)(c, size * 0.56);
   c.restore();
 }
 

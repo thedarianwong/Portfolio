@@ -128,11 +128,11 @@ export function* paintFlagBase(width: number): Generator<void, HTMLCanvasElement
   const W = 512;
   const H = h / k;
   const g = x.createLinearGradient(0, 0, W, 0);
-  for (const [t, col] of [[0, '#6a0c16'], [0.22, '#b3162a'], [0.5, '#8f101f'], [0.78, '#b81a2d'], [1, '#62090f']] as const) g.addColorStop(t, col);
+  for (const [t, col] of [[0, '#173f62'], [0.22, '#28608e'], [0.5, '#1d4d76'], [0.78, '#2d6898'], [1, '#153956']] as const) g.addColorStop(t, col);
   x.fillStyle = g;
   x.fillRect(0, 0, W, H);
   yield* noiseSteps(x, W, H, 0.07, 40000, 1000);
-  x.strokeStyle = '#e2b04a';
+  x.strokeStyle = '#f5cf85';
   x.lineWidth = 12;
   x.strokeRect(24, -20, W - 48, H - 130);
   x.lineWidth = 3;
@@ -184,15 +184,17 @@ export function paintFlag(title: string, o: FlagPaint): HTMLCanvasElement | null
   x.textAlign = 'center';
   x.textBaseline = 'middle';
   const font = (size: number): string => `700 ${size}px ${o.family}`;
-  const fit = fitTitle((size, text) => ((x.font = font(size)), x.measureText(text).width), title, 380, H * 0.36, 112, 40);
+  const fit = fitTitle((size, text) => ((x.font = font(size)), x.measureText(text).width), title, 436, H * 0.36, 118, 40);
   const lineH = fit.size * 1.08;
   const top = H * 0.56 - (fit.lines.length * lineH) / 2 + lineH / 2;
   x.font = font(fit.size);
   fit.lines.forEach((line, j) => {
     const y = top + j * lineH;
-    x.fillStyle = '#2b0306';
-    x.fillText(line, W / 2 + 3, y + 5);
-    x.fillStyle = goldGradient(x, y - fit.size * 0.45, y + fit.size * 0.45);
+    x.strokeStyle = '#0c2f4c';
+    x.lineJoin = 'round';
+    x.lineWidth = fit.size * 0.16;
+    x.strokeText(line, W / 2, y);
+    x.fillStyle = '#fff6dc';
     x.fillText(line, W / 2, y);
   });
   // Swallow-tail cut, for the alpha test.
@@ -210,8 +212,8 @@ export function paintFlag(title: string, o: FlagPaint): HTMLCanvasElement | null
 // The only text is the category name, taken from the page's own CATEGORY_NAMES; the icon is vector shapes.
 
 /** Ink (icon, name) and paper (behind them) of a face: exported so a test can keep the contrast above 4.5. */
-export const FACE_INK = '#5a0a16';
-export const FACE_PAPER = '#f4d58f';
+export const FACE_INK = '#0a2340';
+export const FACE_PAPER = '#fdf3dc';
 const FACE_W = 400;
 const MEDAL = 118; // medallion radius
 const FACE_LIP = 24; // the frame's inner lip covers about this much of each edge, in design units
@@ -336,9 +338,9 @@ export function paintFace(category: Category, o: FacePaint): HTMLCanvasElement |
   const W = FACE_W;
   const H = h / k;
   const bg = x.createRadialGradient(w / 2, h * 0.42, w * 0.05, w / 2, h * 0.45, w * 0.95);
-  bg.addColorStop(0, '#ffe9b0');
+  bg.addColorStop(0, '#fffaf0');
   bg.addColorStop(0.55, FACE_PAPER);
-  bg.addColorStop(1, '#d3a24c');
+  bg.addColorStop(1, '#e8dcc0');
   x.fillStyle = bg;
   x.fillRect(0, 0, w, h);
   noise(x, w, h, 0.05, Math.round(w * 16));
@@ -473,7 +475,7 @@ export function paintFloor(size: number): HTMLCanvasElement | null {
   const half = size / 2;
   for (let i = 0; i < 2; i++)
     for (let j = 0; j < 2; j++) {
-      x.fillStyle = (i + j) % 2 ? '#7c3a2e' : '#3b1816';
+      x.fillStyle = (i + j) % 2 ? '#ecd2b0' : '#2f5474';
       x.fillRect(i * half, j * half, half, half);
     }
   x.globalAlpha = 0.22;
@@ -483,7 +485,7 @@ export function paintFloor(size: number): HTMLCanvasElement | null {
     return s / 4294967296;
   };
   for (let i = 0; i < 40; i++) {
-    x.strokeStyle = '#e0a98a';
+    x.strokeStyle = '#f6d2ae';
     x.lineWidth = rnd() * 1.6;
     x.beginPath();
     let a = rnd() * size;
@@ -506,7 +508,7 @@ export function paintCarpet(size: number): HTMLCanvasElement | null {
   const made = canvas(size, size);
   if (!made) return null;
   const { c, x } = made;
-  x.fillStyle = '#86101f';
+  x.fillStyle = '#27527c';
   x.fillRect(0, 0, size, size);
   noise(x, size, size, 0.3, size * 30);
   x.strokeStyle = 'rgba(226,176,74,0.9)';
@@ -533,8 +535,8 @@ export function paintStone(size: number): HTMLCanvasElement | null {
   if (!made) return null;
   const { c, x } = made;
   const g = x.createLinearGradient(0, 0, 0, size);
-  g.addColorStop(0, '#d2a46a');
-  g.addColorStop(1, '#b9824a');
+  g.addColorStop(0, '#dcb080');
+  g.addColorStop(1, '#b98658');
   x.fillStyle = g;
   x.fillRect(0, 0, size, size);
   noise(x, size, size, 0.15, size * 40);

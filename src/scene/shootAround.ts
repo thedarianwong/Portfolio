@@ -1,6 +1,7 @@
 // Shoot Around (M5-B2), the lazy part: the warm light, the glowing arc, and a sign for each interest (its icon and name painted
 // in 3D). The ball is the court's own; this only says where it is. Everything is invisible at level 0, so the standing court is
 // untouched. Positions and times come from src/paths/roomSets.ts.
+import { inverseAgxNode } from './rooms/workTone';
 import * as THREE from 'three/webgpu';
 import { abs, attribute, dot, float, length, max, min, mix, normalWorld, positionLocal, sin, uniform, instancedBufferAttribute, smoothstep, step, texture, uv, vec2, vec3, vec4, cos, clamp } from 'three/tsl';
 import type { Exhibit, QualityTier, ShootLevel } from '../types';
@@ -126,7 +127,7 @@ export function createShootAround(o: ShootAroundOptions): ShootAround {
     // The panel seams: the equator, the meridian and a curve either side, thin dark grooves.
     const gap = min(min(abs(dir.y), abs(dir.z)), abs(abs(dir.x).sub(0.72)).mul(1.2));
     const seam = float(1).sub(smoothstep(0.012, 0.032, gap));
-    const base = vec3(0.66, 0.115, 0.012); // the court ball's 0xd9631c, in linear light
+    const base = vec3(0.85, 0.215, 0.035); // the court ball's 0xd9631c, in linear light
     const lambert = max(dot(normalWorld, vec3(0.35, 0.75, 0.55).normalize()), 0);
     ballMat.colorNode = mix(base, vec3(0.07, 0.03, 0.01), seam).mul(lambert.mul(0.8).add(0.3)) as never;
   }
@@ -158,8 +159,8 @@ export function createShootAround(o: ShootAroundOptions): ShootAround {
   const arcMat = additive(new THREE.MeshBasicNodeMaterial());
   const along = uv().x;
   const comet = along.div(head.max(0.02)).pow(2).mul(0.85).add(0.15);
-  arcMat.colorNode = vec3(1.0, 0.8, 0.45).mul(1.6) as never;
-  arcMat.opacityNode = mix(comet, float(0.42), done).mul(step(along, head)).mul(gate) as never;
+  arcMat.colorNode = vec3(1.0, 0.95, 0.85).mul(0.9) as never;
+  arcMat.opacityNode = mix(comet, float(0.8), done).mul(step(along, head)).mul(gate) as never;
   const arc = new THREE.Mesh(tube, arcMat);
   arc.frustumCulled = false;
   arc.renderOrder = 3;
@@ -167,7 +168,7 @@ export function createShootAround(o: ShootAroundOptions): ShootAround {
 
   // --- The rim, lit: a thin warm ring where the arc ends, so the hoop is in the picture on the dark court. ---
   const ringGeo = own(new THREE.TorusGeometry(0.23, 0.011, 6, 40).rotateX(Math.PI / 2).translate(SHOT.rim.x, SHOT.rim.y, SHOT.rim.z));
-  const ringMat = additive(new THREE.MeshBasicNodeMaterial());
+  const ringMat = own(new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, fog: false }));
   ringMat.colorNode = vec3(1.0, 0.45, 0.15).mul(1.8) as never;
   ringMat.opacityNode = keyNode.mul(0.9) as never;
   const ring = new THREE.Mesh(ringGeo, ringMat);
@@ -198,17 +199,17 @@ export function createShootAround(o: ShootAroundOptions): ShootAround {
         const lowH = cellPx * 0.4;
         c.textAlign = 'center';
         c.textBaseline = 'middle';
-        const family = 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
+        const family = "'Texturina', Georgia, serif";
         const measure = (t: string, px: number): number => {
           c.font = `700 ${px}px ${family}`;
           return c.measureText(t).width;
         };
-        const fit = fitName(measure, e.title, cellPx * 0.94, Math.round(cellPx * 0.17), Math.round(cellPx * 0.1), { height: lowH * 1.15, want: Math.round(cellPx * 0.115) });
+        const fit = fitName(measure, e.title, cellPx * 0.98, Math.round(cellPx * 0.145), Math.round(cellPx * 0.1));
         c.font = `700 ${fit.px}px ${family}`;
-        c.fillStyle = '#ffffff';
-        c.shadowColor = colourOf(e.id);
-        c.shadowBlur = fit.px * 0.35;
-        fit.lines.forEach((t, k) => c.fillText(t, cellPx / 2, lowTop + lowH * ((k + 0.5) / fit.lines.length) + (fit.lines.length === 1 ? 0 : 0)));
+        c.lineJoin = 'round'; c.strokeStyle = 'rgba(42,27,62,0.85)'; c.lineWidth = fit.px * 0.26;
+        fit.lines.forEach((t, k) => c.strokeText(t, cellPx / 2, lowTop + lowH * 0.36 + (k - (fit.lines.length - 1) / 2) * fit.px * 1.12));
+        c.fillStyle = '#fdf3de';
+        fit.lines.forEach((t, k) => c.fillText(t, cellPx / 2, lowTop + lowH * 0.36 + (k - (fit.lines.length - 1) / 2) * fit.px * 1.12));
         c.restore();
       });
     }
@@ -228,7 +229,7 @@ export function createShootAround(o: ShootAroundOptions): ShootAround {
   const attrA = new THREE.InstancedBufferAttribute(A, 4);
   const attrB = new THREE.InstancedBufferAttribute(B, 4);
   const signGeo = own(new THREE.PlaneGeometry(1, 1));
-  const signMat = additive(new THREE.MeshBasicNodeMaterial());
+  const signMat = own(new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: true, alphaTest: 0.4, fog: false }));
   const a = instancedBufferAttribute(attrA) as never as ReturnType<typeof vec4>;
   const b = instancedBufferAttribute(attrB) as never as ReturnType<typeof vec4>;
   const corner = instancedBufferAttribute(new THREE.InstancedBufferAttribute(C, 4)) as never as ReturnType<typeof vec4>;
@@ -241,7 +242,7 @@ export function createShootAround(o: ShootAroundOptions): ShootAround {
   const sx = px.mul(co).add(py.mul(si)).div(b.x);
   const sy = px.mul(si).negate().add(py.mul(co)).div(1.2).sub(a.w.mul(0.8 / 1.2));
   const iq = centre.add(vec2(sx as never, sy as never) as never);
-  const inside = step(0.1, iq.x).mul(step(iq.x, 0.9)).mul(step(1 / 3, iq.y)).mul(step(iq.y, 1));
+  const inside = step(0.0, iq.x).mul(step(iq.x, 1)).mul(step(1 / 3, iq.y)).mul(step(iq.y, 1));
   const drawn = max(step(0.999, b.z), smoothstep(b.z.sub(0.05), b.z, iq.y.sub(1 / 3).mul(1.5)).oneMinus());
   const at = (v: { x: never; y: never }): ReturnType<typeof vec4> => {
     const s = atlas ? texture(atlas, vec2(corner.x.add(clamp(v.x, 0, 1).div(CELL_COLUMNS)) as never, corner.y.add(clamp(v.y, 0, 1).div(rows)) as never) as never) : vec4(0, 0, 0, 0);
@@ -252,7 +253,7 @@ export function createShootAround(o: ShootAroundOptions): ShootAround {
   const isIcon = step(1 / 3, q.y);
   const iconRgb = vec3(ic.x, ic.y, ic.z).mul(a.y).mul(b.y);
   const nameRgb = vec3(nm.x, nm.y, nm.z);
-  signMat.colorNode = mix(nameRgb, iconRgb, isIcon) as never;
+  signMat.colorNode = inverseAgxNode(mix(nameRgb, iconRgb.min(1), isIcon) as never, 0.85, 8, 0.68) as never;
   signMat.opacityNode = mix(nm.w.mul(b.w).mul(a.x), ic.w.mul(inside).mul(drawn).mul(a.x), isIcon) as never;
   const signs = new THREE.InstancedMesh(signGeo, signMat, Math.max(n, 1));
   signs.count = n;

@@ -1,7 +1,7 @@
 // The model loader: its own lazy chunk (GLTFLoader and the meshopt decoder), fetched only when the court starts swapping.
 // Models are vertex-coloured with baked occlusion and no textures; their materials are `vc`, `glow` and `glass`.
 import * as THREE from 'three/webgpu';
-import { attribute, vec3, vec4 } from 'three/tsl';
+import { attribute, dot, max, vec3, vec4 } from 'three/tsl';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { createAudience } from './courtAudienceMesh';
@@ -11,7 +11,7 @@ import { createRetirement } from './retirement';
 export const GLOW_GAIN = 2;
 
 /** The node material for a glTF material, by its name. Vertex colours carry the colour and the baked occlusion. */
-export function courtMaterial(src: THREE.Material, hasColour = true): THREE.Material {
+export function courtMaterial(src: THREE.Material, hasColour = true, tint = false, ball = false, hoopBody = false): THREE.Material {
   const m = src as THREE.MeshStandardMaterial;
   const colour = attribute('color', 'vec4');
   switch (src.name) {
@@ -25,7 +25,7 @@ export function courtMaterial(src: THREE.Material, hasColour = true): THREE.Mate
     case 'glass': {
       const g = new THREE.MeshStandardNodeMaterial({ name: 'glass', transparent: true, depthWrite: false, side: THREE.DoubleSide });
       g.color.copy(m.color);
-      g.opacity = m.opacity;
+      g.opacity = Math.min(m.opacity, 0.14); g.color.set(0xfff4e6);
       // Rough, so the key light shows as a faint wide sheen: a sharp highlight went through bloom as a lamp and hid the painted square.
       g.roughness = Math.max(m.roughness, 0.85);
       g.metalness = 0;
@@ -33,7 +33,7 @@ export function courtMaterial(src: THREE.Material, hasColour = true): THREE.Mate
     }
     default: {
       const g = new THREE.MeshStandardNodeMaterial({ name: src.name || 'vc', roughness: m.roughness ?? 0.7, metalness: m.metalness ?? 0 });
-      if (hasColour) g.colorNode = vec4(colour.x, colour.y, colour.z, 1) as never;
+      if (hasColour) { const cool = max(colour.z.sub(colour.x), 0); g.colorNode = (tint ? vec4(colour.x.mul(1.1).add(0.01), colour.y.mul(1.15).add(cool.mul(0.42)).add(0.03), colour.z.mul(1.15).add(0.06), 1) : ball ? vec4(colour.x.mul(1.9).add(0.04), colour.y.mul(3).add(0.02), colour.z.mul(3), 1) : hoopBody ? vec4(vec3(1.06, 1, 0.95).mul(dot(colour.rgb as never, vec3(0.3, 0.5, 0.2)) as never).add(vec3(0.012, 0.012, 0.03)) as never, 1) : vec4(colour.x, colour.y, colour.z, 1)) as never; }
       else g.color.copy(m.color);
       return g;
     }
@@ -58,13 +58,26 @@ export function dressCourtModel(scene: THREE.Group, name: string): THREE.Group {
     const key = `${was.uuid}:${hasColour}`;
     let now = made.get(key);
     if (!now) {
-      now = courtMaterial(was, hasColour);
+      now = courtMaterial(was, hasColour, !/people|ball|jersey|hoop/.test(name), name === 'ball', name === 'hoop');
       made.set(key, now);
     }
     mesh.material = now;
     mesh.castShadow = now.name !== 'glass' && now.name !== 'glow';
     mesh.receiveShadow = false;
   });
+  if (name === 'hoop') {
+    const glass: THREE.Mesh[] = [];
+    scene.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh && (m.material as THREE.Material).name === 'glass') glass.push(m); });
+    for (const g of glass) {
+      g.geometry.computeBoundingBox();
+      const b = g.geometry.boundingBox!, size = b.getSize(new THREE.Vector3()), mid = b.getCenter(new THREE.Vector3());
+      const flatX = size.x < size.z, w = Math.max(size.x, size.z), h = size.y, k = h / 1.07;
+      const bar = (bw: number, bh: number, a: number, y: number, hex: number): void => { const c = new THREE.Color(hex); const m = new THREE.Mesh(new THREE.BoxGeometry(flatX ? 0.07 * k : bw, bh, flatX ? bw : 0.07 * k), new THREE.MeshBasicNodeMaterial({ color: c, fog: false })); m.position.set(mid.x + (flatX ? 0 : a), mid.y + y, mid.z + (flatX ? a : 0)); g.add(m); };
+      const t = 0.055 * k, W2 = 0.62 * k, H2 = 0.47 * k, low = -h / 2 + 0.17 * k;
+      for (const s of [-1, 1]) { bar(t, h, s * (w / 2 - t / 2), 0, 0xe9dccb); bar(w, t, 0, s * (h / 2 - t / 2), 0xe9dccb); bar(t, H2, s * W2 / 2, low + H2 / 2, 0xe06a30); }
+      bar(W2 + t, t, 0, low, 0xe06a30); bar(W2 + t, t, 0, low + H2, 0xe06a30);
+    }
+  }
   // The audience's instancing code lives in this chunk too: its models carry the builder with them.
   if (name.startsWith('courtside_')) scene.userData.createAudience = createAudience;
   // The Retirement's painting and spotlight ride with the jersey model, in this chunk.

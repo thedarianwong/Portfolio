@@ -121,9 +121,9 @@ function hoop(side: 1 | -1): THREE.Group {
     bx(0.1, 1.14, 0.06, boardX, bY, 0.93),
     bx(0.3, 0.05, 0.05, rimX + 0.23, RIM_HEIGHT - 0.02, 0),
   ];
-  const metal = new THREE.Mesh(mergeGeometries(parts), std(0x3a3f48, 0.4, 0.7));
+  const metal = new THREE.Mesh(mergeGeometries(parts), std(0x4f769a, 0.4, 0.7));
   metal.castShadow = metal.receiveShadow = true;
-  const board = new THREE.Mesh(new THREE.BoxGeometry(0.05, 1.05, 1.8), new THREE.MeshStandardNodeMaterial({ color: 0xdfe6ee, roughness: 0.3, transparent: true, opacity: 0.8 }));
+  const board = new THREE.Mesh(new THREE.BoxGeometry(0.05, 1.05, 1.8), new THREE.MeshStandardNodeMaterial({ color: 0xeef8fc, roughness: 0.3, transparent: true, opacity: 0.8 }));
   board.position.set(boardX, bY, 0);
   // Painted inner square, 0.59 x 0.45 above the rim, as in the door.
   const sq = (w: number, h: number, z: number, y: number): THREE.BufferGeometry => bx(0.01, h, w, faceX, y, z);
@@ -246,7 +246,7 @@ export function* buildArenaStaged({ exhibits, palette, palettes, roomNames, hall
   const floor = new THREE.Mesh(new THREE.PlaneGeometry(FLOOR.width, FLOOR.length), floorMat);
   floor.rotation.x = -Math.PI / 2;
   floor.receiveShadow = true;
-  const surround = new THREE.Mesh(new THREE.CircleGeometry(1, 96).scale(LOWER.r0 + 0.01, LOWER.r0 + 0.01 + OVAL_LONGER, 1), std(0x15171d, 0.9));
+  const surround = new THREE.Mesh(new THREE.CircleGeometry(1, 96).scale(LOWER.r0 + 0.01, LOWER.r0 + 0.01 + OVAL_LONGER, 1), std(0x17344e, 0.9));
   surround.rotation.x = -Math.PI / 2;
   surround.position.y = -0.01;
   surround.receiveShadow = true;
@@ -273,7 +273,7 @@ export function* buildArenaStaged({ exhibits, palette, palettes, roomNames, hall
   const roofMat = new THREE.MeshBasicNodeMaterial({ side: THREE.DoubleSide, depthWrite: false });
   roofMat.fog = false;
   const roofR = length(vec2(positionWorld.x.div(outerR), positionWorld.z.div(outerR + OVAL_LONGER)));
-  roofMat.colorNode = vec3(0.12, 0.2, 0.42).mul(smoothstep(0.3, 0.95, roofR).mul(0.04).add(0.004)) as never;
+  roofMat.colorNode = vec3(0.2, 0.38, 0.62).mul(smoothstep(0.3, 0.95, roofR).mul(0.07).add(0.012)) as never;
   const roof = new THREE.Mesh(new THREE.CircleGeometry(1, 48).rotateX(Math.PI / 2).scale(outerR, 1, outerR + OVAL_LONGER).translate(0, UPPER.y0 + UPPER.rows * UPPER.rise + 3.9, 0), roofMat);
   roof.frustumCulled = false;
   group.add(roof);
@@ -361,7 +361,7 @@ export function* buildArenaStaged({ exhibits, palette, palettes, roomNames, hall
   TUNNELS.forEach((t, k) => {
     const len = walkwayLength(t);
     // From the court end to the face: the cut's floor is the walkway's, in the floor's own material.
-    const walkway = new THREE.PlaneGeometry(WALKWAY.w, len + CUT.face).rotateX(-Math.PI / 2).translate(0, 0.003, (len - CUT.face) / 2);
+    const walkway = new THREE.PlaneGeometry(WALKWAY.w, len + CUT.face).rotateX(-Math.PI / 2).translate(0, -0.006, (len - CUT.face) / 2);
     kinds.frame.push(...baked([frame], t, k));
     kinds.walkway.push(...baked([walkway], t, k));
     kinds.shell.push(...baked([shell], t, k));
@@ -378,8 +378,8 @@ export function* buildArenaStaged({ exhibits, palette, palettes, roomNames, hall
     return g;
   };
   yield;
-  const frames = new THREE.Mesh(join(kinds.frame, ['position', 'normal', 'uv']), std(0x14171d, 0.6, 0.3));
-  const walkways = new THREE.Mesh(join(kinds.walkway, ['position', 'normal', 'uv']), floorMat);
+  const frames = new THREE.Mesh(join(kinds.frame, ['position', 'normal', 'uv']), std(0x20465f, 0.6, 0.3));
+  const walkways = new THREE.Mesh(join(kinds.walkway, ['position', 'normal', 'uv']), surround.material);
   walkways.receiveShadow = true;
 
   // Corridor shell, seen from inside: dark at the mouth, the room's colour glowing from the far end and along the floor.
@@ -420,7 +420,7 @@ export function* buildArenaStaged({ exhibits, palette, palettes, roomNames, hall
   trimMat.colorNode = roomColour.mul(2.2) as never;
   const trims = new THREE.Mesh(join(kinds.trim, ['position', 'aLocal', 'aRoom']), bySign(trimMat, strips as unknown as N));
   for (const m of [shells, spills, trims]) m.frustumCulled = false;
-  const gapMat = std(0x4a4e5a, 0.8);
+  const gapMat = std(0x50789c, 0.8);
   gapMat.side = THREE.DoubleSide;
   const gapWalls = new THREE.Mesh(join(wallParts, ['position', 'normal']), gapMat);
   gapWalls.receiveShadow = true;
@@ -477,7 +477,7 @@ export function* buildArenaStaged({ exhibits, palette, palettes, roomNames, hall
   const rafters = new THREE.Group();
   group.add(rafters);
   const beamGeos = JERSEY_ROWS.map((z) => new THREE.BoxGeometry(17, 0.3, 0.3).translate(0, BEAM_Y, z));
-  const beams = new THREE.Mesh(mergeGeometries(beamGeos), std(0x15181e, 0.85));
+  const beams = new THREE.Mesh(mergeGeometries(beamGeos), std(0x1b3c58, 0.85));
   beamGeos.forEach((g) => g.dispose());
   rafters.add(beams);
   // The Retirement's three jerseys at 2.2 x 3.0 m, each in its own colours and on its own level, hung from its bar (the group's origin is the
@@ -597,7 +597,7 @@ export function* buildArenaStaged({ exhibits, palette, palettes, roomNames, hall
   yield;
   const jumbo = new THREE.Group();
   jumbo.position.set(JUMBO.x, JUMBO.y, JUMBO.z);
-  const jumboBody = new THREE.MeshStandardNodeMaterial({ color: 0x5b6678, roughness: 0.55, emissive: 0x111c30, emissiveIntensity: 1 });
+  const jumboBody = new THREE.MeshStandardNodeMaterial({ color: 0x6a92b2, roughness: 0.55, emissive: 0x143450, emissiveIntensity: 1 });
   const bodyMesh = box(jumboBody, JUMBO.w, JUMBO.h, JUMBO.d, 0, 0, 0, jumbo);
   bodyMesh.castShadow = false; // self-lit block: no rectangular shadow on the court
   const board = hallOf ? paintJumbotron(hallOf) : null;
@@ -666,7 +666,7 @@ export function* buildArenaStaged({ exhibits, palette, palettes, roomNames, hall
   /** The tables' lit panels glow a dim cool white, not a lamp: they sit in a dark arena. The scorer's front is an LED board with the name. */
   const dimGlow = (model: THREE.Object3D, k: number, board: readonly string[] | null = null): void => {
     const panel = new THREE.MeshBasicNodeMaterial({ name: 'glow', fog: false });
-    panel.colorNode = vec3(0.55 * k, 0.7 * k, 1 * k) as never;
+    panel.colorNode = vec3(0.6 * k, 0.88 * k, 1 * k) as never;
     model.traverse((o) => {
       const m = o as THREE.Mesh;
       if (!m.isMesh || (m.material as THREE.Material).name !== 'glow') return;

@@ -44,7 +44,7 @@ export const END_FRAMES_TALL: Partial<Record<PlaceId, CameraPose>> = {
   // Locker room: the middle, bay 0 and about half of bays -1 and 1.
   work: pose('work', [0, 0], { x: 0, y: 1.25, z: -4.6 }, 56),
   // Film room: further forward and wider, so the screen and all four tapes fit.
-  research: pose('research', [0, 1.7], { x: 0, y: 2.0, z: -6 }, 62),
+  research: pose('research', [0, 1.7], { x: 0, y: 2.0, z: -6 }, 67),
   // The Retirement on a phone held upright (WALK_TUNING.education.endTall).
   education: pose('education', [0, 0.8], { x: 0, y: 7.95, z: -10.2 }, 70),
   // Shoot Around and the Press Conference on a phone: a wider lens, and the press view looks lower (the panel covers the bottom 45%).
@@ -67,7 +67,7 @@ export const STANDING_LIGHT: Partial<Record<PlaceId, Partial<Record<LevelName, n
     ['retire:spot', 0.7],
   ]),
   // Shoot Around (WALK_TUNING.personal.light): the house is out, one light, the ball down and the arc lit.
-  personal: Object.fromEntries([...REVEAL_LIGHTS.map((l) => [l, 0]), ['tunnel', 0], ['shoot:key', 1], ['shoot:play', 1], ['shoot:flight', 1]]),
+  personal: Object.fromEntries([...REVEAL_LIGHTS.map((l) => [l, 0.16]), ['tunnel', 0.16], ['shoot:key', 1], ['shoot:play', 1], ['shoot:flight', 1]]),
 };
 
 /** `aspect` is width over height; below 1 the tall pose is used where there is one. */

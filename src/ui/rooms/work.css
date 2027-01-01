@@ -3,19 +3,19 @@
    targets and the system fonts stay as they are. The two palette colours still arrive as --room-field and
    --room-accent from src/data/palettes.ts. */
 body[data-room='work'] {
-  --wood-1: #1c1209;
-  --wood-2: #2d1c10;
-  --wood-hi: #4a2f1a;
-  --violet-hi: #c6b3ff;
-  --cream: #f7ead6;
+  --wood-1: #0d2c48;
+  --wood-2: #14405f;
+  --wood-hi: #14405f;
+  --violet-hi: #8ccbea;
+  --cream: #fbfaf5;
 
   /* The room's tokens: the shared components in hall.css pick these up. */
   --ink-1: var(--wood-1);
   --ink-2: var(--wood-2);
-  --line: #7a5535;
+  --line: #4f8fb4;
   --text-1: var(--cream);
-  --text-2: #dcc6a4;
-  --text-3: #b89d78;
+  --text-2: #c4dce8;
+  --text-3: #94b8cc;
   --blue-bright: var(--violet-hi);
   background:
     radial-gradient(ellipse 90% 380px at 50% 0, color-mix(in srgb, var(--room-field) 38%, transparent), transparent),
@@ -34,7 +34,7 @@ html[data-mode='motion'] body[data-room='work'] .back-to-court {
 }
 body[data-room='work'] :is(.hall-btn, .back-to-court, .skip-court):hover,
 body[data-room='work'] :is(main#simple .back a, main#simple p > a, .see-also a):hover {
-  background: linear-gradient(#5d3b21, var(--wood-hi));
+  background: linear-gradient(#1a5074, var(--wood-hi));
 }
 body[data-room='work'] .hall-btn[aria-pressed='true'] .state {
   color: var(--violet-hi);

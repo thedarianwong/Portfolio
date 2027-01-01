@@ -21,10 +21,12 @@ export function buildPressRoom(): { group: THREE.Group; setFill(level: number): 
     m.emissiveNode = vec3(c.r, c.g, c.b).mul(fill).mul(share) as never;
     return m;
   };
-  const panel = lit(0x4a5c88, 0.9, 0.38);
-  const panel2 = lit(0x3a4a74, 0.9, 0.32);
-  const door = lit(0x7a5a3c, 0.7, 0.6);
-  const trim = lit(0x7a8294, 0.5, 0.6);
+  const panel = lit(0xc89468, 0.9, 0.38);
+  const panel2 = lit(0xb07a50, 0.9, 0.32);
+  const door = lit(0x3d3f86, 0.7, 0.75);
+  const frame = lit(0x2a2454, 0.8, 0.6);
+  const glass = lit(0xffd79a, 0.5, 1.1);
+  const trim = lit(0xd8ecf4, 0.5, 0.6);
   const lamp = keep(new THREE.MeshBasicNodeMaterial({ fog: false }));
   lamp.colorNode = vec3(1.0, 0.92, 0.78).mul(fill).mul(1.1) as never;
   const exit = keep(new THREE.MeshBasicNodeMaterial({ fog: false }));
@@ -32,9 +34,14 @@ export function buildPressRoom(): { group: THREE.Group; setFill(level: number): 
 
   // Back wall: two doors with an exit light over each, and acoustic panels between them.
   for (const x of [-4.6, 4.6]) {
-    box(door, 1.2, 2.3, 0.08, x, 1.15, backZ + 0.05, group);
-    box(trim, 1.32, 0.06, 0.1, x, 2.33, backZ + 0.06, group);
-    box(exit, 0.4, 0.14, 0.05, x, 2.62, backZ + 0.06, group);
+    box(frame, 2.0, 2.5, 0.16, x, 1.25, backZ + 0.05, group);
+    for (const s of [-1, 1]) {
+      box(door, 0.86, 2.3, 0.1, x + s * 0.445, 1.15, backZ + 0.12, group);
+      box(glass, 0.3, 0.72, 0.03, x + s * 0.445, 1.68, backZ + 0.175, group);
+      box(trim, 0.6, 0.07, 0.06, x + s * 0.445, 1.05, backZ + 0.2, group);
+      box(trim, 0.7, 0.22, 0.02, x + s * 0.445, 0.16, backZ + 0.175, group);
+    }
+    box(exit, 0.44, 0.16, 0.05, x, 2.72, backZ + 0.06, group);
   }
   for (let i = 0; i < 7; i++) box(i % 2 ? panel2 : panel, 2.0, 4.6, 0.07, -7 + i * 2.0 + 1.0, 2.3, backZ - 0.01, group);
   box(trim, R.width - 0.4, 0.05, 0.09, 0, 1.18, backZ + 0.05, group); // a rail along the wall

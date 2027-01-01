@@ -73,22 +73,24 @@ export function paintPlateText(company: string, title: string, dates: string, in
   x.textBaseline = 'middle';
   const font = (size: number, kind: 'company' | 'title' | 'dates'): string => `${kind === 'company' ? 800 : kind === 'title' ? 700 : 600} ${Math.round(size)}px ${PLATE_FONT}`;
   const shown = (text: string, kind: string): string => (kind === 'company' ? text.toUpperCase() : text);
-  const rows = layoutPlateText(
-    (size, text, kind) => {
-      x.font = font(size, kind);
-      return x.measureText(shown(text, kind)).width;
-    },
-    company,
-    title,
-    dates,
-    w,
-    h,
-  );
-  for (const r of rows) {
-    x.font = font(r.size, r.kind);
-    x.fillStyle = css(r.kind === 'company' ? ink.company : ink.title);
-    x.fillText(shown(r.text, r.kind), w / 2, r.y);
-  }
+  void layoutPlateText;
+  const iw = w * (1 - 2 * PLATE_PAD);
+  const row = (text: string, kind: 'company' | 'title' | 'dates', size: number, y: number, colour: number): void => {
+    if (!text) return;
+    const s = shown(text, kind);
+    x.font = font(size, kind);
+    const k = Math.max(0.62, Math.min(1, iw / x.measureText(s).width));
+    x.font = font(size * k, kind);
+    x.fillStyle = css(colour);
+    x.fillText(s, w / 2, y, iw);
+  };
+  row(company, 'company', h * 0.19, h * 0.31, ink.company);
+  x.globalAlpha = 0.55;
+  x.fillStyle = css(ink.title);
+  x.fillRect(w / 2 - iw * 0.5, h * 0.475, iw, Math.max(2, h * 0.006));
+  x.globalAlpha = 1;
+  row(title, 'title', h * 0.1, h * 0.605, ink.title);
+  row(dates, 'dates', h * 0.088, h * 0.755, ink.title);
   return c;
 }
 
@@ -98,8 +100,8 @@ export function paintPhoneFace(w: number, h: number): HTMLCanvasElement | null {
   if (!cv) return null;
   const { x, c } = cv;
   const g = x.createLinearGradient(0, 0, 0, h);
-  g.addColorStop(0, '#16224f');
-  g.addColorStop(1, '#070a1c');
+  g.addColorStop(0, '#1f6694');
+  g.addColorStop(1, '#0d2c48');
   x.fillStyle = g;
   x.fillRect(0, 0, w, h);
   // Swap arrows in a ring.

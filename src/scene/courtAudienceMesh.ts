@@ -109,7 +109,7 @@ export function createAudience(tier: QualityTier, reveal: RevealUniforms, contac
         mesh.frustumCulled = false;
         seats.forEach((s, i) => {
           place(mesh, i, s, false);
-          mesh.setColorAt(i, color.setHex(0x2b3a5a));
+          mesh.setColorAt(i, color.setHex(0x2f6a96));
         });
         mesh.castShadow = false;
         group.add(mesh);

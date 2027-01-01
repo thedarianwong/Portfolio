@@ -65,11 +65,11 @@ export function paintLabels(names: ReadonlyArray<{ key: string; text: string; fi
   if (!made) return null;
   const { c, g } = made;
   const rects: Atlas['rects'] = {};
-  g.fillStyle = '#0b0d12';
+  g.fillStyle = '#12395c';
   g.fillRect(0, 0, c.width, c.height); // the gutters are the plate's own dark
   names.forEach((n, i) => {
     const y = i * (h + LABEL_GUTTER);
-    g.fillStyle = '#0b0d12';
+    g.fillStyle = '#12395c';
     g.fillRect(0, y, w, h);
     g.strokeStyle = edgeColour(n.field);
     g.lineWidth = 20;
@@ -87,18 +87,18 @@ export function paintLabels(names: ReadonlyArray<{ key: string; text: string; fi
 
 /** A lit board: dark blue with a thin rim and the lines in lit letters, as large as fit. */
 function drawBoard(g: CanvasRenderingContext2D, cx: { x: number; y: number; w: number; h: number }, lines: readonly string[]): void {
-  g.fillStyle = '#071430';
+  g.fillStyle = '#11456f';
   g.fillRect(cx.x, cx.y, cx.w, cx.h);
-  g.strokeStyle = '#2f6fe0';
+  g.strokeStyle = '#8ccbea';
   g.lineWidth = 8;
   g.strokeRect(cx.x + 14, cx.y + 14, cx.w - 28, cx.h - 28);
   const px = fit(g, lines, cx.w * 0.8, Math.floor((cx.h * 0.62) / lines.length));
   g.font = `800 ${px}px ${FONT}`;
   g.textAlign = 'center';
   g.textBaseline = 'middle';
-  g.shadowColor = '#7fb2ff';
+  g.shadowColor = '#6fc0e8';
   g.shadowBlur = px * 0.18;
-  g.fillStyle = '#eaf4ff';
+  g.fillStyle = '#fffaf0';
   lines.forEach((l, i) => g.fillText(l, cx.x + cx.w / 2, cx.y + cx.h / 2 + (i - (lines.length - 1) / 2) * px * 1.05));
   g.shadowBlur = 0;
 }
@@ -146,7 +146,7 @@ export function paintLedBoard(lines: readonly string[], aspect: number): THREE.C
   const b = canvas(w, h);
   if (!b) return null;
   const { g } = b;
-  g.fillStyle = '#05070c';
+  g.fillStyle = '#0d2c48';
   g.fillRect(0, 0, w, h);
   g.fillStyle = 'rgba(255, 170, 70, 0.05)';
   for (let y = 0; y < h; y += 4) g.fillRect(0, y, w, 1);
@@ -156,9 +156,9 @@ export function paintLedBoard(lines: readonly string[], aspect: number): THREE.C
   lines.slice(0, 2).forEach((t, i) => {
     const px = fit(g, [t.toUpperCase()], w * 0.86, h * (sizes[i] as number));
     g.font = `800 ${px}px ${FONT}`;
-    g.shadowColor = '#ff9a3c';
+    g.shadowColor = '#f2b65a';
     g.shadowBlur = px * 0.35;
-    g.fillStyle = i === 0 ? '#ffe3b8' : '#ffb25e';
+    g.fillStyle = i === 0 ? '#fff0d0' : '#f8d28c';
     g.fillText(t.toUpperCase(), w / 2, h * (lines.length > 1 ? (i === 0 ? 0.36 : 0.76) : 0.5));
   });
   const t = texture(b.c);
@@ -179,9 +179,9 @@ export function paintScreens(name: string, ringText: string): Screens | null {
   drawBoard(end.g, { x: 0, y: 0, w: 512, h: 553 }, words.length > 1 ? words : [text]);
   const setRing = (words2: string): void => {
     const { g } = ring;
-    g.fillStyle = '#071430';
+    g.fillStyle = '#11456f';
     g.fillRect(0, 0, 4096, 128);
-    g.fillStyle = '#2f6fe0';
+    g.fillStyle = '#8ccbea';
     g.fillRect(0, 6, 4096, 6);
     g.fillRect(0, 116, 4096, 6);
     const t = words2.toUpperCase();
@@ -195,9 +195,9 @@ export function paintScreens(name: string, ringText: string): Screens | null {
     w.font = `800 ${px}px ${FONT}`;
     w.textAlign = 'center';
     w.textBaseline = 'middle';
-    w.shadowColor = '#7fb2ff';
+    w.shadowColor = '#6fc0e8';
     w.shadowBlur = px * 0.2;
-    w.fillStyle = '#eaf4ff';
+    w.fillStyle = '#fffaf0';
     w.fillText(t, WORLD.w / 2, WORLD.h / 2);
     w.shadowBlur = 0;
     // Each long side is one trapezoid of two triangles, so the texture lands on it with a different slant in each half. Undo that

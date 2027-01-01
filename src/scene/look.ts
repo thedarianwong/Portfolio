@@ -9,20 +9,20 @@ type V3 = readonly [number, number, number];
 export const COURT_LOOK = {
   /** House level at which a bank's lamps, beams and streaks are fully off (the dark work light). */
   workLight: 0.1,
-  ambient: 0.04,
+  ambient: 0.12,
   key: { at: [0, 16, 0] as V3, to: [0, 0, 0] as V3, intensity: 760, angle: 0.66, penumbra: 0.9 },
   rim: { at: [0, 7, -8] as V3, intensity: 220 },
   /** Honey maple (ADR-002 #C68A4E, warmed). */
-  floor: { color: 0xc98a4a, roughness: 0.3, plank: 0.19, board: 2.6, seam: 0.05, grain: 0.06, edgeFade: 3, edgeDark: 0.3, warmGlow: 0.03 },
+  floor: { color: 0xe0935a, roughness: 0.3, plank: 0.19, board: 2.6, seam: 0.05, grain: 0.06, edgeFade: 3, edgeDark: 0.3, warmGlow: 0.03 },
   /** Banks 1 front left, 2 front right, 3 back right, 4 back left (M5-C): the ring truss, see courtLayout.ts. */
   truss: TRUSS,
-  lamp: { size: 0.24, gap: 0.34, intensity: 1.25, color: [0.86, 0.92, 1] as V3 },
+  lamp: { size: 0.24, gap: 0.34, intensity: 1.25, color: [1, 0.9, 0.7] as V3 },
   beam: {
     length: 11.5,
     radius: 2.1,
     /** Peak brightness before tone mapping (spec: <= 0.25). */
     peak: 0.24,
-    color: [0.78, 0.84, 1] as V3,
+    color: [1, 0.84, 0.58] as V3,
     /** World y at which a beam is gone (3 m above the floor) and where it is fully there. */
     fadeY: [3, 6.5] as const,
     /** Where each cluster's beam lands: BEAM_AIM_R of the truss radius out from the centre, on the cluster's own heading (courtLayout.ts). */
@@ -31,21 +31,21 @@ export const COURT_LOOK = {
     haze: 0.1,
     hazeSpeed: 0.35,
   },
-  ribbon: { yLower: RIBBON.y[0] as number, yUpper: RIBBON.y[1] as number, height: RIBBON.height, intensity: 1.3, color: [0.5, 0.62, 1] as V3 },
-  floorStreak: { strength: 0.55, width: 0.55, length: 5.5, color: [0.9, 0.85, 0.95] as V3 },
+  ribbon: { yLower: RIBBON.y[0] as number, yUpper: RIBBON.y[1] as number, height: RIBBON.height, intensity: 1.3, color: [0.42, 0.78, 1] as V3 },
+  floorStreak: { strength: 0.55, width: 0.55, length: 5.5, color: [1, 0.88, 0.66] as V3 },
   /** Where a beam lands: a faint, wide pool of its own light on the floor. */
-  pool: { radius: 2.6, strength: 0.05, color: [0.86, 0.9, 1] as V3 },
+  pool: { radius: 2.6, strength: 0.05, color: [1, 0.9, 0.7] as V3 },
   /** The jumbotron's reflection in the floor. */
   jumbo: { width: 1.4, length: 7, strength: 0.28 },
   crowd: {
     /** Seat spacing along a row (the painted people's grid). */
     spacing: 0.55,
     /** The bowl's painted crowd: seats and people, as colours before the house level. */
-    seat: [0.004, 0.0045, 0.007] as V3,
+    seat: [0.014, 0.045, 0.09] as V3,
     /** Painted people at a full house: a shirt's brightness. */
-    shirt: 0.05,
-    empty: [0.0022, 0.0026, 0.0036] as V3,
-    phone: { size: 0.08, intensity: 1.9, color: [0.85, 0.93, 1] as V3 },
+    shirt: 0.11,
+    empty: [0.008, 0.024, 0.05] as V3,
+    phone: { size: 0.08, intensity: 1.9, color: [1, 0.92, 0.75] as V3 },
     sway: 0.012,
     swaySpeed: 1.1,
   },

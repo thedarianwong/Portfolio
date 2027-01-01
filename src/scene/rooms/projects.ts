@@ -126,12 +126,12 @@ export function* buildProjectsStaged({ exhibits, tier = 'medium', trophies: give
   // ---- Floor, carpet ------------------------------------------------------------------------------------------
   const floor = new THREE.Mesh(
     own(new THREE.PlaneGeometry(HALL_W, HALL_D).rotateX(-Math.PI / 2)),
-    new THREE.MeshStandardNodeMaterial({ color: floorTex ? 0xffffff : 0x5a2a24, map: floorTex, roughness: 0.16, metalness: 0.25 }),
+    new THREE.MeshStandardNodeMaterial({ color: floorTex ? 0xffffff : 0x6a4634, map: floorTex, roughness: 0.16, metalness: 0.25 }),
   );
   floor.receiveShadow = true;
   const carpet = new THREE.Mesh(
     own(new THREE.PlaneGeometry(HALL_CARPET_WIDTH, HALL_D).rotateX(-Math.PI / 2).translate(0, 0.012, 0)),
-    new THREE.MeshStandardNodeMaterial({ color: carpetTex ? 0xffffff : 0xa5162c, map: carpetTex, roughness: 0.95 }),
+    new THREE.MeshStandardNodeMaterial({ color: carpetTex ? 0xffffff : 0x28608e, map: carpetTex, roughness: 0.95 }),
   );
   carpet.receiveShadow = true;
   group.add(floor, carpet);
@@ -167,7 +167,7 @@ export function* buildProjectsStaged({ exhibits, tier = 'medium', trophies: give
     new THREE.PlaneGeometry(HALL_W, SPRING).rotateY(Math.PI).translate(0, SPRING / 2, HALL_D / 2),
   ])!;
   shaped.push(wallGeo);
-  const wallMat = new THREE.MeshStandardNodeMaterial({ color: stoneTex ? L.stone.wall : 0x8a6a58, map: stoneTex, roughness: 0.88 });
+  const wallMat = new THREE.MeshStandardNodeMaterial({ color: stoneTex ? L.stone.wall : 0xb08660, map: stoneTex, roughness: 0.88 });
   wallMat.emissiveNode = v3(L.uplight.wallColor).mul(smoothstep(L.uplight.height, 0, positionWorld.y)).mul(fill.mul(L.uplight.wall)) as never;
   const walls = new THREE.Mesh(wallGeo, wallMat);
   walls.receiveShadow = true;
@@ -178,7 +178,7 @@ export function* buildProjectsStaged({ exhibits, tier = 'medium', trophies: give
   vaultGeo.scale(1, (HALL_SIZE.height - SPRING) / (HALL_W / 2), 1);
   vaultGeo.translate(0, SPRING, 0);
   shaped.push(vaultGeo);
-  const vaultMat = new THREE.MeshStandardNodeMaterial({ color: vaultTex ? L.stone.vault : 0x7a5a4a, map: vaultTex, roughness: 0.9, side: THREE.BackSide });
+  const vaultMat = new THREE.MeshStandardNodeMaterial({ color: vaultTex ? L.stone.vault : 0x9a6e4c, map: vaultTex, roughness: 0.9, side: THREE.BackSide });
   vaultMat.emissiveNode = v3(L.uplight.color).mul(smoothstep(HALL_SIZE.height + 0.5, SPRING - 1, positionWorld.y)).mul(fill.mul(L.uplight.vault)) as never;
   group.add(new THREE.Mesh(vaultGeo, vaultMat));
 
@@ -189,7 +189,7 @@ export function* buildProjectsStaged({ exhibits, tier = 'medium', trophies: give
   lunette.lineTo(HALL_W / 2, SPRING);
   lunette.absellipse(0, SPRING, HALL_W / 2, HALL_SIZE.height - SPRING, 0, Math.PI, false, 0);
   lunette.closePath();
-  const wallBase = new THREE.Color(0x8c5c3f);
+  const wallBase = new THREE.Color(0xb07a50);
   const endMat = new THREE.MeshBasicNodeMaterial();
   let wallGlow: ReturnType<typeof float> = float(0) as never;
   const slots = frameSlots();
@@ -236,7 +236,7 @@ export function* buildProjectsStaged({ exhibits, tier = 'medium', trophies: give
   const shafts = new THREE.InstancedMesh(shaftGeo, shaftMat, n);
   const plinthGeo = new THREE.BoxGeometry(1.5, 0.9, 1.5).translate(0, 0.45, 0);
   shaped.push(plinthGeo);
-  const plinths = new THREE.InstancedMesh(plinthGeo, new THREE.MeshStandardNodeMaterial({ color: 0x5c1520, roughness: 0.5, metalness: 0.1 }), n);
+  const plinths = new THREE.InstancedMesh(plinthGeo, new THREE.MeshStandardNodeMaterial({ color: 0x1f4a6e, roughness: 0.5, metalness: 0.1 }), n);
   const goldParts = mergeGeometries([
     new THREE.TorusGeometry(0.62, 0.12, 12, 40).rotateX(Math.PI / 2).translate(0, 1.02, 0),
     new THREE.CylinderGeometry(0.88, 0.56, 0.6, 40).translate(0, 9.7, 0),
@@ -340,8 +340,8 @@ export function* buildProjectsStaged({ exhibits, tier = 'medium', trophies: give
     const t = flagTextures[i];
     const node = t ? texture(t) : null;
     flagNodes[i] = node;
-    mat.colorNode = (node ?? vec3(0.6, 0.08, 0.14)) as never;
-    mat.emissiveNode = (node ? node.rgb : vec3(0.6, 0.08, 0.14)).mul(drape.mul(L.flag.glow)) as never;
+    mat.colorNode = (node ?? vec3(0.08, 0.34, 0.56)) as never;
+    mat.emissiveNode = (node ? node.rgb : vec3(0.08, 0.34, 0.56)).mul(drape.mul(L.flag.glow)) as never;
     const p = positionLocal;
     const y = max(p.y, drape.mul(-FLAG_H)); // unfurl: the cloth below the front collapses onto it
     const sway = sin(p.x.mul(5).add(time.mul(1.1)).add(i)).mul(L.flag.sway).mul(y.div(-FLAG_H));
