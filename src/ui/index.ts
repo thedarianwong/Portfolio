@@ -2,6 +2,7 @@
 // follows the machine, and owns the motion toggle and the simple-mode fallback (FR-16, FR-17, FR-19).
 import './tokens.css';
 import './hall.css';
+import './buttons.css';
 import './rooms/projects.css';
 import './popup.css';
 import { initialMode, readStoredMode, storeMode } from '../state/mode';
@@ -27,6 +28,7 @@ import { createJumbotron } from './jumbotron';
 import type { RoomLabels } from './roomLabels';
 import type { RoomTurn } from './roomTurn';
 import { createPanel } from './panel';
+import { createRoomTitle } from './roomTitle';
 import { createMute } from './mute';
 import { createShotControls, type ShotControls } from './shotControls';
 import { createSkip } from './skip';
@@ -144,6 +146,7 @@ export function mountUi({ bus, machine, content, mode: forced, audio, walkRooms 
   const shotControls = createShotControls({ bus });
   const skip = createSkip(machine);
   const turnTo: RoomViewDeps['onTurn'] = (goal) => onTurn?.(goal);
+  const roomTitle = createRoomTitle(stage);
   const courtNav = createCourtNav({
     stage,
     header,
@@ -289,6 +292,7 @@ export function mountUi({ bus, machine, content, mode: forced, audio, walkRooms 
     if (mine !== seq || page === null) return;
 
     applyRoom(body, page.room, content.palettes);
+    roomTitle.sync(state, mode, page.room);
     loadTheme(page.room);
 
     if (barKey === null && header.querySelector('nav.jumbotron') !== null) {
@@ -356,6 +360,7 @@ export function mountUi({ bus, machine, content, mode: forced, audio, walkRooms 
       roomLabels?.destroy();
       roomTurn?.destroy();
       courtNav.destroy();
+      roomTitle.destroy();
       shotControls.destroy();
       mute.destroy();
       toggle.destroy();

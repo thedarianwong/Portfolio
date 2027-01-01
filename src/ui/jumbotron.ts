@@ -1,6 +1,7 @@
 // The jumbotron nav (FR-9, ADR-002 "Jumbotron nav"). The prerendered `nav.jumbotron` is the truth.
 // Motion mode collapses it to a top-centre button; simple mode leaves it as a static nav.
 import type { Mode, Palettes, RoomId } from '../types';
+import { DOOR_ICONS, DOOR_WORD } from './roomWords';
 
 export interface Jumbotron {
   /** Re-reads the bar after it was replaced or the page changed. */
@@ -11,6 +12,25 @@ export interface Jumbotron {
   isOpen(): boolean;
   /** The collapsed button, for focus return. Null in simple mode. */
   button(): HTMLButtonElement | null;
+}
+
+/**
+ * The room button's icon and Japanese word (M6-B). Both are aria-hidden and the word is lang="ja", so neither is read into the
+ * link's name, which stays "Hall of Fame Projects". CSS shows them in motion mode only. Safe to run again.
+ */
+function decorate(link: HTMLAnchorElement, room: string): void {
+  if (link.querySelector(':scope > .door-ic') !== null) return;
+  const icon = document.createElement('span');
+  icon.className = 'door-ic';
+  icon.setAttribute('aria-hidden', 'true');
+  icon.innerHTML = DOOR_ICONS[room] ?? '';
+  const word = document.createElement('span');
+  word.className = 'door-ja';
+  word.lang = 'ja';
+  word.setAttribute('aria-hidden', 'true');
+  word.textContent = DOOR_WORD(room);
+  link.prepend(icon);
+  link.append(word);
 }
 
 export function createJumbotron(header: HTMLElement, palettes: Palettes, initial: Mode, signal?: AbortSignal): Jumbotron {
@@ -57,6 +77,7 @@ export function createJumbotron(header: HTMLElement, palettes: Palettes, initial
       const room = link.dataset['room'] as RoomId | undefined;
       const palette = room === undefined ? undefined : palettes[room];
       if (palette !== undefined) link.style.setProperty('--room-field', palette.field);
+      if (room !== undefined) decorate(link, room);
       link.querySelector('.here')?.remove();
       if (link.hasAttribute('aria-current')) {
         place = link.querySelector('.sign')?.textContent ?? place;
