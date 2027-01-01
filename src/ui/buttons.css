@@ -290,7 +290,8 @@ nav.jumbotron > a[data-room][data-facing='true'] {
    White with a dark line round it (the same as the frame labels'), so it reads on a room's fill (white on the darkest of them is
    above 5:1 and the dark line separates it from the rest) and over the 3D picture. It is the last rule here and one class
    heavier than the look above, so no state rule (hover, Off, pressed) drops it. */
-:root :focus-visible:focus-visible {
+/* Not the title or the page: the app moves focus there after a navigation, and neither is a control. */
+:root :focus-visible:focus-visible:not(h1, main) {
   outline: 3px solid var(--ring);
   outline-offset: 0;
   box-shadow: 0 0 0 6px var(--ring-dark);

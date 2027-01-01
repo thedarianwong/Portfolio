@@ -131,6 +131,7 @@ body[data-room='projects'] .plaque a::after {
 }
 body[data-room='projects'] .plaque a:focus-visible {
   outline: none;
+  box-shadow: none;
 }
 body[data-room='projects'] .plaque:has(a:focus-visible) {
   outline: 3px solid var(--ring);

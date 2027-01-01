@@ -77,7 +77,7 @@ describe('the focus ring', () => {
   const popup = readFileSync(new URL('../../src/ui/popup.css', import.meta.url), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
   it('is two-tone everywhere: no orange outline is left, and the last rule in buttons.css keeps it through every state', () => {
     for (const t of [hall, popup, css]) expect(t).not.toMatch(/outline:\s*\d+px solid var\(--orange\)/);
-    expect(css).toMatch(/:root :focus-visible:focus-visible \{\s*outline:\s*3px solid var\(--ring\);[^}]*box-shadow:\s*0 0 0 6px var\(--ring-dark\)/);
+    expect(css).toMatch(/:root :focus-visible:focus-visible:not\(h1, main\) \{\s*outline:\s*3px solid var\(--ring\);[^}]*box-shadow:\s*0 0 0 6px var\(--ring-dark\)/);
     expect(css.lastIndexOf(':focus-visible:focus-visible')).toBeGreaterThan(css.lastIndexOf('.mute-toggle[aria-pressed=\'false\']'));
   });
   it('is drawn inside where something clips it: the open menu', () => {

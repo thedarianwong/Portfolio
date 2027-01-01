@@ -19,11 +19,11 @@ Door canvas: the drafted room cost 27.8 ms/frame at 1280x800 and 29.8 ms at 390x
 
 ## scene3: chunk sizes and the first load of a low phone
 
-Sizes (normal build, Vite's gzip figure): scene chunk 269.01 -> 268.06 kB (limit 269, aim 268.5); Shoot Around 5.39 -> 3.66 kB (limit 5), with the sign painter in its own 1.92 kB chunk that comes in beside it; the picker (0.87 kB) and the audience's sight lines now load in their own chunks, after the first court frame.
+Sizes (normal build, Vite's gzip figure): scene chunk 269.01 -> 268.06 kB (limit 269, aim 268.5); Shoot Around 5.39 -> 5.58 kB for the whole room: 3.66 kB plus the sign painter's 1.92 kB chunk, and every visit loads both, so it is over the limit of 5 (Darian is asked about it); the picker (0.87 kB) and the audience's sight lines now load in their own chunks, after the first court frame.
 
 Longest task at first load, low tier, 390x844 @3 touch, CPU throttled 4x (Chromium `longtask`, 3 runs each, the same machine and minutes, `/court/?quality=low`):
 
-| Backend | db0e996 | feature/portfolio-vibes (before this round) | this build |
+| Backend | db0e996 | what ships on WebGPU (first-frame compile) | last round: WebGL 2 ships; the WebGPU figure is the dropped sliced-draws trial |
 | --- | --- | --- | --- |
 | WebGPU | 745 ms (642 to 745; 2 tasks over 100 ms) | 489 ms (429 to 489; 3 to 4 over 100 ms) | 355 to 780 ms (4 to 5 over 100 ms; one 660 to 720 ms task at 1.1 s) |
 | WebGL 2 | 875 ms (763 to 875) | 438 ms (367 to 438) | 481 ms (405 to 481) |
