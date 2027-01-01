@@ -11,7 +11,7 @@ import { createDipPlan, createSwapper, type Swapper } from './modelSwap';
 import { createGovernor, dprCapFor, TIER_SETTINGS } from './quality';
 import { collectReadable, isShown, projectMeshInto, type ClearRect } from './readable';
 import { coverOf, createFilm, filmDetailFor } from './film';
-import { createBloomPipeline, createRenderer, type BackendName, type BloomPipeline } from './renderer';
+import { createBloomPipeline, createRenderer, requestBloom, type BackendName, type BloomPipeline } from './renderer';
 import { clampLevel, REVEAL_LIGHTS, uniformLevels } from './reveal';
 import { endFrame } from './rig';
 import { disposeTree, type BuildContext, type BuiltSet, type StagedBuild } from './rooms/common';
@@ -279,6 +279,7 @@ export function createHallScene(deps: SceneDeps): HallScene {
       pipeline = null;
     }
     pipeline ??= createBloomPipeline(r, scene, camera, post);
+    if (s.bloom && pipeline.bloom === false) requestBloom(); // started without it: the chunk is fetched for the next rebuild
     resize();
   };
 
@@ -781,7 +782,7 @@ export function createHallScene(deps: SceneDeps): HallScene {
   const api: HallScene = {
     async init(canvas, initialTier) {
       canvasEl = canvas;
-      const made = await createRenderer(canvas, window.location.search);
+      const made = await createRenderer(canvas, window.location.search, TIER_SETTINGS[initialTier].bloom);
       if ((import.meta.env.DEV || import.meta.env.VITE_HALL_DEBUG === '1') && new URLSearchParams(window.location.search).get('gputime') === '1') {
         gpuTimes = [];
         (window as unknown as { __gpuMs: number[] }).__gpuMs = gpuTimes;
@@ -1058,7 +1059,7 @@ export function createHallScene(deps: SceneDeps): HallScene {
         triangles: lastTriangles,
         pixelRatio: need().getPixelRatio(),
         shadows: need().shadowMap.enabled,
-        bloom: TIER_SETTINGS[tier].bloom && pipeline !== null,
+        bloom: pipeline?.bloom ?? false,
         built: [...built.keys()],
         active,
         lights: { ...levels },
