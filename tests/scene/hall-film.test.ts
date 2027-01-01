@@ -11,7 +11,9 @@ import { FIXTURE_EXHIBITS } from './fixtures';
 let loop: (() => void) | null = null;
 let film: Film | null = null;
 const seen: { cover: number[] } = { cover: [] };
+const asked = { bloom: 0 };
 vi.mock('../../src/scene/renderer', () => ({
+  requestBloom: () => asked.bloom++,
   createRenderer: async () => ({
     backend: 'WebGL2',
     renderer: {
@@ -135,6 +137,7 @@ describe('film follows the scene', () => {
     const s = createHallScene({ bus: { emit: () => {} }, exhibits: FIXTURE_EXHIBITS, palettes: PALETTES });
     await s.init(canvas, 'high');
     expect(s.stats().bloom).toBe(false);
+    expect(asked.bloom).toBeGreaterThan(0); // and it asks for the chunk for the next rebuild
     s.dispose();
   });
 });
