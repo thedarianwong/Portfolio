@@ -45,6 +45,8 @@ export interface Exhibit {
   jersey?: string;
   /** Locker Room: second colour, for the jersey's trim and the plate's edge. The Retirement: trim, letters and number. "#RRGGBB". None: cream. */
   trim?: string;
+  /** Locker Room: the name on the plate when `org` is too long for one line, e.g. "SFU MSSC". The page keeps the full name. */
+  shortName?: string;
   /** The Retirement only: across the chest, e.g. "SFU". */
   lettering?: string;
   /** The Retirement only: the big number under it, e.g. "26". The highest hangs in the middle. */

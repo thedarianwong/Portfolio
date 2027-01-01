@@ -27,6 +27,9 @@ const E = T.light;
 /** The light at `end`: the standing light of the room. */
 export const PERSONAL_LIT: Lights = { ...court(E.reveal), tunnel: E.tunnel, shootKey: E.key, shootPlay: E.play, shootFlight: E.flight };
 
+/** The gym's low light, `level` 0 (the cut is in full black) to 1 (as at `end`). */
+const gym = (level: number): Lights => ({ ...court(E.reveal * level), tunnel: E.tunnel * level });
+
 const endPose = (tall: boolean): CameraPose => (tall ? TALL_POSES.personal : undefined) ?? PLACE_POSES.personal;
 
 type Beat = 'alone' | 'dribble' | 'stepback' | 'release' | 'flight' | 'swish' | 'end';
@@ -162,7 +165,7 @@ function lightsOnly(tall: boolean, { pose: start }: Start): SwapTimeline {
     sample(t, side) {
       track.tl.time(t);
       const s = track.state;
-      return side === 'before' ? makeState(start, court(s.house)) : makeState(endPose(tall), { ...PERSONAL_LIT, shootKey: s.key });
+      return side === 'before' ? makeState(start, court(s.house)) : makeState(endPose(tall), { ...PERSONAL_LIT, ...gym(s.key), shootKey: s.key });
     },
   };
 }

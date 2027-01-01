@@ -143,15 +143,15 @@ describe('validateExhibits', () => {
 });
 
 describe('palettes', () => {
-  // ADR-002 "Room palettes", copied as the expected values.
+  // ADR-005 "Room palettes", copied as the expected values (replaces ADR-002's table).
   const expected: Record<RoomId | 'court', Omit<Palettes['court'], 'fogDensity'>> = {
-    court: { field: '#1E63C7', accent: '#5B93E6', keyLight: '#EAF0FF', rimLight: '#1E63C7' },
-    personal: { field: '#1E63C7', accent: '#5B93E6', keyLight: '#EAF0FF', rimLight: '#1E63C7' },
-    education: { field: '#F3E7C9', accent: '#E3C06A', keyLight: '#FFD58A', rimLight: null },
-    projects: { field: '#8E1B2C', accent: '#C9A14A', keyLight: '#FFC27A', rimLight: '#8E1B2C' },
-    work: { field: '#4B2E83', accent: '#A78BFA', keyLight: '#FFB870', rimLight: '#4B2E83' },
-    research: { field: '#E0569B', accent: '#E0569B', keyLight: '#DCE6FF', rimLight: '#E0569B' },
-    press: { field: '#C9D1DC', accent: '#C9D1DC', keyLight: '#F4F6FA', rimLight: null },
+    court: { field: '#2F86BE', accent: '#8CCBEA', keyLight: '#FFEBCB', rimLight: '#4FA3D6' },
+    personal: { field: '#2F86BE', accent: '#8CCBEA', keyLight: '#FFEBCB', rimLight: '#4FA3D6' },
+    education: { field: '#F3E3BF', accent: '#F5CF85', keyLight: '#FFE6BC', rimLight: '#4FA3D6' },
+    projects: { field: '#E9B85C', accent: '#F5CF85', keyLight: '#FFE6BC', rimLight: '#4FA3D6' },
+    work: { field: '#3F97CC', accent: '#8CCBEA', keyLight: '#FFDDAA', rimLight: '#4FA3D6' },
+    research: { field: '#62BBDD', accent: '#A5DDF0', keyLight: '#DDF1FA', rimLight: '#4FA3D6' },
+    press: { field: '#CFE8F3', accent: '#BFE3F2', keyLight: '#FFF1DA', rimLight: '#4FA3D6' },
   };
 
   function hue(hex: string): number {
@@ -173,7 +173,7 @@ describe('palettes', () => {
     expect(Object.keys(PALETTES).sort()).toEqual([...ROOM_IDS, 'court'].sort());
   });
 
-  it('matches the ADR-002 table exactly', () => {
+  it('matches the ADR-005 table exactly', () => {
     for (const [key, values] of Object.entries(expected)) {
       const p = PALETTES[key as keyof typeof PALETTES];
       expect(p).toMatchObject(values);
@@ -196,6 +196,14 @@ describe('palettes', () => {
         expect(h < 70 || h > 190, `${c} hue ${h.toFixed(0)}`).toBe(true);
       }
     }
+  });
+});
+
+describe('short name', () => {
+  it('is for the Locker Room only, and not empty', () => {
+    expect(validateExhibits([exhibit({ id: 'a', room: 'work', shortName: 'SFU MSSC' })])).toEqual([]);
+    expect(validateExhibits([exhibit({ id: 'a', room: 'work', shortName: ' ' })])).toEqual(['exhibit "a": shortName must not be empty']);
+    expect(validateExhibits([exhibit({ id: 'a', room: 'research', shortName: 'A' })])).toEqual(['exhibit "a": shortName is only allowed on work']);
   });
 });
 
