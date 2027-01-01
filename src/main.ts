@@ -61,6 +61,10 @@ let scene: SceneApi | null = null;
 let sceneLoading: Promise<void> | null = null;
 /** True while the last frame on the scene canvas is the court: the only time a door may lift. */
 let courtOnCanvas = false;
+/** The canvas holds a room: the court's doors and title wait (hall.css) until the court's own frame is on screen. */
+function roomOnCanvas(on: boolean): void {
+  document.documentElement.dataset['court'] = on ? 'waiting' : 'shown';
+}
 /** The latest showPlace started by a state change. */
 let showing: Promise<void> = Promise.resolve();
 /** The scene whose court shaders are compiled; a retried scene warms up again. */
@@ -95,7 +99,10 @@ async function showPlace(state: HallState): Promise<void> {
   }
   // A later state won while the room was loading, or the scene was torn down.
   if (seq !== placeSeq || scene !== active) return;
-  if (place !== 'court') courtOnCanvas = false;
+  if (place !== 'court') {
+    courtOnCanvas = false;
+    roomOnCanvas(true);
+  }
   // During the reveal the camera paths own the camera. A walk-in starts from wherever the visitor looks, so a
   // court already on screen keeps its view, a running turn's included.
   const walking = state.name === 'walkIn' && hasWalk(state.room) && courtOnCanvas;
@@ -121,6 +128,7 @@ async function showPlace(state: HallState): Promise<void> {
     await active.renderNow();
     if (seq !== placeSeq || scene !== active) return;
     courtOnCanvas = place === 'court';
+    if (courtOnCanvas) roomOnCanvas(false);
     dropHeldDoor();
   }
   syncFrameLabels();
@@ -300,6 +308,7 @@ function onSceneError(error: unknown): void {
   scene = null;
   sceneLoading = null;
   courtOnCanvas = false;
+  roomOnCanvas(false);
   placeSeq++;
   walkSeq++;
   walkOwns = false;
@@ -640,7 +649,10 @@ async function loadWalks(active: SceneApi): Promise<Walks> {
           showPlace: (place: PlaceId): Promise<void> => {
             if (!owns()) return Promise.resolve();
             courtOnCanvas = false;
-            made.placing = active.showPlace(place);
+            // Resolves in the black, once the place has swapped: the court's doors and title come in with its lights.
+            made.placing = active.showPlace(place).then(() => {
+              if (scene === active) roomOnCanvas(place !== 'court');
+            });
             return made.placing;
           },
         }),

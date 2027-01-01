@@ -1132,11 +1132,12 @@ html:has(nav.jumbotron[data-open]) .room-title {
 }
 
 /* Back on the court (M6-B): the doors and the court's title wait for the court to be on the canvas. main.ts sets html[data-court]
-   to 'waiting' while the last frame is not the court and 'shown' once it is; without it nothing here applies. */
-html[data-court='waiting'] nav.jumbotron[data-layout='court'],
-html[data-court='waiting'] .room-title[data-place='court'] {
+   to 'waiting' while the canvas holds a room and 'shown' once the court is drawn. Motion mode only. Not `visibility`: focus comes
+   back to a door at this moment, and a hidden door could not take it. */
+html[data-mode='motion'][data-court='waiting'] nav.jumbotron[data-layout='court'],
+html[data-mode='motion'][data-court='waiting'] .room-title[data-place='court'] {
   opacity: 0;
-  visibility: hidden;
+  transition: none; /* gone at once, so they never show over the room; they fade in with the court */
   pointer-events: none;
 }
 html[data-mode='motion'] nav.jumbotron[data-layout='court'] {

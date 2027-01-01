@@ -99,7 +99,10 @@ describe('small text and forced colours', () => {
     expect(block).toMatch(/nav\.jumbotron > a\[data-room\] \{\s*border:\s*1px solid ButtonText/);
   });
   it('the court waits for the canvas: doors and the court title are hidden while html[data-court] is waiting', () => {
-    expect(hall).toMatch(/html\[data-court='waiting'\] nav\.jumbotron\[data-layout='court'\],\s*html\[data-court='waiting'\] \.room-title\[data-place='court'\] \{\s*opacity:\s*0;\s*visibility:\s*hidden/);
+    // Motion mode only (simple mode has no canvas to wait for), and never `visibility`: focus returns to a door at this moment.
+    const rule = /html\[data-mode='motion'\]\[data-court='waiting'\] nav\.jumbotron\[data-layout='court'\],\s*html\[data-mode='motion'\]\[data-court='waiting'\] \.room-title\[data-place='court'\] \{([^}]*)\}/.exec(hall);
+    expect(rule?.[1]).toMatch(/opacity:\s*0;/);
+    expect(rule?.[1]).not.toMatch(/visibility|display/);
   });
 });
 
