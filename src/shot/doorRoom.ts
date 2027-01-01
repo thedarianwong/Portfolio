@@ -56,8 +56,8 @@ function sun(ctx: Ctx, W: number, H: number): void {
     // Each shaft fades along its own slant: a radial ramp centred far up the slant.
     const dx = -0.7, dy = 1, n = Math.hypot(dx, dy);
     const g = ctx.createRadialGradient(x0 - (dx / n) * FAR, -(dy / n) * FAR, FAR, x0 - (dx / n) * FAR, -(dy / n) * FAR, FAR + H * n);
-    g.addColorStop(0, 'rgba(255,176,78,0.62)');
-    g.addColorStop(1, 'rgba(255,160,70,0.1)');
+    g.addColorStop(0, 'rgba(255,176,78,0.4)');
+    g.addColorStop(1, 'rgba(255,160,70,0.06)');
     ctx.fillStyle = g;
     ctx.beginPath();
     ctx.moveTo(x0, 0);
@@ -67,7 +67,7 @@ function sun(ctx: Ctx, W: number, H: number): void {
     ctx.fill();
   }
   const glow = ctx.createRadialGradient(W, 0, 0, W, 0, H * 0.75);
-  glow.addColorStop(0, 'rgba(255,150,60,0.6)');
+  glow.addColorStop(0, 'rgba(255,150,60,0.38)');
   glow.addColorStop(1, 'rgba(255,150,60,0)');
   ctx.fillStyle = glow;
   ctx.fillRect(0, 0, W, H);

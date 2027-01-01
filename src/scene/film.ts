@@ -42,6 +42,12 @@ export const FILM_LOOK = {
   steps: 7,
 } as const;
 
+/**
+ * The glare, for every room at once (Darian 2027-01-01: "a little bit less strong, so everything looks sharp and clear"):
+ * the share kept of the window light, of the haze over dark parts, and of the glow round lamps. 1 is the first approved draft.
+ */
+export const FILM_GLARE = { light: 0.58, haze: 0.72, bloom: 0.55 } as const;
+
 /** How much of the window light (sunbeam, leak, dust) is kept off a readable thing: 1 would be none at all. The shade tint is never held back, and the bloom over words fades over a wide feather, so a zone cannot be seen as a shape. */
 export const FILM_HELD = 0.7;
 
@@ -209,10 +215,10 @@ export function createFilm(room: PlaceId = 'court'): Film {
       maskTex.dispose();
     },
     sync() {
-      amt.value = blend.current.sun;
+      amt.value = blend.current.sun * FILM_GLARE.light;
       coverU.value = film.cover;
-      gain.value = blend.current.bloom;
-      (shadeU.value as THREE.Vector3).fromArray(blend.current.shade);
+      gain.value = blend.current.bloom * FILM_GLARE.bloom;
+      (shadeU.value as THREE.Vector3).fromArray(blend.current.shade).multiplyScalar(FILM_GLARE.haze);
     },
     grade(out, scenePass, camera, detail) {
       const AMT = amt as never as F;
