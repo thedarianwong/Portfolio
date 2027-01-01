@@ -244,8 +244,10 @@ export function createFilm(room: PlaceId = 'court'): Film {
         const mote = smoothstep(r1.mul(0.05).add(0.035), 0.012, length(fract(cell).sub(vec2(r1.mul(0.6).add(0.2), r2.mul(0.6).add(0.2))))).mul(smoothstep(0.45, 0.95, r2)).mul(sun.mul(1.6).add(AMT.mul(0.04)));
         light = (light as V3).add(vec3(1, 0.86, 0.6).mul(mote.mul(0.5)));
       }
-      const warm = min(sun.add(leak), 1);
-      return vec4(drawn.add(shade.mul(clear.mul(0.15).add(0.85)).mul(COVER)).mul(mix(vec3(1), SUN.mul(1.25), warm.mul(0.8))).add((light as V3).mul(COVER).mul(keep)), 1);
+      // Already-bright pictures (the lit tunnel before the black) take less of the window light, so the film never whitens them.
+      const damp = float(1).sub(lum.mul(0.7).clamp(0, 0.6));
+      const warm = min(sun.add(leak), 1).mul(damp);
+      return vec4(drawn.add(shade.mul(clear.mul(0.15).add(0.85)).mul(COVER)).mul(mix(vec3(1), SUN.mul(1.25), warm.mul(0.8))).add((light as V3).mul(COVER).mul(keep).mul(damp)), 1);
     },
   };
   return film;
