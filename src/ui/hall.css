@@ -644,17 +644,22 @@ nav.jumbotron > a {
     line-height: 1.25;
   }
 }
-/* Below 1200 px the six cells are under 200 px wide: each door is its name alone, on one line, so the row is even. The small
-   line stays for screen readers (clipped, not hidden); the icon and the Japanese word leave, and the name is 17 px. */
+/* Below 1200 px the six cells are under 200 px wide: each door keeps its icon and its name on one line (16 px), the Japanese word
+   leaves, and the small line stays for screen readers (clipped, not hidden), so the row is even. */
 @media (min-width: 1024px) and (max-width: 1199px) and (min-height: 600px) {
   html[data-mode='motion'] nav.jumbotron[data-layout='court'] > a[data-room] {
-    padding-inline: var(--s-2);
+    padding-inline: 38px 6px;
   }
-  html[data-mode='motion'] nav.jumbotron[data-layout='court'] :is(.door-ic, .door-ja) {
+  html[data-mode='motion'] nav.jumbotron[data-layout='court'] .door-ic {
+    left: 8px;
+    width: 24px;
+    height: 24px;
+  }
+  html[data-mode='motion'] nav.jumbotron[data-layout='court'] .door-ja {
     display: none;
   }
   html[data-mode='motion'] nav.jumbotron[data-layout='court'] .sign {
-    font-size: 17px;
+    font-size: 16px;
     white-space: nowrap;
   }
   html[data-mode='motion'] nav.jumbotron[data-layout='court'] .meaning {
@@ -1013,16 +1018,33 @@ html[data-input='pointer'] .frame-label a:focus {
   z-index: 5;
   right: 26px;
   bottom: 26px;
+  /* One column, read top to bottom: the main word, then the small word centred under it. */
   display: flex;
   gap: 10px;
-  align-items: flex-end;
+  align-items: center;
   writing-mode: vertical-rl;
   font-family: var(--font-ja);
   color: #fffaf0;
+  /* A dark purple edge (drawn under the letters) and a soft halo: cream reads on the lightest floor, wood or tile. */
+  paint-order: stroke fill;
+  -webkit-text-stroke: 0.1em #2a1b3e;
   text-shadow:
-    0 0 3px #0d2c48,
-    0 0 10px #0d2c48;
+    0 0 6px #2a1b3e,
+    0 0 14px rgb(42 27 62 / 0.85);
   pointer-events: none;
+  /* Hidden until roomTitle.ts says the place is at rest; it fades in and out, it never pops. */
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    opacity 200ms ease,
+    visibility 0s linear 200ms;
+}
+.room-title[data-on='true'] {
+  opacity: 1;
+  visibility: visible;
+  transition:
+    opacity 380ms ease 140ms,
+    visibility 0s;
 }
 .room-title b {
   font-size: 42px;
@@ -1030,8 +1052,16 @@ html[data-input='pointer'] .frame-label a:focus {
   letter-spacing: 0.1em;
 }
 .room-title span {
-  font-size: 16px;
+  font-size: 18px;
+  font-weight: 600;
   letter-spacing: 0.3em;
+  -webkit-text-stroke-width: 0.2em;
+}
+/* The press room's front-right person stands where a 42 px title would be: smaller there. */
+@media (min-width: 701px) {
+  .room-title[data-place='press'] b {
+    font-size: 30px;
+  }
 }
 /* On the court a desktop screen has the row of six at the bottom: the title sits above it. */
 @media (min-width: 1024px) and (min-height: 600px) {
@@ -1055,7 +1085,7 @@ html[data-input='pointer'] .frame-label a:focus {
     font-size: 21px;
   }
   .room-title span {
-    font-size: 12px;
+    font-size: 14px;
   }
 }
 /* Landscape phones: the title keeps clear of the look arrow at the right edge. */
@@ -1074,17 +1104,26 @@ html[data-input='pointer'] .frame-label a:focus {
     display: none;
   }
 }
-html[data-mode='simple'] .room-title,
+html[data-mode='simple'] .room-title {
+  display: none;
+}
+/* Under a walk-in, a pop-up or the open phone menu the title fades out; when they close it fades back in. */
 html[data-walk] .room-title,
 html[data-pop='open'] .room-title,
+html[data-pop='dock'] .room-title,
 html:has(nav.jumbotron[data-open]) .room-title {
-  display: none;
-}
-html[data-pop='dock'] .room-title {
-  display: none;
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    opacity 160ms ease,
+    visibility 0s linear 160ms;
 }
 @media (min-width: 1120px) {
-  html[data-pop='dock'] .room-title {
-    display: flex;
+  html[data-pop='dock'] .room-title[data-on='true'] {
+    opacity: 1;
+    visibility: visible;
+    transition:
+      opacity 380ms ease 140ms,
+      visibility 0s;
   }
 }

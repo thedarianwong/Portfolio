@@ -68,7 +68,7 @@ describe('the Japanese room title', () => {
   ])('%s at rest in motion mode shows %s and %s, decoratively', async (route, main, sub) => {
     await setup(route, 'motion');
     const el = title()!;
-    expect(el.hidden).toBe(false);
+    expect(el.dataset['on']).toBe('true');
     expect(words()).toEqual([main, sub]);
     expect(el.getAttribute('lang')).toBe('ja');
     expect(el.getAttribute('aria-hidden')).toBe('true');
@@ -77,15 +77,15 @@ describe('the Japanese room title', () => {
 
   it('is not shown in simple mode', async () => {
     await setup('/work', 'simple');
-    expect(title()?.hidden ?? true).toBe(true);
+    expect(title()?.dataset['on'] ?? 'false').toBe('false');
   });
 
   it('is not shown on the front door or during a walk-in', async () => {
     const rig = await setup('/', 'motion');
-    expect(title()?.hidden ?? true).toBe(true);
+    expect(title()?.dataset['on'] ?? 'false').toBe('false');
     rig.machine.send({ type: 'PICK', room: 'projects' } as never);
     await flush();
-    if (rig.machine.state().name === 'walkIn') expect(title()?.hidden ?? true).toBe(true);
+    if (rig.machine.state().name === 'walkIn') expect(title()?.dataset['on'] ?? 'false').toBe('false');
   });
 
   it('follows the page: a link to another room changes the words, and the toggle to simple removes it', async () => {
@@ -96,7 +96,7 @@ describe('the Japanese room title', () => {
     expect(words()[0]).toBe('作戦会議');
     document.querySelector<HTMLElement>('.mode-toggle')?.click();
     await flush();
-    expect(title()?.hidden).toBe(true);
+    expect(title()?.dataset['on']).toBe('false');
     expect(rig.ui.mode()).toBe('simple');
   });
 
@@ -109,7 +109,13 @@ describe('the Japanese room title', () => {
     for (const on of ["html[data-mode='simple']", 'html[data-walk]', "html[data-pop='open']", 'nav.jumbotron[data-open]', "html[data-pop='dock']"]) {
       expect(hide, on).toContain(on);
     }
-    expect(css).toMatch(/@media \(min-width: 1120px\) \{\s*html\[data-pop='dock'\] \.room-title \{\s*display:\s*flex/);
+    expect(css).toMatch(/@media \(min-width: 1120px\) \{\s*html\[data-pop='dock'\] \.room-title\[data-on='true'\] \{\s*opacity:\s*1/);
+    // It fades, it never pops: the hide rules change opacity and visibility with a transition, and none uses display.
+    expect(rule('.room-title')).toMatch(/opacity:\s*0/);
+    expect(rule('.room-title')).toMatch(/transition:/);
+    expect(rule("html[data-walk] .room-title,\nhtml[data-pop='open'] .room-title,\nhtml[data-pop='dock'] .room-title,\nhtml:has(nav.jumbotron[data-open]) .room-title")).not.toMatch(/display/);
+    expect(rule('.room-title span')).toMatch(/font-size:\s*18px/);
+    expect(rule('.room-title')).toMatch(/align-items:\s*center/);
   });
 
   it('uses system fonts only for the Japanese (no download)', () => {
