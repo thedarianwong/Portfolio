@@ -2,6 +2,7 @@
 // Models are vertex-coloured with baked occlusion and no textures; their materials are `vc`, `glow` and `glass`.
 import * as THREE from 'three/webgpu';
 import { attribute, dot, max, vec3, vec4 } from 'three/tsl';
+import { markReadable } from './readable';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
@@ -106,6 +107,8 @@ export function dressCourtModel(scene: THREE.Group, name: string): THREE.Group {
     mesh.material = now;
     mesh.castShadow = now.name !== 'glass' && now.name !== 'glow';
     mesh.receiveShadow = false;
+    // The jumbotron's and the jerseys' words are in these models: the film keeps its light off them like off the coded shapes they replace.
+    if (name === 'jumbotron' || name === 'jersey') markReadable(mesh);
   });
   if (name === 'hoop') {
     const glass: THREE.Mesh[] = [];

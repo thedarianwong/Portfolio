@@ -315,7 +315,15 @@ export function createHallScene(deps: SceneDeps): HallScene {
 
   // The meshes that carry words, by place: the film keeps its light off them (readable.ts).
   const readable = new Map<GroupId, THREE.Mesh[]>();
+  let readableSwaps = 0;
   const keepClear = (): void => {
+    // A model that replaced a coded shape carries the words now: look again when one has come in.
+    const placed = swapper?.swapped().length ?? 0;
+    if (placed !== readableSwaps) {
+      readableSwaps = placed;
+      const court = built.get('court');
+      if (court) readable.set('court', collectReadable(court.group));
+    }
     const list = readable.get(groupOf(active));
     const rects: ClearRect[] = [];
     if (list && list.length > 0) {
@@ -327,6 +335,7 @@ export function createHallScene(deps: SceneDeps): HallScene {
       }
     }
     film.setClear(rects);
+    if (import.meta.env.VITE_HALL_DEBUG === '1') (window as unknown as { __rects: unknown }).__rects = { n: list?.length ?? -1, rects, group: groupOf(active) };
   };
   // How lit the picture is right now: the film pass adds no light to a black frame. On the court's group (court, Retirement, Shoot
   // Around) that is the reveal lights and the gym's key; in a room it is the room's own lights, not the corridor's, which stay up

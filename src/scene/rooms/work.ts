@@ -492,7 +492,9 @@ export function buildWork({ exhibits, tier = 'medium' }: BuildContext): BuiltSet
     const trimMask = max(border, hair.mul(0.75));
     // The lettering is painted over the whole plate (it keeps its own clear space).
     const ink = texture(lettering, uv());
-    let face = mix(baseV, ink.rgb, ink.a);
+    // Light lettering is pushed a little past white so it stays white after the tone curve (the role lines need 4.5 : 1 on every plate).
+    const lift = mix(float(1), float(1.22), step(0.6, ink.r.add(ink.g).add(ink.b).div(3)));
+    let face = mix(baseV, ink.rgb.mul(lift), ink.a);
     face = mix(face, trimV, trimMask);
     // The lamp's cone: from the top middle, widening and fading downward; the lettering is not lit by it.
     const t = float(P.height).sub(py);
