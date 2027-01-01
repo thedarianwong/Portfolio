@@ -107,6 +107,14 @@ export function plateTone(base: number, ink: number): number {
   return ink > 0x808080 ? 0.64 : 1.18;
 }
 
+/** The plate's fill as painted: the brand colour moved by `plateTone`, in linear light (what a colour multiply does in the renderer). */
+export function tonedPlate(base: number, ink: number): number {
+  const k = plateTone(base, ink);
+  const enc = (v: number): number => Math.round(255 * (v <= 0.0031308 ? v * 12.92 : 1.055 * Math.max(0, v) ** (1 / 2.4) - 0.055));
+  const ch = (shift: number): number => Math.min(255, Math.max(0, enc(lin(((base >> shift) & 255) / 255) * k)));
+  return (ch(16) << 16) | (ch(8) << 8) | ch(0);
+}
+
 /** The plate's box in the locker's own coordinates (for SceneApi.screenRect): the whole plate. */
 export function plateBox(): [number, number, number, number, number, number] {
   const P = L.plate;

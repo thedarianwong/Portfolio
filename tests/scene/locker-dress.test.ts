@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { layoutPlateText, PLATE_PAD } from '../../src/scene/rooms/workPaint';
 import { LOCKER_LOOK as L } from '../../src/scene/rooms/workLook';
-import { area, contrast, jerseyOutline, offsetPolygon, plateBox, plateInk, plateTone } from '../../src/scene/rooms/workShapes';
+import { area, contrast, jerseyOutline, offsetPolygon, plateBox, plateInk, plateTone, tonedPlate } from '../../src/scene/rooms/workShapes';
 
 /** The spec's table: plate colour, trim. */
 const TABLE: Array<[string, number, number]> = [
@@ -48,6 +48,16 @@ describe('plate lettering', () => {
       if (contrast(base, ink) >= 7) expect(k, id).toBe(1);
       else if (ink === 0xffffff) expect(k, id).toBeLessThan(1);
       else expect(k, id).toBeGreaterThan(1);
+    }
+  });
+
+  it('after toning, the title and the company ink read at 4.5 : 1 or more on the plate as painted, on every plate', () => {
+    for (const [id, base] of TABLE) {
+      const trim = TABLE.find((t) => t[0] === id)![2];
+      const ink = plateInk(base, trim);
+      const fill = tonedPlate(base, ink.title);
+      expect(contrast(fill, ink.title), `${id} title`).toBeGreaterThanOrEqual(4.5);
+      expect(contrast(fill, ink.company), `${id} company`).toBeGreaterThanOrEqual(4.5);
     }
   });
 

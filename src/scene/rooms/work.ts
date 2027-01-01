@@ -19,7 +19,7 @@ import { clampLevel } from '../reveal';
 import { setPick, type BuildContext, type BuiltSet } from './common';
 import { paintPhoneFace, paintPlateText } from './workPaint';
 import { inverseAgxNode } from './workTone';
-import { jerseyOutline, offsetPolygon, parseHex, plateBox, plateInk, plateTone, type Pt } from './workShapes';
+import { jerseyOutline, offsetPolygon, parseHex, plateBox, plateInk, tonedPlate, type Pt } from './workShapes';
 import { LOCKER_LOOK as L } from './workLook';
 import { markReadable } from '../readable';
 
@@ -576,7 +576,7 @@ export function buildWork({ exhibits, tier = 'medium' }: BuildContext): BuiltSet
       lettering.colorSpace = THREE.SRGBColorSpace;
       lettering.anisotropy = 8;
     }
-    const plate = markReadable(mesh(plateGeo, plateMaterial(shade(body, plateTone(body, ink.title)), trim, lettering, b.plate ? lampPlate : lampOther), locker));
+    const plate = markReadable(mesh(plateGeo, plateMaterial(tonedPlate(body, ink.title), trim, lettering, b.plate ? lampPlate : lampOther), locker));
     plate.position.y = P.bottomAt;
     if (b.plate) slidingPlate = plate;
 
