@@ -101,7 +101,7 @@ function goldGradient(x: CanvasRenderingContext2D, y0: number, y1: number): Canv
 export const FLAG_FONT = 'Texturina';
 
 /** The cloth's stops, left to right, and the title's letters (contrast against the lightest stop tested in legibility.test.ts). */
-export const FLAG_CLOTH = [[0, '#173f62'], [0.22, '#28608e'], [0.5, '#1d4d76'], [0.78, '#2d6898'], [1, '#153956']] as const;
+export const FLAG_CLOTH = [[0, '#173f62'], [0.22, '#245a84'], [0.5, '#194468'], [0.78, '#2a6291'], [1, '#153956']] as const;
 export const FLAG_LETTER = '#fff6dc';
 
 export interface FlagPaint {
@@ -190,7 +190,7 @@ export function paintFlag(title: string, o: FlagPaint): HTMLCanvasElement | null
   // Title.
   x.textAlign = 'center';
   x.textBaseline = 'middle';
-  const font = (size: number): string => `700 ${size}px ${o.family}`;
+  const font = (size: number): string => `800 ${size}px ${o.family}`;
   const fit = fitTitle((size, text) => ((x.font = font(size)), x.measureText(text).width), title, FLAG_TEXT_W, H * 0.36, 118, 40);
   const lineH = fit.size * 1.08;
   const top = H * 0.56 - (fit.lines.length * lineH) / 2 + lineH / 2;
