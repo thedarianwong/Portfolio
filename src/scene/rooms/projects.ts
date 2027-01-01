@@ -453,10 +453,16 @@ export function* buildProjectsStaged({ exhibits, tier = 'medium', trophies: give
     );
     halo.position.set(slot.x, slot.y, slot.z - 0.1);
     // A light cone from above and a pool on the floor, both shader effects.
-    const cone = new THREE.Mesh(coneGeo, additive(warm, uv().y.pow(1.4).mul(spot).mul(L.cone.strength)));
+    const cone = new THREE.Mesh(coneGeo, additive(warm, uv().y.pow(1.4).mul(spot).mul(centre ? L.cone.strength : L.cone.side.strength)));
     cone.material.side = THREE.DoubleSide;
     cone.position.set(slot.x, slot.y + 3.7, slot.z + 1.2);
     cone.rotation.x = 0.12;
+    if (!centre) {
+      // The flags hang in front of the side frames' beams and hid all but their faint ends: these start just under the flag.
+      const k = L.cone.side;
+      cone.scale.set(k.wide, k.long, k.wide);
+      cone.position.set(slot.x, slot.y + k.top - 3.5 * k.long, slot.z + 0.9);
+    }
     const pool = new THREE.Mesh(sharedPool, additive(warm, float(1).sub(smoothstep(0.1, 0.5, length(uv().sub(0.5)))).pow(1.4).mul(spot).mul(0.4)));
     pool.position.set(slot.x, 0.04, FRAME_Z + 2.4);
     group.add(halo, cone, pool);

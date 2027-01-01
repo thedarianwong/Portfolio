@@ -23,6 +23,7 @@ import {
 import { paintJumbotron, paintLabels, paintLedBoard, paintScreens, type Atlas } from './courtPaint';
 import type { ModelSlot } from './modelSwap';
 import type { AudienceSet, createAudience } from './courtAudienceMesh';
+import type { createBoards } from './courtBoards';
 import { box, glow, placeLights, setPick, std, type BuildContext, type BuiltSet, type StagedBuild } from './rooms/common';
 import { markReadable } from './readable';
 
@@ -740,6 +741,12 @@ export function* buildArenaStaged({ exhibits, palette, palettes, roomNames, hall
         left.scale.x = -1;
         tagReveal(model, { kind: 'house' }, reveal);
         group.add(model, left);
+        const boards = (model.userData.createBoards as typeof createBoards | undefined)?.(hallOf ?? SITE_NAME, SITE_NAME);
+        if (boards) {
+          // Almost dark in Shoot Around: a lit board stood right behind the signs' names on phones.
+          tagReveal(boards, { kind: 'house' }, reveal, float(1).sub(shootKey.mul(0.8).clamp(0, 0.8)) as never);
+          group.add(boards);
+        }
         // Gone, not hidden: a warm-up draw in flight cannot bring it back.
         group.remove(bowlMesh);
         bowlMesh.geometry.dispose();

@@ -18,9 +18,10 @@ export const WALK_LOOK = {
   pool: { color: [1, 0.72, 0.36] as V3, strength: 0.3, streak: 0.2, size: 3.4, frame: [1, 0.76, 0.4] as V3 },
   flag: { glow: 0.42, sway: 0.06 },
   /** What an unlit frame still shows while the walk is on: a faint gold edge and a dim face, tied to room:rise or room:fill. */
-  frame: { edge: 0.2, face: 0.2, side: 0.62, centre: 1, halo: 0.34, hover: 0.5, hoverLift: 0.2 },
+  frame: { edge: 0.2, face: 0.2, side: 0.82, centre: 1, halo: 0.34, hover: 0.5, hoverLift: 0.2 },
   wallGlow: { inner: 1.8, outer: 7.2 },
-  cone: { strength: 0.13 },
+  /** The beam over the centre frame; `side`: the shorter beams over the other two, `top` metres above their middle, scaled `long` and `wide`. */
+  cone: { strength: 0.13, side: { strength: 0.2, top: 3.05, long: 0.62, wide: 0.8 } },
   /** Texture widths in px per quality tier; face is the width of a side frame's plaque (the centre one scales up with it). */
   texture: { low: { flag: 320, face: 384 }, medium: { flag: 512, face: 576 }, high: { flag: 768, face: 768 } },
 } as const;

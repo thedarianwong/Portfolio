@@ -1,13 +1,20 @@
 // The model loader: its own lazy chunk (GLTFLoader and the meshopt decoder), fetched only when the court starts swapping.
 // Models are vertex-coloured with baked occlusion and no textures; their materials are `vc`, `glow` and `glass`.
 import * as THREE from 'three/webgpu';
-import { attribute, dot, max, vec3, vec4 } from 'three/tsl';
+import { attribute, dot, max, positionWorld, step, vec3, vec4 } from 'three/tsl';
 import { markReadable } from './readable';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { createAudience } from './courtAudienceMesh';
+import { createBoards } from './courtBoards';
 import { createRetirement } from './retirement';
+
+/**
+ * The key light stands over the front hoop only, so the back one (z > 0) was a dark shape with empty glass. It gets the same look
+ * as light of its own: how much of its own colour the stand shows, and the glass's pale blue (before the glass's opacity).
+ */
+export const BACK_HOOP = { body: [0.06, 0.3, 0.55], glass: [0.05, 0.36, 0.62] } as const;
 
 /** How much brighter than its vertex colour a `glow` part shines. */
 export const GLOW_GAIN = 2;
@@ -31,12 +38,14 @@ export function courtMaterial(src: THREE.Material, hasColour = true, tint = fals
       // Rough, so the key light shows as a faint wide sheen: a sharp highlight went through bloom as a lamp and hid the painted square.
       g.roughness = Math.max(m.roughness, 0.85);
       g.metalness = 0;
+      if (hoopBody) g.emissiveNode = vec3(...BACK_HOOP.glass).mul(step(0, positionWorld.z)) as never;
       return g;
     }
     default: {
       const g = new THREE.MeshStandardNodeMaterial({ name: src.name || 'vc', roughness: m.roughness ?? 0.7, metalness: m.metalness ?? 0 });
       if (hasColour) { const cool = max(colour.z.sub(colour.x), 0); g.colorNode = (tint ? vec4(colour.x.mul(1.1).add(0.01), colour.y.mul(1.15).add(cool.mul(0.42)).add(0.03), colour.z.mul(1.15).add(0.06), 1) : ball ? vec4(colour.x.mul(1.9).add(0.04), colour.y.mul(3).add(0.02), colour.z.mul(3), 1) : hoopBody ? vec4(vec3(1.06, 1, 0.95).mul(dot(colour.rgb as never, vec3(0.3, 0.5, 0.2)) as never).add(vec3(0.012, 0.012, 0.03)) as never, 1) : vec4(colour.x, colour.y, colour.z, 1)) as never; }
       else g.color.copy(m.color);
+      if (hoopBody && hasColour) g.emissiveNode = (g.colorNode as unknown as { rgb: ReturnType<typeof vec3> }).rgb.mul(vec3(...BACK_HOOP.body)).mul(step(0, positionWorld.z)) as never;
       return g;
     }
   }
@@ -121,6 +130,8 @@ export function dressCourtModel(scene: THREE.Group, name: string): THREE.Group {
   }
   // The audience's instancing code lives in this chunk too: its models carry the builder with them.
   if (name.startsWith('courtside_')) scene.userData.createAudience = createAudience;
+  // The boards along the stands' front wall come in with the stands.
+  if (name === 'bowl_half') scene.userData.createBoards = createBoards;
   // The Retirement's painting and spotlight ride with the jersey model, in this chunk.
   if (name === 'jersey') scene.userData.createRetirement = createRetirement;
   return scene;
