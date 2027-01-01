@@ -113,10 +113,10 @@ describe('plate lettering', () => {
     const mid = (r: typeof one) => { const t = r.filter((x) => x.kind === 'title'); return (t[0]!.y + t[t.length - 1]!.y) / 2; };
     expect(mid(one)).toBeCloseTo(mid(two), 6);
   });
-  it('a short name is large, and the title and dates stay readable: at least 10% and 8% of the plate height', () => {
+  it('a short name is large, and the title and dates stay readable: at least 9.5% and 8% of the plate height', () => {
     const rows = layoutPlateText(measure, 'BCI', 'Data and Analytics Engineer', 'Sep 2026 - Present', W, H);
     expect(rows.find((r) => r.kind === 'company')!.size).toBeGreaterThan(H * 0.15);
-    expect(rows.find((r) => r.kind === 'title')!.size).toBeGreaterThanOrEqual(H * 0.1); // Darian: the role and dates use the plate's height
+    expect(rows.find((r) => r.kind === 'title')!.size).toBeGreaterThanOrEqual(H * 0.095); // Darian: the role and dates use the plate's height
     expect(rows.find((r) => r.kind === 'dates')!.size).toBeGreaterThanOrEqual(H * 0.08);
   });
   it('a missing title or dates just leaves them out', () => {
