@@ -831,11 +831,12 @@ export function createHallScene(deps: SceneDeps): HallScene {
       lastMoveAt = -1e9; // the first pose is not a turn
       // On a touch screen (a slow CPU) the first compile runs here, in slices, before the first frame; elsewhere the first
       // frame compiles as before, which is fast enough there.
-      // Not on the medium and high tiers: compiling their scene pass (with bloom) before any frame has drawn makes WebGPU report the
-      // pass's output texture as used twice (validation errors on tablets), so those compile on the first frame as before.
-      // Phones (low) render through the film pass with no bloom, on either backend, and compile here in slices through that pass
-      // (warmOnce uses the pass's own compile, so nothing is built twice), as they did before the film pass.
-      if (coarse && (!pipeline || tier === 'low')) {
+      // Never through the scene pass on WebGPU: compiling a pass before any frame has drawn makes WebGPU report the pass's depth and
+      // output textures as used twice (validation errors; measured on the low tier too). So only a WebGL 2 phone on low compiles here,
+      // in slices through the film pass (no such check there); a WebGPU phone compiles on its first frame, as the medium and high tiers do.
+      // Measured on a 4x throttled phone on low (docs in the PR): slicing on WebGPU, by compile or by draws into the dark, does not
+      // shorten the longest task, because one heavy material (the floor) builds in one piece wherever it is first met.
+      if (coarse && (!pipeline || (tier === 'low' && backend === 'WebGL2'))) {
         const first = warmOnce(made.renderer)
           .catch(() => undefined)
           .then(() => {

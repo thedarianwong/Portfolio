@@ -1,11 +1,12 @@
-// A phone's first compile runs in slices before the first frame, through the film pass's own compile, on both backends on the low
-// tier (WebGPU too, as before the film pass). Nothing is compiled twice: the renderer's own compile is never used when a pass exists.
+// A phone's first compile runs in slices before the first frame, through the film pass's own compile, on WebGL 2 on the low tier.
+// On WebGPU no pass compile runs before a frame (validation errors), on any tier. Nothing is compiled twice: the renderer's own
+// compile is never used when a pass exists.
 import * as THREE from 'three/webgpu';
 import { describe, expect, it, vi } from 'vitest';
 import { PALETTES } from '../../src/data/palettes';
 import { FIXTURE_EXHIBITS } from './fixtures';
 
-const seen = { pass: 0, own: 0, frames: 0, firstFrameAfter: -1, sliceSizes: [] as number[], backend: 'WebGPU' };
+const seen = { pass: 0, own: 0, frames: 0, darkFrames: 0, firstFrameAfter: -1, sliceSizes: [] as number[], backend: 'WebGPU' };
 let sceneRef: THREE.Scene | null = null;
 vi.mock('../../src/scene/renderer', () => ({
   createRenderer: async () => ({
@@ -32,12 +33,13 @@ vi.mock('../../src/scene/renderer', () => ({
     },
   }),
   requestBloom: () => {},
-  createBloomPipeline: () => ({
+  createBloomPipeline: (_r: unknown, _s: unknown, _c: unknown, o: { film: { film: { cover: number } } }) => ({
     key: 'x',
     bloom: false,
     pipeline: {
       render: () => {
         seen.frames++;
+        if (o.film.film.cover === 0) seen.darkFrames++;
         if (seen.firstFrameAfter < 0) seen.firstFrameAfter = seen.pass;
       },
     },
@@ -66,7 +68,7 @@ const { createHallScene } = await import('../../src/scene/hall');
 const canvas = { clientWidth: 100, clientHeight: 100, style: {}, addEventListener() {}, removeEventListener() {} } as unknown as HTMLCanvasElement;
 
 async function start(backend: string, tier: 'low' | 'medium' | 'high'): Promise<void> {
-  Object.assign(seen, { pass: 0, own: 0, frames: 0, firstFrameAfter: -1, sliceSizes: [], backend });
+  Object.assign(seen, { pass: 0, own: 0, frames: 0, darkFrames: 0, firstFrameAfter: -1, sliceSizes: [], backend });
   const add = THREE.Scene.prototype.add;
   THREE.Scene.prototype.add = function (this: THREE.Scene, ...o: THREE.Object3D[]) {
     // eslint-disable-next-line @typescript-eslint/no-this-alias -- finding the hall's own scene
@@ -81,15 +83,18 @@ async function start(backend: string, tier: 'low' | 'medium' | 'high'): Promise<
 }
 
 describe('the phone first compile', () => {
-  for (const backend of ['WebGPU', 'WebGL2']) {
-    it(`on low, ${backend}: sliced through the film pass, before the first frame, never through the renderer's own compile`, async () => {
-      await start(backend, 'low');
-      expect(seen.pass).toBeGreaterThan(3); // many slices, not one call
-      expect(seen.own).toBe(0);
-      expect(seen.firstFrameAfter === -1 || seen.pass >= seen.firstFrameAfter).toBe(true);
-      expect(Math.max(...seen.sliceSizes)).toBeLessThanOrEqual(2); // a slice shows two renderables at most
-    });
-  }
+  it('on low, WebGL 2: sliced through the film pass, before the first frame, never through the renderer\'s own compile', async () => {
+    await start('WebGL2', 'low');
+    expect(seen.pass).toBeGreaterThan(3); // many slices, not one call
+    expect(seen.own).toBe(0);
+    expect(seen.firstFrameAfter === -1 || seen.pass >= seen.firstFrameAfter).toBe(true);
+    expect(Math.max(...seen.sliceSizes)).toBeLessThanOrEqual(2); // a slice shows two renderables at most
+  });
+  it('on low, WebGPU: no scene-pass compile before a frame (it makes WebGPU report the pass\'s textures as used twice)', async () => {
+    await start('WebGPU', 'low');
+    expect(seen.pass).toBe(0);
+    expect(seen.own).toBe(0);
+  });
   it('on medium and high a phone still compiles on the first frame (no pass compile before any frame has drawn)', async () => {
     for (const tier of ['medium', 'high'] as const) {
       await start('WebGPU', tier);
