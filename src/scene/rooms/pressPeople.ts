@@ -47,7 +47,8 @@ export function reporterSeats(): Reporter[] {
         x,
         z,
         // The asker is always the calm seated figure (variant 0: both hands down), so it has exactly the arm we raise and one at rest.
-        variant: asker || n < 0.5 ? 0 : n < 0.8 ? 1 : 3,
+        // Variants 0 and 1 keep their hands on their laps; 3 reaches out to the side and touched its neighbour, so it is not used here.
+        variant: asker || n < 0.6 ? 0 : 1,
         skin: pick(SKIN_TONES),
         hair: pick(HAIR_TONES),
         // Dark: a quarter of the court's brightness range is kept.
