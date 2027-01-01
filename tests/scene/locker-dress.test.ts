@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { layoutPlateText, PLATE_PAD } from '../../src/scene/rooms/workPaint';
 import { LOCKER_LOOK as L } from '../../src/scene/rooms/workLook';
-import { area, contrast, jerseyOutline, offsetPolygon, plateBox, plateInk } from '../../src/scene/rooms/workShapes';
+import { area, contrast, jerseyOutline, offsetPolygon, plateBox, plateInk, plateTone } from '../../src/scene/rooms/workShapes';
 
 /** The spec's table: plate colour, trim. */
 const TABLE: Array<[string, number, number]> = [
@@ -41,6 +41,16 @@ describe('jersey', () => {
 });
 
 describe('plate lettering', () => {
+  it('a mid-tone plate moves away from its lettering, deeper under light ink and lighter under dark; a dark plate stays', () => {
+    for (const [id, base, trim] of TABLE) {
+      const ink = plateInk(base, trim).title;
+      const k = plateTone(base, ink);
+      if (contrast(base, ink) >= 7) expect(k, id).toBe(1);
+      else if (ink === 0xffffff) expect(k, id).toBeLessThan(1);
+      else expect(k, id).toBeGreaterThan(1);
+    }
+  });
+
   it('every company in the spec’s table gets ink that reads at 4.5 or more on its plate', () => {
     for (const [id, base, trim] of TABLE) {
       const ink = plateInk(base, trim);

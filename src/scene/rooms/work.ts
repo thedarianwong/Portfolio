@@ -19,7 +19,7 @@ import { clampLevel } from '../reveal';
 import { setPick, type BuildContext, type BuiltSet } from './common';
 import { paintPhoneFace, paintPlateText } from './workPaint';
 import { inverseAgxNode } from './workTone';
-import { jerseyOutline, offsetPolygon, parseHex, plateBox, plateInk, type Pt } from './workShapes';
+import { jerseyOutline, offsetPolygon, parseHex, plateBox, plateInk, plateTone, type Pt } from './workShapes';
 import { LOCKER_LOOK as L } from './workLook';
 import { markReadable } from '../readable';
 
@@ -569,13 +569,14 @@ export function buildWork({ exhibits, tier = 'medium' }: BuildContext): BuiltSet
     // The plate's name is the data's short name when it has one (the lead's data: 'SFU MSSC'), never a replace on the text here.
     const company = (e.shortName ?? e.org ?? e.title).trim();
     const title = (e.role ?? '').trim();
-    const canvas = paintPlateText(company, title, (e.year ?? '').trim(), plateInk(body, trim), textW, Math.round(textW * (P.height / P.width)));
+    const ink = plateInk(body, trim);
+    const canvas = paintPlateText(company, title, (e.year ?? '').trim(), ink, textW, Math.round(textW * (P.height / P.width)));
     const lettering = canvas ? tex(new THREE.CanvasTexture(canvas)) : blank;
     if (canvas) {
       lettering.colorSpace = THREE.SRGBColorSpace;
       lettering.anisotropy = 8;
     }
-    const plate = markReadable(mesh(plateGeo, plateMaterial(body, trim, lettering, b.plate ? lampPlate : lampOther), locker));
+    const plate = markReadable(mesh(plateGeo, plateMaterial(shade(body, plateTone(body, ink.title)), trim, lettering, b.plate ? lampPlate : lampOther), locker));
     plate.position.y = P.bottomAt;
     if (b.plate) slidingPlate = plate;
 

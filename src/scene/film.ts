@@ -40,11 +40,9 @@ export const FILM_LOOK = {
   ink: [0.006, 0.022, 0.06],
   /** Steps of brightness in the painted look. */
   steps: 7,
-  /** Contrast around mid-grey laid over words (1 = none). */
-  punch: 1.8,
 } as const;
 
-/** How much of the window light (sunbeam, leak, dust) is kept off a readable thing: 1 would be none at all. The shade tint is never held back, and the contrast lift and the bloom over words fade in over a wide feather, so a zone cannot be seen as a shape. */
+/** How much of the window light (sunbeam, leak, dust) is kept off a readable thing: 1 would be none at all. The shade tint is never held back, and the bloom over words fades over a wide feather, so a zone cannot be seen as a shape. */
 export const FILM_HELD = 0.7;
 
 /** Seconds for a blend to get most of the way (95%). */
@@ -215,10 +213,8 @@ export function createFilm(room: PlaceId = 'court'): Film {
           : max(abs(inv(1, 0).sub(mid)), abs(inv(0, 1).sub(mid))).div(max(mid, 0.00001)).mul(0.5);
       const far = float(near).div(max(mid, 0.00001));
       const ink = smoothstep(0.025, 0.085, edge).mul(smoothstep(24, 9, far)).mul(0.88).mul(BLACK); // the pen line stays round a plate's edge; words have no depth edge of their own
-      // Over words the picture gets a little more contrast (lights lighter, darks darker), so small lettering keeps its 4.5 : 1 after the grade.
-      const punch = film.sub(0.5).mul(FILM_LOOK.punch).add(0.5).clamp(0, 1);
-      const words = smoothstep(0.15, 0.6, inWords as never as F).mul(0.8);
-      const drawn = mix(mix(film, punch, words), vec3(...FILM_LOOK.ink), ink);
+      // No contrast change over words: it showed as dark and red halos round plates and jerseys. Legibility is painted in.
+      const drawn = mix(film, vec3(...FILM_LOOK.ink), ink);
 
       // the window light: slats, a glow where it comes in, and a dim leak around the corner
       const shade = SHADE.mul(dark).mul(smoothstep(1.3, 0.1, screenUV.y));

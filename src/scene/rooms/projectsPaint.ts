@@ -101,7 +101,7 @@ function goldGradient(x: CanvasRenderingContext2D, y0: number, y1: number): Canv
 export const FLAG_FONT = 'Texturina';
 
 /** The cloth's stops, left to right, and the title's letters (contrast against the lightest stop tested in legibility.test.ts). */
-export const FLAG_CLOTH = [[0, '#173f62'], [0.22, '#245a84'], [0.5, '#194468'], [0.78, '#2a6291'], [1, '#153956']] as const;
+export const FLAG_CLOTH = [[0, '#0f2c4a'], [0.22, '#17406a'], [0.5, '#103154'], [0.78, '#1a4672'], [1, '#0e2944']] as const;
 export const FLAG_LETTER = '#fff6dc';
 
 export interface FlagPaint {
