@@ -144,8 +144,8 @@
 .mute-toggle::before {
   content: '';
   flex: none;
-  width: 22px;
-  height: 22px;
+  width: var(--ic-size, 22px);
+  height: var(--ic-size, 22px);
   background: currentColor;
   -webkit-mask: var(--ic) center / contain no-repeat;
   mask: var(--ic) center / contain no-repeat;
@@ -212,6 +212,11 @@
   .mute-toggle[aria-pressed='false'] {
     border: 2px dashed ButtonText;
   }
+}
+
+/* The look arrows on the court and in the rooms are round, on every size. */
+:root .room-look {
+  border-radius: 50%;
 }
 
 /* ---------- Room button: the six doors ---------- */

@@ -540,8 +540,8 @@ html[data-mode='simple'] .room-list-btn {
 /* Narrow phones (344 to 400 px): a little less padding so Back, Motion and Sound still share one row. */
 @media (max-width: 400px) {
   html[data-mode='motion'] #hall-bar {
-    gap: var(--s-1);
-    padding-inline: var(--s-2);
+    gap: 6px;
+    padding-inline: 6px;
   }
   html[data-mode='motion'] #hall-bar .back-to-court,
   html[data-mode='motion'] #hall-bar .hall-btn {
@@ -553,13 +553,17 @@ html[data-mode='simple'] .room-list-btn {
    6 px padding (still 44 px tall, still bold). 360 px and wider are exactly as above. */
 @media (max-width: 359px) {
   html[data-mode='motion'] #hall-bar {
-    gap: 2px;
+    gap: 6px;
     padding-inline: 4px;
   }
   html[data-mode='motion'] #hall-bar .back-to-court,
   html[data-mode='motion'] #hall-bar .hall-btn {
-    padding-inline: 6px;
+    padding-inline: 5px 6px;
+    gap: 4px;
     font-size: 14px;
+  }
+  html[data-mode='motion'] #hall-bar {
+    --ic-size: 18px;
   }
 }
 
@@ -609,7 +613,7 @@ nav.jumbotron > a {
     box-sizing: border-box;
     min-width: 44px;
     min-height: var(--court-row-h);
-    padding: var(--s-2) 24px var(--s-2) 46px;
+    padding: var(--s-2) 22px var(--s-2) 40px;
     text-align: center;
     pointer-events: auto;
     animation: court-in 160ms var(--ease-settle) both;
@@ -638,6 +642,30 @@ nav.jumbotron > a {
   html[data-mode='motion'] nav.jumbotron[data-layout='court'] .meaning {
     font-size: 14px;
     line-height: 1.25;
+  }
+}
+/* Below 1200 px the six cells are under 200 px wide: each door is its name alone, on one line, so the row is even. The small
+   line stays for screen readers (clipped, not hidden); the icon and the Japanese word leave, and the name is 17 px. */
+@media (min-width: 1024px) and (max-width: 1199px) and (min-height: 600px) {
+  html[data-mode='motion'] nav.jumbotron[data-layout='court'] > a[data-room] {
+    padding-inline: var(--s-2);
+  }
+  html[data-mode='motion'] nav.jumbotron[data-layout='court'] :is(.door-ic, .door-ja) {
+    display: none;
+  }
+  html[data-mode='motion'] nav.jumbotron[data-layout='court'] .sign {
+    font-size: 17px;
+    white-space: nowrap;
+  }
+  html[data-mode='motion'] nav.jumbotron[data-layout='court'] .meaning {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
   }
 }
 /* Wide enough for the names on one line each (the row is six across). */

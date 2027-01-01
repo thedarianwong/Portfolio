@@ -13,8 +13,12 @@ describe('the top bar at 320 to 359 px', () => {
     for (const sel of block.match(/^[^{}\n]+(?=\s*[,{]$)/gm) ?? []) expect(sel.trim()).toMatch(/^html\[data-mode='motion'\] #hall-bar/);
   });
   it('leaves the 360 px and wider rules as they were', () => {
-    expect(css).toMatch(/@media \(max-width: 400px\) \{\s*html\[data-mode='motion'\] #hall-bar \{\s*gap: var\(--s-1\);/);
+    expect(css).toMatch(/@media \(max-width: 400px\) \{\s*html\[data-mode='motion'\] #hall-bar \{\s*gap: 6px;/);
     expect(css).toMatch(/padding: 0 var\(--s-3\)/);
+  });
+  it('keeps at least 6 px between the three buttons (M6-B)', () => {
+    expect(block).toMatch(/gap: 6px/);
+    expect(css).toMatch(/@media \(max-width: 400px\) \{\s*html\[data-mode='motion'\] #hall-bar \{\s*gap: 6px/);
   });
   it('does not shrink the 44 px height', () => {
     expect(block).not.toMatch(/height/);
