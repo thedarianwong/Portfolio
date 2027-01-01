@@ -22,7 +22,7 @@ export interface TextRow { text: string; size: number; y: number; kind: 'company
 export const PLATE_PAD = 0.1;
 
 /** The plate's fixed grid, as shares of its height: the same on every plate, so the company, the rule and the dates line up. */
-export const PLATE_GRID = { company: 0.16, role: 0.09, dates: 0.07, gap: 0.055 } as const;
+export const PLATE_GRID = { company: 0.16, role: 0.105, dates: 0.082, gap: 0.06 } as const;
 
 /**
  * Where the company, the role and the dates go on a w x h plate. The grid is fixed: the company at one size, a rule, room for TWO
@@ -80,7 +80,7 @@ export function paintPlateText(company: string, title: string, dates: string, in
   x.clearRect(0, 0, w, h);
   x.textAlign = 'center';
   x.textBaseline = 'middle';
-  const font = (size: number, kind: 'company' | 'title' | 'dates'): string => `${kind === 'company' ? 800 : kind === 'title' ? 700 : 600} ${Math.round(size)}px ${PLATE_FONT}`;
+  const font = (size: number, kind: 'company' | 'title' | 'dates'): string => `${kind === 'dates' ? 700 : 800} ${Math.round(size)}px ${PLATE_FONT}`;
   const shown = (text: string, kind: string): string => (kind === 'company' ? text.toUpperCase() : text);
   const rows = layoutPlateText(
     (size, text, kind) => {
