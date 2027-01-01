@@ -20,6 +20,8 @@
 
   /* System fallbacks only in M2. Fonts are self-hosted later and load after the shot. */
   --font-display: 'Big Shoulders Display', 'Avenir Next Condensed', 'Arial Narrow', 'Roboto Condensed', sans-serif;
+  /* The Japanese titles: a serif on each platform (macOS, Windows, Android, Linux), no download. */
+  --font-ja: 'Hiragino Mincho ProN', 'Yu Mincho', YuMincho, 'Noto Serif CJK JP', 'Noto Serif JP', 'Source Han Serif JP', 'MS PMincho', serif;
   --font-text: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
 
   --s-1: 4px;

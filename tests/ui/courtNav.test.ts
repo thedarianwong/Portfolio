@@ -148,8 +148,9 @@ describe('court layout', () => {
   it('the CSS: a bottom row from 1024 x 600, no room colour hex values, 44 px targets, the menu button hidden there', () => {
     const start = css.indexOf('@media (min-width: 1024px) and (min-height: 600px) {\n  html[data-mode=\'motion\'] nav.jumbotron[data-layout=\'court\']');
     const block = css.slice(start, css.indexOf('.court-hint {'));
-    expect(block).toContain('var(--room-field)');
+    // M6-B: the doors take their colour from buttons.css, and the row's order is the DOM order, never a CSS `order`.
     expect(block).not.toMatch(/#[0-9a-f]{3,6}\b/i);
+    expect(block).not.toMatch(/\border:\s*\d/);
     expect(block).toMatch(/min-height:\s*var\(--court-row-h\)/);
     expect(block).toMatch(/--court-row-h:\s*80px/);
     expect(block).toMatch(/--court-row-h:\s*58px/);
@@ -160,8 +161,11 @@ describe('court layout', () => {
     expect(outside).not.toMatch(/nav\.jumbotron\[data-layout='court'\] > a\[data-room='press'\]/);
   });
 
-  it('the CSS: the look buttons rise above the row on desktop, and the map is 72 px, then 96 px', () => {
-    expect(css).toMatch(/\.room-turn\[data-wraps='true'\] \.room-look \{[^}]*bottom:\s*calc\(var\(--row-h\)/);
+  it('the CSS: the look buttons sit at half the screen height, and the map is top left, 72 px, then 96 px', () => {
+    expect(css).toMatch(/\.room-look \{[^}]*top:\s*50%/);
+    expect(css).not.toMatch(/\.room-turn\[data-wraps='true'\] \.room-look/);
+    expect(css).toMatch(/\.court-map \{[^}]*top:\s*var\(--s-2\);\s*left:\s*var\(--s-3\)/);
+    expect(css).toMatch(/html:has\(nav\.jumbotron\[data-open\]\) \.court-map \{\s*visibility:\s*hidden/);
     expect(css).toMatch(/\.court-map \{[^}]*width:\s*72px;[^}]*height:\s*72px/);
     expect(css).toMatch(/\.court-map \{\s*width:\s*96px;\s*height:\s*96px/);
     expect(css).toMatch(/\.court-map \{[^}]*pointer-events:\s*none/);

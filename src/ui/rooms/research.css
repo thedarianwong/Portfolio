@@ -21,24 +21,6 @@ body[data-room='research'] {
     var(--black);
 }
 
-/* Buttons: dark glass with a thin line of projector light along the top. */
-body[data-room='research'] :is(.hall-btn, .back-to-court, .skip-court, main#simple .back a, main#simple p > a, .see-also a) {
-  background: linear-gradient(var(--night-hi), var(--night-2));
-  border: 1px solid var(--line);
-  border-top: 2px solid var(--beam);
-  color: var(--text-1);
-}
-html[data-mode='motion'] body[data-room='research'] .back-to-court {
-  background: linear-gradient(var(--night-hi), var(--night-2));
-}
-body[data-room='research'] :is(.hall-btn, .back-to-court, .skip-court):hover,
-body[data-room='research'] :is(main#simple .back a, main#simple p > a, .see-also a):hover {
-  background: linear-gradient(#1a5074, var(--night-hi));
-}
-body[data-room='research'] .hall-btn[aria-pressed='true'] .state {
-  color: var(--beam);
-}
-
 /* The panel: the screen's glow falls from the top edge. */
 body[data-room='research'] main#simple {
   background: linear-gradient(180deg, color-mix(in srgb, var(--beam) 9%, var(--night-1)), var(--night-1) 180px);

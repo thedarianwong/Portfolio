@@ -25,33 +25,26 @@ export const ratio = (a: string, b: string) => {
 const pale = token('royal-pale');
 const title = token('royal-title');
 const gold = token('royal-gold');
-const red = token('royal-red');
-const hi = token('royal-hi');
 const night = token('royal-night');
+const ox = token('royal-ox');
 const text2 = token('text-2');
-const panelLight = '#5e0b16'; // the lightest stop of the panel and plaque gradients
-const rowDark = '#680a15';
-const rowHover = '#8c1424';
-const rowHoverLight = '#c02238';
+const text3 = token('text-3');
+// M6-B: the gilt plates and scooped corners are gone (buttons are buttons.css); what is left in the room is its page:
+// the night base, the ox panel and the row that turns to the room's button colour on hover (#7a4632 darkened 22%).
+const rowHover = '#5f3727';
 
-describe('Royal text pairs (>= 4.5)', () => {
+describe('Hall of Fame text pairs (>= 4.5)', () => {
   const pairs: Array<[string, string, string]> = [
-    ['pale on panel', pale, panelLight],
-    ['title on panel', title, panelLight],
-    ['gold on panel', gold, panelLight],
-    ['pale on panel base', pale, night],
-    ['pale on button red', pale, red],
-    ['pale on row dark', pale, rowDark],
-    ['gold year on row', gold, red],
-    ['pale on row hover', pale, hi],
-    ['pale on row hover dark', pale, rowHover],
-    ['pale on label hover', pale, rowHoverLight],
-    ['pale on button enamel', pale, '#2a070b'],
-    ['title on heading plate', title, '#2d0509'],
-    ['secondary text on panel', text2, panelLight],
-    ['secondary text on row', text2, red],
-    ['concept chip text on row hover', text2, hi],
-    ['gold links on black (simple)', title, '#000000'],
+    ['pale on the night base', pale, night],
+    ['pale on the ox panel', pale, ox],
+    ['title on the night base', title, night],
+    ['blue on the night base (year, rules)', gold, night],
+    ['blue on the ox panel', gold, ox],
+    ['secondary text on the night base', text2, night],
+    ['secondary text on the ox panel', text2, ox],
+    ['tertiary text on the night base', text3, night],
+    ['pale on a hovered row', pale, rowHover],
+    ['secondary text on a hovered row', text2, rowHover],
     ['pale text on black (simple)', pale, '#000000'],
   ];
   for (const [name, fg, bg] of pairs) {
@@ -59,10 +52,6 @@ describe('Royal text pairs (>= 4.5)', () => {
       expect(ratio(fg, bg)).toBeGreaterThanOrEqual(4.5);
     });
   }
-  it('the spec table values hold', () => {
-    expect(ratio(pale, '#3a050b')).toBeGreaterThan(14);
-    expect(ratio(gold, red)).toBeGreaterThanOrEqual(4.5);
-  });
 });
 
 describe('projects.css is scoped to the Hall of Fame', () => {
@@ -84,7 +73,7 @@ describe('the Hall of Fame frames after M5', () => {
     expect(hall).not.toMatch(/\.frame-icon|\.frame-plaque|\.frame-face/);
     expect(css).not.toMatch(/\.frame-plaque/);
   });
-  it('pale gold on the button red is still at least 4.5:1 in every state', () => {
-    for (const bg of [red, hi, '#c02238']) expect(ratio(pale, bg)).toBeGreaterThanOrEqual(4.5);
+  it('the button colours are not this file: pale text on the Hall of Fame button is in buttonColours.test.ts', () => {
+    expect(ratio(pale, '#7a4632')).toBeGreaterThanOrEqual(4.5);
   });
 });

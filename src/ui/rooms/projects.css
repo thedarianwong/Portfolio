@@ -3,46 +3,24 @@
    from the table in docs/specs/m4-walk-of-fame.md; the two palette colours still arrive as --room-field
    and --room-accent. Status chips are not restyled: they stay as ADR-002 made them. */
 
-/* Texturina, self-hosted, Latin only. It downloads only when an element on a Hall of Fame page uses it.
-   The fallback faces borrow a system serif, scaled to Texturina's widths and line metrics (measured),
-   so the swap does not move anything. */
+/* Texturina, self-hosted, Latin only. It is the lettering painted on the Shoot Around signs and the Hall of Fame flags (scene); no
+   element of the page uses it, so it downloads only when the scene asks for it.
+   */
 @font-face {
-  font-family: var(--font-text);
+  font-family: 'Texturina';
   src: url('/fonts/texturina-latin.woff2') format('woff2');
   font-weight: 400 800;
   font-style: normal;
   font-display: swap;
-}
-@font-face {
-  font-family: 'Texturina Fallback';
-  src: local('Times New Roman'), local('TimesNewRomanPSMT');
-  font-weight: 400 500;
-  size-adjust: 109.8%;
-  ascent-override: 114.7%;
-  descent-override: 27.3%;
-  line-gap-override: 0%;
-}
-@font-face {
-  font-family: 'Texturina Fallback';
-  src: local('Times New Roman Bold'), local('TimesNewRomanPS-BoldMT');
-  font-weight: 600 800;
-  size-adjust: 104.6%;
-  ascent-override: 120.5%;
-  descent-override: 28.7%;
-  line-gap-override: 0%;
 }
 
 body[data-room='projects'] {
   --royal-pale: #fbfaf5;
   --royal-title: #fbfaf5;
   --royal-gold: #8ccbea;
-  --royal-red: #14405f;
-  --royal-red-2: #103550;
-  --royal-hi: #1f6694;
   --royal-ox: #0d2c48;
   --royal-night: #071c2e;
-  --royal-gild: linear-gradient(160deg, #bfe3f2 0%, #8ccbea 38%, #5fa9d0 62%, #bfe3f2 100%);
-  --font-royal: var(--font-text);
+  --font-royal: var(--font-sys);
   --font-sys: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
 
   /* The room's tokens: the shared components in hall.css pick these up. */
@@ -57,13 +35,6 @@ body[data-room='projects'] {
   --font-text: var(--font-royal);
   font-family: var(--font-royal);
 
-  /* Scooped corners, for every gilt plate. */
-  --r: 8px;
-  --scoop:
-    radial-gradient(circle var(--r) at 0 0, #0000 98%, #000) 0 0 / 51% 51% no-repeat,
-    radial-gradient(circle var(--r) at 100% 0, #0000 98%, #000) 100% 0 / 51% 51% no-repeat,
-    radial-gradient(circle var(--r) at 0 100%, #0000 98%, #000) 0 100% / 51% 51% no-repeat,
-    radial-gradient(circle var(--r) at 100% 100%, #0000 98%, #000) 100% 100% / 51% 51% no-repeat;
 }
 body[data-room='projects'] {
   background:
@@ -74,36 +45,6 @@ body[data-room='projects'] {
 /* Chips keep their system lettering and their ADR-002 colours. */
 body[data-room='projects'] .chip {
   font-family: var(--font-sys);
-}
-
-/* ---------- Buttons: dark enamel, gilt rim, scooped corners ---------- */
-body[data-room='projects'] :is(.hall-btn, .back-to-court, .skip-court, main#simple .back a, main#simple p > a, .see-also a) {
-  border: 2px solid transparent;
-  border-radius: 0;
-  background: linear-gradient(#14405f, #0d2c48) padding-box, var(--royal-gild) border-box;
-  color: var(--royal-pale);
-  font: 600 16px/1.1 var(--font-royal);
-  text-decoration: none;
-  -webkit-mask: var(--scoop);
-  mask: var(--scoop);
-}
-html[data-mode='motion'] body[data-room='projects'] .back-to-court {
-  background: linear-gradient(#14405f, #0d2c48) padding-box, var(--royal-gild) border-box;
-}
-body[data-room='projects'] :is(.hall-btn, .back-to-court, .skip-court):hover,
-body[data-room='projects'] :is(main#simple .back a, main#simple p > a, .see-also a):hover {
-  background: linear-gradient(var(--royal-hi), var(--royal-red)) padding-box, var(--royal-gild) border-box;
-  text-decoration: none;
-}
-body[data-room='projects'] .hall-btn[aria-pressed='true'] .state {
-  color: var(--royal-title);
-}
-body[data-room='projects'] .skip-court {
-  font-family: var(--font-royal);
-}
-/* Focus is the shared orange ring; the scoop mask would clip it, so the ring is drawn inside. */
-body[data-room='projects'] :is(.hall-btn, .back-to-court, .skip-court, main#simple a):focus-visible {
-  outline-offset: -5px;
 }
 
 /* ---------- Titles ---------- */
@@ -140,19 +81,16 @@ body[data-room='projects'] .story p {
   line-height: 1.55;
 }
 body[data-room='projects'] .see-also ul {
-  display: grid;
+  display: flex;
+  flex-wrap: wrap;
   gap: var(--s-2);
 }
 body[data-room='projects'] .see-also a {
-  display: flex;
+  display: inline-flex;
   justify-content: center;
   padding: 0 var(--s-4);
-  background: linear-gradient(var(--royal-red), var(--royal-red-2)) padding-box, var(--royal-gild) border-box;
   font-size: 19px;
   font-weight: 700;
-}
-body[data-room='projects'] .see-also a:hover {
-  background: linear-gradient(var(--royal-hi), var(--royal-red)) padding-box, var(--royal-gild) border-box;
 }
 
 /* ---------- The vault: a category's projects as large rows ---------- */
@@ -166,16 +104,13 @@ body[data-room='projects'] .plaque {
   column-gap: var(--s-3);
   row-gap: 2px;
   padding: var(--s-4) calc(var(--s-6) + var(--s-3)) var(--s-4) var(--s-4);
-  border: 2px solid transparent;
-  border-radius: 0;
-  background: linear-gradient(var(--royal-red), #103550) padding-box, var(--royal-gild) border-box;
-  -webkit-mask: var(--scoop);
-  mask: var(--scoop);
-  --r: 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--btn-r);
+  background: var(--ink-1);
 }
 body[data-room='projects'] .plaque:hover,
 body[data-room='projects'] .plaque:has(a:focus-visible) {
-  background: linear-gradient(var(--royal-hi), #1a5a88) padding-box, var(--royal-gild) border-box;
+  background: var(--btn);
 }
 body[data-room='projects'] .plaque a {
   order: 1;
@@ -252,16 +187,7 @@ body[data-room='projects'] main#simple nav[aria-label='Frames'] a {
   align-items: center;
   min-height: 60px;
   padding: 0 var(--s-5);
-  border: 2px solid transparent;
-  background: linear-gradient(var(--royal-red), #103550) padding-box, var(--royal-gild) border-box;
-  color: var(--royal-pale);
   font: 700 24px/1.1 var(--font-royal);
-  text-decoration: none;
-  -webkit-mask: var(--scoop);
-  mask: var(--scoop);
-}
-body[data-room='projects'] main#simple nav[aria-label='Frames'] a:hover {
-  background: linear-gradient(var(--royal-hi), #1a5a88) padding-box, var(--royal-gild) border-box;
 }
 body[data-room='projects'] main#simple > p {
   margin: var(--s-3) 0;
@@ -296,9 +222,6 @@ html:not([data-mode='motion']) body[data-room='projects'] main#simple {
 }
 html:not([data-mode='motion']) body[data-room='projects'] #hall-bar {
   border-bottom-color: var(--line);
-}
-html:not([data-mode='motion']) body[data-room='projects'] .jumbotron > a {
-  background: var(--royal-ox);
 }
 
 /* ---------- Motion mode ---------- */

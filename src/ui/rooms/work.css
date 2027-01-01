@@ -22,24 +22,6 @@ body[data-room='work'] {
     var(--black);
 }
 
-/* Buttons: varnished wood with a violet lip. */
-body[data-room='work'] :is(.hall-btn, .back-to-court, .skip-court, main#simple .back a, main#simple p > a, .see-also a) {
-  background: linear-gradient(var(--wood-hi), var(--wood-2));
-  border: 1px solid var(--line);
-  border-bottom: 3px solid var(--room-accent);
-  color: var(--cream);
-}
-html[data-mode='motion'] body[data-room='work'] .back-to-court {
-  background: linear-gradient(var(--wood-hi), var(--wood-2));
-}
-body[data-room='work'] :is(.hall-btn, .back-to-court, .skip-court):hover,
-body[data-room='work'] :is(main#simple .back a, main#simple p > a, .see-also a):hover {
-  background: linear-gradient(#1a5074, var(--wood-hi));
-}
-body[data-room='work'] .hall-btn[aria-pressed='true'] .state {
-  color: var(--violet-hi);
-}
-
 /* The panel: a locker door with a violet header stripe. */
 body[data-room='work'] main#simple {
   background: linear-gradient(180deg, color-mix(in srgb, var(--room-field) 22%, var(--wood-1)), var(--wood-1) 160px);
