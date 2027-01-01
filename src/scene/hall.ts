@@ -9,7 +9,7 @@ import { setLookTime } from './lighting';
 import { postFor } from './look';
 import { createDipPlan, createSwapper, type Swapper } from './modelSwap';
 import { createGovernor, dprCapFor, TIER_SETTINGS } from './quality';
-import { collectReadable, projectMesh, type ClearRect } from './readable';
+import { collectReadable, isShown, projectMeshInto, type ClearRect } from './readable';
 import { coverOf, createFilm, filmDetailFor } from './film';
 import { createBloomPipeline, createRenderer, type BackendName, type BloomPipeline } from './renderer';
 import { clampLevel, REVEAL_LIGHTS, uniformLevels } from './reveal';
@@ -316,26 +316,32 @@ export function createHallScene(deps: SceneDeps): HallScene {
   // The meshes that carry words, by place: the film keeps its light off them (readable.ts).
   const readable = new Map<GroupId, THREE.Mesh[]>();
   let readableSwaps = 0;
+  /** The court group's marked meshes again: after a model swap, or when Shoot Around's code comes in. */
+  const recollectCourt = (): void => {
+    const court = built.get('court');
+    if (court) readable.set('court', collectReadable(court.group));
+  };
+  // The zones of this frame, in boxes allocated once (the list only grows): nothing is created per frame.
+  const zones: ClearRect[] = [];
   const keepClear = (): void => {
     // A model that replaced a coded shape carries the words now: look again when one has come in.
     const placed = swapper?.swapped().length ?? 0;
     if (placed !== readableSwaps) {
       readableSwaps = placed;
-      const court = built.get('court');
-      if (court) readable.set('court', collectReadable(court.group));
+      recollectCourt();
     }
     const list = readable.get(groupOf(active));
-    const rects: ClearRect[] = [];
+    let n = 0;
     if (list && list.length > 0) {
       camera.updateMatrixWorld();
-      for (const m of list) {
-        if (!m.visible) continue;
-        const r = projectMesh(m, camera);
-        if (r) rects.push(r);
+      for (let i = 0; i < list.length; i++) {
+        const m = list[i] as THREE.Mesh;
+        if (!isShown(m)) continue;
+        const r = (zones[n] ??= { x0: 0, y0: 0, x1: 0, y1: 0 });
+        if (projectMeshInto(m, camera, r)) n++;
       }
     }
-    film.setClear(rects);
-    if (import.meta.env.VITE_HALL_DEBUG === '1') (window as unknown as { __rects: unknown }).__rects = { n: list?.length ?? -1, rects, group: groupOf(active) };
+    film.setClear(zones, n);
   };
   // How lit the picture is right now: the film pass adds no light to a black frame. On the court's group (court, Retirement, Shoot
   // Around) that is the reveal lights and the gym's key; in a room it is the room's own lights, not the corridor's, which stay up
@@ -439,6 +445,7 @@ export function createHallScene(deps: SceneDeps): HallScene {
     const set = built.get('court');
     if (!set?.loadShoot) return;
     const fresh = await set.loadShoot().catch(() => false);
+    if (fresh) recollectCourt();
     if (fresh && renderer && warmedEver && !warming && !disposed) warming = warmJob(renderer, false);
   };
   const startModels = (): void => {
@@ -1070,6 +1077,7 @@ export function createHallScene(deps: SceneDeps): HallScene {
       if (onLeave) canvasEl?.removeEventListener('pointerleave', onLeave);
       resizeObserver?.disconnect();
       pipeline?.dispose();
+      film.dispose();
       renderer?.setAnimationLoop(null);
       built.forEach((set) => {
         scene.remove(set.group);

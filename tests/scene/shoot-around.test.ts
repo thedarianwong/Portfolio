@@ -1,7 +1,9 @@
 // Shoot Around's scene half: the signs come from the data, the icons from their ids, and everything rests at 0.
+import * as THREE from 'three/webgpu';
 import { describe, expect, it } from 'vitest';
 import { SIGNS } from '../../src/paths/roomSets';
-import { fitName, interestsOf } from '../../src/scene/shootAround';
+import { createShootAround, fitName, interestsOf } from '../../src/scene/shootAround';
+import { isShown, projectMesh } from '../../src/scene/readable';
 import { hasIcon, iconMove } from '../../src/scene/shootIcons';
 import { isShootLevel, SHOOT_LEVELS } from '../../src/scene/shootLevels';
 
@@ -47,5 +49,38 @@ describe('levels', () => {
     expect([...SHOOT_LEVELS]).toEqual(['shoot:key', 'shoot:play', 'shoot:flight']);
     expect(isShootLevel('shoot:key')).toBe(true);
     expect(isShootLevel('room:key')).toBe(false);
+  });
+});
+
+describe('signs and the film mask', () => {
+  const ex7 = Array.from({ length: 7 }, (_, i) => ex(`i${i}`));
+  const built = (): ReturnType<typeof createShootAround> => createShootAround({ exhibits: ex7 as never, tier: 'low', moveBall: () => {} });
+  it('every sign has its own readable box (its proxy), none of them instanced, each within the zone limit from the end pose', () => {
+    const sa = built();
+    const marked: THREE.Mesh[] = [];
+    sa.group.traverse((o) => {
+      if (o.userData.readable === true) marked.push(o as THREE.Mesh);
+    });
+    expect(marked).toHaveLength(7);
+    expect(marked.every((m) => !(m as THREE.InstancedMesh).isInstancedMesh)).toBe(true);
+    expect(new Set(marked)).toEqual(new Set(sa.proxies));
+    sa.group.updateMatrixWorld(true);
+    const cam = new THREE.PerspectiveCamera(50, 16 / 9, 0.1, 100);
+    cam.position.set(2, 1.6, -2);
+    cam.lookAt(-0.35, 4.7, -8.6);
+    cam.updateMatrixWorld();
+    for (const m of sa.proxies) expect(projectMesh(m, cam), 'a sign box over the limit would get no zone').not.toBeNull();
+    sa.dispose();
+  });
+  it('a sign counts once it is lit and follows a wide to tall relayout', () => {
+    const sa = built();
+    expect(sa.proxies.every((m) => !isShown(m))).toBe(true);
+    sa.setLevel('shoot:key', 1);
+    sa.setLevel('shoot:flight', 1);
+    expect(sa.proxies.some((m) => isShown(m))).toBe(true);
+    const wide = sa.proxies[0]!.position.clone();
+    sa.update({ position: { x: 0, z: -4.6 }, aspect: 0.5 });
+    expect(sa.proxies[0]!.position.equals(wide)).toBe(false);
+    sa.dispose();
   });
 });

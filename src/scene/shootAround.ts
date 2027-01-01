@@ -282,7 +282,7 @@ export function createShootAround(o: ShootAroundOptions): ShootAround {
   const nameRgb = vec3(nm.x, nm.y, nm.z);
   signMat.colorNode = inverseAgxNode(mix(nameRgb, iconRgb.min(1), isIcon) as never, 0.85, 8, 0.68) as never;
   signMat.opacityNode = mix(nm.w.mul(b.w).mul(a.x), ic.w.mul(inside).mul(drawn).mul(a.x), isIcon) as never;
-  const signs = markReadable(new THREE.InstancedMesh(signGeo, signMat, Math.max(n, 1)));
+  const signs = new THREE.InstancedMesh(signGeo, signMat, Math.max(n, 1));
   signs.count = n;
   signs.frustumCulled = false;
   signs.renderOrder = 4;
@@ -340,6 +340,9 @@ export function createShootAround(o: ShootAroundOptions): ShootAround {
     const m = new THREE.Mesh(proxyGeo);
     m.visible = false;
     m.userData.pickProxy = true;
+    // The words are in the instanced signs, whose one box spans the whole row (over the zone limit): each sign's own proxy is its box.
+    // It follows the sign through a relayout, and counts while the sign is lit (userData.lit, set in apply).
+    markReadable(m);
     m.position.set(s.x, s.y, s.z);
     m.rotation.set(s.tilt, s.turn, 0, 'YXZ');
     m.scale.set(s.width, s.height, 1);
@@ -406,6 +409,7 @@ export function createShootAround(o: ShootAroundOptions): ShootAround {
       signs.setMatrixAt(i, dummy.matrix);
       dotLvl.fill(L, i * 4, i * 4 + 4);
       const on = L >= LIVE_AT;
+      proxies[i]!.userData.lit = L > 0.05;
       if (on !== live[i]) {
         live[i] = on;
         api.onLive?.(proxies[i]!, on);

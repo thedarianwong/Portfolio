@@ -37,10 +37,23 @@ export const MASK_H = 54;
 export const MASK_MARGIN = 0.008;
 
 const corner = new THREE.Vector3();
+const view = new THREE.Vector3();
 const local = new THREE.Box3();
+
+/** Whether a marked mesh's words are on show: drawn, or an invisible box (a pick proxy) whose sign is lit (`userData.lit`). */
+export function isShown(m: THREE.Mesh): boolean {
+  if (m.visible) return true;
+  return m.userData.pickProxy === true && m.userData.lit === true;
+}
 
 /** The screen box of a mesh's own bounding box, or null when it is behind the camera or off screen. */
 export function projectMesh(mesh: THREE.Mesh, camera: THREE.Camera): ClearRect | null {
+  const out: ClearRect = { x0: 0, y0: 0, x1: 0, y1: 0 };
+  return projectMeshInto(mesh, camera, out) ? out : null;
+}
+
+/** As projectMesh, written into `out` (no allocation): true when there is a zone. */
+export function projectMeshInto(mesh: THREE.Mesh, camera: THREE.Camera, out: ClearRect): boolean {
   // An instanced mesh's own box holds all its instances (signs laid in a row); a plain one's is its geometry's.
   const inst = mesh as THREE.InstancedMesh;
   if (inst.isInstancedMesh) {
@@ -56,27 +69,29 @@ export function projectMesh(mesh: THREE.Mesh, camera: THREE.Camera): ClearRect |
   let y0 = Infinity;
   let x1 = -Infinity;
   let y1 = -Infinity;
-  for (const x of [local.min.x, local.max.x])
-    for (const y of [local.min.y, local.max.y])
-      for (const z of [local.min.z, local.max.z]) {
-        corner.set(x, y, z).applyMatrix4(mesh.matrixWorld);
-        // Behind the near plane the projection flips and a zone would be a guess: no zone (the words are then too close to be in view).
-        if (corner.clone().applyMatrix4(camera.matrixWorldInverse).z >= -0.01) return null;
-        corner.project(camera);
-        x0 = Math.min(x0, corner.x);
-        x1 = Math.max(x1, corner.x);
-        y0 = Math.min(y0, corner.y);
-        y1 = Math.max(y1, corner.y);
-      }
-  const r = { x0: x0 * 0.5 + 0.5, y0: y0 * 0.5 + 0.5, x1: x1 * 0.5 + 0.5, y1: y1 * 0.5 + 0.5 };
-  if (r.x1 < 0 || r.y1 < 0 || r.x0 > 1 || r.y0 > 1) return null;
-  return (r.x1 - r.x0) * (r.y1 - r.y0) > MAX_ZONE ? null : r;
+  for (let k = 0; k < 8; k++) {
+    corner.set(k & 1 ? local.max.x : local.min.x, k & 2 ? local.max.y : local.min.y, k & 4 ? local.max.z : local.min.z).applyMatrix4(mesh.matrixWorld);
+    // Behind the near plane the projection flips and a zone would be a guess: no zone (the words are then too close to be in view).
+    if (view.copy(corner).applyMatrix4(camera.matrixWorldInverse).z >= -0.01) return false;
+    corner.project(camera);
+    x0 = Math.min(x0, corner.x);
+    x1 = Math.max(x1, corner.x);
+    y0 = Math.min(y0, corner.y);
+    y1 = Math.max(y1, corner.y);
+  }
+  out.x0 = x0 * 0.5 + 0.5;
+  out.y0 = y0 * 0.5 + 0.5;
+  out.x1 = x1 * 0.5 + 0.5;
+  out.y1 = y1 * 0.5 + 0.5;
+  if (out.x1 < 0 || out.y1 < 0 || out.x0 > 1 || out.y0 > 1) return false;
+  return (out.x1 - out.x0) * (out.y1 - out.y0) <= MAX_ZONE;
 }
 
 /** Fills the mask (one byte a texel, row 0 at the bottom): 255 inside any rect grown by the margin, 0 elsewhere. */
-export function fillMask(data: Uint8Array, rects: readonly ClearRect[]): void {
+export function fillMask(data: Uint8Array, rects: readonly ClearRect[], count: number = rects.length): void {
   data.fill(0);
-  for (const r of rects) {
+  for (let i = 0; i < count; i++) {
+    const r = rects[i] as ClearRect;
     const xa = Math.max(0, Math.floor((r.x0 - MASK_MARGIN) * MASK_W));
     const xb = Math.min(MASK_W - 1, Math.ceil((r.x1 + MASK_MARGIN) * MASK_W) - 1);
     const ya = Math.max(0, Math.floor((r.y0 - MASK_MARGIN) * MASK_H));
@@ -87,8 +102,9 @@ export function fillMask(data: Uint8Array, rects: readonly ClearRect[]): void {
 }
 
 /** Two passes of a 5-texel box blur each way, so the zone's edge is a wide soft slope, not a line. */
+const scratch = new Uint8Array(MASK_W * MASK_H);
 function blur(data: Uint8Array): void {
-  const tmp = new Uint8Array(data.length);
+  const tmp = scratch;
   for (let pass = 0; pass < 2; pass++) {
     for (let y = 0; y < MASK_H; y++)
       for (let x = 0; x < MASK_W; x++) {

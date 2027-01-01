@@ -1,7 +1,8 @@
 // Readable things: marked meshes are found, projected to the screen and drawn into the mask the film pass reads.
 import * as THREE from 'three/webgpu';
 import { describe, expect, it } from 'vitest';
-import { collectReadable, fillMask, markReadable, MASK_H, MASK_W, projectMesh } from '../../src/scene/readable';
+import { collectReadable, fillMask, isShown, markReadable, MASK_H, MASK_W, projectMesh, projectMeshInto } from '../../src/scene/readable';
+import { createFilm } from '../../src/scene/film';
 
 const cam = (): THREE.PerspectiveCamera => {
   const c = new THREE.PerspectiveCamera(50, 16 / 9, 0.1, 100);
@@ -95,5 +96,52 @@ describe('fillMask', () => {
     const d = new Uint8Array(MASK_W * MASK_H);
     expect(() => fillMask(d, [{ x0: -2, y0: -2, x1: 3, y1: 3 }])).not.toThrow();
     expect(d.every((v) => v > 240)).toBe(true);
+  });
+});
+
+describe('the zone limit and instanced rows', () => {
+  it('a row of signs drawn as one instanced mesh is over MAX_ZONE and gets no zone: each sign needs its own box', () => {
+    const row = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.5, 0.35), new THREE.MeshBasicMaterial(), 7);
+    for (let i = 0; i < 7; i++) row.setMatrixAt(i, new THREE.Matrix4().makeTranslation(-3 + i, (i % 2) * 1.6, 0));
+    expect(projectMesh(row, cam())).toBeNull();
+    const one = plane(-1.6, 0, 0);
+    one.scale.set(0.5, 0.7, 1);
+    expect(projectMesh(one, cam())).not.toBeNull();
+  });
+  it('an invisible pick proxy counts only while its sign is lit; a hidden plain mesh never does', () => {
+    const proxy = markReadable(plane());
+    proxy.visible = false;
+    proxy.userData.pickProxy = true;
+    expect(isShown(proxy)).toBe(false);
+    proxy.userData.lit = true;
+    expect(isShown(proxy)).toBe(true);
+    const hidden = markReadable(plane());
+    hidden.visible = false;
+    hidden.userData.lit = true;
+    expect(isShown(hidden)).toBe(false);
+  });
+  it('projectMeshInto matches projectMesh and allocates no result', () => {
+    const out = { x0: 0, y0: 0, x1: 0, y1: 0 };
+    expect(projectMeshInto(plane(0.3, 0.2), cam(), out)).toBe(true);
+    expect(out).toEqual(projectMesh(plane(0.3, 0.2), cam()));
+    expect(projectMeshInto(plane(50, 0), cam(), out)).toBe(false);
+  });
+});
+
+describe('the film mask is refilled only when a box moved', () => {
+  it('uploads once for a still set of boxes, again when one moves or the count changes, and frees its texture on dispose', () => {
+    const film = createFilm();
+    const rects = [{ x0: 0.4, y0: 0.4, x1: 0.5, y1: 0.5 }];
+    film.setClear(rects, 1);
+    film.setClear(rects, 1);
+    film.setClear([{ x0: 0.4, y0: 0.4, x1: 0.5, y1: 0.5 }], 1);
+    expect(film.uploads).toBe(1);
+    film.setClear([{ x0: 0.45, y0: 0.4, x1: 0.55, y1: 0.5 }], 1);
+    expect(film.uploads).toBe(2);
+    film.setClear(rects, 0);
+    expect(film.uploads).toBe(3);
+    film.setClear(rects, 0);
+    expect(film.uploads).toBe(3);
+    expect(() => film.dispose()).not.toThrow();
   });
 });
