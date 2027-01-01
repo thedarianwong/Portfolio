@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { hover, over, ratio, rgb, type Rgb } from './colour';
 
-// The pop-up panel is nearly opaque (0.94 and 0.96), so the text must reach WCAG AA (4.5:1) over the brightest room there
+// The pop-up panel is nearly opaque, so the text must reach WCAG AA (4.5:1) over the brightest room there
 // could be. Worst case here is a pure white canvas under the panel: the panel's two gradient stops are composited over white
 // and every text colour is read back from src/ui/popup.css, so changing a colour or an opacity there without re-checking
 // it here fails the test. Since M6-B all six rooms share one token set; only the thin line takes the room's accent, and a
@@ -34,8 +34,11 @@ const accent = (room: string): Rgb => {
 const WHITE: Rgb = [255, 255, 255];
 const ROOMS = ['projects', 'work', 'research', 'education', 'personal', 'press'] as const;
 
-const deep = over(triple('deep'), 0.94, WHITE);
-const deeper = over(triple('deeper'), 0.96, WHITE);
+// The opacities are read from the panel's own gradient, so changing them in popup.css re-runs this check with the new values.
+const grad = /background:\s*linear-gradient\(rgb\(var\(--pop-deep\) \/ ([\d.]+)\),\s*rgb\(var\(--pop-deeper\) \/ ([\d.]+)\)\)/.exec(css);
+if (grad === null) throw new Error('the panel gradient was not found in popup.css');
+const deep = over(triple('deep'), Number(grad[1]), WHITE);
+const deeper = over(triple('deeper'), Number(grad[2]), WHITE);
 const text = hex('text');
 const soft = hex('soft');
 const hot = hex('hot');

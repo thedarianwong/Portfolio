@@ -13,6 +13,9 @@
   --gold: #eebf6a;
   --gold-light: #f5cf85;
   --orange: #ee8440;
+  /* The focus ring is two-tone, like the frame labels': a white line with a dark one round it, so it reads on any fill and any picture. */
+  --ring: #ffffff;
+  --ring-dark: #14091f;
 
   /* Until the room is known the hall reads as the court. */
   --room-field: var(--blue);

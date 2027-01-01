@@ -230,10 +230,6 @@ html[data-mode='motion'] .pop-box > .panel-close:hover {
   border-color: var(--pop-line);
   text-decoration: none;
 }
-html[data-mode='motion'] .pop-box > .panel-close:focus-visible {
-  outline: 3px solid var(--orange);
-  outline-offset: 2px;
-}
 
 /* ---------- Contents ---------- */
 html[data-mode='motion'] .pop-box > main#simple .exhibit {
@@ -330,10 +326,6 @@ html[data-mode='motion'] .pop-box > main#simple :is(.links a, .see-also a, p > a
   padding: 0 16px;
   font: 700 16px / 1.15 var(--pop-font);
   overflow-wrap: anywhere;
-}
-html[data-mode='motion'] .pop-box > main#simple a:focus-visible {
-  outline: 3px solid var(--orange);
-  outline-offset: 3px;
 }
 html[data-mode='motion'] .pop-box > main#simple :is(.links, .see-also ul) {
   display: flex;
@@ -438,8 +430,9 @@ html[data-mode='motion'] .pop-box > main#simple .plaque a:focus-visible {
   outline: none;
 }
 html[data-mode='motion'] .pop-box > main#simple .plaque:has(a:focus-visible) {
-  outline: 3px solid var(--orange);
-  outline-offset: 3px;
+  outline: 3px solid var(--ring);
+  outline-offset: 0;
+  box-shadow: 0 0 0 6px var(--ring-dark);
 }
 html[data-mode='motion'] .pop-box > main#simple .plaque .year {
   color: var(--pop-soft);

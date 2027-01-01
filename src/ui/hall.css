@@ -45,8 +45,9 @@ a {
 }
 
 :focus-visible {
-  outline: 2px solid var(--orange);
-  outline-offset: 2px;
+  outline: 3px solid var(--ring);
+  outline-offset: 0;
+  box-shadow: 0 0 0 6px var(--ring-dark);
 }
 
 .skip-link {
@@ -135,7 +136,7 @@ a {
 }
 /* The room the visitor is in: a bar along the bottom of its button (the words "You are here" say it too). */
 .jumbotron > a[aria-current] {
-  box-shadow: inset 0 -4px 0 var(--orange);
+  box-shadow: inset 0 -4px 0 var(--btn-ink);
 }
 
 /* Simple mode (and no JS): one 68ch column, the room stripe on top */
@@ -398,8 +399,10 @@ html[data-mode='motion'] .jumbotron[data-open] > * {
 html[data-mode='motion'] .jumbotron[data-open] > a[data-room] {
   min-height: 72px;
 }
+/* The open menu clips at its frame: its ring is drawn inside the row. */
 html[data-mode='motion'] .jumbotron[data-open] :focus-visible {
-  outline-offset: -4px;
+  outline-offset: -3px;
+  box-shadow: inset 0 0 0 6px var(--ring-dark);
 }
 .jumbo-btn::after {
   content: '';
@@ -554,7 +557,7 @@ html[data-mode='simple'] .room-list-btn {
 @media (max-width: 359px) {
   html[data-mode='motion'] #hall-bar {
     gap: 6px;
-    padding-inline: 4px;
+    padding-inline: 6px;
   }
   html[data-mode='motion'] #hall-bar .back-to-court,
   html[data-mode='motion'] #hall-bar .hall-btn {
@@ -583,7 +586,7 @@ nav.jumbotron > a {
   border: 1px solid var(--gold-light);
   border-radius: 2px;
   color: var(--gold-light);
-  font: 700 12px/18px var(--font-text);
+  font: 700 13px/18px var(--font-text);
 }
 @media (min-width: 1024px) and (min-height: 600px) {
   html[data-mode='motion'] nav.jumbotron[data-layout='court'] {
@@ -644,9 +647,9 @@ nav.jumbotron > a {
     line-height: 1.25;
   }
 }
-/* Below 1200 px the six cells are under 200 px wide: each door keeps its icon and its name on one line (16 px), the Japanese word
+/* Below 1280 px the six cells are under 200 px wide: each door keeps its icon and its name on one line (16 px), the Japanese word
    leaves, and the small line stays for screen readers (clipped, not hidden), so the row is even. */
-@media (min-width: 1024px) and (max-width: 1199px) and (min-height: 600px) {
+@media (min-width: 1024px) and (max-width: 1279px) and (min-height: 600px) {
   html[data-mode='motion'] nav.jumbotron[data-layout='court'] > a[data-room] {
     padding-inline: 38px 6px;
   }
@@ -674,12 +677,12 @@ nav.jumbotron > a {
   }
 }
 /* Wide enough for the names on one line each (the row is six across). */
-@media (min-width: 1200px) and (min-height: 600px) {
+@media (min-width: 1280px) and (min-height: 600px) {
   html[data-mode='motion'] nav.jumbotron[data-layout='court'] :is(.sign, .meaning) {
     white-space: nowrap;
   }
   html[data-mode='motion'] nav.jumbotron[data-layout='court'] .meaning {
-    font-size: 12.5px;
+    font-size: 13px;
   }
 }
 /* Short desktop windows: the ball rests just above the row, so the row gets lower and a line shorter. */
@@ -1069,8 +1072,8 @@ html[data-input='pointer'] .frame-label a:focus {
     bottom: 112px;
   }
 }
-/* Where the row is one line of words (1200 px and wider) it is lower, so the title is too. */
-@media (min-width: 1200px) and (min-height: 600px) and (max-height: 820px) {
+/* Where the row is one line of words (1280 px and wider) it is lower, so the title is too. */
+@media (min-width: 1280px) and (min-height: 600px) and (max-height: 820px) {
   .room-title[data-place='court'] {
     bottom: 84px;
   }
@@ -1126,4 +1129,18 @@ html:has(nav.jumbotron[data-open]) .room-title {
       opacity 380ms ease 140ms,
       visibility 0s;
   }
+}
+
+/* Back on the court (M6-B): the doors and the court's title wait for the court to be on the canvas. main.ts sets html[data-court]
+   to 'waiting' while the last frame is not the court and 'shown' once it is; without it nothing here applies. */
+html[data-court='waiting'] nav.jumbotron[data-layout='court'],
+html[data-court='waiting'] .room-title[data-place='court'] {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+html[data-mode='motion'] nav.jumbotron[data-layout='court'] {
+  transition:
+    opacity 300ms ease,
+    visibility 0s;
 }

@@ -202,6 +202,20 @@
 }
 /* Windows high contrast: the icons are masks, so they take the system text colour. */
 @media (forced-colors: active) {
+  .hall-btn,
+  .back-to-court,
+  .skip-court,
+  .room-look,
+  .links a,
+  .see-also a,
+  .press-question .answers a,
+  main#simple .back a,
+  main#simple > p > a,
+  main#simple .exhibit > p > a,
+  main#simple nav[aria-label='Frames'] a,
+  nav.jumbotron > a[data-room] {
+    border: 1px solid ButtonText;
+  }
   .back-to-court::before,
   .mode-toggle::before,
   .mute-toggle::before {
@@ -270,4 +284,14 @@ nav.jumbotron > a[data-room][data-facing='true'] {
   box-shadow:
     0 0 0 2px var(--gold-light),
     inset 0 -4px 0 var(--orange);
+}
+
+/* ---------- Focus ring: two-tone, on every kind ----------
+   White with a dark line round it (the same as the frame labels'), so it reads on a room's fill (white on the darkest of them is
+   above 5:1 and the dark line separates it from the rest) and over the 3D picture. It is the last rule here and one class
+   heavier than the look above, so no state rule (hover, Off, pressed) drops it. */
+:root :focus-visible:focus-visible {
+  outline: 3px solid var(--ring);
+  outline-offset: 0;
+  box-shadow: 0 0 0 6px var(--ring-dark);
 }

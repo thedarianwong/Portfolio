@@ -21,6 +21,10 @@ const room = (r: string): string => {
 };
 const ink = rgb(token(root, 'btn-ink'));
 
+const tokensCss = readFileSync(new URL('../../src/ui/tokens.css', import.meta.url), 'utf8');
+const RING = /--ring:\s*(#[0-9a-f]{6})/i.exec(tokensCss)![1]!;
+const RING_DARK = /--ring-dark:\s*(#[0-9a-f]{6})/i.exec(tokensCss)![1]!;
+
 export const BUTTONS = ROOMS.map((r) => ({ room: r, fill: rgb(token(room(r), 'btn')), accent: rgb(token(room(r), 'btn-ac')) }));
 
 describe('room button colours (buttons.css)', () => {
@@ -41,6 +45,13 @@ describe('room button colours (buttons.css)', () => {
         expect(ratio(b.accent, fill)).toBeGreaterThanOrEqual(4.5);
         expect(ratio(b.accent, hover(fill))).toBeGreaterThanOrEqual(4.5);
       });
+      it('the focus ring (white, with a dark line round it) is at least 3:1 against the fill, and the dark line is against a light picture', () => {
+        expect(ratio(rgb(RING), fill)).toBeGreaterThanOrEqual(3);
+        expect(ratio(rgb(RING_DARK), rgb(RING))).toBeGreaterThanOrEqual(3);
+      });
+      it('the "You are here" bar (cream) is at least 3:1 against the fill', () => {
+        expect(ratio(ink, fill)).toBeGreaterThanOrEqual(3);
+      });
       it('is not green', () => {
         for (const c of [b.fill, b.accent]) expect(c[1] > c[0] && c[1] > c[2]).toBe(false);
       });
@@ -58,6 +69,37 @@ describe('room button colours (buttons.css)', () => {
     const onWhite = dark.map((v) => v * a + 255 * (1 - a)) as Rgb;
     expect(ratio(ink, onWhite)).toBeGreaterThanOrEqual(4.5);
     expect(ratio(rgb('#fdf0d5'), onWhite)).toBeGreaterThanOrEqual(4.5);
+  });
+});
+
+describe('the focus ring', () => {
+  const hall = readFileSync(new URL('../../src/ui/hall.css', import.meta.url), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+  const popup = readFileSync(new URL('../../src/ui/popup.css', import.meta.url), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+  it('is two-tone everywhere: no orange outline is left, and the last rule in buttons.css keeps it through every state', () => {
+    for (const t of [hall, popup, css]) expect(t).not.toMatch(/outline:\s*\d+px solid var\(--orange\)/);
+    expect(css).toMatch(/:root :focus-visible:focus-visible \{\s*outline:\s*3px solid var\(--ring\);[^}]*box-shadow:\s*0 0 0 6px var\(--ring-dark\)/);
+    expect(css.lastIndexOf(':focus-visible:focus-visible')).toBeGreaterThan(css.lastIndexOf('.mute-toggle[aria-pressed=\'false\']'));
+  });
+  it('is drawn inside where something clips it: the open menu', () => {
+    expect(hall).toMatch(/\.jumbotron\[data-open\] :focus-visible \{\s*outline-offset:\s*-3px;\s*box-shadow:\s*inset/);
+  });
+  it('white and the dark line are not green and differ by at least 3:1', () => {
+    expect(ratio(rgb(RING), rgb(RING_DARK))).toBeGreaterThanOrEqual(3);
+  });
+});
+
+describe('small text and forced colours', () => {
+  const hall = readFileSync(new URL('../../src/ui/hall.css', import.meta.url), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+  it('the door\'s small line and the Facing tag are at least 13 px', () => {
+    for (const m of hall.matchAll(/\.meaning \{[^}]*font-size:\s*([\d.]+)px/g)) expect(Number(m[1]), m[0]).toBeGreaterThanOrEqual(13);
+    expect(hall).toMatch(/\.court-facing \{[^}]*font:\s*700 13px/);
+  });
+  it('forced colours give every button an edge', () => {
+    const block = css.slice(css.indexOf('@media (forced-colors: active)'));
+    expect(block).toMatch(/nav\.jumbotron > a\[data-room\] \{\s*border:\s*1px solid ButtonText/);
+  });
+  it('the court waits for the canvas: doors and the court title are hidden while html[data-court] is waiting', () => {
+    expect(hall).toMatch(/html\[data-court='waiting'\] nav\.jumbotron\[data-layout='court'\],\s*html\[data-court='waiting'\] \.room-title\[data-place='court'\] \{\s*opacity:\s*0;\s*visibility:\s*hidden/);
   });
 });
 
