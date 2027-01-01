@@ -17,7 +17,7 @@ import { endFrame } from './rig';
 import { disposeTree, type BuildContext, type BuiltSet, type StagedBuild } from './rooms/common';
 import { pickKey, screenRectOf, type ProjectedPoint } from './screenRect';
 import { isRetireLevel, RETIRE_LEVELS, RETIRE_REST } from './retireLayout';
-import { isShootLevel, SHOOT_LEVELS } from './shootLevels';
+import { isShootLevel, SHOOT_LEVELS, shootDrawn } from './shootLevels';
 import { STANDING_LIGHT, type LevelName } from './rig';
 import { isRoomMove, isWalkLight, ROOM_MOVES, uniformMoveLevels, uniformWalkLevels, WALK_LIGHTS, type MoveLevels, type WalkLevels } from './walk';
 
@@ -160,7 +160,7 @@ export function createHallScene(deps: SceneDeps): HallScene {
 
   // Shoot Around's lights are the court's lights too: the dress-up's dark (shade) takes them down with the rest.
   const applyShoot = (set: BuiltSet): void => {
-    if (set.setShootLevel) for (const l of SHOOT_LEVELS) set.setShootLevel(l, shoot[l] * shade);
+    if (set.setShootLevel) for (const l of SHOOT_LEVELS) set.setShootLevel(l, shootDrawn(l, shoot[l], shade));
   };
 
   const applyWalk = (set: BuiltSet): void => {
@@ -342,7 +342,7 @@ export function createHallScene(deps: SceneDeps): HallScene {
   // while the room is still dark.
   const litness = (): number =>
     groupOf(active) === 'court'
-      ? coverOf([...REVEAL_LIGHTS.map((l) => levels[l] * shade), walk.tunnel, shoot['shoot:key'] * shade])
+      ? coverOf([...REVEAL_LIGHTS.map((l) => levels[l] * shade), walk.tunnel * shade, shoot['shoot:key'] * shade])
       : coverOf(WALK_LIGHTS.filter((l) => l !== 'tunnel').map((l) => walk[l]));
 
   // Blender models replace coded shapes only while the court is covered: before its first frame, while another place is shown,
@@ -974,7 +974,7 @@ export function createHallScene(deps: SceneDeps): HallScene {
         built.forEach((set) => set.setRetireLevel?.(light, retire[light] as number));
       } else if (isShootLevel(light)) {
         shoot[light] = clampLevel(level);
-        built.forEach((set) => set.setShootLevel?.(light, shoot[light] * shade));
+        built.forEach((set) => set.setShootLevel?.(light, shootDrawn(light, shoot[light], shade)));
       } else if (isRoomMove(light)) {
         moves[light] = clampLevel(level);
         built.forEach((set) => set.setMoveLevel?.(light, moves[light]));
