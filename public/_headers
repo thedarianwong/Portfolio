@@ -1,0 +1,14 @@
+# Read by Cloudflare Pages.
+# X-Robots-Tag keeps the site out of search results while stories are placeholders. Remove that line at launch.
+/*
+  X-Robots-Tag: noindex
+  X-Content-Type-Options: nosniff
+  X-Frame-Options: DENY
+  Referrer-Policy: strict-origin-when-cross-origin
+  Permissions-Policy: camera=(), microphone=(), geolocation=()
+
+# Vite puts a hash in these names, so a changed file always has a new name.
+/assets/*.js
+  Cache-Control: public, max-age=31536000, immutable
+/assets/*.css
+  Cache-Control: public, max-age=31536000, immutable
