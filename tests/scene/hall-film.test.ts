@@ -63,6 +63,8 @@ async function make(paused: boolean): Promise<ReturnType<typeof createHallScene>
   s.setPaused(paused);
   await s.init(canvas, 'low');
   await s.attachRoom('court');
+  // A direct link holds the court dark while its models load (they never do here): these tests are about the film, so wait the hold out.
+  if (!paused) ticks(300);
   return s;
 }
 const ticks = (n: number, ms = 16): void => {
