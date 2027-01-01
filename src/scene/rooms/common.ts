@@ -10,6 +10,8 @@ export interface BuildContext {
   palettes: Palettes;
   /** The quality tier now, so a room paints its textures once, for the right size. */
   tier?: QualityTier;
+  /** Tests only: the Hall's Blender trophies, already parsed. Left out, the room fetches them itself. */
+  trophies?: import('./projectsCases').Trophies | null;
 }
 
 export interface BuiltSet {

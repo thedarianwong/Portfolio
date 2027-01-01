@@ -108,6 +108,8 @@ describe('Hall of Fame dressing', () => {
     const set = build();
     for (const m of meshes(set.group)) {
       const mat = m.material as THREE.Material;
+      // The one exception is the contact shadow under the cases: it only darkens the floor, and fades with the level.
+      if (m.name === 'case-shadow') continue;
       if (mat.transparent) expect(mat.blending).toBe(THREE.AdditiveBlending);
     }
   });

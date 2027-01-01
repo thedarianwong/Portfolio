@@ -6,9 +6,9 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { EXHIBITS } from '../src/data/exhibits';
 import { PALETTES } from '../src/data/palettes';
-import { escapeHtml, renderPage } from '../src/data/pages';
+import { escapeHtml, notFoundPage, pageDescription, renderPage } from '../src/data/pages';
 import { routes } from '../src/data/routes';
-import { validateExhibits } from '../src/data/schema';
+import { SITE_NAME, validateExhibits } from '../src/data/schema';
 import type { Exhibit, PageHtml } from '../src/types';
 
 export { escapeHtml, pageTitle } from '../src/data/pages';
@@ -30,13 +30,48 @@ function swap(html: string, pattern: RegExp, make: (m: RegExpMatchArray) => stri
   return html.replace(pattern, () => make(m));
 }
 
+/** Head metadata for one page (M5-D2). og:url and og:image are left out until the address and an image exist. */
+export interface PageMeta {
+  description: string;
+}
+
+/** Replaces any description and og tags already in the head, then adds this page's, before </head>. */
+function setMeta(html: string, page: PageHtml, meta: PageMeta): string {
+  const description = escapeHtml(meta.description);
+  const tags = [
+    `<meta name="description" content="${description}">`,
+    `<meta property="og:title" content="${escapeHtml(page.title)}">`,
+    `<meta property="og:description" content="${description}">`,
+    `<meta property="og:type" content="website">`,
+    `<meta property="og:site_name" content="${escapeHtml(SITE_NAME)}">`,
+  ];
+  const cleaned = html.replace(/[ \t]*<meta (name="description"|property="og:[a-z_]+")[^>]*>\n?/g, '');
+  return swap(cleaned, /<\/head>/, () => `    ${tags.join('\n    ')}\n  </head>`, '</head>');
+}
+
+/**
+ * The static 404 (dist/404.html): the same built shell with no app script (the app would take over the page),
+ * no module preloads, and the early mode script replaced by data-mode="simple" so the content is shown at once.
+ */
+export function notFoundHtml(shell: string): string {
+  let html = shell
+    .replace(/<script type="module"[^>]*>\s*<\/script>\n?/g, '')
+    .replace(/<script type="module"[^>]*>[\s\S]*?<\/script>\n?/g, '')
+    .replace(/<link rel="modulepreload"[^>]*>\n?/g, '')
+    .replace(/<script>[\s\S]*?<\/script>\n?/g, '');
+  html = swap(html, /<html([^>]*)>/, (m) => `<html${(m[1] ?? '').replace(/\sdata-mode="[^"]*"/, '')} data-mode="simple">`, '<html>');
+  return fillShell(html, notFoundPage(), { description: `Page not found in ${SITE_NAME}.` });
+}
+
 /**
  * Fills the built shell with one page: <title>, <header id="hall-bar">, <main id="simple"> and the <body>
- * attributes. Attributes already on <main> (for example tabindex="-1") are kept.
+ * attributes. Attributes already on <main> (for example tabindex="-1") are kept. With meta, the head gets the
+ * description and og tags too.
  */
-export function fillShell(shell: string, page: PageHtml): string {
+export function fillShell(shell: string, page: PageHtml, meta?: PageMeta): string {
   const palette = PALETTES[page.room];
   let html = swap(shell, /<title>[\s\S]*?<\/title>/, () => `<title>${escapeHtml(page.title)}</title>`, '<title>');
+  if (meta) html = setMeta(html, page, meta);
   html = swap(
     html,
     /<header id="hall-bar"([^>]*)>[\s\S]*?<\/header>/,
@@ -104,13 +139,14 @@ export async function renderSite(input: SiteInput): Promise<string[]> {
 
   const written: string[] = [];
   for (const page of pages) {
-    const html = fillShell(input.shell, page);
+    const html = fillShell(input.shell, page, { description: pageDescription(page.route, input.exhibits) });
     const file =
       page.route === '/' ? join(input.outDir, 'index.html') : join(input.outDir, page.route, 'index.html');
     await mkdir(dirname(file), { recursive: true });
     await writeFile(file, html, 'utf8');
     written.push(page.route);
   }
+  await writeFile(join(input.outDir, '404.html'), notFoundHtml(input.shell), 'utf8');
   return written;
 }
 

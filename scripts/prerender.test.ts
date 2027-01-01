@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { EXHIBITS } from '../src/data/exhibits';
 import { STATUSES, PLACEHOLDER } from '../src/data/schema';
 import type { Exhibit, PageHtml } from '../src/types';
-import { escapeHtml, fillShell, outputDir, pageTitle, renderSite } from './prerender';
+import { escapeHtml, fillShell, notFoundHtml, outputDir, pageTitle, renderSite } from './prerender';
 import { renderPage } from '../src/data/pages';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -90,6 +90,56 @@ describe('renderSite', () => {
     expect(await readFile(join(outDir, 'index.html'), 'utf8')).toContain('<title>MyCareer</title>');
   });
 
+  it('gives every page exactly one description, with the og tags, and no placeholder in any of them', async () => {
+    const outDir = join(tmp, 'dist');
+    const routes = await renderSite({ shell, exhibits: EXHIBITS, contentDir, outDir });
+    for (const route of routes) {
+      const file = route === '/' ? join(outDir, 'index.html') : join(outDir, route, 'index.html');
+      const html = await readFile(file, 'utf8');
+      expect(html.match(/<meta name="description"/g)?.length ?? 0, route).toBe(1);
+      expect(html, route).toContain('<meta property="og:type" content="website">');
+      expect(html, route).toContain('<meta property="og:site_name" content="MyCareer">');
+      expect(html, route).toMatch(/<meta property="og:title" content="[^"]+">/);
+      expect(html, route).not.toMatch(/og:url|og:image/);
+      const descriptions = [...html.matchAll(/<meta (?:name="description"|property="og:description") content="([^"]*)">/g)];
+      expect(descriptions, route).toHaveLength(2);
+      for (const m of descriptions) {
+        expect(m[1], route).not.toContain('PLACEHOLDER');
+        expect(m[1], route).not.toMatch(/To be added/i);
+      }
+    }
+  });
+
+  it('writes 404.html as a static page: no app start, absolute assets, the simple mode, and the links', async () => {
+    const outDir = join(tmp, 'dist');
+    await renderSite({ shell: shell.replace('</head>', '<link rel="modulepreload" href="/assets/x.js">\n  </head>') .replace('<body>', '<body>\n    <script type="module" crossorigin src="/assets/index-abc.js"></script>'), exhibits: EXHIBITS, contentDir, outDir });
+    const html = await readFile(join(outDir, '404.html'), 'utf8');
+    expect(html).toContain('<title>Page not found | MyCareer</title>');
+    expect(html).toContain('<h1>Page not found</h1>');
+    expect(html).toContain('<html lang="en" data-mode="simple">');
+    expect(html).not.toMatch(/<script type="module"/);
+    expect(html).not.toContain('modulepreload');
+    expect(html).not.toContain('/src/main.ts');
+    expect(html).not.toContain('/assets/index-abc.js');
+    expect(html.match(/<script\b/g)?.length ?? 0).toBe(0);
+    expect(html).not.toMatch(/(href|src)="\.\.?\//);
+    expect(html).toContain('href="/favicon.svg"');
+    expect(html).toContain('href="/court"');
+    for (const room of ['/projects', '/work', '/research', '/education', '/personal', '/press']) {
+      expect(html, room).toContain(`href="${room}"`);
+    }
+    expect(html.match(/<meta name="description"/g)?.length ?? 0).toBe(1);
+    expect(html).toContain('content="Page not found in MyCareer."');
+  });
+
+  it('keeps 404.html out of the route list and writes it beside the 37 pages', async () => {
+    const outDir = join(tmp, 'dist');
+    const routes = await renderSite({ shell, exhibits: EXHIBITS, contentDir, outDir });
+    expect(routes).toHaveLength(37);
+    expect(routes).not.toContain('/404');
+    expect((await listFiles(outDir))).toContain('404.html');
+  });
+
   it('shows only chips from the status list', async () => {
     const outDir = join(tmp, 'dist');
     const routes = await renderSite({ shell, exhibits: EXHIBITS, contentDir, outDir });
@@ -163,6 +213,15 @@ describe('renderSite', () => {
     expect(html).toContain('<h1>Fixture &lt;b&gt;study&lt;/b&gt; &amp; &quot;more&quot;</h1>');
     expect(html).toContain('One line with &#39;quotes&#39; &amp; &lt;tags&gt;.');
     expect(html).not.toContain('<b>study</b>');
+  });
+
+  it('notFoundHtml keeps the shell head and body and drops only the app script and preloads', () => {
+    const built = '<html lang="en"><head><script>var a=1;</script><link rel="modulepreload" href="/assets/a.js"><title>x</title></head><body><script type="module" src="/assets/i.js"></script><header id="hall-bar"></header><main id="simple" tabindex="-1"></main></body></html>';
+    const html = notFoundHtml(built);
+    expect(html).not.toContain('<script');
+    expect(html).not.toContain('modulepreload');
+    expect(html).toContain('<html lang="en" data-mode="simple">');
+    expect(html).toContain('<main id="simple" tabindex="-1" data-route="/404" data-room="court">');
   });
 
   it('sets the front door title to exactly "MyCareer" and suffixes other pages', () => {

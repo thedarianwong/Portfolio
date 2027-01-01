@@ -20,6 +20,8 @@ import { clampLevel } from '../reveal';
 import { pickKey } from '../screenRect';
 import { WALK_LOOK as L } from '../walkLook';
 import { setPick, type BuildContext, type BuiltSet, type StagedBuild } from './common';
+import { buildCases, type Trophies } from './projectsCases';
+import { loadTrophies } from './projectsTrophies';
 import { dropFlagBase, FLAG_FONT, paintCarpet, paintFace, paintFlag, paintFlagBase, paintFloor, paintStone } from './projectsPaint';
 
 type Level = ReturnType<typeof uniform<'float'>>;
@@ -73,7 +75,7 @@ export function buildProjects(ctx: BuildContext): BuiltSet {
  * The room in stages: each `yield` is a point where the caller may let the page draw a frame. A yielded
  * promise (the font) is waited for, briefly. The set is complete only when the generator returns it.
  */
-export function* buildProjectsStaged({ exhibits, tier = 'medium' }: BuildContext): StagedBuild {
+export function* buildProjectsStaged({ exhibits, tier = 'medium', trophies: given }: BuildContext): StagedBuild {
   // The font starts loading first, so it is usually in by the time the flags are painted.
   let fontIn = false;
   let ready: Promise<void> = Promise.resolve();
@@ -88,6 +90,10 @@ export function* buildProjectsStaged({ exhibits, tier = 'medium' }: BuildContext
       })
       .catch(() => {});
   } else fontIn = true;
+
+  // Blender's trophies, fetched while the textures are painted. Never swapped in after the room has shown.
+  let trophies: Trophies | null = given ?? null;
+  const trophyAsk: Promise<void> | null = tier === 'low' || given !== undefined ? null : loadTrophies().then((t) => void (trophies = t));
 
   const group = new THREE.Group();
   const pickables: THREE.Mesh[] = [];
@@ -120,7 +126,7 @@ export function* buildProjectsStaged({ exhibits, tier = 'medium' }: BuildContext
   // ---- Floor, carpet ------------------------------------------------------------------------------------------
   const floor = new THREE.Mesh(
     own(new THREE.PlaneGeometry(HALL_W, HALL_D).rotateX(-Math.PI / 2)),
-    new THREE.MeshStandardNodeMaterial({ color: floorTex ? 0xffffff : 0x5a2a24, map: floorTex, roughness: 0.28, metalness: 0.15 }),
+    new THREE.MeshStandardNodeMaterial({ color: floorTex ? 0xffffff : 0x5a2a24, map: floorTex, roughness: 0.16, metalness: 0.25 }),
   );
   floor.receiveShadow = true;
   const carpet = new THREE.Mesh(
@@ -162,7 +168,7 @@ export function* buildProjectsStaged({ exhibits, tier = 'medium' }: BuildContext
   ])!;
   shaped.push(wallGeo);
   const wallMat = new THREE.MeshStandardNodeMaterial({ color: stoneTex ? L.stone.wall : 0x8a6a58, map: stoneTex, roughness: 0.88 });
-  wallMat.emissiveNode = v3(L.uplight.color).mul(smoothstep(L.uplight.height, 0, positionWorld.y)).mul(fill.mul(L.uplight.wall)) as never;
+  wallMat.emissiveNode = v3(L.uplight.wallColor).mul(smoothstep(L.uplight.height, 0, positionWorld.y)).mul(fill.mul(L.uplight.wall)) as never;
   const walls = new THREE.Mesh(wallGeo, wallMat);
   walls.receiveShadow = true;
   group.add(walls);
@@ -194,7 +200,7 @@ export function* buildProjectsStaged({ exhibits, tier = 'medium' }: BuildContext
   // A faint warm stone texture keeps the wall from reading flat.
   const endStone = canvasTexture(stoneCanvas, [1, 1]);
   const stoneRgb = endStone ? texture(endStone, positionLocal.xy.div(4.5)).rgb : vec3(1, 1, 1);
-  endMat.colorNode = vec3(wallBase.r, wallBase.g, wallBase.b).mul(stoneRgb.mul(1.15)).mul(wallGlow.clamp(0, 1)) as never;
+  endMat.colorNode = vec3(wallBase.r, wallBase.g, wallBase.b).mul(stoneRgb.mul(1.5)).mul(wallGlow.clamp(0, 1)) as never;
   const endGeo = new THREE.ShapeGeometry(lunette, 24);
   shaped.push(endGeo);
   const endWall = new THREE.Mesh(endGeo, endMat);
@@ -273,6 +279,12 @@ export function* buildProjectsStaged({ exhibits, tier = 'medium' }: BuildContext
   colSlots.forEach((c, i) => streaks.setMatrixAt(i, m4.makeTranslation(c.x, 0, c.z)));
   streaks.frustumCulled = false;
   group.add(footPools, streaks);
+
+  yield;
+  // ---- Display cases: decoration only (not in `pickables`) ------------------------------------------------------
+  // Blender's trophies were asked for at the start; wait briefly for them, and build the coded ones if they are late.
+  if (trophyAsk) yield trophyAsk;
+  group.add(buildCases({ tier, fill, trophies }));
 
   yield;
   // ---- Arches under the vault: one gold rib across the hall above each column pair -----------------------------

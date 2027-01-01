@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Exhibit } from '../types';
 import { EXHIBITS } from './exhibits';
-import { factLabels, pageTitle, renderPage, renderStory, escapeHtml } from './pages';
+import { factLabels, notFoundPage, pageDescription, pageTitle, renderPage, renderStory, escapeHtml } from './pages';
 import { routes } from './routes';
 import { HALL_OF, ROOM_IDS, ROOM_NAMES, SITE_NAME, STATUSES } from './schema';
 
@@ -265,6 +265,37 @@ describe('the name on the front door and the court', () => {
   it('keeps the page titles: front door exactly MyCareer, court suffixed', () => {
     expect(render('/').title).toBe('MyCareer');
     expect(render('/court').title).toBe('Court | MyCareer');
+  });
+});
+
+describe('pageDescription and the 404 page', () => {
+  it('gives every route a description with no placeholder, and the front door names the site', () => {
+    for (const route of routes(EXHIBITS)) {
+      const text = pageDescription(route, EXHIBITS);
+      expect(text, route).not.toBe('');
+      expect(text, route).not.toContain('PLACEHOLDER');
+      expect(text, route).not.toMatch(/To be added/i);
+    }
+    expect(pageDescription('/', EXHIBITS)).toContain('Darian Wong');
+    expect(pageDescription('/work', EXHIBITS)).toBe('Locker Room: Work and Leadership, in MyCareer.');
+  });
+
+  it('describes an exhibit from its title, year and status, never its one-line placeholder', () => {
+    expect(pageDescription('/research/factor-research', EXHIBITS)).toBe('Factor Research (2026), Live. Film Study in MyCareer.');
+    expect(pageDescription('/projects/data', EXHIBITS)).toBe('Data projects, in MyCareer.');
+    expect(pageDescription('/personal/basketball', EXHIBITS)).toBe('Basketball. Shoot Around in MyCareer.');
+  });
+
+  it('refuses a description that would hold a placeholder', () => {
+    expect(() => pageDescription('/research/x', [exhibit({ id: 'x', title: '[PLACEHOLDER]' })])).toThrow('placeholder');
+  });
+
+  it('builds the 404 page with the court and the six rooms, and no route of its own', () => {
+    const page = notFoundPage();
+    expect(page.title).toBe('Page not found | MyCareer');
+    expect(page.body.match(/<h1[\s>]/g)?.length ?? 0).toBe(1);
+    expect(page.body).toContain('href="/court"');
+    expect(routes(EXHIBITS)).not.toContain(page.route);
   });
 });
 

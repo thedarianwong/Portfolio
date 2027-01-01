@@ -299,6 +299,45 @@ function build(route: string, exhibits: readonly Exhibit[], stories: ReadonlyMap
 }
 
 /**
+ * The description for <meta name="description"> and og:description (M5-D2). It uses only names, titles, categories,
+ * dates and statuses from the data, never a one-liner or a placeholder. Throws if a placeholder would reach it.
+ */
+export function pageDescription(route: string, exhibits: readonly Exhibit[]): string {
+  const normalised = normaliseRoute(route);
+  const exhibit = exhibits.find((e) => exhibitPath(e) === normalised);
+  const category = CATEGORIES.find((c) => categoryPath(c) === normalised);
+  const room = ROOM_IDS.find((r) => roomPath(r) === normalised);
+  let text: string;
+  if (normalised === '/') text = `${HALL_OF}'s portfolio, told as a basketball career.`;
+  else if (normalised === '/court') text = `The court of ${SITE_NAME}: ${ROOM_IDS.map((r) => ROOM_NAMES[r]).join(', ')}.`;
+  else if (exhibit) {
+    const year = exhibit.year.trim() === '' ? '' : ` (${exhibit.year})`;
+    const status = exhibit.status === undefined ? '' : `, ${exhibit.status}`;
+    text = `${exhibit.title}${year}${status}. ${ROOM_NAMES[exhibit.room]} in ${SITE_NAME}.`;
+  } else if (category) text = `${CATEGORY_NAMES[category]} projects, in ${SITE_NAME}.`;
+  else if (room) text = `${ROOM_NAMES[room]}: ${ROOM_MEANINGS[room]}, in ${SITE_NAME}.`;
+  else text = `Page not found in ${SITE_NAME}.`;
+  if (text.includes(PLACEHOLDER)) throw new Error(`description for "${normalised}" holds a placeholder`);
+  return text;
+}
+
+/** The 404 page (not a route): the same frame as every page, with links to the court and the six rooms. */
+export function notFoundPage(): PageHtml {
+  const rooms = ROOM_IDS.map((r) => `<li><a href="${roomPath(r)}">${escapeHtml(ROOM_NAMES[r])}</a></li>`);
+  return {
+    route: '/404',
+    title: pageTitle('/404', 'Page not found'),
+    room: 'court',
+    bar: bar('/court', 'court'),
+    body: [
+      `<h1>Page not found</h1>`,
+      `<p>There is nothing at this address in ${escapeHtml(SITE_NAME)}.</p>`,
+      `<nav aria-label="Go to"><ul><li><a href="/court">The court</a></li>${rooms.join('')}</ul></nav>`,
+    ].join('\n'),
+  };
+}
+
+/**
  * The HTML for one route, or null if the route is unknown. `stories` maps exhibit id to its markdown; a
  * missing story renders an empty Story section (the prerender refuses such content before it gets here).
  */

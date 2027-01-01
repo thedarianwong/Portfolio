@@ -1,6 +1,6 @@
 /* eslint-disable no-undef -- mixes Node code and code that runs in the page */
 // M5-B2 browser checks for Press Conference and Shoot Around.
-// node tests/e2e/m5b2-checks.mjs <base> <desk|phone> <low|medium|high> <press|personal> [gl]
+// node tests/e2e/m5b2-checks.mjs <base> <desk|phone> <low|medium|high> <press|personal|projects> [gl]  (projects: M6 Hall of Fame room)
 import { chromium } from '@playwright/test';
 const [base, size, tier, room, gl] = process.argv.slice(2);
 const phone = size === 'phone';
@@ -25,7 +25,7 @@ const walking = (p) => p.waitForFunction(() => window.__hall.state().name === 'w
 const look = (p, dir, n) => (async () => { for (let i = 0; i < n; i++) { await p.evaluate((d) => [...document.querySelectorAll('button')].find((e) => new RegExp(`look ${d}`, 'i').test(e.ariaLabel || e.textContent))?.click(), dir); await p.waitForTimeout(1800); } })();
 const tap = (p, x, y) => (phone ? p.touchscreen.tap(x, y) : p.mouse.click(x, y));
 // The stop of each room from the hoop: Press is two looks left, Shoot Around is the ball at the hoop view.
-const stop = room === 'press' ? ['left', 2] : [null, 0];
+const stop = room === 'press' ? ['left', 2] : room === 'projects' ? ['left', 1] : [null, 0];
 const labels = await (async () => { const p = await court(); const l = await p.evaluate((r) => window.__hall.labels(r), room); await p.context().close(); return l; })();
 say('LABELS', labels.join(','));
 
@@ -43,10 +43,10 @@ say('LABELS', labels.join(','));
   const p = await court();
   if (stop[0]) await look(p, stop[0], stop[1]);
   const t = Date.now();
-  if (room === 'press') await tap(p, vp.width / 2, vp.height / 2);
+  if (room !== 'personal') await tap(p, vp.width / 2, vp.height / 2);
   else await tap(p, vp.width / 2, phone ? 639 : 606); // the ball at the top of the key in the hoop view
   const w = await walking(p); const ok = await inRoom(p);
-  say(room === 'press' ? 'WAY IN tunnel tap:' : 'WAY IN ball tap:', 'walkIn', !!w, 'room', ok, `${Date.now() - t}ms total`);
+  say(room !== 'personal' ? 'WAY IN tunnel tap:' : 'WAY IN ball tap:', 'walkIn', !!w, 'room', ok, `${Date.now() - t}ms total`);
   await p.context().close();
 }
 {

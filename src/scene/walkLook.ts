@@ -9,9 +9,9 @@ export const WALK_LOOK = {
   fill: { sky: 0xffe9cf, ground: 0x8a3a30, intensity: 0.95 },
   /** One red rim from the far end, behind the columns. */
   rim: { at: [0, 4.5, -12.5] as V3, color: 0xff4a2a, intensity: 70 },
-  stone: { wall: 0xbf8c52, vault: 0xa8733f, floor: 0xffffff },
+  stone: { wall: 0x8c1e18, vault: 0xa8553a, floor: 0xffffff },
   /** Warm uplight on the walls and vault, strongest at the floor: self-lit by room:fill, not a light. */
-  uplight: { color: [1, 0.52, 0.2] as V3, wall: 0.2, vault: 0.18, height: 8.5 },
+  uplight: { color: [1, 0.66, 0.22] as V3, wallColor: [1, 0.2, 0.06] as V3, wall: 0.11, vault: 0.6, height: 10 },
   column: { red: 0x66091a, glow: [1, 0.07, 0.01] as V3, gold: [1, 0.22, 0.03] as V3, strength: 0.42, front: 9.4, soft: 3.2, hot: [0.8, 3.4] as const, roughness: 0.4, specular: 0.45 },
   gold: { color: 0xdca83e, metalness: 0.85, roughness: 0.32, glow: 0.05, env: 1.35 },
   /** Floor pools of orange light at the column bases (room:rise). */
