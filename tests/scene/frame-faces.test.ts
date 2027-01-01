@@ -64,7 +64,7 @@ describe('frame faces', () => {
     expect(dom.texts.length).toBeGreaterThan(0);
     for (const t of dom.texts) {
       expect(t.font).toContain('Texturina');
-      const size = parseFloat(t.font.replace(/^700\s+/, ''));
+      const size = parseFloat(t.font.replace(/^800\s+/, ''));
       const half = (t.text.length * size * 0.55) / 2;
       expect(t.x - half).toBeGreaterThan(24);
       expect(t.x + half).toBeLessThan(400 - 24);

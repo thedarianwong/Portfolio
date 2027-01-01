@@ -19,24 +19,10 @@ import {
   type SignSpot,
 } from '../paths/roomSets';
 import { BALL_AT } from './courtLayout';
-import { colourOf, drawIcon, iconMove } from './shootIcons';
+import { colourOf, iconMove } from './shootIcons';
+import type { createNameAtlas } from './shootNames';
 import { setPick } from './rooms/common';
 import { markReadable } from './readable';
-
-let nameFace: Promise<boolean> | null = null;
-/** Texturina for the sign names: the same file the flags use. Resolves true when it had to be fetched (the names then need repainting). */
-function nameFont(): Promise<boolean> {
-  if (typeof document === 'undefined' || typeof FontFace === 'undefined' || !document.fonts) return Promise.resolve(false);
-  if (document.fonts.check("700 20px 'Texturina'") && [...document.fonts].some((f) => f.family.replace(/"/g, '') === 'Texturina' && f.status === 'loaded')) return Promise.resolve(false);
-  nameFace ??= new FontFace('Texturina', `url(${import.meta.env.BASE_URL ?? '/'}fonts/texturina-latin.woff2)`, { weight: '400 800' })
-    .load()
-    .then((f) => {
-      document.fonts.add(f);
-      return true;
-    })
-    .catch(() => false);
-  return nameFace;
-}
 
 export interface ShootAround {
   group: THREE.Group;
@@ -55,6 +41,8 @@ export interface ShootAroundOptions {
   exhibits: readonly Pick<Exhibit, 'id' | 'title' | 'room'>[];
   tier: QualityTier;
   moveBall(at: { x: number; y: number; z: number } | null): void;
+  /** Paints the signs' atlas (shootNames.ts, its own chunk): without it the signs are blank (the tests that have no canvas). */
+  names?: typeof createNameAtlas;
 }
 
 const CELL_COLUMNS = 4;
@@ -65,55 +53,6 @@ const smooth = (k: number): number => Math.min(1, Math.max(0, k)) ** 2 * (3 - 2 
 
 /** The interests of the room, in order of the data, at most as many as the arc takes. */
 export const interestsOf = <T extends { room: string }>(exhibits: readonly T[]): T[] => exhibits.filter((e) => e.room === 'personal').slice(0, SIGNS.most);
-
-/** The name in up to two lines, as large as fits `width` px: returns the lines and the font size. */
-export function fitName(
-  measure: (text: string, px: number) => number,
-  title: string,
-  width: number,
-  maxPx: number,
-  minPx: number,
-  /** `want`: the size a name should reach on screen; below it a name of three words or more may take three lines inside `height`. */
-  more?: { height: number; want: number },
-): { lines: string[]; px: number } {
-  const best = fitTwo(measure, title, width, maxPx, minPx);
-  const words = title.split(/\s+/).filter(Boolean);
-  if (!more || best.px >= more.want || words.length < 3) return best;
-  for (let px = Math.min(maxPx, Math.floor(more.height / 3.15)); px > best.px; px--) {
-    let found: string[] | null = null;
-    let least = Infinity;
-    for (let i = 1; i < words.length - 1; i++) {
-      for (let j = i + 1; j < words.length; j++) {
-        const lines = [words.slice(0, i).join(' '), words.slice(i, j).join(' '), words.slice(j).join(' ')];
-        const longest = Math.max(...lines.map((l) => measure(l, px)));
-        if (longest <= width && longest < least) [least, found] = [longest, lines];
-      }
-    }
-    if (found) return { lines: found, px };
-  }
-  return best;
-}
-
-function fitTwo(measure: (text: string, px: number) => number, title: string, width: number, maxPx: number, minPx: number): { lines: string[]; px: number } {
-  const words = title.split(/\s+/).filter(Boolean);
-  let best = { lines: [title], px: minPx };
-  for (let px = maxPx; px >= minPx; px -= 1) {
-    const one = [title];
-    if (measure(title, px) <= width) return { lines: one, px };
-    // The split of two lines whose longer one is the shortest.
-    let cut = -1;
-    let least = Infinity;
-    for (let k = 1; k < words.length; k++) {
-      const longest = Math.max(measure(words.slice(0, k).join(' '), px), measure(words.slice(k).join(' '), px));
-      if (longest < least) [least, cut] = [longest, k];
-    }
-    if (cut > 0) {
-      best = { lines: [words.slice(0, cut).join(' '), words.slice(cut).join(' ')], px };
-      if (least <= width) return best;
-    }
-  }
-  return best;
-}
 
 export function createShootAround(o: ShootAroundOptions): ShootAround {
   const group = new THREE.Group();
@@ -196,54 +135,14 @@ export function createShootAround(o: ShootAroundOptions): ShootAround {
   const cellPx = CELL_PX[o.tier];
   const rows = Math.max(1, Math.ceil(n / CELL_COLUMNS));
   let atlas: THREE.CanvasTexture | null = null;
-  if (typeof document !== 'undefined' && n > 0) {
-    const canvas = document.createElement('canvas');
-    canvas.width = cellPx * CELL_COLUMNS;
-    canvas.height = Math.round(cellPx * 1.2) * rows;
-    const c = canvas.getContext('2d');
-    const paint = (): void => {
-      if (!c) return;
-      c.clearRect(0, 0, canvas.width, canvas.height);
-      interests.forEach((e, i) => {
-        const [col, row] = [i % CELL_COLUMNS, Math.floor(i / CELL_COLUMNS)];
-        c.save();
-        c.translate(col * cellPx, row * Math.round(cellPx * 1.2));
-        c.translate(cellPx * 0.1, 0);
-        drawIcon(c, e.id, cellPx * 0.8);
-        c.restore();
-        c.save();
-        c.translate(col * cellPx, row * Math.round(cellPx * 1.2));
-        const lowTop = cellPx * 0.8;
-        const lowH = cellPx * 0.4;
-        c.textAlign = 'center';
-        c.textBaseline = 'middle';
-        const family = "'Texturina', Georgia, serif";
-        const measure = (t: string, px: number): number => {
-          c.font = `700 ${px}px ${family}`;
-          return c.measureText(t).width;
-        };
-        const fit = fitName(measure, e.title, cellPx * 0.98, Math.round(cellPx * 0.145), Math.round(cellPx * 0.1));
-        c.font = `700 ${fit.px}px ${family}`;
-        c.lineJoin = 'round'; c.strokeStyle = 'rgba(42,27,62,0.85)'; c.lineWidth = fit.px * 0.26;
-        fit.lines.forEach((t, k) => c.strokeText(t, cellPx / 2, lowTop + lowH * 0.36 + (k - (fit.lines.length - 1) / 2) * fit.px * 1.12));
-        c.fillStyle = '#fdf3de';
-        fit.lines.forEach((t, k) => c.fillText(t, cellPx / 2, lowTop + lowH * 0.36 + (k - (fit.lines.length - 1) / 2) * fit.px * 1.12));
-        c.restore();
-      });
-    };
-    paint();
-    atlas = own(new THREE.CanvasTexture(canvas));
-    atlas.colorSpace = THREE.SRGBColorSpace;
-    atlas.generateMipmaps = false;
-    atlas.minFilter = THREE.LinearFilter;
-    // The names are painted in Texturina: wait for it (the page may not have used it yet) and repaint when it comes, so no sign keeps
-    // the fallback face, whose widths also made the long names shrink.
-    const tex = atlas;
-    void nameFont().then((came) => {
-      if (!came) return;
-      paint();
-      tex.needsUpdate = true;
-    });
+  const painted = o.names && n > 0 ? o.names(interests, cellPx, CELL_COLUMNS, rows, colourOf) : null;
+  if (painted) {
+    const tex = own(new THREE.CanvasTexture(painted.canvas));
+    atlas = tex;
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.generateMipmaps = false;
+    tex.minFilter = THREE.LinearFilter;
+    painted.onFont(() => (tex.needsUpdate = true));
   }
   // Per sign: A = alpha, boost, rot, dy; B = stretch, blink, mask, name; C = the cell's corner in the atlas.
   const A = new Float32Array(Math.max(n, 1) * 4);
@@ -282,7 +181,7 @@ export function createShootAround(o: ShootAroundOptions): ShootAround {
   const nameRgb = vec3(nm.x, nm.y, nm.z);
   signMat.colorNode = inverseAgxNode(mix(nameRgb, iconRgb.min(1), isIcon) as never, 0.85, 8, 0.68) as never;
   signMat.opacityNode = mix(nm.w.mul(b.w).mul(a.x), ic.w.mul(inside).mul(drawn).mul(a.x), isIcon) as never;
-  const signs = markReadable(new THREE.InstancedMesh(signGeo, signMat, Math.max(n, 1)));
+  const signs = new THREE.InstancedMesh(signGeo, signMat, Math.max(n, 1));
   signs.count = n;
   signs.frustumCulled = false;
   signs.renderOrder = 4;
@@ -340,6 +239,9 @@ export function createShootAround(o: ShootAroundOptions): ShootAround {
     const m = new THREE.Mesh(proxyGeo);
     m.visible = false;
     m.userData.pickProxy = true;
+    // The words are in the instanced signs, whose one box spans the whole row (over the zone limit): each sign's own proxy is its box.
+    // It follows the sign through a relayout, and counts while the sign is lit (userData.lit, set in apply).
+    markReadable(m);
     m.position.set(s.x, s.y, s.z);
     m.rotation.set(s.tilt, s.turn, 0, 'YXZ');
     m.scale.set(s.width, s.height, 1);
@@ -406,6 +308,7 @@ export function createShootAround(o: ShootAroundOptions): ShootAround {
       signs.setMatrixAt(i, dummy.matrix);
       dotLvl.fill(L, i * 4, i * 4 + 4);
       const on = L >= LIVE_AT;
+      proxies[i]!.userData.lit = L > 0.05;
       if (on !== live[i]) {
         live[i] = on;
         api.onLive?.(proxies[i]!, on);

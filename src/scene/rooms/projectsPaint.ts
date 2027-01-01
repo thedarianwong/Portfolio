@@ -219,7 +219,7 @@ export function paintFlag(title: string, o: FlagPaint): HTMLCanvasElement | null
 // The only text is the category name, taken from the page's own CATEGORY_NAMES; the icon is vector shapes.
 
 /** Ink (icon, name) and paper (behind them) of a face: exported so a test can keep the contrast above 4.5. */
-export const FACE_INK = '#0a2340';
+export const FACE_INK = '#06182f';
 export const FACE_PAPER = '#fdf3dc';
 const FACE_W = 400;
 const MEDAL = 118; // medallion radius
@@ -458,7 +458,7 @@ export function paintFace(category: Category, o: FacePaint): HTMLCanvasElement |
     const zoneBottom = H - FACE_LIP - 22;
     x.textAlign = 'center';
     x.textBaseline = 'middle';
-    const font = (size: number): string => `700 ${size}px ${o.family}`;
+    const font = (size: number): string => `800 ${size}px ${o.family}`;
     const fit = fitTitle((size, text) => ((x.font = font(size)), x.measureText(text).width), name, W - 2 * (FACE_LIP + 24), zoneBottom - zoneTop, 78, 30, 1.02);
     const lineH = fit.size * 1.02;
     const top = (zoneTop + zoneBottom) / 2 - (fit.lines.length * lineH) / 2 + lineH / 2;

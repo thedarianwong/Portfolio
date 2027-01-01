@@ -29,10 +29,11 @@ export function createShootLink(o: ShootLinkOptions): ShootLink {
   // The room's new materials compile once: only the first load() that finds the code in says so.
   let reported = false;
   const ensure = (): Promise<boolean> => {
-    job ??= import('./shootAround')
-      .then((m) => {
+    // The room's code and the painter of its signs come in together, as two small chunks.
+    job ??= Promise.all([import('./shootAround'), import('./shootNames')])
+      .then(([m, n]) => {
         if (disposed) return false;
-        room = m.createShootAround({ exhibits: o.exhibits, tier: o.tier, moveBall: o.moveBall });
+        room = m.createShootAround({ exhibits: o.exhibits, tier: o.tier, moveBall: o.moveBall, names: n.createNameAtlas });
         o.attach(room);
         for (const l of SHOOT_LEVELS) room.setLevel(l, values[l]);
         return true;

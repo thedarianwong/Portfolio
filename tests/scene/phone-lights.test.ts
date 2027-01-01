@@ -3,7 +3,8 @@
 import * as THREE from 'three/webgpu';
 import { describe, expect, it } from 'vitest';
 import { cellCentre, geoHidden } from '../../src/scene/courtBowl';
-import { AISLE, CUT, courtSolids, courtStops, FACE, LOWER, partlyCovered, rowTread, SIGN, TUNNELS, tunnelRotY, type TunnelSpot } from '../../src/scene/courtLayout';
+import { AISLE, CUT, courtStops, FACE, LOWER, rowTread, SIGN, TUNNELS, tunnelRotY, type TunnelSpot } from '../../src/scene/courtLayout';
+import { courtSolids, partlyCovered } from '../../src/scene/courtSight';
 import { phoneSpots } from '../../src/scene/lighting';
 
 const SHAPES = { desk: 1280 / 800, phone: 390 / 844 } as const;

@@ -11,7 +11,9 @@ import { FIXTURE_EXHIBITS } from './fixtures';
 let loop: (() => void) | null = null;
 let film: Film | null = null;
 const seen: { cover: number[] } = { cover: [] };
+const asked = { bloom: 0 };
 vi.mock('../../src/scene/renderer', () => ({
+  requestBloom: () => asked.bloom++,
   createRenderer: async () => ({
     backend: 'WebGL2',
     renderer: {
@@ -36,7 +38,7 @@ vi.mock('../../src/scene/renderer', () => ({
   }),
   createBloomPipeline: (_r: unknown, _s: unknown, _c: unknown, o: { film: { film: Film } }) => {
     film = o.film.film;
-    return { key: 'x', pipeline: { render: () => seen.cover.push(film!.cover) }, scenePass: { compileAsync: () => Promise.resolve(), renderTarget: null }, dispose: () => {} };
+    return { key: 'x', bloom: false, pipeline: { render: () => seen.cover.push(film!.cover) }, scenePass: { compileAsync: () => Promise.resolve(), renderTarget: null }, dispose: () => {} };
   },
 }));
 vi.mock('../../src/scene/courtModels', () => ({ loadCourtModel: () => new Promise(() => {}) }));
@@ -63,6 +65,8 @@ async function make(paused: boolean): Promise<ReturnType<typeof createHallScene>
   s.setPaused(paused);
   await s.init(canvas, 'low');
   await s.attachRoom('court');
+  // A direct link holds the court dark while its models load (they never do here): these tests are about the film, so wait the hold out.
+  if (!paused) ticks(300);
   return s;
 }
 const ticks = (n: number, ms = 16): void => {
@@ -125,6 +129,15 @@ describe('film follows the scene', () => {
     s.setLightLevel('room:key', 1);
     ticks(1);
     expect(seen.cover.at(-1)).toBe(1);
+    s.dispose();
+  });
+
+  it('stats().bloom is true only when the bloom is in the pipeline (a high tier whose chunk never came reports false)', async () => {
+    vi.spyOn(performance, 'now').mockImplementation(() => clock);
+    const s = createHallScene({ bus: { emit: () => {} }, exhibits: FIXTURE_EXHIBITS, palettes: PALETTES });
+    await s.init(canvas, 'high');
+    expect(s.stats().bloom).toBe(false);
+    expect(asked.bloom).toBeGreaterThan(0); // and it asks for the chunk for the next rebuild
     s.dispose();
   });
 });

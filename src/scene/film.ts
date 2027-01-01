@@ -144,12 +144,19 @@ export interface Film {
   /** The bloom's gain at each pixel, for the pipeline to multiply its bloom by: the room's gain, none over readable things. */
   readonly bloomGain: F;
   /** Boxes on the screen (0..1, y up) where the film keeps its light off: the words, from readable.ts. Set before each draw. */
-  setClear(rects: readonly ClearRect[]): void;
+  setClear(rects: readonly ClearRect[], count?: number): void;
+  /** How many times the mask was refilled and uploaded (a still camera adds none). */
+  readonly uploads: number;
+  /** Frees the mask texture. */
+  dispose(): void;
   /** Builds the grade over `out` (the scene colour with its bloom and vignette). */
   grade(out: unknown, scenePass: { getTextureNode(name: string): unknown }, camera: THREE.Camera, detail: FilmDetail): unknown;
   /** Copies the blend into the shader's numbers: call once before each draw. */
   sync(): void;
 }
+
+/** Boxes that moved less than this (summed over their four edges, in screen shares) keep the last mask: a tenth of a texel. */
+const MASK_STILL = 0.1 / MASK_W;
 
 export function createFilm(room: PlaceId = 'court'): Film {
   const blend = new FilmBlend(room);
@@ -163,6 +170,8 @@ export function createFilm(room: PlaceId = 'court'): Film {
   maskTex.magFilter = THREE.LinearFilter;
   maskTex.minFilter = THREE.LinearFilter;
   maskTex.needsUpdate = true;
+  let last = new Float32Array(64);
+  let lastCount = 0;
   const inWords = texture(maskTex, vec2(screenUV.x, screenUV.y.oneMinus())).r; // the mask's rows run top down, screenUV's up: measured on both backends
   const keep = float(1).sub(inWords.mul(FILM_HELD)) as never as F;
   const SUN = vec3(...FILM_LOOK.sun) as V3;
@@ -172,11 +181,32 @@ export function createFilm(room: PlaceId = 'court'): Film {
   const film: Film = {
     blend,
     cover: 1,
+    uploads: 0,
     // The glow of an emissive word lifts the plate behind it and costs contrast: over words the bloom is held back with the window light.
     bloomGain: gain.mul(keep) as never as F,
-    setClear(rects) {
-      fillMask(maskData, rects);
+    setClear(rects, count = rects.length) {
+      // The mask is refilled and uploaded only when a box moved by at least a texel's tenth: a still camera costs nothing.
+      let same = count === lastCount;
+      for (let i = 0; same && i < count; i++) {
+        const r = rects[i] as ClearRect;
+        same = Math.abs(r.x0 - last[i * 4]!) + Math.abs(r.y0 - last[i * 4 + 1]!) + Math.abs(r.x1 - last[i * 4 + 2]!) + Math.abs(r.y1 - last[i * 4 + 3]!) < MASK_STILL;
+      }
+      if (same) return;
+      if (count * 4 > last.length) last = new Float32Array(count * 8);
+      for (let i = 0; i < count; i++) {
+        const r = rects[i] as ClearRect;
+        last[i * 4] = r.x0;
+        last[i * 4 + 1] = r.y0;
+        last[i * 4 + 2] = r.x1;
+        last[i * 4 + 3] = r.y1;
+      }
+      lastCount = count;
+      (film as { uploads: number }).uploads++;
+      fillMask(maskData, rects, count);
       maskTex.needsUpdate = true;
+    },
+    dispose() {
+      maskTex.dispose();
     },
     sync() {
       amt.value = blend.current.sun;
