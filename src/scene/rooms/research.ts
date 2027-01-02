@@ -188,7 +188,7 @@ export function buildResearch({ exhibits }: BuildContext): BuiltSet {
     for (const lx of [3.77]) { bx(0.16, 0.34, 0.14, lx, 2.9, z0 + 0.14, 0xe9c070); }
     add(merge(parts), vcolStd(0.8)).receiveShadow = true;
     const glowM = mat(new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); glowM.fog = false;
-    glowM.colorNode = vec3(1, 0.46, 0.15).mul(0.42) as never;
+    glowM.colorNode = vec3(1, 0.46, 0.15).mul(0.24) as never;
     glowM.opacityNode = smoothstep(0.5, 0, uv().sub(0.5).length()).pow(1.7) as never;
     add(new THREE.PlaneGeometry(2.6, 3.2).translate(3.77, 2.9, z0 + 0.22), glowM);
     const board = paintPlayBoard();

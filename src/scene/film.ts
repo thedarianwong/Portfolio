@@ -26,7 +26,7 @@ const WARM_SHADE = [0.034, 0.015, 0.06] as const;
 /** The named numbers for each room. The gym with the lights low (personal) has the least sun and the least bloom. */
 export const FILM_ROOMS: Readonly<Record<PlaceId, RoomFilm>> = {
   court: { sun: 0.85, shade: [0.034, 0.015, 0.064], focus: 0.78, bloom: 1 },
-  education: { sun: 0.85, shade: [0.04, 0.016, 0.078], focus: 0.8, bloom: 1 },
+  education: { sun: 0.6, shade: [0.04, 0.016, 0.078], focus: 0.8, bloom: 1 },
   projects: { sun: 0.7, shade: [0.034, 0.015, 0.058], focus: 0.5, bloom: 1 },
   press: { sun: 0.6, shade: [0.03, 0.016, 0.055], focus: 0.6, bloom: 1 },
   work: { sun: 0.75, shade: WARM_SHADE, focus: 0.66, bloom: 0.12 },
@@ -37,12 +37,14 @@ export const FILM_ROOMS: Readonly<Record<PlaceId, RoomFilm>> = {
 /** The same in every room: the sun's colour, and the tint of the lit and the unlit parts. One look, not seven. */
 export const FILM_LOOK = {
   sun: [1, 0.5, 0.2],
-  lit: [1.08, 0.97, 0.88],
-  unlit: [1.05, 0.94, 1.06],
+  lit: [1.05, 0.98, 0.91],
+  unlit: [1.03, 0.95, 1.06],
   ink: [0.006, 0.022, 0.06],
-  /** How rich the colours are, how far darks and lights are pulled apart, and where a middle grey (0.2) lands (Darian 2027-01-01: the
-   *  rooms looked washed out; darks stay dark and the light shows what matters). */
-  colour: 1.08,
+  /** How rich the colours are in the dark, in the light, and the share kept at the picture's edges. */
+  colourDark: 0.97,
+  colourLight: 1.3,
+  colourEdge: 0.85,
+  /** How far darks and lights are pulled apart, and where a middle grey (0.2) lands: darks stay dark and the light shows what matters. */
   contrast: 1.36,
   middle: 0.3,
   /** Steps of brightness in the painted look. */
@@ -244,10 +246,15 @@ export function createFilm(room: PlaceId = 'court'): Film {
       const step = floor(e0).add(smoothstep(0.36, 0.64, fract(e0))).div(FILM_LOOK.steps);
       const c3 = c0.mul(mix(float(1), step.mul(step).div(l0).clamp(0.5, 1.6), 0.5));
       const lum = dot(c3, vec3(0.3, 0.55, 0.15));
-      const sat = max(mix(vec3(lum), c3, FILM_LOOK.colour), 0);
       // The light does the pointing: full in the middle, where the things to look at are, and less toward the edges, by the room's share.
-      const focus = mix(float(1), focusU as never as F, smoothstep(0.25, 0.8, length(vec2(screenUV.x.sub(0.5), screenUV.y.sub(0.52).mul(0.85)))));
-      const film = sat.div(0.2).pow(vec3(FILM_LOOK.contrast)).mul(FILM_LOOK.middle).mul(focus).mul(mix(LO, HI, smoothstep(0.04, 0.6, lum)));
+      const edgeward = smoothstep(0.25, 0.8, length(vec2(screenUV.x.sub(0.5), screenUV.y.sub(0.52).mul(0.85))));
+      const focus = mix(float(1), focusU as never as F, edgeward);
+      // Colour follows light: lit things keep their colour, dark and outer parts are quieter. Contrast works on brightness alone: on each
+      // channel it pushed every colour outward, and walls and wood were as loud as the plates (Darian 2027-01-01: "over saturated").
+      const L = max(lum, 0.0001);
+      const sat = mix(float(FILM_LOOK.colourDark), FILM_LOOK.colourLight, smoothstep(0.02, 0.28, L)).mul(mix(float(1), FILM_LOOK.colourEdge, edgeward));
+      const stretch = L.div(0.2).pow(FILM_LOOK.contrast).mul(FILM_LOOK.middle).div(L);
+      const film = max(mix(vec3(L), c3, sat), 0).mul(stretch).mul(focus).mul(mix(LO, HI, smoothstep(0.04, 0.6, lum)));
       const dark = float(1).sub(lum.mul(1.5).clamp(0, 1));
 
       // ink: a navy pen line where one thing ends and another begins (depth, second difference across each axis)

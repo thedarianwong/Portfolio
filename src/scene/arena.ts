@@ -2,7 +2,7 @@
 // degrees from the long axis, a truss ring, jerseys over the front hoop, a jumbotron and the ball at the top of the key. All numbers
 // are in courtLayout.ts. Coded shapes stand in first; the Blender models (public/assets/court/) replace them while the court is covered.
 import * as THREE from 'three/webgpu';
-import { abs, attribute, clamp, float, fract, length, max, min, normalWorld, output, positionLocal, positionWorld, smoothstep, step, texture as tslTexture, uniform, uv, vec2, vec3, vec4 } from 'three/tsl';
+import { abs, attribute, clamp, dot, float, fract, length, max, min, normalWorld, output, positionLocal, positionWorld, smoothstep, step, texture as tslTexture, uniform, uv, vec2, vec3, vec4 } from 'three/tsl';
 import { mergeGeometries } from './merge';
 import type { QualityTier, RetireLevel, RoomId, WalkLight } from '../types';
 import { TIER_SETTINGS } from './quality';
@@ -447,7 +447,7 @@ export function* buildArenaStaged({ exhibits, palette, palettes, roomNames, hall
       mat.map = (atlas as Atlas).texture;
       // Shown as painted: this undoes the film's contrast (film.ts FILM_LOOK), so the plate looks like the button and the letters stay white.
       const painted = tslTexture((atlas as Atlas).texture).rgb;
-      mat.colorNode = painted.pow(1 / FILM_LOOK.contrast).mul(smoothstep(0.35, 0.8, painted.g).mul(0.75).add(0.47)) as never;
+      mat.colorNode = painted.mul(max(dot(painted, vec3(0.3, 0.55, 0.15)), 0.001).pow(1 / FILM_LOOK.contrast - 1)).mul(smoothstep(0.35, 0.8, painted.g).mul(0.75).add(0.47)) as never;
     } else mat.color.copy(fieldOf(t)).multiplyScalar(1.4);
     const label = markReadable(new THREE.Mesh(g, mat));
     const rot = tunnelRotY(t);
