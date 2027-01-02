@@ -12,6 +12,8 @@ describe('film numbers', () => {
       expect(f.sun, r).toBeLessThanOrEqual(1);
       expect(f.bloom, r).toBeGreaterThan(0);
       expect(f.bloom, r).toBeLessThanOrEqual(1);
+      expect(f.focus, r).toBeGreaterThanOrEqual(0.4); // the edges fall back, never to black
+      expect(f.focus, r).toBeLessThan(1);
       for (const c of f.shade) expect(c, r).toBeLessThan(0.1); // the shade is a tint, never a lift
     }
   });

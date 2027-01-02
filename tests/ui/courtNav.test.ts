@@ -3,7 +3,6 @@
 // the hint and the mini map. The turning itself (swipe, drag, arrows, look buttons) is also checked here, through mountUi.
 import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it, vi, beforeAll } from 'vitest';
-import { PALETTES } from '../../src/data/palettes';
 import { createBus } from '../../src/state/events';
 import { createMachine } from '../../src/state/machine';
 import { startRouter } from '../../src/state/router';
@@ -451,7 +450,7 @@ describe('the mini map', () => {
     expect(dots).toHaveLength(4);
     expect(map().querySelector('.court-map__arrow')).not.toBeNull();
     for (const [room] of TUNNEL_MOUTHS) {
-      expect(dots.some((d) => d.style.fill === PALETTES[room].field), room).toBe(true);
+      expect(dots.some((d) => d.dataset['room'] === room), room).toBe(true); // buttons.css gives it the button's colours
     }
     expect(map().querySelector('a, button, [tabindex]')).toBeNull();
     expect(map().parentElement).toBe(stage());
@@ -503,7 +502,6 @@ describe('the mini map', () => {
     const nav2 = createCourtNav({
       stage: document.querySelector('#hall-stage') as HTMLElement,
       header: document.querySelector('#hall-bar') as HTMLElement,
-      palettes: PALETTES,
       onTurn: () => undefined,
       setCourt: () => undefined,
     });

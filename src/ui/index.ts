@@ -150,7 +150,6 @@ export function mountUi({ bus, machine, content, mode: forced, audio, walkRooms 
   const courtNav = createCourtNav({
     stage,
     header,
-    palettes: content.palettes,
     onTurn: turnTo,
     setCourt: (on) => jumbotron.setCourt(on),
   });

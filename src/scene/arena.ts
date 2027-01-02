@@ -20,6 +20,8 @@ import {
   BALL_AT, BEAM_Y, CUT, OVAL_LONGER, rowIsCut, rowR, rowTread, FLOOR, HOOP, JERSEY_ROWS, JUMBO, LOWER, FACE, SIGN, CORRIDOR_END, PORTAL, RIM_HEIGHT as RIM, TUNNELS, UPPER, WALKWAY,
   headingVec, SIDE, tunnelRotY, walkwayLength, type TunnelSpot,
 } from './courtLayout';
+import { DOORS } from '../data/doors';
+import { FILM_LOOK } from './film';
 import { paintJumbotron, paintLabels, paintLedBoard, paintScreens, type Atlas } from './courtPaint';
 import type { ModelSlot } from './modelSwap';
 import type { AudienceSet, createAudience } from './courtAudienceMesh';
@@ -261,7 +263,7 @@ export function* buildArenaStaged({ exhibits, palette, palettes, roomNames, hall
 
   // The bowl: both tiers, concourse and fascia, with the crowd painted on its seats.
   const washes = TUNNELS.map((t) => {
-    const c = new THREE.Color(palettes[t.room].field);
+    const c = new THREE.Color(DOORS[t.room].light);
     const w = washScale(c);
     // The light comes out of the opening, at the face.
     const d = headingVec(t.heading);
@@ -286,7 +288,7 @@ export function* buildArenaStaged({ exhibits, palette, palettes, roomNames, hall
   const roomIdx = attribute('aRoom', 'float') as unknown as N;
   const local = attribute('aLocal', 'vec3');
   const share = (k: number): N => clamp(float(1).sub(abs(roomIdx.sub(k))), 0, 1) as unknown as N;
-  const fieldOf = (t: TunnelSpot): THREE.Color => new THREE.Color(palettes[t.room].field);
+  const fieldOf = (t: TunnelSpot): THREE.Color => new THREE.Color(DOORS[t.room].light);
   type V3N = ReturnType<typeof vec3>;
   let signLevel = float(0) as unknown as N;
   let roomColour = vec3(0, 0, 0) as unknown as V3N;
@@ -431,7 +433,7 @@ export function* buildArenaStaged({ exhibits, palette, palettes, roomNames, hall
   // Labels: the room's name on a plate above each mouth, one mesh each (its own pick), sharing one painted atlas.
   yield;
   const atlas: Atlas | null = roomNames
-    ? paintLabels(TUNNELS.map((t) => ({ key: t.room, text: roomNames[t.room], field: palettes[t.room].field })))
+    ? paintLabels(TUNNELS.map((t) => ({ key: t.room, text: roomNames[t.room], ...DOORS[t.room] })))
     : null;
   const labelMeshes = new Map<string, THREE.Mesh>();
   for (const t of TUNNELS) {
@@ -443,7 +445,9 @@ export function* buildArenaStaged({ exhibits, palette, palettes, roomNames, hall
       const uvs = g.getAttribute('uv');
       for (let i = 0; i < uvs.count; i++) uvs.setXY(i, u0 + uvs.getX(i) * (u1 - u0), v0 + uvs.getY(i) * (v1 - v0));
       mat.map = (atlas as Atlas).texture;
-      mat.color.setScalar(1.35);
+      // Shown as painted: this undoes the film's contrast (film.ts FILM_LOOK), so the plate looks like the button and the letters stay white.
+      const painted = tslTexture((atlas as Atlas).texture).rgb;
+      mat.colorNode = painted.pow(1 / FILM_LOOK.contrast).mul(smoothstep(0.35, 0.8, painted.g).mul(0.75).add(0.47)) as never;
     } else mat.color.copy(fieldOf(t)).multiplyScalar(1.4);
     const label = markReadable(new THREE.Mesh(g, mat));
     const rot = tunnelRotY(t);
@@ -830,7 +834,7 @@ export function* buildArenaStaged({ exhibits, palette, palettes, roomNames, hall
         for (const [root, room, kind] of sets) {
           const t = TUNNELS.find((x) => x.room === room) as TunnelSpot;
           const rot = tunnelRotY(t);
-          const c = new THREE.Color(palettes[room].field);
+          const c = new THREE.Color(DOORS[room].light);
           const tint = vec3(c.r, c.g, c.b);
           const level = reveal[signLight(room)];
           // The tunnel's own frame in metres, from the world position (the model's vertices are quantised, so its local position is not metres).

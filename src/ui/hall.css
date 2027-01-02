@@ -785,6 +785,7 @@ rect.court-map__floor-line {
   stroke-width: 1.5;
 }
 .court-map__tunnel {
+  fill: color-mix(in srgb, var(--btn) 55%, var(--btn-ac));
   stroke: var(--text-1);
   stroke-width: 1.2;
 }

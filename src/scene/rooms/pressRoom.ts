@@ -36,7 +36,7 @@ export function buildPressRoom(tier: QualityTier = 'medium'): { group: THREE.Gro
     return m;
   };
   // Blue like the room's other walls (Darian 2027-01-01: the wooden walls looked out of place); the wood is on the floor now.
-  const upper = lit(0x8595a2, 0.95, 0.2); // the far wall gets less of the room's light than the side walls: this brings it to their blue
+  const upper = lit(0x6a7b8c, 0.95, 0.2); // the far wall gets less of the room's light than the side walls: this brings it to their blue
   const lower = lit(0x2f5278, 0.9, 0.34);
   const door = lit(0x3d3f86, 0.7, 0.75, woodOf(0x3d3f86, 6, 23, true)); // blue-purple wood, painted: the grain shows through
   const frame = lit(0x2a2454, 0.8, 0.6, woodOf(0x2a2454, 5, 24, false));

@@ -39,17 +39,6 @@ function fit(g: CanvasRenderingContext2D, lines: readonly string[], width: numbe
   return px;
 }
 
-/**
- * The colour a tunnel's label rim is drawn in: the room's colour, lifted to a lightness the lit frame and strips show it at
- * (the dark room colours read as another hue next to a lit edge), same hue and saturation.
- */
-export function edgeColour(field: string): string {
-  const c = new THREE.Color(field);
-  const hsl = { h: 0, s: 0, l: 0 };
-  c.getHSL(hsl);
-  return `#${c.setHSL(hsl.h, hsl.s, Math.max(hsl.l, 0.55)).getHexString()}`;
-}
-
 /** Dark rows between stacked label cells, and the inset of each cell's UVs: bilinear and mip sampling at a cell's edge must never reach its neighbour's rim. */
 export const LABEL_GUTTER = 32;
 export const LABEL_INSET = 2;
@@ -62,7 +51,7 @@ export const LABEL_CELL = { w: 1024, h: Math.round(1024 * (SIGN.h / SIGN.w)) } a
  * One cell per tunnel label, stacked: a dark plate with a rim in the room's colour and the room's name in white,
  * with at least 0.05 of the plate's width as padding either side. `fields` are the room colours.
  */
-export function paintLabels(names: ReadonlyArray<{ key: string; text: string; field: string }>): Atlas | null {
+export function paintLabels(names: ReadonlyArray<{ key: string; text: string; plate: string; rim: string }>): Atlas | null {
   const { w, h } = LABEL_CELL;
   const made = canvas(w, (h + LABEL_GUTTER) * names.length);
   if (!made) return null;
@@ -72,9 +61,9 @@ export function paintLabels(names: ReadonlyArray<{ key: string; text: string; fi
   g.fillRect(0, 0, c.width, c.height); // the gutters are the plate's own dark
   names.forEach((n, i) => {
     const y = i * (h + LABEL_GUTTER);
-    g.fillStyle = LABEL_PLATE;
+    g.fillStyle = n.plate;
     g.fillRect(0, y, w, h);
-    g.strokeStyle = edgeColour(n.field);
+    g.strokeStyle = n.rim;
     g.lineWidth = 20;
     g.strokeRect(10, y + 10, w - 20, h - 20); // the whole rim inside the cell
     const px = fit(g, [n.text], w * 0.88, Math.round(h * 0.64));

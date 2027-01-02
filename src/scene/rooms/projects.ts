@@ -201,7 +201,7 @@ export function* buildProjectsStaged({ exhibits, tier = 'medium', trophies: give
   // A faint warm stone texture keeps the wall from reading flat.
   const endStone = canvasTexture(stoneCanvas, [1, 1]);
   const stoneRgb = endStone ? texture(endStone, positionLocal.xy.div(4.5)).rgb : vec3(1, 1, 1);
-  endMat.colorNode = vec3(wallBase.r, wallBase.g, wallBase.b).mul(stoneRgb.mul(1.5)).mul(wallGlow.clamp(0, 1)) as never;
+  endMat.colorNode = vec3(wallBase.r, wallBase.g, wallBase.b).mul(stoneRgb.mul(0.9)).mul(wallGlow.clamp(0, 1)) as never;
   const endGeo = new THREE.ShapeGeometry(lunette, 24);
   shaped.push(endGeo);
   const endWall = new THREE.Mesh(endGeo, endMat);
@@ -453,7 +453,7 @@ export function* buildProjectsStaged({ exhibits, tier = 'medium', trophies: give
     );
     halo.position.set(slot.x, slot.y, slot.z - 0.1);
     // A light cone from above and a pool on the floor, both shader effects.
-    const cone = new THREE.Mesh(coneGeo, additive(warm, uv().y.pow(1.4).mul(spot).mul(centre ? L.cone.strength : L.cone.side.strength)));
+    const cone = new THREE.Mesh(coneGeo, additive(warm, uv().y.pow(centre ? 1.4 : 2.6).mul(spot).mul(centre ? L.cone.strength : L.cone.side.strength)));
     cone.material.side = THREE.DoubleSide;
     cone.position.set(slot.x, slot.y + 3.7, slot.z + 1.2);
     cone.rotation.x = 0.12;

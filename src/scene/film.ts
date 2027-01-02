@@ -15,6 +15,8 @@ export interface RoomFilm {
   sun: number;
   /** Added to dark parts, bottom of the screen up (linear RGB). */
   shade: readonly [number, number, number];
+  /** Where the eye goes: the share of light kept at the picture's edges, full in the middle. 1 is even light. */
+  focus: number;
   /** 1 keeps the bloom as it is; below 1 holds back the glow of lamps in rooms that are meant to be dim. */
   bloom: number;
 }
@@ -23,13 +25,13 @@ const WARM_SHADE = [0.034, 0.015, 0.06] as const;
 
 /** The named numbers for each room. The gym with the lights low (personal) has the least sun and the least bloom. */
 export const FILM_ROOMS: Readonly<Record<PlaceId, RoomFilm>> = {
-  court: { sun: 0.85, shade: [0.034, 0.015, 0.064], bloom: 1 },
-  education: { sun: 0.85, shade: [0.04, 0.016, 0.078], bloom: 1 },
-  projects: { sun: 0.7, shade: [0.034, 0.015, 0.058], bloom: 1 },
-  press: { sun: 0.6, shade: [0.03, 0.016, 0.055], bloom: 1 },
-  work: { sun: 0.75, shade: WARM_SHADE, bloom: 0.12 },
-  research: { sun: 0.8, shade: [0.032, 0.014, 0.062], bloom: 1 },
-  personal: { sun: 0.38, shade: [0.018, 0.011, 0.042], bloom: 0.12 },
+  court: { sun: 0.85, shade: [0.034, 0.015, 0.064], focus: 0.78, bloom: 1 },
+  education: { sun: 0.85, shade: [0.04, 0.016, 0.078], focus: 0.8, bloom: 1 },
+  projects: { sun: 0.7, shade: [0.034, 0.015, 0.058], focus: 0.5, bloom: 1 },
+  press: { sun: 0.6, shade: [0.03, 0.016, 0.055], focus: 0.6, bloom: 1 },
+  work: { sun: 0.75, shade: WARM_SHADE, focus: 0.66, bloom: 0.12 },
+  research: { sun: 0.8, shade: [0.032, 0.014, 0.062], focus: 0.62, bloom: 1 },
+  personal: { sun: 0.38, shade: [0.018, 0.011, 0.042], focus: 0.9, bloom: 0.12 },
 };
 
 /** The same in every room: the sun's colour, and the tint of the lit and the unlit parts. One look, not seven. */
@@ -38,15 +40,20 @@ export const FILM_LOOK = {
   lit: [1.08, 0.97, 0.88],
   unlit: [1.05, 0.94, 1.06],
   ink: [0.006, 0.022, 0.06],
+  /** How rich the colours are, how far darks and lights are pulled apart, and where a middle grey (0.2) lands (Darian 2027-01-01: the
+   *  rooms looked washed out; darks stay dark and the light shows what matters). */
+  colour: 1.08,
+  contrast: 1.36,
+  middle: 0.3,
   /** Steps of brightness in the painted look. */
   steps: 7,
 } as const;
 
 /**
- * The glare, for every room at once (Darian 2027-01-01: "a little bit less strong, so everything looks sharp and clear"):
+ * The glare, for every room at once (Darian 2027-01-01: "less strong, so everything looks sharp and clear", then again, as the haze still greyed the colours):
  * the share kept of the window light, of the haze over dark parts, and of the glow round lamps. 1 is the first approved draft.
  */
-export const FILM_GLARE = { light: 0.58, haze: 0.72, bloom: 0.55 } as const;
+export const FILM_GLARE = { light: 0.36, haze: 0.18, bloom: 0.45 } as const;
 
 /** How much of the window light (sunbeam, leak, dust) is kept off a readable thing: 1 would be none at all. The shade tint is never held back, and the bloom over words fades over a wide feather, so a zone cannot be seen as a shape. */
 export const FILM_HELD = 0.7;
@@ -84,10 +91,11 @@ export function filmDetailFor(tier: QualityTier, search = ''): FilmDetail {
 export interface FilmValues {
   sun: number;
   shade: [number, number, number];
+  focus: number;
   bloom: number;
 }
 
-const valuesOf = (r: RoomFilm): FilmValues => ({ sun: r.sun, shade: [...r.shade], bloom: r.bloom });
+const valuesOf = (r: RoomFilm): FilmValues => ({ sun: r.sun, shade: [...r.shade], focus: r.focus, bloom: r.bloom });
 
 /** The blend state, with no Three.js in it: the numbers the pass reads each frame. */
 export class FilmBlend {
@@ -118,6 +126,7 @@ export class FilmBlend {
     const k = 1 - Math.exp((-dt * 3) / FILM_BLEND_SECONDS);
     this.current.sun += (this.goal.sun - this.current.sun) * k;
     this.current.bloom += (this.goal.bloom - this.current.bloom) * k;
+    this.current.focus += (this.goal.focus - this.current.focus) * k;
     for (let i = 0; i < 3; i++) this.current.shade[i] = (this.current.shade[i] as number) + ((this.goal.shade[i] as number) - (this.current.shade[i] as number)) * k;
     if (this.distance() < 1e-3) this.settle();
     return this.moving();
@@ -126,6 +135,7 @@ export class FilmBlend {
   settle(): void {
     this.current.sun = this.goal.sun;
     this.current.bloom = this.goal.bloom;
+    this.current.focus = this.goal.focus;
     for (let i = 0; i < 3; i++) this.current.shade[i] = this.goal.shade[i] as number;
   }
 
@@ -134,7 +144,7 @@ export class FilmBlend {
   }
 
   private distance(): number {
-    let d = Math.abs(this.goal.sun - this.current.sun) + Math.abs(this.goal.bloom - this.current.bloom);
+    let d = Math.abs(this.goal.sun - this.current.sun) + Math.abs(this.goal.bloom - this.current.bloom) + Math.abs(this.goal.focus - this.current.focus);
     for (let i = 0; i < 3; i++) d += Math.abs((this.goal.shade[i] as number) - (this.current.shade[i] as number));
     return d;
   }
@@ -169,6 +179,7 @@ export function createFilm(room: PlaceId = 'court'): Film {
   const amt = uniform(blend.current.sun);
   const shadeU = uniform(new THREE.Vector3(...blend.current.shade));
   const gain = uniform(blend.current.bloom);
+  const focusU = uniform(blend.current.focus);
   const coverU = uniform(1);
   // Where words are: a coarse mask, filtered linearly so its edge is soft. Light and glow are held back there by HELD.
   const maskData = new Uint8Array(MASK_W * MASK_H);
@@ -217,6 +228,7 @@ export function createFilm(room: PlaceId = 'court'): Film {
     sync() {
       amt.value = blend.current.sun * FILM_GLARE.light;
       coverU.value = film.cover;
+      focusU.value = blend.current.focus;
       gain.value = blend.current.bloom * FILM_GLARE.bloom;
       (shadeU.value as THREE.Vector3).fromArray(blend.current.shade).multiplyScalar(FILM_GLARE.haze);
     },
@@ -232,8 +244,10 @@ export function createFilm(room: PlaceId = 'court'): Film {
       const step = floor(e0).add(smoothstep(0.36, 0.64, fract(e0))).div(FILM_LOOK.steps);
       const c3 = c0.mul(mix(float(1), step.mul(step).div(l0).clamp(0.5, 1.6), 0.5));
       const lum = dot(c3, vec3(0.3, 0.55, 0.15));
-      const sat = max(mix(vec3(lum), c3, 1.16), 0);
-      const film = sat.div(0.2).pow(vec3(1.1)).mul(0.255).mul(mix(LO, HI, smoothstep(0.04, 0.6, lum)));
+      const sat = max(mix(vec3(lum), c3, FILM_LOOK.colour), 0);
+      // The light does the pointing: full in the middle, where the things to look at are, and less toward the edges, by the room's share.
+      const focus = mix(float(1), focusU as never as F, smoothstep(0.25, 0.8, length(vec2(screenUV.x.sub(0.5), screenUV.y.sub(0.52).mul(0.85)))));
+      const film = sat.div(0.2).pow(vec3(FILM_LOOK.contrast)).mul(FILM_LOOK.middle).mul(focus).mul(mix(LO, HI, smoothstep(0.04, 0.6, lum)));
       const dark = float(1).sub(lum.mul(1.5).clamp(0, 1));
 
       // ink: a navy pen line where one thing ends and another begins (depth, second difference across each axis)

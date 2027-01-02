@@ -37,9 +37,9 @@ export function buildPress({ palette, tier }: BuildContext): BuiltSet {
 
   // The room: 14 wide, 16 deep, 4.6 high, from the wall behind the stage (z = 4.2) towards the reporters.
   const room = shell({ width: S.room.width, depth: S.room.depth, height: S.room.height, floor: 0x86603f,
-    wall: 0x557da0,
+    wall: 0x44688c,
     floorNode: surface(paintWood(tier ?? 'medium', 0x86603f, 6, 51), TILE_METRES.wood),
-    wallNode: surface(paintPlaster(tier ?? 'medium', 0x557da0), TILE_METRES.plaster),
+    wallNode: surface(paintPlaster(tier ?? 'medium', 0x44688c), TILE_METRES.plaster),
   });
   room.position.z = S.stage.back - S.room.depth / 2;
   group.add(room);
