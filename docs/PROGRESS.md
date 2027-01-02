@@ -3,8 +3,15 @@
 The lead updates this after every step. A new session reads it first and resumes from "Resume here".
 Keep it short: current state, not history. Finished milestones collapse to one line.
 
-## Now
-- M5-A (Locker room, Film room, filled Walk of Fame frames) is merged (#25, 2026-12-27). Now: **M5-C, the round court**, then batch B (rafters, shoot-around, press room), then M6.
+## Now (2027-01-01)
+- PRs 26 to 29 are merged into feat/portfolio. Darian approved the golden-hour look (draft 7) and asked for it end to end.
+- **M6-B, `feature/portfolio-vibes`** (spec m6-b-vibes.md, ADR-005): built, checked (artifacts/m6-b/report.md) and reviewed twice. Its PR to feat/portfolio waits for
+  Darian's merge. Open: Darian's yes to 6 KB instead of 5 for Shoot Around (it is 5.6).
+- Lettering is made clear with paint (deeper cloth, plates a step away from their ink), never with a contrast boost over words: that showed as halos.
+- The scene chunk is at its limit (269.0 of 269 kB gzip): split before adding anything to the court.
+- Repeat visits keep the full walk-ins. The resume comes later. Nothing is deleted while developing; one clean-up at the end with Darian.
+- **Next:** Cloudflare Pages (production branch feat/portfolio, `npm run build`, output `dist`, Node 22), connected by Darian; then content from the
+  filled-in template, the rest of docs/ux-check-2026-12-29.md, and launch items (noindex off, share picture, own domain).
 
 ## State (2026-12-28, night)
 - PRs 26 (round court) and 27 (The Retirement) are merged by Darian.

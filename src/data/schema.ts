@@ -20,7 +20,7 @@ export const STATUSES = [
 ] as const satisfies readonly Status[];
 
 /** Places reached from the court, in PRD order. */
-export const ROOM_IDS = ['projects', 'work', 'research', 'education', 'personal', 'press'] as const satisfies readonly RoomId[];
+export const ROOM_IDS = ['projects', 'work', 'research', 'press', 'education', 'personal'] as const satisfies readonly RoomId[];
 
 /** Hall of Fame frames (projects). */
 export const CATEGORIES = ['real-consumers', 'data', 'software'] as const satisfies readonly Category[];
@@ -162,6 +162,10 @@ export function validateExhibits(list: readonly Exhibit[]): string[] {
       } else if (!HEX_COLOUR.test(e.trim)) {
         errors.push(`${where}: trim must be #RRGGBB`);
       }
+    }
+    if (e.shortName !== undefined) {
+      if (e.room !== 'work') errors.push(`${where}: shortName is only allowed on work`);
+      else if (e.shortName.trim() === '') errors.push(`${where}: shortName must not be empty`);
     }
     if (e.lettering !== undefined) {
       if (e.room !== 'education') {

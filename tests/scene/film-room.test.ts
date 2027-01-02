@@ -31,17 +31,17 @@ const lights = (root: THREE.Object3D) => {
 const studies = (n: number): Exhibit[] => Array.from({ length: n }, (_, i) => ({ ...(FIXTURE_EXHIBITS.find((e) => e.room === 'research') as Exhibit), id: `s${i}` }));
 
 describe('Film room', () => {
-  it('one pickable tape per study, spines 1.4 x 0.6 at z -4.8 in two rows, and each is findable by its exhibit id', () => {
+  it('one pickable tape per study, spines 1.4 x 0.49 at z -4.8 in two rows, and each is findable by its exhibit id', () => {
     const set = build();
     expect(set.pickables).toHaveLength(4);
     expect(set.pickables.map((p) => (p.userData.pick as { id: string }).id)).toEqual(['r-1', 'r-2', 'r-3', 'r-4']);
     for (const p of set.pickables) {
       expect(p.position.z).toBe(-4.8);
-      expect([0.63, 1.28]).toContain(p.position.y);
+      expect([0.5, 1.03]).toContain(p.position.y);
       p.geometry.computeBoundingBox();
       const b = p.geometry.boundingBox as THREE.Box3;
       expect(b.max.x - b.min.x).toBeCloseTo(1.4, 6);
-      expect(b.max.y - b.min.y).toBeCloseTo(0.6, 6);
+      expect(b.max.y - b.min.y).toBeCloseTo(0.49, 6);
       expect(p.userData.screenBox).toBeDefined(); // the rect labels follow is the spine
     }
   });

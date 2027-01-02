@@ -2,7 +2,7 @@
 // each tunnel's room colour and an arrow at the centre that points where the visitor really looks. Display only:
 // aria-hidden, no pointer events (the "Facing the ..." status says the same in words). The heading already arrives
 // smoothly from the camera, so the arrow has no transition of its own and moves by transform alone.
-import type { Palettes, RoomId } from '../types';
+import type { RoomId } from '../types';
 
 /**
  * Each tunnel's mouth on the floor, metres (x right, z back; the front hoop is at -z). Source:
@@ -45,7 +45,7 @@ export interface CourtMap {
   destroy(): void;
 }
 
-export function createCourtMap({ stage, palettes }: { stage: HTMLElement; palettes: Palettes }): CourtMap {
+export function createCourtMap({ stage }: { stage: HTMLElement }): CourtMap {
   const root = document.createElement('div');
   root.className = 'court-map';
   root.setAttribute('aria-hidden', 'true');
@@ -81,7 +81,7 @@ export function createCourtMap({ stage, palettes }: { stage: HTMLElement; palett
       r: 4.2,
       class: 'court-map__tunnel',
     });
-    dot.style.fill = palettes[room]?.field ?? 'var(--blue)';
+    dot.dataset['room'] = room; // its button's colours (buttons.css), as on the tunnel itself
     dots.set(room, dot);
     floor.append(dot);
   }

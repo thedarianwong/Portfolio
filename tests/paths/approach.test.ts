@@ -37,7 +37,7 @@ const ROOMS = JSON.parse(readFileSync(join(__dirname, 'rooms.recorded.json'), 'u
 > & { step: number };
 
 /** The room's own part, pose by pose and level by level: a walk-in from its swap to `end`, a way back up to its swap. */
-function expectRecorded(w: SwapTimeline, was: Recorded, step: number, channels: number): void {
+function expectRecorded(w: SwapTimeline, was: Recorded, step: number, channels: number, lens: (was: number, t: number) => number = (v) => v): void {
   expect({ swapAt: w.swapAt, blackUntil: w.blackUntil, labels: w.tl.labels }).toEqual({ swapAt: was.swapAt, blackUntil: was.blackUntil, labels: was.labels });
   const side = w.to === 'court' ? 'before' : 'after';
   const end = was.labels.end as number;
@@ -57,8 +57,9 @@ function expectRecorded(w: SwapTimeline, was: Recorded, step: number, channels: 
       }
       if (s === null) continue;
       compared++;
-      const off = Math.abs(s[c as keyof PathState] - (value[c] as number));
-      if (off > 1e-6) expect.fail(`${c} at ${t.toFixed(2)} s is ${s[c as keyof PathState]}, was ${value[c]}`);
+      const off = Math.abs(s[c as keyof PathState] - (c === 'fov' ? lens(value[c] as number, t) : (value[c] as number)));
+      // The stretched lens stretches the recording's rounding too.
+      if (off > (c === 'fov' ? 2e-6 : 1e-6)) expect.fail(`${c} at ${t.toFixed(2)} s is ${s[c as keyof PathState]}, was ${value[c]}`);
     }
   }
   expect(compared).toBeGreaterThanOrEqual(channels * (side === 'before' ? 7 : 20));
@@ -78,6 +79,12 @@ describe('the Walk of Fame is the one Darian approved: every pose and light leve
   ])('%s', (_name, w, was) => expectRecorded(w, was, RECORDED.step, 26));
 });
 
+/**
+ * M6-B (Darian approved 2027-01-01): on a phone the Film room stands at 67 degrees, was 62, so the screen's whole frame
+ * shows. The recording stays; from the reveal (from the layup's 53 degrees) and on the way back its lens is stretched to the new end.
+ */
+const filmLens = (from: number) => (was: number, t: number): number => (t < from ? was : 53 + ((was - 53) * (67 - 53)) / (62 - 53));
+
 describe.each([['work', buildWork, 'projects'], ['research', buildResearch, 'press']] as const)('%s is the one Darian approved, moves included', (room, build, elsewhere) => {
   const { walk, back } = ROOMS[room];
   const tall = makeState(TALL_POSES[room] as CameraPose, LIT);
@@ -91,7 +98,10 @@ describe.each([['work', buildWork, 'projects'], ['research', buildResearch, 'pre
     ['back, reduced motion', buildBack(true, room), back.reduced],
     ['back on a phone, facing its tunnel', buildBack(false, room, tall, facingStop(room).pose), back.fullTall],
     ['back on a phone, reduced motion', buildBack(true, room, tall, facingStop(room).pose), back.reducedTall],
-  ])('%s', (_name, w, was) => expectRecorded(w, was, ROOMS.step, 29));
+  ])('%s', (name, w, was) => {
+    const widened = room === 'research' && name.includes('phone');
+    expectRecorded(w, was, ROOMS.step, 29, widened ? filmLens(w.to === 'court' ? 0 : name.includes('reduced') ? was.swapAt : (was.labels.reveal as number)) : undefined);
+  });
 });
 
 const P = WALK_TUNING.projects;

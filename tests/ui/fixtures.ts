@@ -3,7 +3,7 @@
 import { PALETTES } from '../../src/data/palettes';
 import type { Category, Exhibit, HallContent, PageHtml, PlaceId, RoomId, Status } from '../../src/types';
 
-const ROOMS: readonly RoomId[] = ['projects', 'work', 'research', 'education', 'personal', 'press'];
+const ROOMS: readonly RoomId[] = ['projects', 'work', 'research', 'press', 'education', 'personal'];
 const CATEGORY_LIST: readonly Category[] = ['real-consumers', 'data', 'software'];
 
 const NAMES: Record<RoomId, string> = {

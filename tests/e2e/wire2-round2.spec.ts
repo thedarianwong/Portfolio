@@ -52,6 +52,9 @@ function meanLuma(png: Buffer, name: string): number {
 const HIDE_HINT = '.court-hint{visibility:hidden !important}';
 async function shotCourt(page: Page): Promise<Buffer> {
   await page.addStyleTag({ content: HIDE_HINT });
+  // The pointer still rests where the shot was swiped, over a door: its hover colour is not the court's light.
+  await page.mouse.move(640, 130);
+  await page.waitForTimeout(400);
   return page.screenshot();
 }
 

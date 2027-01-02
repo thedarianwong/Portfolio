@@ -9,6 +9,7 @@ import { bake } from './courtAudienceMesh';
 import { JERSEY_SCALE, JERSEY_SIZE, liftPose, ROPE, SPOT_AT, type Hang, type RetireDress } from './retireLayout';
 import { tagReveal, type RevealUniforms } from './revealNodes';
 import { BAND_W, chestLayout, DIST_SCALE, halfWidthAt, MODEL_Y } from './jerseyShape';
+import { markReadable } from './readable';
 
 const FONT = '"Helvetica Neue", Helvetica, Arial, system-ui, sans-serif';
 /** One atlas cell per jersey: the front of a 1.1 x 1.5 m jersey. */
@@ -167,7 +168,7 @@ export function createRetirement({ model, hangs, spot, group, reveal, beams }: R
     // The letters take only their own level (no spotlight on top), so they stay clean and below the bloom.
     const letters = ink.rgb.mul(0.8).mul(level);
     mat.colorNode = mix(cloth.mul(0.65).mul(level).mul(lift), letters, front.mul(float(1).sub(band))) as never;
-    const mesh = new THREE.Mesh(geometry, mat);
+    const mesh = markReadable(new THREE.Mesh(geometry, mat));
     mesh.scale.setScalar(JERSEY_SCALE);
     mesh.position.y = -JERSEY_SIZE.h / 2;
     mesh.rotation.y = Math.PI;

@@ -2,6 +2,7 @@
 // the cut under the seats, picking of mouth, frame and label, and the painted words.
 import * as THREE from 'three/webgpu';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { DOORS } from '../../src/data/doors';
 import { PALETTES } from '../../src/data/palettes';
 import { buildArena } from '../../src/scene/arena';
 import { alongAtWall, bowlGeometry } from '../../src/scene/courtBowl';
@@ -429,6 +430,7 @@ describe('painted words', () => {
           fillRect() {}, strokeRect() {},
           measureText(t: string) { return { width: t.length * parseFloat(/(\d+)px/.exec(ctx.font)![1]!) * 0.62 }; },
           fillText(t: string, x: number) { texts.push({ text: t, px: parseFloat(/(\d+)px/.exec(ctx.font)![1]!), x }); },
+          strokeText() {}, // the letters get a hard edge under the fill (M6-B): the test only counts the filled text
         };
         return { width: 0, height: 0, getContext: () => ctx };
       },
@@ -437,7 +439,7 @@ describe('painted words', () => {
   }
 
   it('without a document nothing is painted and the boards stay plain', () => {
-    expect(paintLabels([{ key: 'work', text: 'Locker room', field: '#fff' }])).toBeNull();
+    expect(paintLabels([{ key: 'work', text: 'Locker room', plate: '#000', rim: '#fff' }])).toBeNull();
     expect(paintJumbotron('Darian Wong')).toBeNull();
     const set = buildArena({ exhibits: FIXTURE_EXHIBITS, palette: PALETTES.court, palettes: PALETTES, roomNames: ROOM_NAMES_FIXTURE, hallOf: 'DARIAN WONG' });
     expect(set.group.children.length).toBeGreaterThan(10);
@@ -445,7 +447,7 @@ describe('painted words', () => {
 
   it('every label is the room name as the page spells it, with at least 5% padding either side', () => {
     const { texts } = stubDocument();
-    const atlas = paintLabels(TUNNELS.map((t) => ({ key: t.room, text: ROOM_NAMES_FIXTURE[t.room], field: PALETTES[t.room].field })));
+    const atlas = paintLabels(TUNNELS.map((t) => ({ key: t.room, text: ROOM_NAMES_FIXTURE[t.room], ...DOORS[t.room] })));
     expect(atlas).not.toBeNull();
     expect(texts.map((t) => t.text)).toEqual(TUNNELS.map((t) => ROOM_NAMES_FIXTURE[t.room]));
     for (const t of texts) {
@@ -458,7 +460,7 @@ describe('painted words', () => {
 
   it('label cells never touch: a gutter of dark between them and UVs inset from each cell, so no edge samples a neighbour\'s rim', () => {
     stubDocument();
-    const atlas = paintLabels(TUNNELS.map((t) => ({ key: t.room, text: ROOM_NAMES_FIXTURE[t.room], field: PALETTES[t.room].field })))!;
+    const atlas = paintLabels(TUNNELS.map((t) => ({ key: t.room, text: ROOM_NAMES_FIXTURE[t.room], ...DOORS[t.room] })))!;
     const H = (LABEL_CELL.h + LABEL_GUTTER) * TUNNELS.length;
     const px = TUNNELS.map((t) => {
       const [, v0, , v1] = atlas.rects[t.room]!;

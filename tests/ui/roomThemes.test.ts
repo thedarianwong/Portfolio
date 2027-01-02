@@ -41,7 +41,8 @@ function tokens(css: string) {
 function scoped(css: string, room: string): void {
   const stripped = css.replace(/\/\*[\s\S]*?\*\//g, '');
   const selectors = [...stripped.matchAll(/(?:^|[}{])\s*([^{}@][^{}]*)\{/g)].map((m) => m[1]!.trim());
-  expect(selectors.length).toBeGreaterThan(8);
+  // M6-B moved every button rule to buttons.css, so a room file is a few rules: the panel, the headings, the year.
+  expect(selectors.length).toBeGreaterThan(3);
   for (const sel of selectors) {
     for (const part of sel.split(/,(?![^(]*\))/)) {
       expect(part.trim(), part).toMatch(new RegExp(`^(html\\[data-mode='motion'\\]\\s+)?body\\[data-room='${room}'\\]`));
@@ -52,7 +53,7 @@ function scoped(css: string, room: string): void {
 describe('Locker room theme', () => {
   const css = read('work');
   const t = tokens(css);
-  const [wood1, wood2, woodHi, violet, cream] = [t('wood-1'), t('wood-2'), t('wood-hi'), t('violet-hi'), t('cream')];
+  const [wood1, wood2, violet, cream] = [t('wood-1'), t('wood-2'), t('violet-hi'), t('cream')];
   const text2 = t('text-2');
   const text3 = t('text-3');
   const panelTop = mix(PALETTES.work.field.toLowerCase(), 0.22, wood1);
@@ -62,11 +63,8 @@ describe('Locker room theme', () => {
     ['cream on the panel top', cream, panelTop],
     ['secondary on the panel', text2, panelTop],
     ['tertiary on the panel', text3, wood1],
-    ['cream on button top', cream, woodHi],
-    ['cream on button hover', cream, '#5d3b21'],
     ['violet heading on the panel top', violet, panelTop],
     ['violet links on wood', violet, wood1],
-    ['violet on button', violet, wood2],
   ];
   it.each(pairs)('%s is at least 4.5', (_name, fg, bg) => {
     expect(ratio(fg, bg)).toBeGreaterThanOrEqual(4.5);
@@ -80,7 +78,7 @@ describe('Locker room theme', () => {
 describe('Film room theme', () => {
   const css = read('research');
   const t = tokens(css);
-  const [n1, n2, nHi, beam] = [t('night-1'), t('night-2'), t('night-hi'), t('beam')];
+  const [n1, beam] = [t('night-1'), t('beam')];
   const [text1, text2, text3, link] = [t('text-1'), t('text-2'), t('text-3'), t('blue-bright')];
   const panelTop = mix(beam, 0.09, n1);
   const pairs: Array<[string, string, string]> = [
@@ -88,9 +86,6 @@ describe('Film room theme', () => {
     ['primary on the panel top', text1, panelTop],
     ['secondary on the panel top', text2, panelTop],
     ['tertiary on night', text3, n1],
-    ['primary on button top', text1, nHi],
-    ['primary on button bottom', text1, n2],
-    ['primary on button hover', text1, '#1f3a68'],
     ['beam headings on the panel top', beam, panelTop],
     ['links on night', link, n1],
     ['links on the panel top', link, panelTop],

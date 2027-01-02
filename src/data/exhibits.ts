@@ -202,6 +202,7 @@ export const EXHIBITS: Exhibit[] = [
     trim: '#FEF6ED',
     role: 'President',
     org: 'SFU Malaysia-Singaporean Club',
+    shortName: 'SFU MSSC',
     oneLine: PLACEHOLDER,
     links: {},
     seeAlso: [],

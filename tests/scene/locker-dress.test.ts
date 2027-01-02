@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { layoutPlateText, PLATE_PAD } from '../../src/scene/rooms/workPaint';
 import { LOCKER_LOOK as L } from '../../src/scene/rooms/workLook';
-import { area, contrast, jerseyOutline, offsetPolygon, plateBox, plateInk } from '../../src/scene/rooms/workShapes';
+import { area, contrast, jerseyOutline, offsetPolygon, plateBox, plateInk, plateTone, tonedPlate } from '../../src/scene/rooms/workShapes';
 
 /** The spec's table: plate colour, trim. */
 const TABLE: Array<[string, number, number]> = [
@@ -41,6 +41,26 @@ describe('jersey', () => {
 });
 
 describe('plate lettering', () => {
+  it('a mid-tone plate moves away from its lettering, deeper under light ink and lighter under dark; a dark plate stays', () => {
+    for (const [id, base, trim] of TABLE) {
+      const ink = plateInk(base, trim).title;
+      const k = plateTone(base, ink);
+      if (contrast(base, ink) >= 7) expect(k, id).toBe(1);
+      else if (ink === 0xffffff) expect(k, id).toBeLessThan(1);
+      else expect(k, id).toBeGreaterThan(1);
+    }
+  });
+
+  it('after toning, the title and the company ink read at 4.5 : 1 or more on the plate as painted, on every plate', () => {
+    for (const [id, base] of TABLE) {
+      const trim = TABLE.find((t) => t[0] === id)![2];
+      const ink = plateInk(base, trim);
+      const fill = tonedPlate(base, ink.title);
+      expect(contrast(fill, ink.title), `${id} title`).toBeGreaterThanOrEqual(4.5);
+      expect(contrast(fill, ink.company), `${id} company`).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+
   it('every company in the spec’s table gets ink that reads at 4.5 or more on its plate', () => {
     for (const [id, base, trim] of TABLE) {
       const ink = plateInk(base, trim);
@@ -77,11 +97,6 @@ describe('plate lettering', () => {
       const top = Math.min(...box.map((x) => x.t));
       const bottom = H - Math.max(...box.map((x) => x.b));
       for (const [side, clear, total] of [['left', left, W], ['right', right, W], ['top', top, H], ['bottom', bottom, H]] as const) expect(clear / total, `${company} ${side}`).toBeGreaterThanOrEqual(0.08);
-      expect(Math.abs(top - bottom), company).toBeLessThan(1); // centred as a block
-      // Even spacing: the gap between the blocks is the same wherever a new block starts.
-      const gaps: number[] = [];
-      for (let i = 1; i < rows.length; i++) if (rows[i]!.kind !== rows[i - 1]!.kind) gaps.push(box[i]!.t - box[i - 1]!.b);
-      for (const g of gaps) expect(g, company).toBeCloseTo(gaps[0]!, 4);
     }
   });
   it('shows the company, title and dates whole and in that order, with sizes falling: the company is largest, then the title, then the dates', () => {
@@ -98,11 +113,31 @@ describe('plate lettering', () => {
       for (let i = 1; i < rows.length; i++) expect(rows[i]!.y).toBeGreaterThan(rows[i - 1]!.y);
     }
   });
-  it('a short name is large, and the title and dates stay readable: at least 6% and 4% of the plate height', () => {
+  it('keeps the company, the rule and the dates at the same height and size on every plate, whether the role has one line or two', () => {
+    const fits = CASES.filter(([c]) => !c.includes('Malaysia')); // a company too wide for one line wraps, and moves the grid
+    const all = fits.map(([c, t, d]) => layoutPlateText(measure, c, t, d, W, H));
+    const twoLine = layoutPlateText(measure, 'BCI', 'Data and People Analytics and Some Extra Words', 'Sep 2026 - Present', W, H);
+    expect(twoLine.filter((r) => r.kind === 'title').length).toBe(2);
+    for (const rows of [...all, twoLine]) {
+      const ref = all[0]!;
+      for (const kind of ['company', 'dates'] as const) {
+        const [a, b] = [rows.find((r) => r.kind === kind)!, ref.find((r) => r.kind === kind)!];
+        expect(a.y, kind).toBeCloseTo(b.y, 6);
+        expect(a.size, kind).toBeCloseTo(b.size, 6);
+      }
+    }
+  });
+  it('centres a one-line role in the room reserved for two', () => {
+    const one = layoutPlateText(measure, 'BCI', 'Analyst', 'Sep 2026 - Present', W, H);
+    const two = layoutPlateText(measure, 'BCI', 'Data and People Analytics and Some Extra Words', 'Sep 2026 - Present', W, H);
+    const mid = (r: typeof one) => { const t = r.filter((x) => x.kind === 'title'); return (t[0]!.y + t[t.length - 1]!.y) / 2; };
+    expect(mid(one)).toBeCloseTo(mid(two), 6);
+  });
+  it('a short name is large, and the title and dates stay readable: at least 9.5% and 8% of the plate height', () => {
     const rows = layoutPlateText(measure, 'BCI', 'Data and Analytics Engineer', 'Sep 2026 - Present', W, H);
     expect(rows.find((r) => r.kind === 'company')!.size).toBeGreaterThan(H * 0.15);
-    expect(rows.find((r) => r.kind === 'title')!.size).toBeGreaterThanOrEqual(H * 0.06);
-    expect(rows.find((r) => r.kind === 'dates')!.size).toBeGreaterThanOrEqual(H * 0.04);
+    expect(rows.find((r) => r.kind === 'title')!.size).toBeGreaterThanOrEqual(H * 0.095); // Darian: the role and dates use the plate's height
+    expect(rows.find((r) => r.kind === 'dates')!.size).toBeGreaterThanOrEqual(H * 0.08);
   });
   it('a missing title or dates just leaves them out', () => {
     expect(layoutPlateText(measure, 'Vancity', '', '', W, H).every((r) => r.kind === 'company')).toBe(true);

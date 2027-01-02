@@ -2,8 +2,9 @@
 import { describe, expect, it } from 'vitest';
 import { CLOTH_TONES, HAIR_TONES, SEATS_PER_TIER, SKIN_TONES, WALK_CLEAR, audienceSeats, walkDistance } from '../../src/scene/courtAudience';
 import {
-  aboveSign, CUT, FLOOR, HEAD_ABOVE, HOOP, HOOP_SIGHT, LOWER, TUNNELS, courtSolids, inCut, inCutAisle, inGap, ovalAt, partlyCovered, rowCutLimit, rowR, rowTread, sightBlocker,
+  aboveSign, CUT, FLOOR, HOOP, HOOP_SIGHT, LOWER, TUNNELS, inCut, inCutAisle, inGap, ovalAt, rowCutLimit, rowR, rowTread,
 } from '../../src/scene/courtLayout';
+import { HEAD_ABOVE, courtSolids, partlyCovered, sightBlocker } from '../../src/scene/courtSight';
 
 const TIERS = ['low', 'medium', 'high'] as const;
 
@@ -153,3 +154,17 @@ describe('nobody is half hidden from the five stops', () => {
   });
 });
 
+
+describe('shirt colours', () => {
+  const lab = (hex: number): [number, number, number] => {
+    const lin = (c: number): number => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
+    const [r, g, b] = [16, 8, 0].map((s) => lin(((hex >> s) & 255) / 255)) as [number, number, number];
+    const [x, y, z] = [(r * 0.4124 + g * 0.3576 + b * 0.1805) / 0.95047, r * 0.2126 + g * 0.7152 + b * 0.0722, (r * 0.0193 + g * 0.1192 + b * 0.9505) / 1.08883];
+    const f = (v: number): number => (v > 0.008856 ? Math.cbrt(v) : 7.787 * v + 16 / 116);
+    return [116 * f(y) - 16, 500 * (f(x) - f(y)), 200 * (f(y) - f(z))];
+  };
+  const deltaE = (a: number, b: number): number => Math.hypot(...(lab(a).map((v, i) => v - lab(b)[i]!) as [number, number, number]));
+  it('no shirt is near any skin tone (CIE Lab distance of at least 18), so nobody looks shirtless', () => {
+    for (const c of CLOTH_TONES) for (const s of SKIN_TONES) expect(deltaE(c, s), `${c.toString(16)} on ${s.toString(16)}`).toBeGreaterThanOrEqual(18);
+  });
+});

@@ -4,18 +4,20 @@ import type { CameraPose, Exhibit, PickTarget, PlaceId, QualityTier, RetireLevel
 import { buildArenaStaged, type ArenaContext } from './arena';
 import { courtStops } from './courtLayout';
 import { groupOf, PLACE_ORIGIN, type GroupId } from './layout';
-import { createPicker, type Picker } from './picking';
+import type { Picker } from './picking';
 import { setLookTime } from './lighting';
 import { postFor } from './look';
 import { createDipPlan, createSwapper, type Swapper } from './modelSwap';
 import { createGovernor, dprCapFor, TIER_SETTINGS } from './quality';
-import { createBloomPipeline, createRenderer, type BackendName, type BloomPipeline } from './renderer';
+import { collectReadable, isShown, projectMeshInto, type ClearRect } from './readable';
+import { coverOf, createFilm, filmDetailFor } from './film';
+import { createBloomPipeline, createRenderer, requestBloom, type BackendName, type BloomPipeline } from './renderer';
 import { clampLevel, REVEAL_LIGHTS, uniformLevels } from './reveal';
 import { endFrame } from './rig';
 import { disposeTree, type BuildContext, type BuiltSet, type StagedBuild } from './rooms/common';
 import { pickKey, screenRectOf, type ProjectedPoint } from './screenRect';
 import { isRetireLevel, RETIRE_LEVELS, RETIRE_REST } from './retireLayout';
-import { isShootLevel, SHOOT_LEVELS } from './shootLevels';
+import { isShootLevel, SHOOT_LEVELS, shootDrawn } from './shootLevels';
 import { STANDING_LIGHT, type LevelName } from './rig';
 import { isRoomMove, isWalkLight, ROOM_MOVES, uniformMoveLevels, uniformWalkLevels, WALK_LIGHTS, type MoveLevels, type WalkLevels } from './walk';
 
@@ -103,6 +105,9 @@ export function createHallScene(deps: SceneDeps): HallScene {
   const coarse = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
   const governor = createGovernor();
   let lastTickAt = 0;
+  let lastFilmAt = 0;
+  const film = createFilm();
+  let gpuTimes: number[] | null = null;
   // The camera moving (a turn or a walk-in) is not calm: preparing other rooms waits, and the resolution never steps then.
   let lastMoveAt = -1e9;
   const lastPose = new Float32Array(7);
@@ -153,11 +158,16 @@ export function createHallScene(deps: SceneDeps): HallScene {
     return renderer;
   };
 
+  // Shoot Around's lights are the court's lights too: the dress-up's dark (shade) takes them down with the rest.
+  const applyShoot = (set: BuiltSet): void => {
+    if (set.setShootLevel) for (const l of SHOOT_LEVELS) set.setShootLevel(l, shootDrawn(l, shoot[l], shade));
+  };
+
   const applyWalk = (set: BuiltSet): void => {
     if (set.setWalkLevel) for (const l of WALK_LIGHTS) set.setWalkLevel(l, walk[l]);
     if (set.setMoveLevel) for (const m of ROOM_MOVES) set.setMoveLevel(m, moves[m]);
     if (set.setRetireLevel) for (const l of RETIRE_LEVELS) set.setRetireLevel(l, retire[l] as number);
-    if (set.setShootLevel) for (const l of SHOOT_LEVELS) set.setShootLevel(l, shoot[l]);
+    applyShoot(set);
   };
 
   // A room's standing light (a deep link plays no timeline; a walk-in ends in it). Leaving the room puts the standing court back.
@@ -186,6 +196,7 @@ export function createHallScene(deps: SceneDeps): HallScene {
     set.group.visible = false;
     scene.add(set.group);
     built.set(id, set);
+    readable.set(id, collectReadable(set.group));
     applyShadows(set);
     applyLevels(set);
     applyWalk(set);
@@ -259,13 +270,16 @@ export function createHallScene(deps: SceneDeps): HallScene {
     r.shadowMap.enabled = s.shadowMapSize > 0;
     built.forEach(applyShadows);
     // One post pipeline per tier: bloom on high, grain on high and medium, vignette everywhere.
-    const post = { bloom: s.bloom, ...postFor(tier) };
-    const key = `${post.bloom}|${post.grain}|${post.vignette}`;
+    // The film pass runs on every tier; phones get the lighter version of it (film.ts).
+    const detail = filmDetailFor(tier, typeof window === 'undefined' ? '' : window.location.search);
+    const post = { bloom: s.bloom, vignette: postFor(tier).vignette, film: { film, detail } };
+    const key = `${post.bloom}|${post.vignette}|${detail.inkReads}|${detail.motes}`;
     if (pipeline && pipeline.key !== key) {
       pipeline.dispose();
       pipeline = null;
     }
-    if (post.bloom || post.grain > 0 || post.vignette > 0) pipeline ??= createBloomPipeline(r, scene, camera, post);
+    pipeline ??= createBloomPipeline(r, scene, camera, post);
+    if (s.bloom && pipeline.bloom === false) requestBloom(); // started without it: the chunk is fetched for the next rebuild
     resize();
   };
 
@@ -287,6 +301,9 @@ export function createHallScene(deps: SceneDeps): HallScene {
 
   const activate = (place: PlaceId): void => {
     built.get(groupOf(active))?.setHover?.(null);
+    // The grade follows the place on show. It changes at once when nobody can see the change: nothing drawn yet, a held
+    // frame, reduced motion, or the picture black (a walk-in's black). Anything else (court to Shoot Around) glides.
+    film.blend.setRoom(place, !framed || paused || reduceMotion || litness() <= 0.01);
     active = place;
     const g = groupOf(place);
     built.forEach((set, id) => {
@@ -296,6 +313,44 @@ export function createHallScene(deps: SceneDeps): HallScene {
     built.get(g)?.fit?.(camera);
     swapper?.check();
   };
+
+  // The meshes that carry words, by place: the film keeps its light off them (readable.ts).
+  const readable = new Map<GroupId, THREE.Mesh[]>();
+  let readableSwaps = 0;
+  /** The court group's marked meshes again: after a model swap, or when Shoot Around's code comes in. */
+  const recollectCourt = (): void => {
+    const court = built.get('court');
+    if (court) readable.set('court', collectReadable(court.group));
+  };
+  // The zones of this frame, in boxes allocated once (the list only grows): nothing is created per frame.
+  const zones: ClearRect[] = [];
+  const keepClear = (): void => {
+    // A model that replaced a coded shape carries the words now: look again when one has come in.
+    const placed = swapper?.swapped().length ?? 0;
+    if (placed !== readableSwaps) {
+      readableSwaps = placed;
+      recollectCourt();
+    }
+    const list = readable.get(groupOf(active));
+    let n = 0;
+    if (list && list.length > 0) {
+      camera.updateMatrixWorld();
+      for (let i = 0; i < list.length; i++) {
+        const m = list[i] as THREE.Mesh;
+        if (!isShown(m)) continue;
+        const r = (zones[n] ??= { x0: 0, y0: 0, x1: 0, y1: 0 });
+        if (projectMeshInto(m, camera, r)) n++;
+      }
+    }
+    film.setClear(zones, n);
+  };
+  // How lit the picture is right now: the film pass adds no light to a black frame. On the court's group (court, Retirement, Shoot
+  // Around) that is the reveal lights and the gym's key; in a room it is the room's own lights, not the corridor's, which stay up
+  // while the room is still dark.
+  const litness = (): number =>
+    groupOf(active) === 'court'
+      ? coverOf([...REVEAL_LIGHTS.map((l) => levels[l] * shade), walk.tunnel * shade, shoot['shoot:key'] * shade])
+      : coverOf(WALK_LIGHTS.filter((l) => l !== 'tunnel').map((l) => walk[l]));
 
   // Blender models replace coded shapes only while the court is covered: before its first frame, while another place is shown,
   // or while every reveal light is dark (behind the front door, in a walk-in's black). Never in view.
@@ -312,7 +367,7 @@ export function createHallScene(deps: SceneDeps): HallScene {
   let modelsAt = 0;
   // Shoot Around plays on a dark court that is in view, so it is never a covered moment. The test is the light, not the place: during
   // a walk-in `active` is still 'court' while the key light comes up, and on the way back it is still 'personal' while the black holds.
-  const shootLit = (): boolean => shoot['shoot:key'] > 0.01;
+  const shootLit = (): boolean => shoot['shoot:key'] * shade > 0.01;
   const dark = (): boolean => !shootLit() && REVEAL_LIGHTS.every((l) => levels[l] * shade <= 0.01);
   const allIn = (): boolean => !!swapper && swapper.swapped().length + swapper.waiting() >= (built.get('court')?.models?.length ?? 0);
   const courtCovered = (): boolean => {
@@ -326,13 +381,27 @@ export function createHallScene(deps: SceneDeps): HallScene {
   const setShade = (k: number): void => {
     shade = k;
     built.forEach(applyLevels);
+    built.forEach(applyShoot);
+  };
+  /** Ends the dark of a hold, dip or rise at once and marks the room as shown, so no hold starts after it. */
+  const liftDress = (): void => {
+    const was = dress.phase !== 'idle';
+    dress = { phase: 'idle', at: performance.now(), started: true };
+    if (!was && shade === 1) return;
+    dipPlan.abort();
+    setShade(1);
+    swapper?.check();
+    if (!renderer || disposed) return;
+    if (warming || initWarm) redrawAfterWarm = true;
+    else frame();
   };
   const dressTick = (now: number): void => {
     const set = built.get('court');
     if (!swapper || !set?.models || !framed || groupOf(active) !== 'court' || warming) return;
     const done = swapper.swapped().length >= set.models.length;
     if (dress.phase === 'idle') {
-      if (!dress.started && !done && REVEAL_LIGHTS.some((l) => levels[l] > 0.99)) {
+      // A first look at the court, or at Shoot Around by a direct link, is held dark until the models are in (the same gym in both).
+      if (!dress.started && !done && (REVEAL_LIGHTS.some((l) => levels[l] > 0.99) || shoot['shoot:key'] > 0.99)) {
         dress = { phase: 'hold', at: now, started: true };
         setShade(0);
       } else if (
@@ -379,6 +448,7 @@ export function createHallScene(deps: SceneDeps): HallScene {
     const set = built.get('court');
     if (!set?.loadShoot) return;
     const fresh = await set.loadShoot().catch(() => false);
+    if (fresh) recollectCourt();
     if (fresh && renderer && warmedEver && !warming && !disposed) warming = warmJob(renderer, false);
   };
   const startModels = (): void => {
@@ -402,9 +472,17 @@ export function createHallScene(deps: SceneDeps): HallScene {
   let lastCalls = 0;
   let lastTriangles = 0;
   const frame = (): void => {
+    film.cover = litness();
+    keepClear();
+    film.sync();
     if (pipeline) pipeline.pipeline.render();
     else need().render(scene, camera);
     const info = need().info.render;
+    // Debug and preview builds with ?gputime=1: the GPU's own time for this frame, collected in window.__gpuMs for the perf bench.
+    if ((import.meta.env.DEV || import.meta.env.VITE_HALL_DEBUG === '1') && gpuTimes) {
+      const r = need();
+      void r.resolveTimestampsAsync('render').then(() => gpuTimes?.push(r.info.render.timestamp));
+    }
     lastCalls = info.drawCalls;
     lastTriangles = info.triangles;
   };
@@ -417,6 +495,8 @@ export function createHallScene(deps: SceneDeps): HallScene {
     if (!reduceMotion) setLookTime(now / 1000);
     // A ladder step resizes the canvas, which clears it: take the step before this frame is drawn, never after.
     if (coarse && renderer && lastTickAt > 0 && governor.feed(now - lastTickAt, calm()) !== null) applyTier();
+    film.blend.step(lastFilmAt > 0 ? Math.min((now - lastFilmAt) / 1000, 0.1) : 0);
+    lastFilmAt = now;
     lastTickAt = now;
     dressTick(now);
     built.get(groupOf(active))?.update?.(now, camera);
@@ -704,7 +784,11 @@ export function createHallScene(deps: SceneDeps): HallScene {
   const api: HallScene = {
     async init(canvas, initialTier) {
       canvasEl = canvas;
-      const made = await createRenderer(canvas, window.location.search);
+      const made = await createRenderer(canvas, window.location.search, TIER_SETTINGS[initialTier].bloom);
+      if ((import.meta.env.DEV || import.meta.env.VITE_HALL_DEBUG === '1') && new URLSearchParams(window.location.search).get('gputime') === '1') {
+        gpuTimes = [];
+        (window as unknown as { __gpuMs: number[] }).__gpuMs = gpuTimes;
+      }
       if (disposed) {
         made.renderer.dispose();
         return;
@@ -720,16 +804,22 @@ export function createHallScene(deps: SceneDeps): HallScene {
       }
       activate(active); // a showPlace that ran before init keeps its place
       applyTier();
-      picker = createPicker({
-        canvas,
-        camera,
-        bus: deps.bus,
-        pickables: () => {
-          camera.updateMatrixWorld();
-          built.get(groupOf(active))?.fit?.(camera); // a tap before the first drawn frame meets the layout for this camera
-          return [...built.values()].flatMap((s) => s.pickables);
-        },
-      });
+      // The picker is a few hundred bytes of code nobody needs before the first tap: it comes in its own small chunk right after
+      // init (long before anyone can tap a frame), so the court's first frame does not carry it.
+      const loadPicker = (): Promise<typeof import('./picking')> => import('./picking');
+      void loadPicker().catch(() => new Promise((r) => setTimeout(r, 2000)).then(loadPicker)).then((m) => {
+        if (disposed) return;
+        picker = m.createPicker({
+          canvas,
+          camera,
+          bus: deps.bus,
+          pickables: () => {
+            camera.updateMatrixWorld();
+            built.get(groupOf(active))?.fit?.(camera); // a tap before the first drawn frame meets the layout for this camera
+            return [...built.values()].flatMap((s) => s.pickables);
+          },
+        });
+      }).catch((e: unknown) => console.warn('3D picking is off for this visit; the links on the page still work', e));
       // Hover (mouse and pen only): the shown place may light a pickable under the pointer.
       onMove = (e: PointerEvent): void => {
         if (e.pointerType === 'touch') return;
@@ -744,13 +834,18 @@ export function createHallScene(deps: SceneDeps): HallScene {
       lastMoveAt = -1e9; // the first pose is not a turn
       // On a touch screen (a slow CPU) the first compile runs here, in slices, before the first frame; elsewhere the first
       // frame compiles as before, which is fast enough there.
-      // Not with a post pass: compiling its scene pass before any frame has drawn makes WebGPU report the pass's output texture as
-      // used twice (validation errors on tablets at medium and high), so those tiers compile on the first frame as before.
-      if (coarse && !pipeline) {
+      // Never through the scene pass on WebGPU: compiling a pass before any frame has drawn makes WebGPU report the pass's depth and
+      // output textures as used twice (validation errors; measured on the low tier too). So only a WebGL 2 phone on low compiles here,
+      // in slices through the film pass (no such check there); a WebGPU phone compiles on its first frame, as the medium and high tiers do.
+      // Measured on a 4x throttled phone on low (docs in the PR): slicing on WebGPU, by compile or by draws into the dark, does not
+      // shorten the longest task, because one heavy material (the floor) builds in one piece wherever it is first met.
+      if (coarse && (!pipeline || (tier === 'low' && backend === 'WebGL2'))) {
         const first = warmOnce(made.renderer)
           .catch(() => undefined)
           .then(() => {
             if (initWarm === first) initWarm = null;
+            if (redrawAfterWarm && paused && framed && !disposed) frame();
+            redrawAfterWarm = false;
             swapper?.check();
           });
         initWarm = first;
@@ -854,6 +949,8 @@ export function createHallScene(deps: SceneDeps): HallScene {
     async renderNow() {
       if (!renderer) return;
       framed = true;
+      if (paused) liftDress();
+      if (paused || reduceMotion) film.blend.settle(); // a held frame shows the grade at rest, so captures repeat
       while (warming || initWarm) await (warming ?? initWarm);
       if (disposed || !renderer) return;
       // Props that follow the camera (the Locker room's phone) are placed for the pose just set, so a capture sees them.
@@ -908,7 +1005,7 @@ export function createHallScene(deps: SceneDeps): HallScene {
         built.forEach((set) => set.setRetireLevel?.(light, retire[light] as number));
       } else if (isShootLevel(light)) {
         shoot[light] = clampLevel(level);
-        built.forEach((set) => set.setShootLevel?.(light, shoot[light]));
+        built.forEach((set) => set.setShootLevel?.(light, shootDrawn(light, shoot[light], shade)));
       } else if (isRoomMove(light)) {
         moves[light] = clampLevel(level);
         built.forEach((set) => set.setMoveLevel?.(light, moves[light]));
@@ -961,6 +1058,8 @@ export function createHallScene(deps: SceneDeps): HallScene {
 
     setPaused(next) {
       paused = next;
+      // A pop-up (or a held frame) is a picture someone looks at: the dress-up's dark lifts now, and is never started after the room was shown.
+      if (next && framed) liftDress();
       if (renderer) startLoop();
     },
 
@@ -972,7 +1071,7 @@ export function createHallScene(deps: SceneDeps): HallScene {
         triangles: lastTriangles,
         pixelRatio: need().getPixelRatio(),
         shadows: need().shadowMap.enabled,
-        bloom: pipeline !== null,
+        bloom: pipeline?.bloom ?? false,
         built: [...built.keys()],
         active,
         lights: { ...levels },
@@ -991,6 +1090,7 @@ export function createHallScene(deps: SceneDeps): HallScene {
       if (onLeave) canvasEl?.removeEventListener('pointerleave', onLeave);
       resizeObserver?.disconnect();
       pipeline?.dispose();
+      film.dispose();
       renderer?.setAnimationLoop(null);
       built.forEach((set) => {
         scene.remove(set.group);

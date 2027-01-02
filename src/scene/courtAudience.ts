@@ -1,6 +1,7 @@
 // The courtside audience: where the chairs stand and who sits in them. Pure data: the arena instances the models over it.
 import type { QualityTier } from '../types';
-import { CUT, FLOOR, HEAD_ABOVE, HOOP, HOOP_SIGHT, LOWER, OVAL_LONGER, STAND, TUNNELS, courtSolids, inGap, ovalAt, ovalValue, partlyCovered, sightBlocker } from './courtLayout';
+import { CUT, FLOOR, HOOP, HOOP_SIGHT, LOWER, OVAL_LONGER, STAND, TUNNELS, inGap, ovalAt, ovalValue } from './courtLayout';
+import { HEAD_ABOVE, courtSolids, partlyCovered, sightBlocker } from './courtSight';
 
 export interface Seat {
   x: number;
@@ -15,13 +16,14 @@ export interface Seat {
 /** Skin tones, hair and clothes: everyday colours, a few brighter; no team colours. */
 export const SKIN_TONES: readonly number[] = [0xf1c9a5, 0xe0ac84, 0xc68863, 0xa86b45, 0x8a5233, 0x5e3a24];
 export const HAIR_TONES: readonly number[] = [0x14100d, 0x2a1d14, 0x4a3020, 0x7a5a36, 0xb08a52, 0x6b6b6b, 0xc9c2b4];
+/** No shirt is near a skin tone (tests/scene/audience.test.ts holds the distance). */
 export const CLOTH_TONES: readonly number[] = [
-  0x3d4a5c, 0x56606b, 0x6b5a4a, 0x4a5a48, 0x6a4e56, 0x2f3640, 0x7a7468, 0x4b5f73, 0x8a5a4a, 0x5a4a6a, // muted
-  0xc46a3c, 0x3f8f8a, 0xd0b04a, 0xb04a5a, 0x4a7fc4, // a few brighter
+  0x4a7aa0, 0x8fa9c0, 0x7b4f74, 0x6fa6a8, 0x6a86a8, 0x2c4a6c, 0xeee6d6, 0x5fa3c8, 0xd6a31f, 0x6478a0, // muted: blues, plum, cream, mustard
+  0xa04a5e, 0x58b0c0, 0xf0cf82, 0xc86a66, 0x3f92cc, // a few brighter
 ];
 
 /** Chairs allowed per tier (the people are about 92% of them). */
-export const SEATS_PER_TIER: Record<QualityTier, number> = { low: 60, medium: 60, high: 100 };
+export const SEATS_PER_TIER: Record<QualityTier, number> = { low: 84, medium: 150, high: 220 };
 
 /** Spacing of chairs along a row, metres. */
 export const CHAIR_PITCH = 0.64;
@@ -176,7 +178,10 @@ export function audienceSeats(tier: QualityTier): Seat[] {
     order.push(l.list[l.taken] as Spot);
     l.taken++;
   }
-  const spots = order.slice(0, SEATS_PER_TIER[tier]);
+  // Rows of two zones meet at the ends: the later chair of a pair that would touch is left out.
+  const apart: Spot[] = [];
+  for (const s of order) if (!apart.some((b) => Math.hypot(b.x - s.x, b.z - s.z) < 0.58)) apart.push(s);
+  const spots = apart.slice(0, SEATS_PER_TIER[tier]);
   const pick = <T,>(a: readonly T[]): T => a[Math.floor(rand() * a.length) % a.length]!;
   const near = (a: Spot, dx: number, dz: number): boolean => spots.some((b) => b !== a && Math.hypot(b.x - dx, b.z - dz) < 0.2);
   return spots.map((s, i) => {

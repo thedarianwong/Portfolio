@@ -68,23 +68,29 @@ describe('tier caps', () => {
   it('one beam peaks at or under 0.25 before tone mapping', () => {
     expect(COURT_LOOK.beam.peak * Math.max(...COURT_LOOK.beam.color)).toBeLessThanOrEqual(0.25);
   });
-  it('beam, ribbon and streak hues stay between 200 and 230 degrees', () => {
-    for (const [r, g, b] of [COURT_LOOK.beam.color, COURT_LOOK.ribbon.color, COURT_LOOK.lamp.color]) {
-      const max = Math.max(r, g, b);
-      const d = max - Math.min(r, g, b);
-      expect(max).toBe(b);
-      const hue = 60 * (4 + (r - g) / d);
-      expect(hue).toBeGreaterThanOrEqual(200);
-      expect(hue).toBeLessThanOrEqual(230);
+  // M6-B (ADR-005): the lamps and their beams are the late sun, warm; the ribbon is the sky, cool. Was: all between 200 and 230 degrees.
+  const hueOf = ([r, g, b]: readonly number[]): number => {
+    const max = Math.max(r!, g!, b!);
+    const d = max - Math.min(r!, g!, b!);
+    if (max === r) return (60 * ((g! - b!) / d) + 360) % 360;
+    return max === g ? 60 * (2 + (b! - r!) / d) : 60 * (4 + (r! - g!) / d);
+  };
+  it('beam and lamp hues stay warm (25 to 50 degrees), the ribbon sky blue (190 to 215)', () => {
+    for (const c of [COURT_LOOK.beam.color, COURT_LOOK.lamp.color]) {
+      expect(hueOf(c)).toBeGreaterThanOrEqual(25);
+      expect(hueOf(c)).toBeLessThanOrEqual(50);
     }
+    expect(hueOf(COURT_LOOK.ribbon.color)).toBeGreaterThanOrEqual(190);
+    expect(hueOf(COURT_LOOK.ribbon.color)).toBeLessThanOrEqual(215);
   });
 });
 
 describe('floor streak', () => {
-  it('is a faint cool-neutral reflection (blue leads, little saturation), so the floor does not turn teal in the dark', () => {
+  it('is a faint warm reflection of the late sun (red leads, gentle saturation), so the floor does not turn orange in the dark', () => {
+    // M6-B: was cool-neutral (blue led, saturation at most 0.2).
     const [r, g, b] = COURT_LOOK.floorStreak.color;
-    expect(b).toBe(Math.max(r, g, b));
-    expect((b - Math.min(r, g, b)) / b).toBeLessThanOrEqual(0.2);
+    expect(r).toBe(Math.max(r, g, b));
+    expect((r - Math.min(r, g, b)) / r).toBeLessThanOrEqual(0.4);
   });
 });
 

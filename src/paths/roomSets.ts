@@ -121,9 +121,9 @@ const TALL = viewOf(SHOOT_STAND.endTall, SHOOT_LOOK_TALL);
  */
 export const SIGNS = {
   most: 7,
-  /** `aside`: from the middle of the view to a column; `left`, `right`: how high its middle is; `pitch`: from sign to sign; `top`: the one over the arc. */
-  wide: { width: 0.15, height: 0.18, aside: 0.455, left: 0.01, right: -0.09, pitch: 0.215, top: 0.305 },
-  tall: { width: 0.194, height: 0.2328, aside: 0.217, left: -0.12, right: -0.12, pitch: 0.27, top: 0.415 },
+  /** `aside`: from the middle of the view to a column; `left`, `right`: how high its middle is; `pitch`: from sign to sign; `top`, `over`: the one over the arc, its height and how far right. On a phone the right column sits higher, so its first name clears the jumbotron's. */
+  wide: { width: 0.15, height: 0.18, aside: 0.455, left: 0.01, right: -0.09, pitch: 0.215, top: 0.305, over: 0 },
+  tall: { width: 0.194, height: 0.2328, aside: 0.217, left: -0.12, right: -0.05, pitch: 0.27, top: 0.415, over: -0.013 },
   /** As the ball passes, the icon flashes up at `scale` times its size for `seconds`, one at a time. There is room for it. */
   flash: { scale: 1.25, seconds: 0.35 },
   /** SignSpot.tilt of the wide view. */
@@ -150,12 +150,12 @@ export const passAt = (i: number, n: number): number => (RIM_LEVEL * (i + 1)) / 
 /** Sign `i` (from 0) of `n`, in the order of the list, as deep in the view as its point of the arc. `tall`: the window is taller than wide. */
 export function signAt(i: number, n: number, tall = false): SignSpot {
   const { eye, yaw, tilt } = tall ? TALL : WIDE;
-  const { width, height, aside, left, right, pitch, top } = tall ? SIGNS.tall : SIGNS.wide;
+  const { width, height, aside, left, right, pitch, top, over } = tall ? SIGNS.tall : SIGNS.wide;
   const on = arcAt((i + 1) / (n + 1));
   // 0 over the top, below it up the left side, above it down the right side.
   const side = Math.sign(2 * i - (n - 1));
   const row = (side < 0 ? i : n - 1 - i) - (Math.floor(n / 2) - 1) / 2;
-  const across = side * aside;
+  const across = side === 0 ? over : side * aside;
   const high = side === 0 ? top : (side < 0 ? left : right) + pitch * row;
   const [sy, cy, st, ct] = [Math.sin(yaw), Math.cos(yaw), Math.sin(tilt), Math.cos(tilt)];
   const deep = ((on.x - eye.x) * sy + (eye.z - on.z) * cy) * ct + (on.y - eye.y) * st;
@@ -166,7 +166,7 @@ export function signAt(i: number, n: number, tall = false): SignSpot {
     height: height * deep,
     turn: -yaw,
     tilt,
-    tie: side === 0 ? at(0, high - height / 2) : at(across - (side * width) / 2, high),
+    tie: side === 0 ? at(over, high - height / 2) : at(across - (side * width) / 2, high),
     on,
     flight: passAt(i, n),
   };

@@ -17,7 +17,7 @@ describe('poses', () => {
     expect(PLACE_POSES.work).toEqual(inRoom('work', at(3.2, 1.3, -4.6, 52)));
     expect(TALL_POSES.work).toEqual(inRoom('work', at(0, 1.25, -4.6, 56)));
     expect(PLACE_POSES.research).toEqual(inRoom('research', at(0, 2.1, -6, 50)));
-    expect(TALL_POSES.research).toEqual(inRoom('research', at(1.7, 2.0, -6, 62)));
+    expect(TALL_POSES.research).toEqual(inRoom('research', at(1.7, 2.0, -6, 67)));
     const [desk, phone] = [await rig({ aspect: 1280 / 800 }), await rig({ aspect: 390 / 844 })];
     for (const room of ['work', 'research'] as const) {
       expect(desk.paths.endPose(room)).toEqual(PLACE_POSES[room]);

@@ -22,15 +22,15 @@ const END_Z = -HALL_SIZE.depth / 2; // the end wall
 type Kit = 'cups' | 'medals' | 'plates' | 'tall' | 'stand';
 
 const COLOR = {
-  velvet: 0x5a0c18,
-  lacquer: 0x4a0f18,
+  velvet: 0x1d5a86,
+  lacquer: 0x1a4a70,
   ivory: 0xf0e4c8,
   paper: 0xf4ecd8,
   ball: 0xd8601c,
   seam: 0x1c1008,
-  ribbonRed: 0xb01830,
+  ribbonRed: 0x2f86be,
   ribbonIvory: 0xf2e8d0,
-  ribbonDeep: 0x7a0f22,
+  ribbonDeep: 0x1a5a88,
 };
 
 /** What a tier gets: segments round a cup, and whether the small extras are there at all. */
@@ -407,7 +407,7 @@ export const CASE_SCALE = 0.8;
 /** Pre-scale length along the wall (2.9 m drawn, in a 4.5 m bay). */
 const CASE_LENGTH = 3.6;
 /** Where the back of a case stands off the wall: about 0.8 m of daylight behind it, chosen by projecting through the end camera (whole case visible past the pillars, front well behind the pillars' inner face at x = 4.25). */
-const WALL_GAP = 0.9;
+const WALL_GAP = 1.5;
 /** Which kit stands in each bay, front to back. The plates are the case ready for certificates; the walk-in passes it early. */
 const LEFT_KITS: readonly Kit[] = ['cups', 'plates', 'medals', 'cups'];
 const RIGHT_KITS: readonly Kit[] = ['medals', 'cups', 'cups', 'medals'];

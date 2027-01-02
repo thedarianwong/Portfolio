@@ -96,6 +96,25 @@ export function plateInk(base: number, trim: number): Ink {
   return { company, title: stronger };
 }
 
+/**
+ * How much the plate's fill (never the jersey) moves away from its lettering, in linear light: the room's warm light and shade
+ * eat part of the painted contrast, so a mid-tone brand colour goes a little deeper under light ink, a little lighter under
+ * dark ink. 1 when the painted contrast already has room to spare (7 : 1).
+ */
+export function plateTone(base: number, ink: number): number {
+  const c = contrast(base, ink);
+  if (c >= 7) return 1;
+  return ink > 0x808080 ? 0.64 : 1.18;
+}
+
+/** The plate's fill as painted: the brand colour moved by `plateTone`, in linear light (what a colour multiply does in the renderer). */
+export function tonedPlate(base: number, ink: number): number {
+  const k = plateTone(base, ink);
+  const enc = (v: number): number => Math.round(255 * (v <= 0.0031308 ? v * 12.92 : 1.055 * Math.max(0, v) ** (1 / 2.4) - 0.055));
+  const ch = (shift: number): number => Math.min(255, Math.max(0, enc(lin(((base >> shift) & 255) / 255) * k)));
+  return (ch(16) << 16) | (ch(8) << 8) | ch(0);
+}
+
 /** The plate's box in the locker's own coordinates (for SceneApi.screenRect): the whole plate. */
 export function plateBox(): [number, number, number, number, number, number] {
   const P = L.plate;

@@ -110,44 +110,6 @@ export function placeLights(
   return { group, key };
 }
 
-export interface ShellOptions {
-  width: number;
-  depth: number;
-  height: number;
-  floor: THREE.ColorRepresentation;
-  wall: THREE.ColorRepresentation;
-}
-
-/** Floor, ceiling and four walls centred on x = 0, spanning z = -depth/2 .. depth/2. */
-export function shell(o: ShellOptions): THREE.Group {
-  const g = new THREE.Group();
-  const floor = std(o.floor, 0.85);
-  const wall = std(o.wall, 0.9);
-  const { width: w, depth: d, height: h } = o;
-  const floorMesh = new THREE.Mesh(new THREE.PlaneGeometry(w, d), floor);
-  floorMesh.rotation.x = -Math.PI / 2;
-  floorMesh.receiveShadow = true;
-  const ceil = new THREE.Mesh(new THREE.PlaneGeometry(w, d), wall);
-  ceil.rotation.x = Math.PI / 2;
-  ceil.position.y = h;
-  const back = new THREE.Mesh(new THREE.PlaneGeometry(w, h), wall);
-  back.position.set(0, h / 2, -d / 2);
-  back.receiveShadow = true;
-  const front = new THREE.Mesh(new THREE.PlaneGeometry(w, h), wall);
-  front.position.set(0, h / 2, d / 2);
-  front.rotation.y = Math.PI;
-  const left = new THREE.Mesh(new THREE.PlaneGeometry(d, h), wall);
-  left.position.set(-w / 2, h / 2, 0);
-  left.rotation.y = Math.PI / 2;
-  left.receiveShadow = true;
-  const right = new THREE.Mesh(new THREE.PlaneGeometry(d, h), wall);
-  right.position.set(w / 2, h / 2, 0);
-  right.rotation.y = -Math.PI / 2;
-  right.receiveShadow = true;
-  g.add(floorMesh, ceil, back, front, left, right);
-  return g;
-}
-
 /** Disposes geometries and materials (and their textures) under `root`. */
 export function disposeTree(root: THREE.Object3D): void {
   const seen = new Set<unknown>();

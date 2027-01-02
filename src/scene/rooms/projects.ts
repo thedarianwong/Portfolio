@@ -23,6 +23,7 @@ import { setPick, type BuildContext, type BuiltSet, type StagedBuild } from './c
 import { buildCases, type Trophies } from './projectsCases';
 import { loadTrophies } from './projectsTrophies';
 import { dropFlagBase, FLAG_FONT, paintCarpet, paintFace, paintFlag, paintFlagBase, paintFloor, paintStone } from './projectsPaint';
+import { markReadable } from '../readable';
 
 type Level = ReturnType<typeof uniform<'float'>>;
 
@@ -126,12 +127,12 @@ export function* buildProjectsStaged({ exhibits, tier = 'medium', trophies: give
   // ---- Floor, carpet ------------------------------------------------------------------------------------------
   const floor = new THREE.Mesh(
     own(new THREE.PlaneGeometry(HALL_W, HALL_D).rotateX(-Math.PI / 2)),
-    new THREE.MeshStandardNodeMaterial({ color: floorTex ? 0xffffff : 0x5a2a24, map: floorTex, roughness: 0.16, metalness: 0.25 }),
+    new THREE.MeshStandardNodeMaterial({ color: floorTex ? 0xffffff : 0x6a4634, map: floorTex, roughness: 0.16, metalness: 0.25 }),
   );
   floor.receiveShadow = true;
   const carpet = new THREE.Mesh(
     own(new THREE.PlaneGeometry(HALL_CARPET_WIDTH, HALL_D).rotateX(-Math.PI / 2).translate(0, 0.012, 0)),
-    new THREE.MeshStandardNodeMaterial({ color: carpetTex ? 0xffffff : 0xa5162c, map: carpetTex, roughness: 0.95 }),
+    new THREE.MeshStandardNodeMaterial({ color: carpetTex ? 0xffffff : 0x28608e, map: carpetTex, roughness: 0.95 }),
   );
   carpet.receiveShadow = true;
   group.add(floor, carpet);
@@ -167,7 +168,7 @@ export function* buildProjectsStaged({ exhibits, tier = 'medium', trophies: give
     new THREE.PlaneGeometry(HALL_W, SPRING).rotateY(Math.PI).translate(0, SPRING / 2, HALL_D / 2),
   ])!;
   shaped.push(wallGeo);
-  const wallMat = new THREE.MeshStandardNodeMaterial({ color: stoneTex ? L.stone.wall : 0x8a6a58, map: stoneTex, roughness: 0.88 });
+  const wallMat = new THREE.MeshStandardNodeMaterial({ color: stoneTex ? L.stone.wall : 0xb08660, map: stoneTex, roughness: 0.88 });
   wallMat.emissiveNode = v3(L.uplight.wallColor).mul(smoothstep(L.uplight.height, 0, positionWorld.y)).mul(fill.mul(L.uplight.wall)) as never;
   const walls = new THREE.Mesh(wallGeo, wallMat);
   walls.receiveShadow = true;
@@ -178,7 +179,7 @@ export function* buildProjectsStaged({ exhibits, tier = 'medium', trophies: give
   vaultGeo.scale(1, (HALL_SIZE.height - SPRING) / (HALL_W / 2), 1);
   vaultGeo.translate(0, SPRING, 0);
   shaped.push(vaultGeo);
-  const vaultMat = new THREE.MeshStandardNodeMaterial({ color: vaultTex ? L.stone.vault : 0x7a5a4a, map: vaultTex, roughness: 0.9, side: THREE.BackSide });
+  const vaultMat = new THREE.MeshStandardNodeMaterial({ color: vaultTex ? L.stone.vault : 0x9a6e4c, map: vaultTex, roughness: 0.9, side: THREE.BackSide });
   vaultMat.emissiveNode = v3(L.uplight.color).mul(smoothstep(HALL_SIZE.height + 0.5, SPRING - 1, positionWorld.y)).mul(fill.mul(L.uplight.vault)) as never;
   group.add(new THREE.Mesh(vaultGeo, vaultMat));
 
@@ -189,7 +190,7 @@ export function* buildProjectsStaged({ exhibits, tier = 'medium', trophies: give
   lunette.lineTo(HALL_W / 2, SPRING);
   lunette.absellipse(0, SPRING, HALL_W / 2, HALL_SIZE.height - SPRING, 0, Math.PI, false, 0);
   lunette.closePath();
-  const wallBase = new THREE.Color(0x8c5c3f);
+  const wallBase = new THREE.Color(0xb07a50);
   const endMat = new THREE.MeshBasicNodeMaterial();
   let wallGlow: ReturnType<typeof float> = float(0) as never;
   const slots = frameSlots();
@@ -200,7 +201,7 @@ export function* buildProjectsStaged({ exhibits, tier = 'medium', trophies: give
   // A faint warm stone texture keeps the wall from reading flat.
   const endStone = canvasTexture(stoneCanvas, [1, 1]);
   const stoneRgb = endStone ? texture(endStone, positionLocal.xy.div(4.5)).rgb : vec3(1, 1, 1);
-  endMat.colorNode = vec3(wallBase.r, wallBase.g, wallBase.b).mul(stoneRgb.mul(1.5)).mul(wallGlow.clamp(0, 1)) as never;
+  endMat.colorNode = vec3(wallBase.r, wallBase.g, wallBase.b).mul(stoneRgb.mul(0.9)).mul(wallGlow.clamp(0, 1)) as never;
   const endGeo = new THREE.ShapeGeometry(lunette, 24);
   shaped.push(endGeo);
   const endWall = new THREE.Mesh(endGeo, endMat);
@@ -236,7 +237,7 @@ export function* buildProjectsStaged({ exhibits, tier = 'medium', trophies: give
   const shafts = new THREE.InstancedMesh(shaftGeo, shaftMat, n);
   const plinthGeo = new THREE.BoxGeometry(1.5, 0.9, 1.5).translate(0, 0.45, 0);
   shaped.push(plinthGeo);
-  const plinths = new THREE.InstancedMesh(plinthGeo, new THREE.MeshStandardNodeMaterial({ color: 0x5c1520, roughness: 0.5, metalness: 0.1 }), n);
+  const plinths = new THREE.InstancedMesh(plinthGeo, new THREE.MeshStandardNodeMaterial({ color: 0x1f4a6e, roughness: 0.5, metalness: 0.1 }), n);
   const goldParts = mergeGeometries([
     new THREE.TorusGeometry(0.62, 0.12, 12, 40).rotateX(Math.PI / 2).translate(0, 1.02, 0),
     new THREE.CylinderGeometry(0.88, 0.56, 0.6, 40).translate(0, 9.7, 0),
@@ -340,14 +341,14 @@ export function* buildProjectsStaged({ exhibits, tier = 'medium', trophies: give
     const t = flagTextures[i];
     const node = t ? texture(t) : null;
     flagNodes[i] = node;
-    mat.colorNode = (node ?? vec3(0.6, 0.08, 0.14)) as never;
-    mat.emissiveNode = (node ? node.rgb : vec3(0.6, 0.08, 0.14)).mul(drape.mul(L.flag.glow)) as never;
+    mat.colorNode = (node ?? vec3(0.08, 0.34, 0.56)) as never;
+    mat.emissiveNode = (node ? node.rgb : vec3(0.08, 0.34, 0.56)).mul(drape.mul(L.flag.glow)) as never;
     const p = positionLocal;
     const y = max(p.y, drape.mul(-FLAG_H)); // unfurl: the cloth below the front collapses onto it
     const sway = sin(p.x.mul(5).add(time.mul(1.1)).add(i)).mul(L.flag.sway).mul(y.div(-FLAG_H));
     mat.positionNode = vec3(p.x, y, p.z.add(sway)) as never;
     flagMats.push(mat);
-    const flag = new THREE.Mesh(flagGeo, mat);
+    const flag = markReadable(new THREE.Mesh(flagGeo, mat));
     flag.position.set(slot.x, HALL_BANNER.top, slot.z);
     flag.frustumCulled = false;
     group.add(flag);
@@ -432,7 +433,7 @@ export function* buildProjectsStaged({ exhibits, tier = 'medium', trophies: give
     faceNodes[i] = fn;
     faceMat.colorNode = (fn ? fn.rgb : rgb(0xe4ded0)).mul(min(spot.add(edge.mul(L.frame.face)), 1).mul(gain).add(hv.mul(L.frame.hoverLift))) as never;
     faceMat.userData.level = spot;
-    const face = new THREE.Mesh(own(new THREE.PlaneGeometry(slot.width - t * 2, slot.height - t * 2)), faceMat);
+    const face = markReadable(new THREE.Mesh(own(new THREE.PlaneGeometry(slot.width - t * 2, slot.height - t * 2)), faceMat));
     face.position.set(slot.x, slot.y, slot.z + 0.04);
     for (const m of [frame, face]) {
       setPick(m, target);
@@ -452,10 +453,16 @@ export function* buildProjectsStaged({ exhibits, tier = 'medium', trophies: give
     );
     halo.position.set(slot.x, slot.y, slot.z - 0.1);
     // A light cone from above and a pool on the floor, both shader effects.
-    const cone = new THREE.Mesh(coneGeo, additive(warm, uv().y.pow(1.4).mul(spot).mul(L.cone.strength)));
+    const cone = new THREE.Mesh(coneGeo, additive(warm, uv().y.pow(centre ? 1.4 : 2.6).mul(spot).mul(centre ? L.cone.strength : L.cone.side.strength)));
     cone.material.side = THREE.DoubleSide;
     cone.position.set(slot.x, slot.y + 3.7, slot.z + 1.2);
     cone.rotation.x = 0.12;
+    if (!centre) {
+      // The flags hang in front of the side frames' beams and hid all but their faint ends: these start just under the flag.
+      const k = L.cone.side;
+      cone.scale.set(k.wide, k.long, k.wide);
+      cone.position.set(slot.x, slot.y + k.top - 3.5 * k.long, slot.z + 0.9);
+    }
     const pool = new THREE.Mesh(sharedPool, additive(warm, float(1).sub(smoothstep(0.1, 0.5, length(uv().sub(0.5)))).pow(1.4).mul(spot).mul(0.4)));
     pool.position.set(slot.x, 0.04, FRAME_Z + 2.4);
     group.add(halo, cone, pool);

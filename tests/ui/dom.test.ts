@@ -73,7 +73,7 @@ describe('simple mode (no canvas, same content)', () => {
     expect(document.documentElement.dataset['mode']).toBe('simple');
     expect(document.querySelector<HTMLElement>('#hall-stage')?.hidden).toBe(true);
     expect(document.body.dataset['room']).toBe('work');
-    expect(document.body.style.getPropertyValue('--room-field')).toBe('#4B2E83');
+    expect(document.body.style.getPropertyValue('--room-field')).toBe('#3F97CC');
     expect((document.querySelector('.panel-close') as HTMLElement).hidden).toBe(true);
     rig.stop();
   });
@@ -246,7 +246,7 @@ describe('jumbotron (FR-9)', () => {
 
   it('gives each sign its room colour from the palettes', async () => {
     const rig = await setup('/court', 'simple');
-    expect(link('/projects').style.getPropertyValue('--room-field')).toBe('#8E1B2C');
+    expect(link('/projects').style.getPropertyValue('--room-field')).toBe('#E9B85C');
     rig.stop();
   });
 
@@ -526,7 +526,8 @@ describe('imports (spec check 12)', () => {
 
 
 describe('target size (WCAG 2.2 AA 2.5.8, at least 24 px; the CSS asks for 44)', () => {
-  const css = readFileSync('src/ui/hall.css', 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+  // The buttons' own sizes are in buttons.css (M6-B), the bar and the signs in hall.css.
+  const css = (readFileSync('src/ui/buttons.css', 'utf8') + readFileSync('src/ui/hall.css', 'utf8')).replace(/\/\*[\s\S]*?\*\//g, '');
   const minHeight = (selector: string): number => {
     const block = css.split('}').find((b) => b.split('{')[0]?.split(',').some((s) => s.trim() === selector));
     const m = /min-height:\s*(\d+)px/.exec(block ?? '');

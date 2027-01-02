@@ -7,11 +7,14 @@ import { texture, uniform, vec3 } from 'three/tsl';
 import type { RoomMove, WalkLight } from '../../types';
 import { PRESS_SET } from '../../paths/roomSets';
 import { clampLevel } from '../reveal';
-import { box, shell, std, type BuildContext, type BuiltSet } from './common';
+import { box, std, type BuildContext, type BuiltSet } from './common';
+import { shell } from './shell';
 import { flashAt, PRESS_FLASH_TIMES } from './pressFlash';
 import { paintPlate, paintWall } from './pressPaint';
 import { buildPressRoom } from './pressRoom';
 import { buildPressPeople, reporterSeats, type PressPeople } from './pressPeople';
+import { markReadable } from '../readable';
+import { paintPlaster, paintWood, tileTexture, TILE_METRES, worldTile } from './pressSurface';
 
 const S = PRESS_SET;
 const WALL_W = 9;
@@ -26,16 +29,28 @@ export function buildPress({ palette, tier }: BuildContext): BuiltSet {
   const rise = uniform(0);
   const keyU = uniform(0);
 
+  // Painted surfaces (pressSurface.ts): each is one tile laid by world position; without a DOM the plain colours stay.
+  const surface = (paint: HTMLCanvasElement | null, metres: number, vertical = false): unknown => {
+    if (!paint) return undefined;
+    return worldTile(keep(tileTexture(paint)), metres, vertical);
+  };
+
   // The room: 14 wide, 16 deep, 4.6 high, from the wall behind the stage (z = 4.2) towards the reporters.
-  const room = shell({ width: S.room.width, depth: S.room.depth, height: S.room.height, floor: 0x262a36, wall: 0x2b303c });
+  const room = shell({ width: S.room.width, depth: S.room.depth, height: S.room.height, floor: 0x86603f,
+    wall: 0x44688c,
+    floorNode: surface(paintWood(tier ?? 'medium', 0x86603f, 6, 51), TILE_METRES.wood),
+    wallNode: surface(paintPlaster(tier ?? 'medium', 0x44688c), TILE_METRES.plaster),
+  });
   room.position.z = S.stage.back - S.room.depth / 2;
   group.add(room);
 
   // The stage, its lit front edge, and three steps up its left side.
-  const stageMat = std(0x2a2d36, 0.7);
+  const stageMat = std(0xa87850, 0.7);
+  const stageWood = surface(paintWood(tier ?? 'medium', 0xa87850, 5, 31), TILE_METRES.wood);
+  if (stageWood) stageMat.colorNode = stageWood as never;
   const top = S.stage.height;
   box(stageMat, S.stage.width, top, S.stage.back - S.stage.front, 0, top / 2, (S.stage.front + S.stage.back) / 2, group);
-  const edge = new THREE.MeshStandardNodeMaterial({ color: 0x10131a, emissive: new THREE.Color(0x9db8ff), emissiveIntensity: 0, roughness: 0.4 });
+  const edge = new THREE.MeshStandardNodeMaterial({ color: 0x10131a, emissive: new THREE.Color(0xffe0a0), emissiveIntensity: 0, roughness: 0.4 });
   edge.emissiveNode = (rise as never as { mul(n: number): never }).mul(0.9) as never;
   box(edge, S.stage.width, 0.04, 0.05, 0, top - 0.02, S.stage.front - 0.02, group);
   const stepW = (S.steps.toX - S.steps.fromX) / S.steps.count;
@@ -46,7 +61,7 @@ export function buildPress({ palette, tier }: BuildContext): BuiltSet {
 
   // The wall behind: the step-and-repeat, painted, lit by itself and a wash.
   const wallTex = paintWall(tier ?? 'medium', { width: WALL_W, height: WALL_H });
-  const wallMat = new THREE.MeshStandardNodeMaterial({ color: 0x1b2d6a, roughness: 0.8 });
+  const wallMat = new THREE.MeshStandardNodeMaterial({ color: 0x1f6a9c, roughness: 0.8 });
   if (wallTex) {
     keep(wallTex);
     wallMat.colorNode = texture(wallTex) as never;
@@ -62,7 +77,7 @@ export function buildPress({ palette, tier }: BuildContext): BuiltSet {
   // The same wall again down the right side of the stage and room, so the walk up the steps passes it: seen behind the table from the steps.
   const SIDE = { length: 13, z0: S.stage.back, height: 3.4 };
   const sideTex = paintWall(tier ?? 'medium', { width: SIDE.length, height: SIDE.height });
-  const sideMat = new THREE.MeshStandardNodeMaterial({ color: 0x1b2d6a, roughness: 0.8 });
+  const sideMat = new THREE.MeshStandardNodeMaterial({ color: 0x1f6a9c, roughness: 0.8 });
   if (sideTex) {
     keep(sideTex);
     sideMat.colorNode = texture(sideTex) as never;
@@ -74,14 +89,17 @@ export function buildPress({ palette, tier }: BuildContext): BuiltSet {
   side.rotation.y = -Math.PI / 2;
   keep(side.geometry);
   group.add(side);
-  const dressing = buildPressRoom();
+  const dressing = buildPressRoom(tier ?? 'medium');
   group.add(dressing.group);
 
   // The table: a black cloth to the floor, a top slab, one mic, a glass of water and the name plate facing the room.
   const T = S.table;
-  const cloth = std(0x07080a, 0.95);
+  const cloth = std(0x1c4462, 0.95);
   box(cloth, T.width - 0.04, T.top - 0.04, T.depth - 0.04, T.x, top + (T.top - 0.04) / 2, T.z, group);
-  box(std(0x16181d, 0.35, 0.2), T.width, 0.04, T.depth + 0.1, T.x, top + T.top - 0.02, T.z, group);
+  const topMat = std(0xb98250, 0.35, 0.2);
+  const topWood = surface(paintWood(tier ?? 'medium', 0xb98250, 3, 41), TILE_METRES.wood);
+  if (topWood) topMat.colorNode = topWood as never;
+  box(keep(topMat), T.width, 0.04, T.depth + 0.1, T.x, top + T.top - 0.02, T.z, group);
   const deck = top + T.top;
   const micMat = std(0x0d0e11, 0.35, 0.7);
   const stand = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.055, 0.02, 14), micMat);
@@ -89,8 +107,11 @@ export function buildPress({ palette, tier }: BuildContext): BuiltSet {
   const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.2, 8), micMat);
   neck.position.set(0.35, deck + 0.12, T.z - 0.05);
   const head = new THREE.Mesh(new THREE.CapsuleGeometry(0.02, 0.07, 4, 10), micMat);
-  head.position.set(0.35, deck + 0.24, T.z - 0.09);
-  head.rotation.x = Math.PI / 2.6;
+  // The head's back end sits on the neck's top (a gooseneck bend): the capsule is 0.11 long, tilted towards -z and slightly up.
+  head.rotation.x = -Math.PI / 2.6;
+  head.position.set(0.35, deck + 0.22 + Math.cos(Math.PI / 2.6) * 0.055, T.z - 0.05 - Math.sin(Math.PI / 2.6) * 0.055);
+  const joint = new THREE.Mesh(new THREE.SphereGeometry(0.013, 8, 6), micMat);
+  joint.position.set(0.35, deck + 0.22, T.z - 0.05);
   const glass = new THREE.Mesh(
     new THREE.CylinderGeometry(0.036, 0.03, 0.1, 14),
     new THREE.MeshStandardNodeMaterial({ color: 0x9fc4d6, roughness: 0.1, transparent: true, opacity: 0.55 }),
@@ -103,23 +124,23 @@ export function buildPress({ palette, tier }: BuildContext): BuiltSet {
     plateMat.colorNode = texture(plateTex) as never;
   }
   // Half the old size, on a small foot so it stands up off the cloth: high enough to be seen above the question panel.
-  const plate = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.085, 0.01), plateMat);
+  const plate = markReadable(new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.085, 0.01), plateMat));
   plate.position.set(0.02, deck + 0.125, T.z - T.depth / 2 + 0.05);
   plate.rotation.x = -0.2;
   const foot = std(0x15171c, 0.6);
   keep(foot);
   const toe = box(foot, 0.1, 0.08, 0.025, 0.02, deck + 0.04, T.z - T.depth / 2 + 0.05);
-  group.add(stand, neck, head, glass, plate, toe);
+  group.add(stand, neck, joint, head, glass, plate, toe);
   [micMat, plateMat].forEach(keep);
 
   // The chair behind the table: the visitor sits in it.
-  const leather = std(0x1b1d22, 0.6);
+  const leather = std(0x28506c, 0.6);
   box(leather, 0.52, 0.08, 0.5, S.seat.x, top + 0.45, S.seat.z, group);
   box(leather, 0.52, 0.58, 0.07, S.seat.x, top + 0.78, S.seat.z + 0.27, group);
   box(std(0x0d0e11, 0.5, 0.6), 0.06, 0.42, 0.06, S.seat.x, top + 0.22, S.seat.z, group);
 
   // Lights: a hemisphere for the room, a key over the table, a wash for the stage and wall, a pool on the asker, one local flash.
-  const hemi = new THREE.HemisphereLight(0x9bb2e6, 0x14161c, 0);
+  const hemi = new THREE.HemisphereLight(0xffdcb8, 0x6a7c84, 0);
   const key = new THREE.SpotLight(palette.keyLight, 0, 0, 0.62, 0.6, 2);
   key.position.set(0, 4.4, S.seat.z + 0.9);
   key.target.position.set(0, top + T.top, T.z);
@@ -127,7 +148,7 @@ export function buildPress({ palette, tier }: BuildContext): BuiltSet {
   key.shadow.normalBias = 0.02;
   key.shadow.camera.near = 1;
   key.shadow.camera.far = 14;
-  const wash = new THREE.SpotLight(0xbccdff, 0, 0, 0.8, 0.7, 2);
+  const wash = new THREE.SpotLight(0xfff0d4, 0, 0, 0.8, 0.7, 2);
   wash.position.set(0, 4.4, -1.8);
   wash.target.position.set(0, top + 1.4, S.stage.back - 0.4);
   const asker = new THREE.SpotLight(0xffe2b0, 0, 0, 0.26, 0.7, 2);

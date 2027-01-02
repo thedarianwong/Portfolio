@@ -21,11 +21,15 @@ export interface TextRow { text: string; size: number; y: number; kind: 'company
 /** Clear space kept on every side of the lettering, as a share of the plate's width and of its height (Darian: at least 8%). */
 export const PLATE_PAD = 0.1;
 
+/** The plate's fixed grid, as shares of its height: the same on every plate, so the company, the rule and the dates line up. */
+export const PLATE_GRID = { company: 0.16, role: 0.105, dates: 0.082, gap: 0.06 } as const;
+
 /**
- * Where the company, the title and the dates go on a w x h plate: three blocks in falling size (the company as large as it
- * fits and may wrap, the title under it, the dates last), an even gap between blocks, the whole stack centred, all inside the
- * plate minus PLATE_PAD on each side. `measure(size, text, kind)` is the width in px. Pure, so tests can use any measure.
- * Rows are centre-lines: a row at y with size s fills y - s/2 .. y + s/2.
+ * Where the company, the role and the dates go on a w x h plate. The grid is fixed: the company at one size, a rule, room for TWO
+ * lines of role (a one-line role is centred in that room), then the dates, the whole stack centred inside the plate minus
+ * PLATE_PAD. So the company, the rule and the dates sit at the same height and size on every plate whatever the role's length.
+ * Only a text too wide for the plate steps down (the company wraps); it then moves the whole grid, never the role alone.
+ * `measure(size, text, kind)` is the width in px. Pure. Rows are centre-lines: a row at y with size s fills y - s/2 .. y + s/2.
  */
 export function layoutPlateText(measure: (size: number, text: string, kind: 'company' | 'title' | 'dates') => number, company: string, title: string, dates: string, w: number, h: number): TextRow[] {
   const iw = w * (1 - 2 * PLATE_PAD);
@@ -33,31 +37,36 @@ export function layoutPlateText(measure: (size: number, text: string, kind: 'com
   const lineH = 1.08;
   const hasTitle = title.trim() !== '';
   const hasDates = dates.trim() !== '';
-  // A hyphenated name may break after the hyphen ("Malaysia-" / "Singaporean"), so a long one can be set larger.
-  const cf = fitTitle((s, t) => measure(s, t, 'company'), company.replace(/-(?=\S)/g, '- '), iw, ih * (hasTitle || hasDates ? 0.5 : 0.9), h * 0.24, h * 0.07, lineH);
-  const c = { size: cf.size, lines: cf.lines.map((l) => l.replace(/- /g, '-')) };
-  const tMax = Math.min(c.size * 0.75, h * 0.15);
-  const t = hasTitle ? fitTitle((s, x) => measure(s, x, 'title'), title, iw, ih * 0.3, tMax, h * 0.05, lineH) : { size: 0, lines: [] as string[] };
-  let ds = hasDates ? Math.min(hasTitle ? t.size * 0.9 : c.size * 0.5, h * 0.11) : 0;
-  while (hasDates && ds > h * 0.04 && measure(ds, dates, 'dates') > iw) ds -= 1;
-  const blocks = [
-    { kind: 'company' as const, size: c.size, lines: c.lines },
-    { kind: 'title' as const, size: t.size, lines: t.lines },
-    { kind: 'dates' as const, size: ds, lines: hasDates ? [dates] : [] },
-  ].filter((k) => k.lines.length > 0);
-  const gap = h * 0.055;
-  const stack = (k: number): number => blocks.reduce((n, b) => n + b.lines.length * b.size * lineH * k, 0) + (blocks.length - 1) * gap * k;
-  const k = Math.min(1, ih / stack(1)); // never taller than the padded box
-  let y = (h - stack(k)) / 2;
+  const G = PLATE_GRID;
+  const cf = fitTitle((s, t) => measure(s, t, 'company'), company.replace(/-(?=\S)/g, '- '), iw, ih * 0.5, h * G.company, h * 0.07, lineH);
+  const cLines = cf.lines.map((l) => l.replace(/- /g, '-'));
+  const tf = hasTitle ? fitTitle((s, x) => measure(s, x, 'title'), title, iw, 2 * h * G.role * lineH, h * G.role, h * 0.04, lineH) : { size: 0, lines: [] as string[] };
+  let ds = hasDates ? h * G.dates : 0;
+  while (hasDates && ds > h * 0.035 && measure(ds, dates, 'dates') > iw) ds -= 1;
+  const roleRoom = hasTitle ? 2 * h * G.role * lineH : 0;
+  const gap = h * G.gap;
+  const parts = [cLines.length * cf.size * lineH, roleRoom, hasDates ? ds * lineH : 0].filter((n) => n > 0);
+  const stack = parts.reduce((n, v) => n + v, 0) + (parts.length - 1) * gap;
+  const k = Math.min(1, ih / stack);
+  let y = (h - stack * k) / 2;
   const rows: TextRow[] = [];
-  for (const b of blocks) {
-    const size = b.size * k;
-    for (const line of b.lines) {
-      rows.push({ text: line, size, y: y + (size * lineH) / 2, kind: b.kind });
-      y += size * lineH;
-    }
-    y += gap * k;
+  const cs = cf.size * k;
+  for (const line of cLines) {
+    rows.push({ text: line, size: cs, y: y + (cs * lineH) / 2, kind: 'company' });
+    y += cs * lineH;
   }
+  y += gap * k;
+  if (hasTitle) {
+    const ts = tf.size * k;
+    const used = tf.lines.length * ts * lineH;
+    let ty = y + (roleRoom * k - used) / 2;
+    for (const line of tf.lines) {
+      rows.push({ text: line, size: ts, y: ty + (ts * lineH) / 2, kind: 'title' });
+      ty += ts * lineH;
+    }
+    y += roleRoom * k + gap * k;
+  }
+  if (hasDates) rows.push({ text: dates, size: ds * k, y: y + (ds * k * lineH) / 2, kind: 'dates' });
   return rows;
 }
 
@@ -71,7 +80,7 @@ export function paintPlateText(company: string, title: string, dates: string, in
   x.clearRect(0, 0, w, h);
   x.textAlign = 'center';
   x.textBaseline = 'middle';
-  const font = (size: number, kind: 'company' | 'title' | 'dates'): string => `${kind === 'company' ? 800 : kind === 'title' ? 700 : 600} ${Math.round(size)}px ${PLATE_FONT}`;
+  const font = (size: number, kind: 'company' | 'title' | 'dates'): string => `${kind === 'dates' ? 700 : 800} ${Math.round(size)}px ${PLATE_FONT}`;
   const shown = (text: string, kind: string): string => (kind === 'company' ? text.toUpperCase() : text);
   const rows = layoutPlateText(
     (size, text, kind) => {
@@ -89,6 +98,16 @@ export function paintPlateText(company: string, title: string, dates: string, in
     x.fillStyle = css(r.kind === 'company' ? ink.company : ink.title);
     x.fillText(shown(r.text, r.kind), w / 2, r.y);
   }
+  // A fine rule between the company and what follows it (the approved look): a fixed distance under the company row, so it sits at
+  // the same height on every plate.
+  const last = [...rows].reverse().find((r) => r.kind === 'company');
+  if (last && rows.some((r) => r.kind !== 'company')) {
+    const iw = w * (1 - 2 * PLATE_PAD);
+    x.globalAlpha = 0.55;
+    x.fillStyle = css(ink.title);
+    x.fillRect(w / 2 - iw / 2, last.y + last.size * 0.54 + h * PLATE_GRID.gap * 0.5, iw, Math.max(2, h * 0.006));
+    x.globalAlpha = 1;
+  }
   return c;
 }
 
@@ -98,8 +117,8 @@ export function paintPhoneFace(w: number, h: number): HTMLCanvasElement | null {
   if (!cv) return null;
   const { x, c } = cv;
   const g = x.createLinearGradient(0, 0, 0, h);
-  g.addColorStop(0, '#16224f');
-  g.addColorStop(1, '#070a1c');
+  g.addColorStop(0, '#1f6694');
+  g.addColorStop(1, '#0d2c48');
   x.fillStyle = g;
   x.fillRect(0, 0, w, h);
   // Swap arrows in a ring.

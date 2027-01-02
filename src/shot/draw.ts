@@ -3,6 +3,7 @@
 // green, and never any text in the canvas (exhibit and hint copy is HTML).
 import { DOOR, type Vec3 } from './arc';
 import type { FeelSample } from './feel';
+import { createRoomCache } from './doorRoom';
 import { project, projectSegment, type DoorCamera, type Projected } from './view';
 
 export interface DoorTokens {
@@ -108,8 +109,8 @@ function backdrop(ctx: Ctx, f: DoorFrame, surf: Surface, t: DoorTokens): void {
   if (centre) {
     const r = Math.max(surf.width, surf.height) * 0.75;
     const g = ctx.createRadialGradient(centre.x, centre.y, 0, centre.x, centre.y, r);
-    g.addColorStop(0, withAlpha(t.blue, 0.24));
-    g.addColorStop(0.45, withAlpha(t.blue, 0.08));
+    g.addColorStop(0, withAlpha(t.blueBright, 0.34));
+    g.addColorStop(0.45, withAlpha(t.blueBright, 0.14));
     g.addColorStop(1, withAlpha(t.blue, 0));
     ctx.fillStyle = g;
     ctx.fillRect(-16, -16, surf.width + 32, surf.height + 32);
@@ -150,8 +151,8 @@ function board(ctx: Ctx, f: DoorFrame, t: DoorTokens): void {
   ctx.stroke();
   ctx.beginPath();
   path(ctx, quad(-0.295, 0.295, DOOR.rim.y + 0.15, DOOR.rim.y + 0.6));
-  ctx.strokeStyle = withAlpha(t.text1, 0.6);
-  ctx.lineWidth = Math.max(1, 0.03 * k);
+  ctx.strokeStyle = withAlpha(t.orange, 0.9);
+  ctx.lineWidth = Math.max(1, 0.036 * k);
   ctx.stroke();
   // Bracket from the board to the back of the rim.
   ctx.beginPath();
@@ -316,11 +317,12 @@ export function ballInsideHoop(pos: Vec3): boolean {
   return pos.z > DOOR.rim.z - DOOR.rimRadius - DOOR.ballRadius && pos.y < DOOR.rim.y + DOOR.ballRadius * 2;
 }
 
+const paintedRoom = createRoomCache();
+
 export function drawDoor(ctx: Ctx, f: DoorFrame, surf: Surface, t: DoorTokens): void {
   ctx.setTransform(surf.dpr, 0, 0, surf.dpr, 0, 0);
   ctx.globalAlpha = 1;
-  ctx.fillStyle = t.black;
-  ctx.fillRect(0, 0, surf.width, surf.height);
+  paintedRoom(ctx, surf);
   ctx.setTransform(surf.dpr, 0, 0, surf.dpr, f.feel.shakeX * surf.dpr, f.feel.shakeY * surf.dpr);
 
   backdrop(ctx, f, surf, t);

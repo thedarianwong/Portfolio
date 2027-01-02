@@ -6,14 +6,16 @@ import { PALETTES } from '../../src/data/palettes';
 import { FIXTURE_EXHIBITS } from './fixtures';
 
 let compiles = 0;
+// Every tier renders through the film pass, so the compile counted is the pass's own.
+function countCompile(): Promise<void> {
+  compiles++;
+  return Promise.resolve();
+}
 vi.mock('../../src/scene/renderer', () => ({
   createRenderer: async () => ({
     backend: 'WebGL2',
     renderer: {
-      compileAsync: () => {
-        compiles++;
-        return Promise.resolve();
-      },
+      compileAsync: countCompile,
       getRenderTarget: () => null,
       getMRT: () => null,
       contextNode: null,
@@ -30,7 +32,7 @@ vi.mock('../../src/scene/renderer', () => ({
       getDrawingBufferSize: (v: THREE.Vector2) => v.set(100, 100),
     },
   }),
-  createBloomPipeline: () => ({ key: 'x', pipeline: { render: () => {} }, scenePass: { compileAsync: () => Promise.resolve(), renderTarget: null }, dispose: () => {} }),
+  createBloomPipeline: () => ({ key: 'x', pipeline: { render: () => {} }, scenePass: { compileAsync: countCompile, renderTarget: null }, dispose: () => {} }),
 }));
 vi.mock('../../src/scene/courtModels', () => ({ loadCourtModel: () => new Promise(() => {}) }));
 vi.stubGlobal('window', { location: { search: '' }, devicePixelRatio: 1, innerWidth: 100, innerHeight: 100, setTimeout, clearTimeout });

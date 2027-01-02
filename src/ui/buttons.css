@@ -1,0 +1,298 @@
+/* Buttons (M6-B, ADR-005). One colour set per room and one rule per kind of button. Nothing here is per room except the
+   table below, and no rule uses !important. Every kind is a 44 px target with a visible focus ring (the shared orange ring in
+   hall.css), and the same look serves simple mode and motion mode.
+
+   The kinds:
+   - room button   the six doors in nav.jumbotron (icon, English name, a line of meaning, a vertical Japanese word)
+   - plain button  Rooms, In this room, Skip, the links at the end of a page, the category links, the press answers
+   - Back to court cream, with an arrow
+   - switch        Motion (a ball with speed lines) and Sound (a speaker): On is filled, Off is dark with an outline,
+                   and the icon itself changes, so the state never depends on colour, and it still shows on a phone where
+                   the words On and Off are hidden
+   The look is in :root :where(): one class of weight, so it beats a bare `a` or `button` rule, and a rule that places or sizes a button
+   (or the off switch, below) is never outbid by it. */
+
+/* ---------- Plain button and Back to court: the shape ---------- */
+.hall-btn,
+.back-to-court,
+.skip-court {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--s-2);
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 var(--s-4);
+  font-size: 16px;
+  line-height: 1.1;
+}
+.back-to-court {
+  padding: 0 16px 0 12px;
+}
+/* The state word of a plain button that is pressed (kept for any future switch that has one). */
+.hall-btn .state {
+  color: var(--btn-ac);
+}
+
+/* ---------- The table: one fill and one accent per room ----------
+   It sits on any element that carries data-room: the body (plain buttons and pop-up links take it), and each door in the
+   nav (which is always its own room's colour, wherever the visitor is). Text is cream (#fffaf0) on every fill; the accent
+   (icon, Japanese word, state) is at least 4.5:1 on its fill. tests/ui/buttonColours.test.ts reads this table. */
+:root {
+  --btn: #2b3e66;
+  --btn-ac: #b4d2ea;
+  --btn-ink: #fffaf0;
+  --btn-cream: #fdf0d5;
+  --btn-cream-ink: #2a1b3e;
+  --btn-off: #1c1230;
+  --btn-r: 8px;
+}
+[data-room='projects'] {
+  --btn: #7a4632;
+  --btn-ac: #f2c878;
+}
+[data-room='work'] {
+  --btn: #94593a;
+  --btn-ac: #ffe4c2;
+}
+[data-room='research'] {
+  --btn: #2b3e66;
+  --btn-ac: #b4d2ea;
+}
+[data-room='press'] {
+  --btn: #4f4c8a;
+  --btn-ac: #dcd8ff;
+}
+[data-room='education'] {
+  --btn: #7c3049;
+  --btn-ac: #ffcdba;
+}
+[data-room='personal'] {
+  --btn: #9c5a2a;
+  --btn-ac: #fff0d4;
+}
+
+/* ---------- The look, shared by every kind ---------- */
+:root :where(
+    .hall-btn,
+    .skip-court,
+    .room-look,
+    .links a,
+    .see-also a,
+    .press-question .answers a,
+    main#simple .back a,
+    main#simple > p > a,
+    main#simple .exhibit > p > a,
+    main#simple nav[aria-label='Frames'] a,
+    nav.jumbotron > a[data-room]
+  ) {
+  background: var(--btn);
+  color: var(--btn-ink);
+  border: 0;
+  border-radius: var(--btn-r);
+  box-shadow: 0 2px 8px rgb(24 12 40 / 0.35);
+  font-family: var(--font-text);
+  font-weight: 700;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background-color 120ms linear;
+}
+:root :where(.back-to-court) {
+  background: var(--btn-cream);
+  color: var(--btn-cream-ink);
+  border: 0;
+  border-radius: var(--btn-r);
+  box-shadow: 0 2px 8px rgb(24 12 40 / 0.35);
+  font-family: var(--font-text);
+  font-weight: 700;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+/* Hover: a darker fill (so the cream text only gains contrast) and a ring in the accent, which is a change that is not colour alone. */
+:root :where(
+    .hall-btn,
+    .skip-court,
+    .room-look,
+    .links a,
+    .see-also a,
+    .press-question .answers a,
+    main#simple .back a,
+    main#simple > p > a,
+    main#simple .exhibit > p > a,
+    main#simple nav[aria-label='Frames'] a,
+    nav.jumbotron > a[data-room]
+  ):hover {
+  background: color-mix(in srgb, var(--btn) 78%, #000);
+  box-shadow: inset 0 0 0 2px var(--btn-ac);
+}
+:root :where(.back-to-court):hover {
+  background: #fff8e6;
+  box-shadow: inset 0 0 0 2px var(--btn-cream-ink);
+}
+
+/* Disabled: dimmed and dead. Nothing is disabled today; the rule is here so that the first one looks like one. */
+:root :where(.hall-btn, .skip-court, .room-look, .back-to-court):is(:disabled, [aria-disabled='true']) {
+  opacity: 0.45;
+  box-shadow: none;
+  cursor: default;
+}
+
+/* ---------- Switches: Motion and Sound ---------- */
+.back-to-court::before,
+.mode-toggle::before,
+.mute-toggle::before {
+  content: '';
+  flex: none;
+  width: var(--ic-size, 22px);
+  height: var(--ic-size, 22px);
+  background: currentColor;
+  -webkit-mask: var(--ic) center / contain no-repeat;
+  mask: var(--ic) center / contain no-repeat;
+}
+.back-to-court {
+  --ic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 12H5M11 5.5 4.5 12l6.5 6.5'/%3E%3C/svg%3E");
+}
+/* Motion: the ball alone when off; the ball with speed lines when on. */
+.mode-toggle {
+  --ic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='15' cy='12' r='7'/%3E%3Cpath d='M15 5v14M8 12h14'/%3E%3C/svg%3E");
+}
+.mode-toggle[aria-pressed='true'] {
+  --ic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='15' cy='12' r='7'/%3E%3Cpath d='M15 5v14M8 12h14'/%3E%3Cpath d='M1.5 8h3.5M1 12h3M1.5 16h3.5'/%3E%3C/svg%3E");
+}
+/* Sound: a speaker with a cross when off; with waves when on. */
+.mute-toggle {
+  --ic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z'/%3E%3Cpath d='m16 9.5 5 5M21 9.5l-5 5'/%3E%3C/svg%3E");
+}
+.mute-toggle[aria-pressed='true'] {
+  --ic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z'/%3E%3Cpath d='M15.5 9a4.2 4.2 0 0 1 0 6M18.5 6.2a8.2 8.2 0 0 1 0 11.6'/%3E%3C/svg%3E");
+}
+.mode-toggle,
+.mute-toggle {
+  border-radius: 22px;
+  padding: 0 16px 0 12px;
+}
+/* Off: dark, with an outline. Not a colour the words depend on: the words and the icon change too. */
+.mode-toggle[aria-pressed='false'],
+.mute-toggle[aria-pressed='false'] {
+  background: rgb(28 18 48 / 0.9);
+  box-shadow: inset 0 0 0 2px rgb(255 240 213 / 0.55);
+}
+.mode-toggle[aria-pressed='false']:hover,
+.mute-toggle[aria-pressed='false']:hover {
+  background: #2a1d45;
+  box-shadow: inset 0 0 0 2px var(--btn-cream);
+}
+/* A phone: the icon carries the state, the words On and Off leave the screen (the state is also aria-pressed). */
+@media (max-width: 600px) {
+  .mode-toggle .state,
+  .mute-toggle .state {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .back-to-court,
+  .mode-toggle,
+  .mute-toggle {
+    gap: 6px;
+    padding: 0 11px 0 9px;
+  }
+}
+/* Windows high contrast: the icons are masks, so they take the system text colour. */
+@media (forced-colors: active) {
+  .hall-btn,
+  .back-to-court,
+  .skip-court,
+  .room-look,
+  .links a,
+  .see-also a,
+  .press-question .answers a,
+  main#simple .back a,
+  main#simple > p > a,
+  main#simple .exhibit > p > a,
+  main#simple nav[aria-label='Frames'] a,
+  nav.jumbotron > a[data-room] {
+    border: 1px solid ButtonText;
+  }
+  .back-to-court::before,
+  .mode-toggle::before,
+  .mute-toggle::before {
+    background: CanvasText;
+    forced-color-adjust: none;
+  }
+  .mode-toggle[aria-pressed='false'],
+  .mute-toggle[aria-pressed='false'] {
+    border: 2px dashed ButtonText;
+  }
+}
+
+/* The look arrows on the court and in the rooms are round, on every size. */
+:root .room-look {
+  border-radius: 50%;
+}
+
+/* ---------- Room button: the six doors ---------- */
+nav.jumbotron > a[data-room] {
+  position: relative;
+  text-align: left;
+}
+/* Motion mode only: an icon on the left and a vertical Japanese word on the right. Simple mode is the plain sign. */
+.door-ic,
+.door-ja {
+  display: none;
+}
+html[data-mode='motion'] nav.jumbotron > a[data-room] {
+  padding-left: 46px;
+  padding-right: 24px;
+}
+html[data-mode='motion'] nav.jumbotron .door-ic {
+  position: absolute;
+  left: 10px;
+  top: 50%;
+  display: block;
+  width: 26px;
+  height: 26px;
+  transform: translateY(-50%);
+  color: var(--btn-ac);
+}
+html[data-mode='motion'] nav.jumbotron .door-ic svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+html[data-mode='motion'] nav.jumbotron .door-ja {
+  position: absolute;
+  right: 7px;
+  top: 50%;
+  display: block;
+  width: 12px;
+  transform: translateY(-50%);
+  color: var(--btn-ac);
+  font: 600 11px / 12px var(--font-ja);
+  letter-spacing: 0.06em;
+  white-space: nowrap;
+  writing-mode: vertical-rl;
+}
+html[data-mode='motion'] nav.jumbotron > a[data-room] :is(.sign, .meaning) {
+  color: var(--btn-ink);
+  text-shadow: 0 1px 2px rgb(42 21 42 / 0.55);
+}
+/* The faced tunnel (the court's look-around): a gold ring and a bar along the bottom, besides the word "Facing". */
+nav.jumbotron > a[data-room][data-facing='true'] {
+  box-shadow:
+    0 0 0 2px var(--gold-light),
+    inset 0 -4px 0 var(--orange);
+}
+
+/* ---------- Focus ring: two-tone, on every kind ----------
+   White with a dark line round it (the same as the frame labels'), so it reads on a room's fill (white on the darkest of them is
+   above 5:1 and the dark line separates it from the rest) and over the 3D picture. It is the last rule here and one class
+   heavier than the look above, so no state rule (hover, Off, pressed) drops it. */
+/* Not the title or the page: the app moves focus there after a navigation, and neither is a control. */
+:root :focus-visible:focus-visible:not(h1, main) {
+  outline: 3px solid var(--ring);
+  outline-offset: 0;
+  box-shadow: 0 0 0 6px var(--ring-dark);
+}

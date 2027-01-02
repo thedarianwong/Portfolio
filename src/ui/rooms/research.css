@@ -3,40 +3,22 @@
    ring, 44 px targets and the system fonts stay as they are. The two palette colours still arrive as --room-field and
    --room-accent from src/data/palettes.ts. */
 body[data-room='research'] {
-  --night-1: #070d1a;
-  --night-2: #0d1830;
-  --night-hi: #16294a;
-  --beam: #dce6ff;
+  --night-1: #0d2c48;
+  --night-2: #14405f;
+  --night-hi: #14405f;
+  --beam: #8ccbea;
 
   /* The room's tokens: the shared components in hall.css pick these up. */
   --ink-1: var(--night-1);
   --ink-2: var(--night-2);
-  --line: #3a5282;
-  --text-1: #eaf1ff;
-  --text-2: #b4c3dd;
-  --text-3: #8da0c0;
-  --blue-bright: #9fc2ff;
+  --line: #4f8fb4;
+  --text-1: #fbfaf5;
+  --text-2: #c4dce8;
+  --text-3: #94b8cc;
+  --blue-bright: #8ccbea;
   background:
     linear-gradient(180deg, color-mix(in srgb, var(--beam) 10%, transparent), transparent 320px),
     var(--black);
-}
-
-/* Buttons: dark glass with a thin line of projector light along the top. */
-body[data-room='research'] :is(.hall-btn, .back-to-court, .skip-court, main#simple .back a, main#simple p > a, .see-also a) {
-  background: linear-gradient(var(--night-hi), var(--night-2));
-  border: 1px solid var(--line);
-  border-top: 2px solid var(--beam);
-  color: var(--text-1);
-}
-html[data-mode='motion'] body[data-room='research'] .back-to-court {
-  background: linear-gradient(var(--night-hi), var(--night-2));
-}
-body[data-room='research'] :is(.hall-btn, .back-to-court, .skip-court):hover,
-body[data-room='research'] :is(main#simple .back a, main#simple p > a, .see-also a):hover {
-  background: linear-gradient(#1f3a68, var(--night-hi));
-}
-body[data-room='research'] .hall-btn[aria-pressed='true'] .state {
-  color: var(--beam);
 }
 
 /* The panel: the screen's glow falls from the top edge. */

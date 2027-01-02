@@ -5,7 +5,7 @@ import {
   abs, cameraPosition, clamp, dot, exp, float, floor, fract, instancedBufferAttribute, instanceIndex, max, min,
   normalize, normalView, output, positionLocal, positionWorld, sin, smoothstep, step, uniform, vec2, vec3, vec4,
 } from 'three/tsl';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { mergeGeometries } from './merge';
 import type { QualityTier } from '../types';
 import {
   grainFrame,
@@ -314,7 +314,7 @@ export function buildEffects(u: RevealUniforms): Effects {
   const clusters = clusterLayout();
 
   // Unlit dark: a lit truss under the key spot read as a stray pale bar.
-  const structure = new THREE.Mesh(structureGeometry(), new THREE.MeshBasicNodeMaterial({ color: 0x0b0d12 }));
+  const structure = new THREE.Mesh(structureGeometry(), new THREE.MeshBasicNodeMaterial({ color: 0x173650 }));
 
   const lampMat = new THREE.MeshBasicNodeMaterial();
   const lampCap = MAX_CLUSTERS * L.tiers.high.lamps;

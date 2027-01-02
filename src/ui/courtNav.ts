@@ -3,7 +3,7 @@
 // jumbotron's own links (the desktop row, and the phone menu), turns to a tunnel when Tab lands on its button, says
 // "Facing Locker Room" once a turn settles, shows the one-time hint and drives the mini map. Every way into a room
 // is still the link's own click, which the router turns into PICK(room). No new event, no new route.
-import type { HallState, Mode, Palettes, RoomId, RoomTurnView, RoomViewDeps } from '../types';
+import type { HallState, Mode, RoomId, RoomTurnView, RoomViewDeps } from '../types';
 import { createCourtMap, type CourtMap } from './courtMap';
 
 /** The hint is gone after this long, after the first turn, or after the first trip. */
@@ -20,7 +20,6 @@ export interface CourtNavDeps {
   stage: HTMLElement;
   /** The element that holds nav.jumbotron. */
   header: HTMLElement;
-  palettes: Palettes;
   onTurn: RoomViewDeps['onTurn'];
   setCourt(on: boolean): void;
 }
@@ -37,8 +36,8 @@ export interface CourtNav {
   destroy(): void;
 }
 
-export function createCourtNav({ stage, header, palettes, onTurn, setCourt }: CourtNavDeps): CourtNav {
-  const map: CourtMap = createCourtMap({ stage, palettes });
+export function createCourtNav({ stage, header, onTurn, setCourt }: CourtNavDeps): CourtNav {
+  const map: CourtMap = createCourtMap({ stage });
   let armed = false;
   let covered = false;
   let view: RoomTurnView | null = null;

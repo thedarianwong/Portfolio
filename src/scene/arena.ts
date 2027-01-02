@@ -2,8 +2,8 @@
 // degrees from the long axis, a truss ring, jerseys over the front hoop, a jumbotron and the ball at the top of the key. All numbers
 // are in courtLayout.ts. Coded shapes stand in first; the Blender models (public/assets/court/) replace them while the court is covered.
 import * as THREE from 'three/webgpu';
-import { abs, attribute, clamp, float, fract, length, max, min, normalWorld, output, positionLocal, positionWorld, smoothstep, step, texture as tslTexture, uniform, uv, vec2, vec3, vec4 } from 'three/tsl';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { abs, attribute, clamp, dot, float, fract, length, max, min, normalWorld, output, positionLocal, positionWorld, smoothstep, step, texture as tslTexture, uniform, uv, vec2, vec3, vec4 } from 'three/tsl';
+import { mergeGeometries } from './merge';
 import type { QualityTier, RetireLevel, RoomId, WalkLight } from '../types';
 import { TIER_SETTINGS } from './quality';
 import { bodyShape, jerseyShape } from './jerseyShape';
@@ -20,10 +20,14 @@ import {
   BALL_AT, BEAM_Y, CUT, OVAL_LONGER, rowIsCut, rowR, rowTread, FLOOR, HOOP, JERSEY_ROWS, JUMBO, LOWER, FACE, SIGN, CORRIDOR_END, PORTAL, RIM_HEIGHT as RIM, TUNNELS, UPPER, WALKWAY,
   headingVec, SIDE, tunnelRotY, walkwayLength, type TunnelSpot,
 } from './courtLayout';
+import { DOORS } from '../data/doors';
+import { FILM_LOOK } from './film';
 import { paintJumbotron, paintLabels, paintLedBoard, paintScreens, type Atlas } from './courtPaint';
 import type { ModelSlot } from './modelSwap';
 import type { AudienceSet, createAudience } from './courtAudienceMesh';
+import type { createBoards } from './courtBoards';
 import { box, glow, placeLights, setPick, std, type BuildContext, type BuiltSet, type StagedBuild } from './rooms/common';
+import { markReadable } from './readable';
 
 /** What the court needs beyond a room: the words painted over the tunnels and on the jumbotron (both optional: plain boards without). */
 export interface ArenaContext extends BuildContext {
@@ -121,9 +125,9 @@ function hoop(side: 1 | -1): THREE.Group {
     bx(0.1, 1.14, 0.06, boardX, bY, 0.93),
     bx(0.3, 0.05, 0.05, rimX + 0.23, RIM_HEIGHT - 0.02, 0),
   ];
-  const metal = new THREE.Mesh(mergeGeometries(parts), std(0x3a3f48, 0.4, 0.7));
+  const metal = new THREE.Mesh(mergeGeometries(parts), std(0x4f769a, 0.4, 0.7));
   metal.castShadow = metal.receiveShadow = true;
-  const board = new THREE.Mesh(new THREE.BoxGeometry(0.05, 1.05, 1.8), new THREE.MeshStandardNodeMaterial({ color: 0xdfe6ee, roughness: 0.3, transparent: true, opacity: 0.8 }));
+  const board = new THREE.Mesh(new THREE.BoxGeometry(0.05, 1.05, 1.8), new THREE.MeshStandardNodeMaterial({ color: 0xeef8fc, roughness: 0.3, transparent: true, opacity: 0.8 }));
   board.position.set(boardX, bY, 0);
   // Painted inner square, 0.59 x 0.45 above the rim, as in the door.
   const sq = (w: number, h: number, z: number, y: number): THREE.BufferGeometry => bx(0.01, h, w, faceX, y, z);
@@ -246,7 +250,7 @@ export function* buildArenaStaged({ exhibits, palette, palettes, roomNames, hall
   const floor = new THREE.Mesh(new THREE.PlaneGeometry(FLOOR.width, FLOOR.length), floorMat);
   floor.rotation.x = -Math.PI / 2;
   floor.receiveShadow = true;
-  const surround = new THREE.Mesh(new THREE.CircleGeometry(1, 96).scale(LOWER.r0 + 0.01, LOWER.r0 + 0.01 + OVAL_LONGER, 1), std(0x15171d, 0.9));
+  const surround = new THREE.Mesh(new THREE.CircleGeometry(1, 96).scale(LOWER.r0 + 0.01, LOWER.r0 + 0.01 + OVAL_LONGER, 1), std(0x17344e, 0.9));
   surround.rotation.x = -Math.PI / 2;
   surround.position.y = -0.01;
   surround.receiveShadow = true;
@@ -259,7 +263,7 @@ export function* buildArenaStaged({ exhibits, palette, palettes, roomNames, hall
 
   // The bowl: both tiers, concourse and fascia, with the crowd painted on its seats.
   const washes = TUNNELS.map((t) => {
-    const c = new THREE.Color(palettes[t.room].field);
+    const c = new THREE.Color(DOORS[t.room].light);
     const w = washScale(c);
     // The light comes out of the opening, at the face.
     const d = headingVec(t.heading);
@@ -273,7 +277,7 @@ export function* buildArenaStaged({ exhibits, palette, palettes, roomNames, hall
   const roofMat = new THREE.MeshBasicNodeMaterial({ side: THREE.DoubleSide, depthWrite: false });
   roofMat.fog = false;
   const roofR = length(vec2(positionWorld.x.div(outerR), positionWorld.z.div(outerR + OVAL_LONGER)));
-  roofMat.colorNode = vec3(0.12, 0.2, 0.42).mul(smoothstep(0.3, 0.95, roofR).mul(0.04).add(0.004)) as never;
+  roofMat.colorNode = vec3(0.2, 0.38, 0.62).mul(smoothstep(0.3, 0.95, roofR).mul(0.07).add(0.012)) as never;
   const roof = new THREE.Mesh(new THREE.CircleGeometry(1, 48).rotateX(Math.PI / 2).scale(outerR, 1, outerR + OVAL_LONGER).translate(0, UPPER.y0 + UPPER.rows * UPPER.rise + 3.9, 0), roofMat);
   roof.frustumCulled = false;
   group.add(roof);
@@ -284,7 +288,7 @@ export function* buildArenaStaged({ exhibits, palette, palettes, roomNames, hall
   const roomIdx = attribute('aRoom', 'float') as unknown as N;
   const local = attribute('aLocal', 'vec3');
   const share = (k: number): N => clamp(float(1).sub(abs(roomIdx.sub(k))), 0, 1) as unknown as N;
-  const fieldOf = (t: TunnelSpot): THREE.Color => new THREE.Color(palettes[t.room].field);
+  const fieldOf = (t: TunnelSpot): THREE.Color => new THREE.Color(DOORS[t.room].light);
   type V3N = ReturnType<typeof vec3>;
   let signLevel = float(0) as unknown as N;
   let roomColour = vec3(0, 0, 0) as unknown as V3N;
@@ -361,7 +365,7 @@ export function* buildArenaStaged({ exhibits, palette, palettes, roomNames, hall
   TUNNELS.forEach((t, k) => {
     const len = walkwayLength(t);
     // From the court end to the face: the cut's floor is the walkway's, in the floor's own material.
-    const walkway = new THREE.PlaneGeometry(WALKWAY.w, len + CUT.face).rotateX(-Math.PI / 2).translate(0, 0.003, (len - CUT.face) / 2);
+    const walkway = new THREE.PlaneGeometry(WALKWAY.w, len + CUT.face).rotateX(-Math.PI / 2).translate(0, -0.006, (len - CUT.face) / 2);
     kinds.frame.push(...baked([frame], t, k));
     kinds.walkway.push(...baked([walkway], t, k));
     kinds.shell.push(...baked([shell], t, k));
@@ -378,8 +382,8 @@ export function* buildArenaStaged({ exhibits, palette, palettes, roomNames, hall
     return g;
   };
   yield;
-  const frames = new THREE.Mesh(join(kinds.frame, ['position', 'normal', 'uv']), std(0x14171d, 0.6, 0.3));
-  const walkways = new THREE.Mesh(join(kinds.walkway, ['position', 'normal', 'uv']), floorMat);
+  const frames = new THREE.Mesh(join(kinds.frame, ['position', 'normal', 'uv']), std(0x20465f, 0.6, 0.3));
+  const walkways = new THREE.Mesh(join(kinds.walkway, ['position', 'normal', 'uv']), surround.material);
   walkways.receiveShadow = true;
 
   // Corridor shell, seen from inside: dark at the mouth, the room's colour glowing from the far end and along the floor.
@@ -420,7 +424,7 @@ export function* buildArenaStaged({ exhibits, palette, palettes, roomNames, hall
   trimMat.colorNode = roomColour.mul(2.2) as never;
   const trims = new THREE.Mesh(join(kinds.trim, ['position', 'aLocal', 'aRoom']), bySign(trimMat, strips as unknown as N));
   for (const m of [shells, spills, trims]) m.frustumCulled = false;
-  const gapMat = std(0x4a4e5a, 0.8);
+  const gapMat = std(0x50789c, 0.8);
   gapMat.side = THREE.DoubleSide;
   const gapWalls = new THREE.Mesh(join(wallParts, ['position', 'normal']), gapMat);
   gapWalls.receiveShadow = true;
@@ -429,7 +433,7 @@ export function* buildArenaStaged({ exhibits, palette, palettes, roomNames, hall
   // Labels: the room's name on a plate above each mouth, one mesh each (its own pick), sharing one painted atlas.
   yield;
   const atlas: Atlas | null = roomNames
-    ? paintLabels(TUNNELS.map((t) => ({ key: t.room, text: roomNames[t.room], field: palettes[t.room].field })))
+    ? paintLabels(TUNNELS.map((t) => ({ key: t.room, text: roomNames[t.room], ...DOORS[t.room] })))
     : null;
   const labelMeshes = new Map<string, THREE.Mesh>();
   for (const t of TUNNELS) {
@@ -441,9 +445,11 @@ export function* buildArenaStaged({ exhibits, palette, palettes, roomNames, hall
       const uvs = g.getAttribute('uv');
       for (let i = 0; i < uvs.count; i++) uvs.setXY(i, u0 + uvs.getX(i) * (u1 - u0), v0 + uvs.getY(i) * (v1 - v0));
       mat.map = (atlas as Atlas).texture;
-      mat.color.setScalar(1.35);
+      // Shown as painted: this undoes the film's contrast (film.ts FILM_LOOK), so the plate looks like the button and the letters stay white.
+      const painted = tslTexture((atlas as Atlas).texture).rgb;
+      mat.colorNode = painted.mul(max(dot(painted, vec3(0.3, 0.55, 0.15)), 0.001).pow(1 / FILM_LOOK.contrast - 1)).mul(smoothstep(0.35, 0.8, painted.g).mul(0.75).add(0.47)) as never;
     } else mat.color.copy(fieldOf(t)).multiplyScalar(1.4);
-    const label = new THREE.Mesh(g, mat);
+    const label = markReadable(new THREE.Mesh(g, mat));
     const rot = tunnelRotY(t);
     const at = new THREE.Vector3(0, SIGN.y, -CUT.face + SIGN.proud - 0.01).applyAxisAngle(new THREE.Vector3(0, 1, 0), rot);
     label.position.set(t.x + at.x, at.y, t.z + at.z);
@@ -477,7 +483,7 @@ export function* buildArenaStaged({ exhibits, palette, palettes, roomNames, hall
   const rafters = new THREE.Group();
   group.add(rafters);
   const beamGeos = JERSEY_ROWS.map((z) => new THREE.BoxGeometry(17, 0.3, 0.3).translate(0, BEAM_Y, z));
-  const beams = new THREE.Mesh(mergeGeometries(beamGeos), std(0x15181e, 0.85));
+  const beams = new THREE.Mesh(mergeGeometries(beamGeos), std(0x1b3c58, 0.85));
   beamGeos.forEach((g) => g.dispose());
   rafters.add(beams);
   // The Retirement's three jerseys at 2.2 x 3.0 m, each in its own colours and on its own level, hung from its bar (the group's origin is the
@@ -597,7 +603,7 @@ export function* buildArenaStaged({ exhibits, palette, palettes, roomNames, hall
   yield;
   const jumbo = new THREE.Group();
   jumbo.position.set(JUMBO.x, JUMBO.y, JUMBO.z);
-  const jumboBody = new THREE.MeshStandardNodeMaterial({ color: 0x5b6678, roughness: 0.55, emissive: 0x111c30, emissiveIntensity: 1 });
+  const jumboBody = new THREE.MeshStandardNodeMaterial({ color: 0x6a92b2, roughness: 0.55, emissive: 0x143450, emissiveIntensity: 1 });
   const bodyMesh = box(jumboBody, JUMBO.w, JUMBO.h, JUMBO.d, 0, 0, 0, jumbo);
   bodyMesh.castShadow = false; // self-lit block: no rectangular shadow on the court
   const board = hallOf ? paintJumbotron(hallOf) : null;
@@ -666,7 +672,7 @@ export function* buildArenaStaged({ exhibits, palette, palettes, roomNames, hall
   /** The tables' lit panels glow a dim cool white, not a lamp: they sit in a dark arena. The scorer's front is an LED board with the name. */
   const dimGlow = (model: THREE.Object3D, k: number, board: readonly string[] | null = null): void => {
     const panel = new THREE.MeshBasicNodeMaterial({ name: 'glow', fog: false });
-    panel.colorNode = vec3(0.55 * k, 0.7 * k, 1 * k) as never;
+    panel.colorNode = vec3(0.6 * k, 0.88 * k, 1 * k) as never;
     model.traverse((o) => {
       const m = o as THREE.Mesh;
       if (!m.isMesh || (m.material as THREE.Material).name !== 'glow') return;
@@ -690,6 +696,7 @@ export function* buildArenaStaged({ exhibits, palette, palettes, roomNames, hall
           const puv = vec2(float(1).sub(at.x.sub(bb.min.x).div(size.x)), at.y.sub(bb.min.y).div(size.y));
           led.colorNode = tslTexture(tex, puv).rgb.mul(1.5) as never;
           m.material = led;
+          markReadable(m);
           return;
         }
       }
@@ -738,6 +745,12 @@ export function* buildArenaStaged({ exhibits, palette, palettes, roomNames, hall
         left.scale.x = -1;
         tagReveal(model, { kind: 'house' }, reveal);
         group.add(model, left);
+        const boards = (model.userData.createBoards as typeof createBoards | undefined)?.(hallOf ?? SITE_NAME, SITE_NAME);
+        if (boards) {
+          // Dark in Shoot Around: a lit board stood right behind the signs' names.
+          tagReveal(boards, { kind: 'house' }, reveal, float(1).sub(shootKey.clamp(0, 1)) as never);
+          group.add(boards);
+        }
         // Gone, not hidden: a warm-up draw in flight cannot bring it back.
         group.remove(bowlMesh);
         bowlMesh.geometry.dispose();
@@ -821,7 +834,7 @@ export function* buildArenaStaged({ exhibits, palette, palettes, roomNames, hall
         for (const [root, room, kind] of sets) {
           const t = TUNNELS.find((x) => x.room === room) as TunnelSpot;
           const rot = tunnelRotY(t);
-          const c = new THREE.Color(palettes[room].field);
+          const c = new THREE.Color(DOORS[room].light);
           const tint = vec3(c.r, c.g, c.b);
           const level = reveal[signLight(room)];
           // The tunnel's own frame in metres, from the world position (the model's vertices are quantised, so its local position is not metres).
@@ -888,6 +901,7 @@ export function* buildArenaStaged({ exhibits, palette, palettes, roomNames, hall
             mat.map = map;
             mat.color.setScalar(1.5);
             m.material = mat;
+            markReadable(m);
           }
           if (m.name.startsWith('screen_') || m.name === 'light_bar') lit.push(m);
         });
